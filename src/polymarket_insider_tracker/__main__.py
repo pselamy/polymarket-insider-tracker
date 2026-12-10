@@ -116,7 +116,7 @@ def configure_logging(level: str) -> None:
         # The filter guards the handler, not a logger: logger-level filters do
         # not run for records propagated from other loggers, so only the
         # handler position covers pipeline, ingestor, alerter, and third-party
-        # (httpx/websockets/web3) records with one shared boundary.
+        # (httpx/web3) records with one shared boundary.
         "filters": {
             "redact": {"()": _RedactingLogFilter},
         },
@@ -149,7 +149,6 @@ def configure_logging(level: str) -> None:
         "loggers": {
             "httpx": {"level": "WARNING"},
             "httpcore": {"level": "WARNING"},
-            "websockets": {"level": "WARNING"},
             "web3": {"level": "WARNING"},
             "urllib3": {"level": "WARNING"},
         },

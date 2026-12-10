@@ -22,14 +22,13 @@ from polymarket_insider_tracker.detector.models import (
     FreshWalletSignal,
     RiskAssessment,
     SizeAnomalySignal,
-    SniperClusterSignal,
 )
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, Token, TradeEvent
 from polymarket_insider_tracker.profiler.models import WalletProfile
 
 FIXED_TIMESTAMP = datetime(2026, 1, 15, 12, 30, 45, tzinfo=UTC)
 TradeAnchoredBuilder = Callable[[TradeEvent | None], FreshWalletSignal | SizeAnomalySignal]
-ConfidenceBuilder = Callable[..., FreshWalletSignal | SizeAnomalySignal | SniperClusterSignal]
+ConfidenceBuilder = Callable[..., FreshWalletSignal | SizeAnomalySignal]
 
 
 def build_trade_event() -> TradeEvent:
@@ -100,19 +99,6 @@ def build_size_anomaly_signal(
         is_niche_market=True,
         confidence=confidence,
         factors={"volume_impact": 0.5},
-        timestamp=FIXED_TIMESTAMP,
-    )
-
-
-def build_sniper_cluster_signal(confidence: float = 0.85) -> SniperClusterSignal:
-    """Return a sniper-cluster signal with exact, deterministic values."""
-    return SniperClusterSignal(
-        wallet_address="0xsniperwallet",
-        cluster_id="cluster_001",
-        cluster_size=5,
-        avg_entry_delta_seconds=30.0,
-        markets_in_common=3,
-        confidence=confidence,
         timestamp=FIXED_TIMESTAMP,
     )
 
@@ -196,22 +182,6 @@ class TestSignalSerializationShape:
 
         # Assert
         assert list(result) == list(SIZE_ANOMALY_PAYLOAD)
-
-    def test_sniper_cluster_signal_to_dict_exact_payload(self) -> None:
-        """The serialized sniper-cluster signal has exactly these keys, values, and order."""
-        result = build_sniper_cluster_signal().to_dict()
-
-        expected = {
-            "wallet_address": "0xsniperwallet",
-            "cluster_id": "cluster_001",
-            "cluster_size": 5,
-            "avg_entry_delta_seconds": 30.0,
-            "markets_in_common": 3,
-            "confidence": 0.85,
-            "timestamp": "2026-01-15T12:30:45+00:00",
-        }
-        assert result == expected
-        assert list(result) == list(expected)
 
     def test_risk_assessment_to_dict_exact_payload_with_signals(self) -> None:
         """The serialized assessment with both signals and a recorded delivery outcome."""
@@ -334,7 +304,7 @@ class TestSignalProperties:
 
     @pytest.mark.parametrize(
         "build_signal",
-        [build_fresh_wallet_signal, build_size_anomaly_signal, build_sniper_cluster_signal],
+        [build_fresh_wallet_signal, build_size_anomaly_signal],
     )
     @pytest.mark.parametrize(
         ("confidence", "expected_high", "expected_very_high"),

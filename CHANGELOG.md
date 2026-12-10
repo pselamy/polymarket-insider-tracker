@@ -23,8 +23,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
     reachability disclosure on startup log, `--config-check`, and `/health`.
   - Explicit capability boundaries: size anomaly + niche modifier operational for scoring;
     proxy-wallet low-activity evaluation recorded as non-scoring observation until T027; funding-chain
-    tracing best-effort enrichment only; sniper clustering (`SniperDetector`) experimental and
-    non-operational; executable backtesting and calibration deferred.
+    tracing best-effort enrichment only; sniper clustering (`SniperDetector`) removed; executable backtesting and calibration deferred.
 - `POLYMARKET_API_KEY` is deprecated and ignored. py-clob-client never accepted a bare key and
   every CLOB endpoint the tracker calls is public, so `ClobClient` no longer takes an `api_key`
   or reads the variable, and its startup log no longer reports `api_key_set`. Settings still
@@ -72,8 +71,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 - `POLYMARKET_WS_URL` no longer defaults to a host, is accepted only with a
   `ws://`/`wss://` scheme, emits `WebSocketSettingDeprecationWarning` at load and
   in `--config-check`, and is never used for acquisition. `TradeStreamHandler`
-  stays importable but warns on construction. Removal needs a later approved
-  change with its own migration note.
+  has since been removed (see Removed).
 
 ### Added
 - **Risk-assessment persistence**: every signal-bearing trade now writes a row
@@ -110,6 +108,16 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
     `clob_client.MIN_REQUEST_INTERVAL`, `clob_client.RETRY_STATUS_CODES`,
     `chain.DEFAULT_CONNECTION_POOL_SIZE`, and `chain.DEFAULT_REQUEST_TIMEOUT`,
     plus the private `ClobClient._with_rate_limit` wrapper.
+- Unwired code confirmed dead in `docs/requirements/DEAD-CODE.md` (C1-C3). Nothing in
+  `python -m polymarket_insider_tracker` reached any of it:
+  - The experimental `SniperDetector` (`detector/sniper.py`), `SniperClusterSignal`, the
+    `typings/sklearn` stubs, and the `scikit-learn` and `numpy` dependencies.
+  - The Redis Streams `EventPublisher` (`ingestor/publisher.py`, `_publisher_codec.py`,
+    `_stream_reply.py`) and its `ingestor` re-exports (`EventPublisher`, `PublisherError`,
+    `ConsumerGroupExistsError`, `StreamEntry`).
+  - The deprecated `TradeStreamHandler` (`ingestor/websocket.py`), its `ingestor` re-exports
+    (`TradeStreamHandler`, `TradeStreamError`, `ConnectionState`, `WebSocketStreamStats`), and the
+    `websockets` dependency. `POLYMARKET_WS_URL` behaves as before: validated, warned, never used.
 
 ### Notes
 - Persisted `risk_assessments` rows provide future-compatible research storage.
