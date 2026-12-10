@@ -3,6 +3,8 @@
 Audited against `origin/main` at `49f8770` on 2026-12-10. Nothing is deleted in this change; a
 follow-up pull request deletes what this document clears.
 
+Status: C1-C3 were deleted by pull request #255 (merged 2026-12-10, be89ffb). C4 is kept (not dead).
+
 ## Source of the list
 
 The four items are C1-C4 from section 5.2 ("Candidates to Cut") of the owner's core-versus-cut
