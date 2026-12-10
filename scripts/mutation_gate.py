@@ -23,7 +23,6 @@ ENROLLED_MODULES = (
     "polymarket_insider_tracker.ingestor.trade_row_v2",
     "polymarket_insider_tracker.alerter.channels.pacing",
     "polymarket_insider_tracker.alerter._history_records",
-    "polymarket_insider_tracker.ingestor._publisher_codec",
     "polymarket_insider_tracker.detector.evaluation_clock",
     "polymarket_insider_tracker.detector.volume_state",
     "polymarket_insider_tracker.ingestor.volume_observation",
