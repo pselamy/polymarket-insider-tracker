@@ -25,22 +25,23 @@ adds no tests and changes no product code.
   inbound webhook and no WebSocket server (`docs/requirements/EXPOSED-API.md:103`). Its other
   operator surfaces are the CLI, outbound Discord/Telegram HTTP posts, and rows in
   PostgreSQL/Redis.
-- **CI never runs the real-service journeys.** The `services` job (`.github/workflows/ci.yml:66-110`)
-  runs `scripts/verify.py --profile services`. That profile is `services`, `redis-contract` and
-  `migrations` (`scripts/_verify_policy.py:154`), and the only pytest call in it is
-  `pytest tests/integration/test_redis_contract.py` (`_verify_policy.py:127-133`). The
-  `compatibility` job runs `pytest` with `DATABASE_URL`, `REDIS_URL` and `RUN_SERVICE_TESTS`
-  removed from the environment (`scripts/verify.py:55-57,93-110`). So these files skip in every
-  CI job:
-  - `tests/integration/test_postgres_journey.py`
-  - `tests/integration/test_v2_default_journey_services.py`
-  - `tests/integration/test_migration_backfill.py`
-  - the service half of `tests/integration/test_runtime_services.py`
-
-  Their own docstrings say "Selection mirrors the service-profile gates"
-  (`test_postgres_journey.py:9-11`, `test_v2_default_journey_services.py:13-15`), but no
-  service-profile gate selects them. They run only when someone starts them by hand (spec 004
-  `quickstart.md:63`). None of them calls an HTTP route.
+- **CI runs the real-service journeys only in the `services` job, and none of them calls an HTTP
+  route.** The `services` job (`.github/workflows/ci.yml:66-110`) runs
+  `scripts/verify.py --profile services`. That profile is `services`, `redis-contract` and
+  `migrations` (`scripts/_verify_policy.py:154`). Its only pytest call is
+  `pytest tests/integration/test_redis_contract.py` with `RUN_SERVICE_TESTS=1`
+  (`_verify_policy.py:127-133`). That file re-exports the three tests of
+  `test_postgres_journey.py` and the three tests of `test_v2_default_journey_services.py`
+  (`tests/integration/test_redis_contract.py:34-55`), so those six journeys run against real
+  PostgreSQL and Redis in that job. The `compatibility` job runs `pytest` with `DATABASE_URL`,
+  `REDIS_URL` and `RUN_SERVICE_TESTS` removed from the environment
+  (`scripts/verify.py:55-57,93-110`), so the same tests skip there.
+  - **Runs in no CI job:** `tests/integration/test_migration_backfill.py`, which needs
+    `RUN_SERVICE_TESTS=1` (`:90-91`) and is not re-exported. The service-dependent tests of
+    `tests/integration/test_runtime_services.py` (`:382-383`) also never run. The `migrations`
+    gate runs the `scripts/runtime_services.py` script itself, not this test file.
+  - **None of the real-service journeys observes the HTTP API,** so every HTTP proof below runs on
+    `fakeredis` and SQLite.
 
 ## 1. Stories
 
@@ -108,7 +109,7 @@ The CI jobs that run these tests:
 
 - **compatibility**: "Python {3.11, 3.12, 3.13} compatibility" (`ci.yml:41-64`). It runs
   `verify.py --profile compatibility`, which runs `pytest` with service configuration removed.
-  This is the required job for every test below.
+  The "Required checks" aggregator job depends on it (`ci.yml:173-192`). Branch-protection settings live outside the repository and were not inspected.
 - **apple**: the macOS advisory job (`ci.yml:111-134`). It runs the same profile with
   `continue-on-error: true`, so it does not gate merges.
 - **services**: runs no HTTP test.
@@ -158,9 +159,9 @@ Each test drives the HTTP surface in one of three ways:
 | API-14 | `test_health_server.py::test_health_routes_only_on_effective_port`, `::test_port_already_in_use_raises_actionable_error`; `test_pipeline_edges.py::test_unbindable_health_port_fails_start_and_closes_built_connections`; `tests/test_main.py::TestMain::test_main_with_health_port_override` (monkeypatches `cli.run_pipeline`); the APP tests bind `settings.health_port` | ROUTE; INTERNAL; CLI with a stubbed app | compatibility | **The chain is split.** No single test runs `--health-port N`, then the real bind, then a `GET` on N. |
 | API-15 | none over HTTP. `tests/ingestor/test_trade_poller.py` reads `prometheus_client.REGISTRY` in-process (`:77`). | INTERNAL | compatibility | **Untested over HTTP** |
 | API-16 | `test_health_server.py::test_hanging_component_check_is_bounded_and_marked_down`, `::test_probe_with_every_component_hung_stays_inside_one_budget` | INTERNAL (`evaluate_components`) | compatibility | No HTTP test |
-| OPS-01 | `test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_*` (21 tests sharing one `dry_run_observed` journey); `tests/integration/test_v2_default_journey.py::test_end_to_end_dry_run_pipeline_through_the_default_url` (no HTTP); `test_postgres_journey.py`, `test_v2_default_journey_services.py` (**not run in CI**) | APP | compatibility | Yes, but the HTTP-observing journey uses the **non-default** v1 trades URL (`tests/fakes/pipeline.py:75`, `https://trades.invalid/trades`) |
+| OPS-01 | `test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_*` (21 tests sharing one `dry_run_observed` journey); `tests/integration/test_v2_default_journey.py::test_end_to_end_dry_run_pipeline_through_the_default_url` (no HTTP); `test_postgres_journey.py`, `test_v2_default_journey_services.py` (real services, via the `test_redis_contract.py` re-export in the **services** job; no HTTP) | APP; real-service (no HTTP) | compatibility; services | Yes, but the HTTP-observing journey uses the **non-default** v1 trades URL (`tests/fakes/pipeline.py:75`, `https://trades.invalid/trades`) |
 | OPS-02 | `test_end_to_end.py::…::test_end_to_end_live_delivery_and_deduplication`; the channel wire format is in `tests/alerter/test_dispatcher.py` (a real `DiscordChannel`/`TelegramChannel` with `httpx.AsyncClient` routed to `FakeWebhookServer`, `:101`) | APP (`FakeAlertChannel`); boundary | compatibility | Yes. The real channels and the real pipeline are never joined in one test. |
-| OPS-03 | `test_end_to_end.py::…::test_end_to_end_persistence_failure_does_not_block_delivery`; `test_pipeline.py` (flaky-database test, `:1040-1057`, asserts `stats.last_error`) | APP; INTERNAL | compatibility | **`/health.last_error` is never asserted after a real persistence failure** |
+| OPS-03 | `test_end_to_end.py::…::test_end_to_end_persistence_failure_does_not_block_delivery`; `test_pipeline.py` (flaky-database test, `:1040-1057`, asserts `stats.last_error` at `:1056`) | APP; INTERNAL | compatibility | **`/health.last_error` is never asserted after a real persistence failure** |
 | OPS-04 | `test_end_to_end.py::…::test_end_to_end_worker_crash_causes_pipeline_error_and_unready` (INTERNAL readiness); `test_main.py::TestRunPipelineExitCode::test_exit_code_follows_the_terminal_state` (stand-in pipeline that calls `enter_terminal_state()` itself) | INTERNAL; CLI with a stand-in | compatibility | **No test joins crash → `/ready` 503 → exit 1** |
 
 ## 3. Gaps
@@ -245,7 +246,7 @@ class exercises the legacy path (§3.2).
 **`tests/test_pipeline.py::TestProcessingErrorVisibility`**: it assigns
 `pipeline.stats.last_error` directly and never runs a failing trade. It does catch a broken
 provider wiring (break 2), but not a pipeline that stops recording errors. That case is covered
-only internally, at `:1055`.
+only internally, at `:1056`.
 
 **`tests/detector/test_alert_path.py`** (`_health`): asserts status codes of the four routes.
 These are real and specific. The pipeline is never started.
@@ -284,9 +285,14 @@ from the shared registry.
    `git checkout bot/row131-story-coverage-audit && git branch -D scratch/break-proof`.
    The scratch branch was never pushed: `git ls-remote bot | grep -c scratch` printed `0`.
 
-`RUN_SERVICE_TESTS` does not apply here. No CI job runs a service test that calls an HTTP route
-(§0). Local Docker was unavailable ("permission denied … docker.sock"), so the real-service
-journeys were not run.
+`RUN_SERVICE_TESTS` does not apply to these breaks. The real-service journeys run in the
+`services` job, but none of them calls an HTTP route (§0), so they cannot observe a broken route
+handler. Local Docker was unavailable ("permission denied … docker.sock"), so they were not run
+locally. They do run through `Pipeline` code, so break 2 and break 3b cannot be proven harmless to
+them. A grep of both journey files finds no assertion on acquisition time, `/health` or
+`last_error`. They assert persisted rows, Redis keys, the boundary and deduplication, none of
+which these breaks touch. That conclusion comes from reading the files; the journeys were not
+run against the breaks.
 
 **The baseline.** The checkout was a shallow clone (`git rev-parse --is-shallow-repository` →
 `true`, 50 commits). Because of that, 31 `test_traceability.py` tests failed on the unmodified
@@ -421,8 +427,10 @@ Readiness would be awaited with a bounded `until(lambda: …)` used only *before
 `Act` step, never around an assertion. Add a `test_story_index.py` that fails when a story ID
 appears in this file without a `tests/stories/test_<id>_*.py` module, or the reverse. That makes
 the story list the suite's table of contents. A real-service variant of each OPS story would run
-in the `services` job, which means extending the `services` profile or adding a
-`stories-services` gate. That fixes the "never in CI" gap in §0.
+in the `services` job. The existing `test_redis_contract.py` re-export pattern already does this
+for the journeys; it should be replaced by an explicit `stories-services` gate so that selection
+does not depend on an import side effect. That gate would also pick up
+`test_migration_backfill.py`, which runs in no CI job today (§0).
 
 **CI artifacts.** Keep evidence (JSON bodies, metrics scrapes, request logs) as pytest output and
 `--junitxml` written to the runner's temp directory, summarised into `$GITHUB_STEP_SUMMARY`. Do
