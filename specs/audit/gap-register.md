@@ -191,3 +191,28 @@ Fresh local static cognitive <=5, separate cyclomatic <=10, Python 3.11/3.12/3.1
 compatibility, and private loopback PostgreSQL/Redis 7 service gates passed. This is
 a local correction candidate; remote CI, independent review, approval, publication,
 merge, and main verification remain pending.
+
+## Row 135 Phase 1 — executable story matrix (2026-12-11)
+
+`specs/story-matrix.json` registers 44 stories and 79 acceptance clauses: 67 active and 12
+blocked or gap. The fail-closed story gate certifies them only from executed JUnit results, in
+two configurations: `hermetic` (compatibility profile) and `services` (services profile, CI
+`services` job). See [docs/testing/story-matrix.md](../../docs/testing/story-matrix.md).
+
+This entry records new evidence only. It does not close any G-0xx gap. The clauses that stay
+visibly `BLOCKED` are:
+
+- OPEN-01..09, covering OPEN-1..5 from `docs/requirements/REQUIREMENTS.md` and FR-06, FR-07,
+  NFR-10, and NFR-20. Owner is Patrick / repo owner; target 2027-01-15.
+- OPS-02.AC-4 (ambiguous-delivery observability), OPS-03.AC-3 (wallet/funding warnings), and
+  PIPE-03.AC-3 (`possible-data-loss` visibility). Owner is the story-suite owner (Row 135
+  Phase 2).
+
+Recorded observation for owner triage: under a fake clock that outruns the real 5-second
+periodic ingestion probe, `/health` can report a quiet market's stream as stale until a `/ready`
+probe syncs the acquisition time (API-07.AC-2 note in the matrix). The story test probes
+`/ready` each cycle the way an orchestrator would. No product behavior was changed.
+
+Local evidence: the hermetic gate passed (54 collected, 54 executed). A services run pointed at
+unreachable ports failed closed: 0 skipped, Redis connection errors, gate exit 1. The real
+PostgreSQL/Redis certification runs only in the CI `services` job and was not executed locally.
