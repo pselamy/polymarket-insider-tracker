@@ -497,11 +497,61 @@ def _reachable(block: Sequence[ast.stmt]) -> Iterator[ast.stmt]:
             return
 
 
+_EMPTY_CONSTRUCTORS = frozenset({"list", "tuple", "set", "frozenset", "dict", "str", "bytes"})
+_EMPTY_LITERALS = (ast.List, ast.Tuple, ast.Set)
+
+
+def _is_empty_constructor(node: ast.expr) -> bool:
+    """A no-argument ``set()``/``list()``/``dict()``/... call, which builds an empty container."""
+    if not isinstance(node, ast.Call) or node.args or node.keywords:
+        return False
+    return isinstance(node.func, ast.Name) and node.func.id in _EMPTY_CONSTRUCTORS
+
+
+def _is_empty_literal(node: ast.expr) -> bool:
+    """``[]``, ``()``, ``{}``, ``""`` or ``b""``: a literal that is statically empty."""
+    if isinstance(node, _EMPTY_LITERALS):
+        return not node.elts
+    if isinstance(node, ast.Dict):
+        return not node.keys
+    return isinstance(node, ast.Constant) and isinstance(node.value, str | bytes) and not node.value
+
+
+def _is_statically_empty(node: ast.expr) -> bool:
+    """Whether iterating ``node`` provably yields nothing (``for x in []:`` never runs its body)."""
+    return _is_empty_literal(node) or _is_empty_constructor(node)
+
+
+def _negated_truth(node: ast.UnaryOp) -> bool | None:
+    inner = _static_truth(node.operand)
+    return None if inner is None else not inner
+
+
+def _static_truth(node: ast.expr) -> bool | None:
+    """The truth value of ``node`` when it is statically known, else ``None``.
+
+    A constant, a statically empty container (falsy), or ``not`` of either.
+    """
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return _negated_truth(node)
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    return False if _is_statically_empty(node) else None
+
+
 def _live_branches(statement: ast.If | ast.While) -> list[list[ast.stmt]]:
-    """Both branches, unless the test is a constant (``if False:`` runs only ``orelse``)."""
-    if not isinstance(statement.test, ast.Constant):
+    """Both branches, unless the test is static (``if False:`` runs only ``orelse``)."""
+    truth = _static_truth(statement.test)
+    if truth is None:
         return [statement.body, statement.orelse]
-    return [statement.body] if statement.test.value else [statement.orelse]
+    return [statement.body] if truth else [statement.orelse]
+
+
+def _loop_blocks(statement: ast.For | ast.AsyncFor) -> list[list[ast.stmt]]:
+    """A loop over a statically empty iterable runs only its ``else`` block."""
+    if _is_statically_empty(statement.iter):
+        return [statement.orelse]
+    return [statement.body, statement.orelse]
 
 
 def _nested_blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
@@ -514,18 +564,67 @@ def _blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
     """The statement blocks ``statement`` may execute."""
     if isinstance(statement, ast.If | ast.While):
         return _live_branches(statement)
+    if isinstance(statement, ast.For | ast.AsyncFor):
+        return _loop_blocks(statement)
     own: list[list[ast.stmt]] = [
         getattr(statement, name) for name in _BLOCK_FIELDS if hasattr(statement, name)
     ]
     return own + _nested_blocks(statement)
 
 
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _short_circuit_operands(node: ast.BoolOp) -> Iterator[ast.expr]:
+    """The operands evaluated before a static operand decides the result.
+
+    ``False and x`` and ``True or x`` never evaluate ``x``.
+    """
+    stops_on = isinstance(node.op, ast.Or)
+    for operand in node.values:
+        yield operand
+        if _static_truth(operand) is stops_on:
+            return
+
+
+def _conditional_operands(node: ast.IfExp) -> list[ast.expr]:
+    """``a if False else b`` evaluates only ``b``; a dynamic test may evaluate either."""
+    truth = _static_truth(node.test)
+    if truth is None:
+        return [node.test, node.body, node.orelse]
+    return [node.test, node.body if truth else node.orelse]
+
+
+def _comprehension_operands(node: ast.expr) -> list[ast.AST]:
+    """A comprehension over a statically empty iterable evaluates only that iterable."""
+    generators: list[ast.comprehension] = getattr(node, "generators", [])
+    if _is_statically_empty(generators[0].iter):
+        return [generators[0].iter]
+    return list(ast.iter_child_nodes(node))
+
+
+def _evaluated_children(node: ast.AST) -> list[ast.AST]:
+    """The direct sub-expressions of ``node`` that can actually be evaluated."""
+    if isinstance(node, ast.BoolOp):
+        return list(_short_circuit_operands(node))
+    if isinstance(node, ast.IfExp):
+        return list(_conditional_operands(node))
+    if isinstance(node, _COMPREHENSIONS):
+        return _comprehension_operands(node)
+    return list(ast.iter_child_nodes(node))
+
+
 def _live_nodes(node: ast.AST) -> Iterator[ast.AST]:
-    """``node`` and its sub-expressions, never entering an (uncalled) ``lambda`` body."""
+    """``node`` and the sub-expressions it can evaluate.
+
+    Never enters an (uncalled) ``lambda`` body, an operand skipped by a static short circuit
+    (``False and x``), the dead arm of a static conditional expression, or the body of a
+    comprehension over a statically empty iterable.
+    """
     if isinstance(node, ast.Lambda):
         return
     yield node
-    for child in ast.iter_child_nodes(node):
+    for child in _evaluated_children(node):
         yield from _live_nodes(child)
 
 
@@ -568,8 +667,10 @@ def is_empty_test(function: TestFunction) -> bool:
 
     Only an ``assert`` statement or an actual ``pytest.raises(...)``/``raises(...)`` call counts.
     Nested ``def``/``async def``/``class`` bodies, uncalled ``lambda`` bodies, branches of a
-    constant test such as ``if False:`` and statements after an unconditional exit never run as
-    part of the test, so their assertions do not count.
+    static test such as ``if False:``/``while False:``, loop bodies over a statically empty
+    iterable such as ``for x in []:``, operands skipped by a static short circuit such as
+    ``False and raises(...)``, and statements after an unconditional exit never run as part of
+    the test, so their assertions do not count.
     """
     return not _block_asserts(function.body)
 

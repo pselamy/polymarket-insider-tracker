@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import pytest
 from scripts import story_gate
-from scripts._story_registry import parse_collection
+from scripts._story_registry import TestFunction, is_empty_test, parse_collection
 
 SERVICES = {"RUN_SERVICE_TESTS": "1", "DATABASE_URL": "postgresql+psycopg://x", "REDIS_URL": "r"}
 
@@ -95,3 +96,51 @@ def test_the_collection_inventory_keeps_full_parameterized_node_ids() -> None:
         "tests/stories/test_cli_lifecycle.py::test_signal[sigint]",
         "tests/test_main.py::TestRun::test_code[True-0-1]",
     ]
+
+
+def _only_test(source: str) -> TestFunction:
+    function = ast.parse(source).body[-1]
+    assert isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+    return function
+
+
+STATICALLY_DEAD_ASSERTIONS = {
+    "for-in-empty-list": "def test_x():\n    for x in []:\n        assert x\n",
+    "for-in-empty-tuple": "def test_x():\n    for x in ():\n        assert x\n",
+    "for-in-empty-str": "def test_x():\n    for x in '':\n        assert x\n",
+    "for-in-empty-dict": "def test_x():\n    for x in {}:\n        assert x\n",
+    "for-in-set-call": "def test_x():\n    for x in set():\n        assert x\n",
+    "async-for-in-empty": "async def test_x(s):\n    async for x in []:\n        assert x\n",
+    "false-and-raises": "from pytest import raises\ndef test_x():\n    False and raises(ValueError)\n",
+    "true-or-raises": "import pytest\ndef test_x():\n    True or pytest.raises(ValueError)\n",
+    "nested-false-and": "from pytest import raises\ndef test_x(a):\n    a or (0 and raises(E))\n",
+    "with-false-and": "from pytest import raises\ndef test_x():\n    with False and raises(E):\n        pass\n",
+    "while-false": "def test_x():\n    while False:\n        assert True\n",
+    "if-empty-list": "def test_x():\n    if []:\n        assert True\n",
+    "if-not-true": "def test_x():\n    if not True:\n        assert True\n",
+    "dead-ifexp-arm": "from pytest import raises\ndef test_x():\n    raises(E) if False else None\n",
+    "empty-comprehension": "from pytest import raises\ndef test_x():\n    [raises(E) for e in []]\n",
+}
+
+
+@pytest.mark.parametrize("shape", sorted(STATICALLY_DEAD_ASSERTIONS))
+def test_a_statically_dead_assertion_leaves_the_test_empty(shape: str) -> None:
+    assert is_empty_test(_only_test(STATICALLY_DEAD_ASSERTIONS[shape])) is True
+
+
+LIVE_ASSERTIONS = {
+    "for-in-dynamic": "def test_x(items):\n    for x in items:\n        assert x\n",
+    "for-in-literal": "def test_x():\n    for x in [1]:\n        assert x\n",
+    "for-else-empty": "def test_x():\n    for x in []:\n        pass\n    else:\n        assert True\n",
+    "dynamic-and-raises": "from pytest import raises\ndef test_x(a):\n    a and raises(E)\n",
+    "true-and-raises": "from pytest import raises\ndef test_x():\n    True and raises(E)\n",
+    "false-or-raises": "from pytest import raises\ndef test_x():\n    False or raises(E)\n",
+    "while-false-else": "def test_x():\n    while False:\n        pass\n    else:\n        assert True\n",
+    "live-ifexp-arm": "from pytest import raises\ndef test_x():\n    None if False else raises(E)\n",
+    "comprehension": "from pytest import raises\ndef test_x(es):\n    [raises(e) for e in es]\n",
+}
+
+
+@pytest.mark.parametrize("shape", sorted(LIVE_ASSERTIONS))
+def test_a_reachable_assertion_keeps_the_test_non_empty(shape: str) -> None:
+    assert is_empty_test(_only_test(LIVE_ASSERTIONS[shape])) is False
