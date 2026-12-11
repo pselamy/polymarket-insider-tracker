@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "description": "Canonical story & acceptance registry (approach \u00a73.1). Certified only from executed JUnit results by scripts/story_gate.py in each configuration; blocked and gap clauses never count as green.",
-  "revision_baseline": "4d8e0c445a65f2a6f972da358abcd1fb98dd4ac7",
+  "description": "Canonical story & acceptance registry (approach \u00a73.1). Certified only from executed JUnit results, against an independent unfiltered collect-only inventory of full parameterized node IDs, by scripts/story_gate.py in each configuration; blocked and gap clauses never count as green.",
+  "revision_baseline": "fbcdbf52df06d3f3677bfdccfe2c405f42518711",
   "sources": {
     "audit": "pselamy/polymarket-insider-tracker#256 docs/testing/story-coverage.md (API-01..16, OPS-01..04, OPEN-1..5)",
     "adversarial_review": "Codex story-coverage review of #256 (findings 1-9)",
@@ -118,7 +118,8 @@
       "goal": "Stop routing when a dependency is down, resume when it recovers",
       "sources": [
         "README.md:106",
-        "specs/003-safe-observable-operation/spec.md FR-002"
+        "specs/003-safe-observable-operation/spec.md FR-002",
+        "src/polymarket_insider_tracker/ingestor/health.py HealthMonitor.first_failure_reason"
       ],
       "requirements": [
         "FR-28",
@@ -156,6 +157,40 @@
               ],
               "config_mode": "production-assembly",
               "assertion_summary": "200 with redis up after the outage clears"
+            }
+          ]
+        },
+        {
+          "id": "API-03.AC-3",
+          "statement": "With the database and Redis both unreachable, /ready answers 503 database_unreachable with both components down (registration order database, redis, ingestion decides the reason)",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_database_outage_outranks_a_simultaneous_redis_outage_on_ready",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact /ready body: database_unreachable, database and redis down, ingestion up"
+            }
+          ]
+        },
+        {
+          "id": "API-03.AC-4",
+          "statement": "Each dependency outage alone reports its own reason (redis_unreachable, database_unreachable with the database last_error on /health) and full recovery restores /ready 200",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_database_outage_outranks_a_simultaneous_redis_outage_on_ready",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "reason follows the remaining outage; /health database last_error; 200 with every component up after recovery"
             }
           ]
         }
@@ -896,11 +931,20 @@
         {
           "id": "OPS-02.AC-4",
           "statement": "An ambiguous delivery (outcome unknown) is held for the ambiguity window and not redelivered",
-          "status": "gap",
-          "witnesses": [],
-          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
-          "target_date": "2027-01-15",
-          "note": "Codex finding #2: ambiguity-window behaviour is proven only below the pipeline (tests/alerter); no production-assembly story yet."
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_an_ambiguous_delivery_is_held_for_the_window_and_not_redelivered",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "Discord response lost after the send: one Discord request across two qualifying trades, dispositions partial_failure then ambiguous (discord ambiguous then ambiguous_timeout), one alert:ambiguous:* key with 0 < TTL <= 60 s"
+            }
+          ],
+          "note": "Closed in Row 135 Phase 2 Wave 2 (was gap: Codex finding #2)."
         }
       ]
     },
@@ -952,11 +996,20 @@
         {
           "id": "OPS-03.AC-3",
           "statement": "Wallet and funding persistence failures are warnings only (never /health.last_error)",
-          "status": "gap",
-          "witnesses": [],
-          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
-          "target_date": "2027-01-15",
-          "note": "Codex finding #6: REQUIREMENTS NFR-06 distinguishes these; no story yet."
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_wallet_and_funding_persistence_failures_are_warnings_only",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "each of wallet_profiles / funding_transfers dropped: WARNING 'Failed to persist wallet/funding data' naming the table, /health healthy with last_error null, /ready 200, alert delivered and stored"
+            }
+          ],
+          "note": "Closed in Row 135 Phase 2 Wave 2 (was gap: Codex finding #6)."
         }
       ]
     },
@@ -1162,11 +1215,20 @@
         {
           "id": "PIPE-03.AC-3",
           "statement": "An unprovable page enters possible-data-loss with a frozen boundary, visible as degraded",
-          "status": "gap",
-          "witnesses": [],
-          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
-          "target_date": "2027-01-15",
-          "note": "Codex finding #1: possible-data-loss is proven in tests/ingestor only; no production-assembly story yet."
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_an_unprovable_page_freezes_the_boundary_and_is_visible_as_degraded",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "21 one-row pages past the 20-page walk bound: Redis checkpoint boundary unchanged, /ready 200 with ingestion degraded, /health degraded with a possible-data-loss last_error, no loss event yet"
+            }
+          ],
+          "note": "Closed in Row 135 Phase 2 Wave 2 (was gap: Codex finding #1)."
         }
       ]
     },
@@ -1421,6 +1483,24 @@
               "assertion_summary": "/ready 200 with every component up"
             }
           ]
+        },
+        {
+          "id": "CLI-01.AC-4",
+          "statement": "SIGTERM or SIGINT delivered while the pipeline is still starting (before the health server binds) is honoured once start completes: never ready, shutdown logged, exit 0, port released",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_signal_during_startup_stops_the_cli_cleanly_once_start_completes",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "per signal: no /ready answer during the startup stall, exit 0 within stall + exit budget, 'Shutdown signal received', no 'Pipeline failed', port free"
+            }
+          ],
+          "note": "Hermetic CLI child runs the SQLite stand-in's aiosqlite worker threads as daemon threads: a readiness probe cancelled mid-connect by the immediate stop orphans a non-daemon aiosqlite thread that would keep the interpreter alive after sys.exit (observed: 'Pipeline stopped' then a hang; pool showed no connection was ever created). PostgreSQL connections are sockets and cannot hold the process; the services configuration keeps the real psycopg driver."
         }
       ]
     },
@@ -1687,7 +1767,7 @@
         },
         {
           "id": "GATE-01.AC-2",
-          "statement": "Every FR/NFR in docs/requirements/REQUIREMENTS.md is reconciled to stories or an explicit out-of-scope reason, and nothing else",
+          "statement": "Every FR/NFR in docs/requirements/REQUIREMENTS.md is reconciled to stories or an explicit out-of-scope reason, nothing else, and every story->requirement edge is mirrored by a requirement->story edge and vice versa",
           "status": "active",
           "witnesses": [
             {
@@ -1699,6 +1779,16 @@
               ],
               "config_mode": "production-assembly",
               "assertion_summary": "bidirectional ID equality and referenced stories exist"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_a_one_way_requirement_edge_fails_reconciliation",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "a spurious requirement->story edge, a dropped mirror and an unknown requirement each fail reconciliation"
             }
           ]
         },
@@ -1721,7 +1811,7 @@
         },
         {
           "id": "GATE-01.AC-4",
-          "statement": "Certification fails on a skip, an xfail, a failure, an orphan, an unknown clause, an unexecuted service configuration, an empty test, or a blocked clause without an owner",
+          "statement": "Certification fails on a skip, an xfail, a failure, an orphan, an unknown clause, an unexecuted service configuration, an empty test (no reachable assert or pytest.raises/raises call in a top-level test or a Test* method), or a blocked clause without an owner",
           "status": "active",
           "witnesses": [
             {
@@ -1753,6 +1843,16 @@
               ],
               "config_mode": "production-assembly",
               "assertion_summary": "empty-test and owner negative controls"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_only_a_reachable_assertion_makes_a_story_test_non_empty",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "class-method pass, nested helper/class assert, uncalled or foreign raises, if False, assert after return and lambda-only raises are empty; real assert/raises are not"
             }
           ]
         },
@@ -1770,6 +1870,70 @@
               ],
               "config_mode": "production-assembly",
               "assertion_summary": "positive control and BLOCKED lines"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-6",
+          "statement": "Certification compares executed JUnit cases with an independent, unfiltered collect-only inventory of full parameterized node IDs: every collected case of every witness must execute and pass (executed == collected)",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_every_collected_parameter_case_must_execute_and_pass",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "a deselected [sigint] case fails as collected-but-not-executed and as an unpassed witness case; the complete set certifies"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_a_failed_parameter_case_is_not_hidden_by_a_passing_sibling",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "a failed [sigint] case fails certification although [sigterm] passed"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-7",
+          "statement": "A PYTEST_ADDOPTS that selects, deselects, stops early or reshapes collection (e.g. -k 'not sigint') fails story_gate.py before any run, and PYTEST_ADDOPTS/PYTEST_PLUGINS are never inherited by its pytest children",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/tooling/test_story_gate.py::test_a_selecting_pytest_addopts_fails_the_gate_before_any_run",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "in-process-stand-in",
+              "assertion_summary": "story_gate.main exits 1 naming PYTEST_ADDOPTS for every selecting form, never reaching the run"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/tooling/test_story_gate.py::test_a_non_selecting_pytest_addopts_is_allowed_but_never_inherited",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "in-process-stand-in",
+              "assertion_summary": "non-selecting options pass the check and the child environment drops PYTEST_ADDOPTS and PYTEST_PLUGINS"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/tooling/test_story_gate.py::test_the_collection_inventory_keeps_full_parameterized_node_ids",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "in-process-stand-in",
+              "assertion_summary": "collect-only parsing keeps [param] suffixes and ignores summary lines"
             }
           ]
         }

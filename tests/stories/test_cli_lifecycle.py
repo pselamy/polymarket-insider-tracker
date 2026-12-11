@@ -22,6 +22,7 @@ from pathlib import Path
 import httpx
 import pytest
 from tests.stories._backends import StoryBackends, story_config
+from tests.stories._cli_child import STARTUP_STALL_MARKER, STARTUP_STALL_SECONDS
 
 story = pytest.mark.story
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +135,38 @@ def test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port(
     assert ready.json()["components"] == {"database": "up", "redis": "up", "ingestion": "up"}
     assert code == 0, run.output()
     assert f"Health Port: {run.port}" in run.output()
+    assert port_is_free(run.port)
+
+
+def wait_for_output(run: CliRun, marker: str) -> None:
+    deadline = time.monotonic() + STARTUP_BUDGET_SECONDS
+    while time.monotonic() < deadline:
+        if marker in run.output():
+            return
+        assert run.process.poll() is None, run.output()
+        time.sleep(0.02)
+    raise AssertionError(f"the CLI never printed {marker!r}:\n{run.output()}")
+
+
+@story("CLI-01.AC-4")
+@pytest.mark.parametrize("stop_signal", [signal.SIGTERM, signal.SIGINT], ids=["sigterm", "sigint"])
+def test_a_signal_during_startup_stops_the_cli_cleanly_once_start_completes(
+    story_backends: StoryBackends, tmp_path: Path, stop_signal: signal.Signals
+) -> None:
+    with cli_run(story_backends, tmp_path, "stalled-start") as run:
+        wait_for_output(run, STARTUP_STALL_MARKER)
+        signalled_at = time.monotonic()
+        never_ready = get(run, "/ready") is None
+        run.process.send_signal(stop_signal)
+        code = run.wait(STARTUP_STALL_SECONDS + EXIT_BUDGET_SECONDS)
+        elapsed = time.monotonic() - signalled_at
+
+    output = run.output()
+    assert never_ready
+    assert code == 0, output
+    assert elapsed < STARTUP_STALL_SECONDS + EXIT_BUDGET_SECONDS
+    assert "Shutdown signal received, stopping pipeline..." in output
+    assert "Pipeline failed" not in output
     assert port_is_free(run.port)
 
 

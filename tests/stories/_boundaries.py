@@ -10,7 +10,10 @@ permits for narrow boundary injection):
 * CLOB SDK and gamma statistics: ``FakeBaseClobClient`` and ``FakeGammaClient``;
 * Discord/Telegram: every ``httpx.AsyncClient`` built without an explicit transport is routed to
   the webhook fakes; any other host is refused and recorded, so no story reaches a real network;
-* Redis/PostgreSQL: the story backends, with a probe-level outage switch (``redis_outage``).
+* Redis/PostgreSQL: the story backends, with a probe-level Redis outage switch (``redis_outage``)
+  and a session-level database outage switch (``database_outage``: every session the production
+  ``DatabaseManager`` opens, the readiness probe's included, fails while it is set);
+* on-chain funding history: ``transfer_logs``, the ERC-20 ``Transfer`` log index ``FakeEth`` serves.
 
 Time: in-process stories run the poller and the health monitor on **one** ``FakeClock`` anchored at
 the wall clock. Each acquisition cycle starts through a ``Pacer`` that a story can pause, so a story
@@ -22,14 +25,16 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 import pytest
 from redis.asyncio import Redis
-from tests.fakes import FakeBaseClobClient, FakeClock, FakeEth, FakeGammaClient
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.fakes import FakeBaseClobClient, FakeClock, FakeEth, FakeGammaClient, TransferLogIndex
 from tests.fakes.alerts import FakeWebhookServer, discord_webhook, telegram_bot_api
 from tests.fakes.trades import trade_row
 from tests.fakes.trades_v2 import FakeV2TradesServer
@@ -57,8 +62,8 @@ HANG = "hang"
 
 
 @dataclass
-class RedisOutage:
-    """A readiness-probe Redis outage: ``PING`` raises ``state``, or never answers on ``HANG``."""
+class Outage:
+    """A dependency outage switch: a guarded call raises ``state``, or never answers on ``HANG``."""
 
     state: Exception | str | None = None
 
@@ -69,7 +74,7 @@ class RedisOutage:
             raise self.state
 
 
-def _probed_ping(outage: RedisOutage) -> Callable[[Pingable], Awaitable[None]]:
+def _probed_ping(outage: Outage) -> Callable[[Pingable], Awaitable[None]]:
     async def ping(client: Pingable) -> None:
         await outage.check()
         await ping_redis(client)
@@ -143,28 +148,41 @@ class Boundaries:
     clock: FakeClock
     trades: FakeV2TradesServer
     real_time: bool = False
-    eth: FakeEth = field(default_factory=lambda: FakeEth(transaction_count=0))
+    transfer_logs: TransferLogIndex = field(default_factory=TransferLogIndex)
+    eth: FakeEth = field(init=False)
     discord: FakeWebhookServer = field(default_factory=discord_webhook)
     telegram: FakeWebhookServer = field(default_factory=telegram_bot_api)
     channel_failures: dict[str, httpx.Response] = field(default_factory=dict[str, httpx.Response])
+    lost_responses: set[str] = field(default_factory=set[str])
     trade_faults: list[int] = field(default_factory=list[int])
     trades_down: int | None = None
     trade_requests: int = 0
     on_trade_request: Callable[[Boundaries], None] | None = None
     unrouted: list[httpx.Request] = field(default_factory=list[httpx.Request])
-    redis_outage: RedisOutage = field(default_factory=RedisOutage)
+    redis_outage: Outage = field(default_factory=Outage)
+    database_outage: Outage = field(default_factory=Outage)
     pacer: Pacer = field(init=False)
 
     def __post_init__(self) -> None:
         self.pacer = Pacer()
+        self.eth = FakeEth(transaction_count=0, logs=self.transfer_logs)
 
     def route(self, request: httpx.Request) -> httpx.Response:
-        """Send a delivery request to its webhook fake; anything else is refused and recorded."""
+        """Send a delivery request to its webhook fake; anything else is refused and recorded.
+
+        A host in ``lost_responses`` receives the payload but its response never arrives (a read
+        timeout after the send), so the delivery outcome is unknown.
+        """
         servers = {DISCORD_HOST: self.discord, TELEGRAM_HOST: self.telegram}
         server = servers.get(request.url.host)
         if server is None:
             self.unrouted.append(request)
             return httpx.Response(599, request=request)
+        if request.url.host in self.lost_responses:
+            server.requests.append(request)
+            raise httpx.ReadTimeout(
+                "story: the response to a sent payload was lost", request=request
+            )
         failure = self.channel_failures.get(request.url.host)
         if failure is None:
             return server(request)
@@ -267,10 +285,28 @@ def _redis_factory(backends: StoryBackends) -> Callable[[], type[_RedisFactory]]
     return lambda: _Bound
 
 
-def _database_manager(backends: StoryBackends) -> Callable[..., Any]:
+Sessions = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+
+def _guarded_sessions(sessions: Sessions, outage: Outage) -> Sessions:
+    @asynccontextmanager
+    async def session() -> AsyncGenerator[AsyncSession]:
+        await outage.check()
+        async with sessions() as opened:
+            yield opened
+
+    return session
+
+
+def _database_manager(
+    monkeypatch: pytest.MonkeyPatch, backends: StoryBackends, outage: Outage
+) -> Callable[..., Any]:
     def build(url: str, **kwargs: Any) -> Any:
         _ = kwargs
-        return backends.database_manager(url)
+        manager = backends.database_manager(url)
+        guarded = _guarded_sessions(manager.get_async_session, outage)
+        monkeypatch.setattr(manager, "get_async_session", guarded)
+        return manager
 
     return build
 
@@ -293,6 +329,10 @@ def install_boundaries(
     monkeypatch.setattr(components_module, "MarketMetadataSync", _metadata_sync)
     monkeypatch.setattr(clob_module, "BaseClobClient", _clob_sdk)
     monkeypatch.setattr(components_module, "_redis_factory", _redis_factory(backends))
-    monkeypatch.setattr(components_module, "DatabaseManager", _database_manager(backends))
+    monkeypatch.setattr(
+        components_module,
+        "DatabaseManager",
+        _database_manager(monkeypatch, backends, boundaries.database_outage),
+    )
     monkeypatch.setattr(pipeline_module, "ping_redis", _probed_ping(boundaries.redis_outage))
     _share_clock(monkeypatch, boundaries)

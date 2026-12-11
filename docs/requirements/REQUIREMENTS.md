@@ -129,5 +129,13 @@ lowered thresholds or hand-built assessments, so a green run says nothing about 
 
 Every FR/NFR ID above is reconciled against `specs/story-matrix.json`. Each ID either maps to
 stories or states why it is out of story scope. `tests/stories/test_story_index.py` fails on any
-drift. The OPEN items and FR-06, FR-07, NFR-10 and NFR-20 are registered as `BLOCKED` clauses and
-are never reported green. See [docs/testing/story-matrix.md](../testing/story-matrix.md).
+drift, in both directions: every story->requirement edge must be mirrored by a
+requirement->story edge and vice versa. The OPEN items and FR-06, FR-07, NFR-10 and NFR-20 are
+registered as `BLOCKED` clauses and are never reported green. See
+[docs/testing/story-matrix.md](../testing/story-matrix.md).
+
+Story coverage as of Row 135 Phase 2 Wave 2 (2026-12-11): 84 clauses, 75 active, 9 blocked
+(OPEN-01..09), 0 gap. That wave covered the NFR-06 split (wallet and funding persistence failures
+stay warnings, OPS-03.AC-3) and the FR-04 `possible-data-loss` visibility (PIPE-03.AC-3) with
+production-assembly stories, along with ambiguous-delivery holds, `/ready` dependency priority and
+startup-stage signals. Evidence: [docs/testing/story-gate-verification.md](../testing/story-gate-verification.md).

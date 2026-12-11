@@ -13,9 +13,12 @@ import asyncio
 import os
 import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
+import aiosqlite.core
 import pytest
 from fakeredis import FakeServer
 from redis.asyncio import Redis
@@ -24,9 +27,14 @@ from tests.stories._backends import StoryBackends, create_sqlite_schema
 from tests.stories._boundaries import Boundaries, install_boundaries, new_boundaries
 
 import polymarket_insider_tracker.__main__ as cli
+import polymarket_insider_tracker.pipeline as pipeline_module
 import polymarket_insider_tracker.pipeline_components as components_module
+from polymarket_insider_tracker.pipeline_components import build_components
 
 SHUTDOWN_TIMEOUT_SECONDS = 1.0
+# The startup stall a signal lands in; the parent signals as soon as it sees the marker.
+STARTUP_STALL_SECONDS = 2.0
+STARTUP_STALL_MARKER = "STORY startup stalled in build_components"
 Scenario = Callable[[pytest.MonkeyPatch, Boundaries, StoryBackends], None]
 
 
@@ -93,12 +101,42 @@ def _hanging_stop(
     patch.setattr(cli.run_pipeline, "__defaults__", (SHUTDOWN_TIMEOUT_SECONDS,))
 
 
+def _stalling_build(build: Callable[..., Any]) -> Callable[..., Any]:
+    async def stalled(*args: Any, **kwargs: Any) -> Any:
+        print(STARTUP_STALL_MARKER, flush=True)
+        await asyncio.sleep(STARTUP_STALL_SECONDS)
+        return await build(*args, **kwargs)
+
+    return stalled
+
+
+def _stalled_start(
+    patch: pytest.MonkeyPatch, boundaries: Boundaries, backends: StoryBackends
+) -> None:
+    _ = boundaries, backends
+    patch.setattr(pipeline_module, "build_components", _stalling_build(build_components))
+
+
 SCENARIOS: dict[str, Scenario] = {
     "healthy": _healthy,
     "terminal": _terminal,
     "processing-errors": _processing_errors,
     "hanging-stop": _hanging_stop,
+    "stalled-start": _stalled_start,
 }
+
+
+def _daemonic_sqlite_driver(patch: pytest.MonkeyPatch, backends: StoryBackends) -> None:
+    """Give the SQLite stand-in PostgreSQL's process-exit semantics.
+
+    aiosqlite runs each connection on a non-daemon worker thread. A connect cancelled mid-flight
+    (a readiness probe interrupted by a stop right after start) orphans that thread, and the
+    interpreter then waits on it forever after ``sys.exit``. An orphaned PostgreSQL connection is
+    only a socket and cannot keep the process alive, so the stand-in's driver threads are made
+    daemonic. The ``services`` configuration keeps the real psycopg driver.
+    """
+    if backends.sqlite_path is not None:
+        patch.setattr(aiosqlite.core, "Thread", partial(Thread, daemon=True))
 
 
 def main() -> None:
@@ -106,6 +144,7 @@ def main() -> None:
     boundaries = new_boundaries(real_time=True)
     boundaries.seed_history()
     with pytest.MonkeyPatch.context() as patch:
+        _daemonic_sqlite_driver(patch, backends)
         install_boundaries(patch, boundaries, backends)
         SCENARIOS[os.environ["STORY_SCENARIO"]](patch, boundaries, backends)
         cli.main(sys.argv[1:])

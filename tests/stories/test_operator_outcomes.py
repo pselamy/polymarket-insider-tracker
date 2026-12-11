@@ -9,12 +9,13 @@ the fixture inputs and the recorded scoring configuration (cross-stage math), no
 from __future__ import annotations
 
 import json
+import logging
 from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
-from tests.fakes import make_test_settings, v2_row
+from tests.fakes import make_test_settings, transfer_log, v2_row
 from tests.integration._journey_harness import (
     make_sample_trade_event,
     market_for_trade,
@@ -27,17 +28,21 @@ from tests.stories._harness import (
     assessment_rows,
     cache_market,
     drop_assessment_table,
+    drop_table,
     redis_keys,
+    redis_ttl,
     wait_for,
 )
 from tests.stories.conftest import StoryAppFactory
 
 from polymarket_insider_tracker.config import Settings
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
+from polymarket_insider_tracker.profiler.funding import USDC_BRIDGED
 from polymarket_insider_tracker.storage.models import RiskAssessmentModel
 
 story = pytest.mark.story
 
+AMBIGUITY_WINDOW_SECONDS = 60  # the dispatcher's documented hold for an unknown outcome
 # Size-only scoring of the $5000 x $0.65 = $3250 BUY (wallet group non-scoring pre-T027):
 SIZE_WEIGHT = Decimal("0.35")
 NICHE_WEIGHT = Decimal("0.25")
@@ -187,6 +192,37 @@ async def test_a_failed_channel_stays_eligible_while_the_delivered_one_is_suppre
     assert channel_states(second) == {"discord": "delivered", "telegram": "duplicate"}
 
 
+@story("OPS-02.AC-4")
+async def test_an_ambiguous_delivery_is_held_for_the_window_and_not_redelivered(
+    story_app: StoryAppFactory, boundaries: Boundaries
+) -> None:
+    trade = make_sample_trade_event()
+    boundaries.seed_history()
+    boundaries.pacer.pause()
+    boundaries.lost_responses.add(DISCORD_HOST)
+    async with story_app(alerting_settings()) as app:
+        await prepare(app, stamped_volume_market(trade))
+        await publish_and_process(app, trade, 9)
+        boundaries.lost_responses.clear()
+        await publish_and_process(app, trade, 10)
+        rows = await assessment_rows(app.backends)
+        ambiguous = await redis_keys(app.backends, "alert:ambiguous:*")
+        held_for = [await redis_ttl(app.backends, key) for key in ambiguous]
+
+    first, second = rows
+    # One payload reached Discord; its response was lost, so it is never posted again.
+    assert len(boundaries.discord.requests) == 1
+    assert len(boundaries.telegram.requests) == 1
+    assert first.delivery_disposition == "partial_failure"
+    assert channel_states(first) == {"discord": "ambiguous", "telegram": "delivered"}
+    assert second.delivery_disposition == "ambiguous"
+    assert channel_states(second) == {"discord": "ambiguous_timeout", "telegram": "duplicate"}
+    assert ambiguous == [
+        f"alert:ambiguous:discord:{trade.wallet_address.lower()}:{trade.market_id}".encode()
+    ]
+    assert all(0 < ttl <= AMBIGUITY_WINDOW_SECONDS for ttl in held_for), held_for
+
+
 @story("OPS-03.AC-1", "OPS-03.AC-2", "API-09.AC-2")
 async def test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health(
     story_app: StoryAppFactory, boundaries: Boundaries
@@ -206,3 +242,57 @@ async def test_an_assessment_insert_failure_still_delivers_and_surfaces_in_healt
     last_error = health.json()["last_error"]
     assert last_error is not None
     assert "Failed to persist risk assessment" in last_error
+
+
+FUNDER = "0x" + "d" * 40
+FUNDING_BLOCK = 49_999_000  # inside the tracer's look-back from FakeEth's 50,000,000 head
+
+
+def fund_wallet(boundaries: Boundaries, wallet: str) -> None:
+    """One on-chain USDC transfer from ``FUNDER`` into ``wallet``, so a funding chain exists."""
+    log = transfer_log(
+        from_address=FUNDER,
+        to_address=wallet,
+        amount=5_000_000_000,
+        tx_hash="0x" + "e" * 64,
+        block_number=FUNDING_BLOCK,
+    )
+    boundaries.transfer_logs.add_transfer(USDC_BRIDGED, log)
+
+
+# The wallet upsert fails before any tracing; a funding insert fails only after the chain is traced.
+TRACED_BEFORE_FAILURE = {"wallet_profiles": False, "funding_transfers": True}
+
+
+@story("OPS-03.AC-3")
+@pytest.mark.parametrize("table", sorted(TRACED_BEFORE_FAILURE))
+async def test_wallet_and_funding_persistence_failures_are_warnings_only(
+    story_app: StoryAppFactory,
+    boundaries: Boundaries,
+    caplog: pytest.LogCaptureFixture,
+    table: str,
+) -> None:
+    trade = make_sample_trade_event()
+    boundaries.seed_history()
+    boundaries.pacer.pause()
+    fund_wallet(boundaries, trade.wallet_address)
+    async with story_app(alerting_settings()) as app:
+        await prepare(app, stamped_volume_market(trade))
+        await drop_table(app.backends, table)
+        with caplog.at_level(logging.WARNING, logger="polymarket_insider_tracker.pipeline"):
+            await publish_and_process(app, trade, 9)
+        health = await app.client.health()
+        ready = await app.client.ready()
+        rows = await assessment_rows(app.backends)
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any(m.startswith("Failed to persist wallet/funding data") for m in warnings), warnings
+    assert any(table in m for m in warnings), warnings
+    assert (boundaries.transfer_logs.queries != []) is TRACED_BEFORE_FAILURE[table]
+    assert health.status == 200
+    assert health.json()["status"] == "healthy"
+    assert health.json()["last_error"] is None
+    assert ready.status == 200
+    assert [row.delivery_disposition for row in rows] == ["delivered"]
+    assert rows[0].fresh_wallet_confidence == RAW_FRESH_WALLET_CONFIDENCE
+    assert len(boundaries.discord.requests) == len(boundaries.telegram.requests) == 1

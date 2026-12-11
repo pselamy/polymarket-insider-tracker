@@ -64,6 +64,16 @@ async def redis_keys(backends: StoryBackends, pattern: str) -> list[bytes]:
         await client.aclose()
 
 
+async def redis_ttl(backends: StoryBackends, key: bytes) -> int:
+    """The remaining time-to-live of ``key`` on the story's Redis, in seconds."""
+    client = backends.redis_client()
+    try:
+        remaining: int = await client.ttl(key)
+        return remaining
+    finally:
+        await client.aclose()
+
+
 async def redis_hash(backends: StoryBackends, key: str) -> dict[bytes, bytes]:
     """The hash stored at ``key`` on the story's Redis."""
     client = backends.redis_client()
@@ -92,14 +102,24 @@ async def assessment_rows(backends: StoryBackends) -> list[RiskAssessmentModel]:
         await engine.dispose()
 
 
-async def drop_assessment_table(backends: StoryBackends) -> None:
-    """Make every later assessment insert fail at the real database."""
+DROPPABLE_TABLES = ("risk_assessments", "wallet_profiles", "funding_transfers")
+
+
+async def drop_table(backends: StoryBackends, table: str) -> None:
+    """Make every later write to ``table`` fail at the real database."""
+    if table not in DROPPABLE_TABLES:
+        raise ValueError(f"refusing to drop {table!r}")
     engine = backends.engine()
     try:
         async with engine.begin() as connection:
-            await connection.execute(text("DROP TABLE risk_assessments"))
+            await connection.execute(text(f"DROP TABLE {table}"))
     finally:
         await engine.dispose()
+
+
+async def drop_assessment_table(backends: StoryBackends) -> None:
+    """Make every later assessment insert fail at the real database."""
+    await drop_table(backends, "risk_assessments")
 
 
 @dataclass(frozen=True)
