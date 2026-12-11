@@ -725,8 +725,17 @@ def _is_raises_target(target: ast.expr) -> bool:
 
 
 def _is_raises_call(node: ast.AST) -> bool:
-    """An actual call of ``pytest.raises(...)`` or ``raises(...)``."""
-    return isinstance(node, ast.Call) and _is_raises_target(node.func)
+    """A callable-form ``pytest.raises`` invocation."""
+    return isinstance(node, ast.Call) and _is_raises_target(node.func) and len(node.args) >= 2
+
+
+def _entered_raises(statement: ast.stmt) -> bool:
+    if not isinstance(statement, ast.With | ast.AsyncWith):
+        return False
+    return any(
+        isinstance(item.context_expr, ast.Call) and _is_raises_target(item.context_expr.func)
+        for item in statement.items
+    )
 
 
 def _statement_asserts(statement: ast.stmt) -> bool:
@@ -734,7 +743,7 @@ def _statement_asserts(statement: ast.stmt) -> bool:
         return False
     if isinstance(statement, ast.Assert):
         return True
-    if any(_is_raises_call(node) for node in _expressions(statement)):
+    if _entered_raises(statement) or any(_is_raises_call(node) for node in _expressions(statement)):
         return True
     return any(_block_asserts(block) for block in _blocks(statement))
 
@@ -746,7 +755,7 @@ def _block_asserts(block: Sequence[ast.stmt]) -> bool:
 def is_empty_test(function: TestFunction) -> bool:
     """Whether no reachable statement of the executed test body asserts.
 
-    Only an ``assert`` statement or an actual ``pytest.raises(...)``/``raises(...)`` call counts.
+    Only an ``assert`` or an entered or callable-form ``pytest.raises`` counts.
     Nested ``def``/``async def``/``class`` bodies, uncalled ``lambda`` bodies, branches of a
     static test such as ``if False:``/``while False:``, loop bodies over a statically empty
     iterable such as ``for x in []:``, operands skipped by a static short circuit such as
