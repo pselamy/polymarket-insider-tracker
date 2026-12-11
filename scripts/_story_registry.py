@@ -536,7 +536,7 @@ def _signed_int(node: ast.UnaryOp) -> int | None:
 def _constant_int(node: ast.expr) -> int | None:
     if isinstance(node, ast.UnaryOp):
         return _signed_int(node)
-    if isinstance(node, ast.Constant) and type(node.value) is int:
+    if isinstance(node, ast.Constant) and isinstance(node.value, int):
         return node.value
     return None
 

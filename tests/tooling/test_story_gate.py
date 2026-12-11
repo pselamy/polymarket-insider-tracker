@@ -129,6 +129,8 @@ STATICALLY_DEAD_ASSERTIONS = {
     "range-equal": "def test_x():\n    [raises(E, fn) for x in range(1, 1)]\n",
     "range-descending": "def test_x():\n    [raises(E, fn) for x in range(5, 1)]\n",
     "range-negative-step": "def test_x():\n    [raises(E, fn) for x in range(1, 5, -1)]\n",
+    "range-false": "def test_x():\n    [pytest.raises(ValueError, int, 'bad') for x in range(False)]\n",
+    "range-equal-bools": "def test_x():\n    [pytest.raises(ValueError, int, 'bad') for x in range(True, True)]\n",
     "range-zero": "def test_x():\n    [raises(E, fn) for x in range(0)]\n",
     "range-zero-step": "def test_x():\n    [raises(E, fn) for x in range(1, 5, 0)]\n",
     "empty-list-call": "def test_x():\n    [raises(E, fn) for x in list()]\n",
@@ -161,9 +163,9 @@ LIVE_ASSERTIONS = {
     "false-or-raises": "from pytest import raises\ndef test_x():\n    False or raises(E, fn)\n",
     "while-false-else": "def test_x():\n    while False:\n        pass\n    else:\n        assert True\n",
     "live-ifexp-arm": "from pytest import raises\ndef test_x():\n    None if False else raises(E, fn)\n",
-    "range-positive": "def test_x():\n    [raises(E, fn) for x in range(+1, 2)]\n",
-    "range-negative": "def test_x():\n    [raises(E, fn) for x in range(3, 1, -1)]\n",
-    "range-bool": "def test_x():\n    [raises(E, fn) for x in range(False)]\n",
+    "range-positive": "def test_x():\n    [pytest.raises(ValueError, int, 'bad') for x in range(+1, 2)]\n",
+    "range-negative": "def test_x():\n    [pytest.raises(ValueError, int, 'bad') for x in range(3, 1, -1)]\n",
+    "range-bool": "def test_x():\n    [pytest.raises(ValueError, int, 'bad') for x in range(True)]\n",
     "comprehension": "from pytest import raises\ndef test_x(es):\n    [raises(e, fn) for e in es]\n",
 }
 
@@ -171,3 +173,12 @@ LIVE_ASSERTIONS = {
 @pytest.mark.parametrize("shape", sorted(LIVE_ASSERTIONS))
 def test_a_reachable_assertion_keeps_the_test_non_empty(shape: str) -> None:
     assert is_empty_test(_only_test(LIVE_ASSERTIONS[shape])) is False
+
+
+@pytest.mark.parametrize("shape", ["range-positive", "range-negative", "range-bool"])
+def test_nonempty_range_controls_execute(shape: str) -> None:
+    namespace: dict[str, object] = {"pytest": pytest}
+    exec(LIVE_ASSERTIONS[shape], namespace)
+    test_function = namespace["test_x"]
+    assert callable(test_function)
+    test_function()
