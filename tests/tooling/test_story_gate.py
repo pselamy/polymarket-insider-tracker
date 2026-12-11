@@ -123,6 +123,14 @@ STATICALLY_DEAD_ASSERTIONS = {
     "false-filter": "import pytest\ndef test_x():\n    [pytest.raises(ValueError) for x in [1] if False]\n",
     "false-and-filter": "def test_x():\n    {raises(E) for x in [1] if False and x}\n",
     "later-empty": "def test_x():\n    {x: raises(E) for x in [1] for y in range(0)}\n",
+    "range-equal": "def test_x():\n    [raises(E) for x in range(1, 1)]\n",
+    "range-descending": "def test_x():\n    [raises(E) for x in range(5, 1)]\n",
+    "range-negative-step": "def test_x():\n    [raises(E) for x in range(1, 5, -1)]\n",
+    "range-zero": "def test_x():\n    [raises(E) for x in range(0)]\n",
+    "range-zero-step": "def test_x():\n    [raises(E) for x in range(1, 5, 0)]\n",
+    "empty-list-call": "def test_x():\n    [raises(E) for x in list()]\n",
+    "empty-tuple-call": "def test_x():\n    [raises(E) for x in tuple()]\n",
+    "empty-bytearray-call": "def test_x():\n    [raises(E) for x in bytearray()]\n",
     "later-false": "def test_x():\n    [raises(E) for x in [1] for y in [1] if 0]\n",
     "empty-comprehension": "from pytest import raises\ndef test_x():\n    [raises(E) for e in []]\n",
 }
@@ -142,6 +150,9 @@ LIVE_ASSERTIONS = {
     "false-or-raises": "from pytest import raises\ndef test_x():\n    False or raises(E)\n",
     "while-false-else": "def test_x():\n    while False:\n        pass\n    else:\n        assert True\n",
     "live-ifexp-arm": "from pytest import raises\ndef test_x():\n    None if False else raises(E)\n",
+    "range-positive": "def test_x():\n    [raises(E) for x in range(+1, 2)]\n",
+    "range-negative": "def test_x():\n    [raises(E) for x in range(3, 1, -1)]\n",
+    "range-bool": "def test_x():\n    [raises(E) for x in range(False)]\n",
     "comprehension": "from pytest import raises\ndef test_x(es):\n    [raises(e) for e in es]\n",
 }
 

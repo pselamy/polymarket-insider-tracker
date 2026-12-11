@@ -497,7 +497,9 @@ def _reachable(block: Sequence[ast.stmt]) -> Iterator[ast.stmt]:
             return
 
 
-_EMPTY_CONSTRUCTORS = frozenset({"list", "tuple", "set", "frozenset", "dict", "str", "bytes"})
+_EMPTY_CONSTRUCTORS = frozenset(
+    {"list", "tuple", "set", "frozenset", "dict", "str", "bytes", "bytearray"}
+)
 _EMPTY_LITERALS = (ast.List, ast.Tuple, ast.Set)
 
 
@@ -522,16 +524,52 @@ def _is_statically_empty(node: ast.expr) -> bool:
     return _is_empty_literal(node) or _is_empty_constructor(node) or _is_empty_range(node)
 
 
-def _is_empty_range(node: ast.expr) -> bool:
+def _signed_int(node: ast.UnaryOp) -> int | None:
+    value = _constant_int(node.operand)
+    if value is None:
+        return None
+    if isinstance(node.op, ast.USub):
+        return -value
+    return value if isinstance(node.op, ast.UAdd) else None
+
+
+def _constant_int(node: ast.expr) -> int | None:
+    if isinstance(node, ast.UnaryOp):
+        return _signed_int(node)
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    return None
+
+
+def _range_is_empty(args: list[int]) -> bool:
+    try:
+        return len(range(*args)) == 0
+    except ValueError:
+        return True  # A zero step raises before reaching the loop body.
+    except OverflowError:
+        return False  # A range too large for len() is not empty.
+
+
+def _is_range_call(node: ast.Call) -> bool:
     return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
+        isinstance(node.func, ast.Name)
         and node.func.id == "range"
         and not node.keywords
-        and len(node.args) == 1
-        and isinstance(node.args[0], ast.Constant)
-        and node.args[0].value == 0
+        and 1 <= len(node.args) <= 3
     )
+
+
+def _known_range_values(values: list[int | None]) -> bool:
+    return _range_is_empty([value for value in values if value is not None])
+
+
+def _is_empty_range(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call) or not _is_range_call(node):
+        return False
+    values = [_constant_int(arg) for arg in node.args]
+    if any(value is None for value in values):
+        return False
+    return _known_range_values(values)
 
 
 def _negated_truth(node: ast.UnaryOp) -> bool | None:
