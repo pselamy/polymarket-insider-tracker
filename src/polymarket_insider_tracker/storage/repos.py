@@ -14,7 +14,9 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import Insert as PostgresInsert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import Insert as SqliteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +40,24 @@ def rows_affected(result: object) -> bool:
     if not isinstance(result, CursorResult):
         raise TypeError("DML result is not a cursor result")
     return (result.rowcount or 0) > 0
+
+
+def _is_sqlite(session: AsyncSession) -> bool:
+    """Whether ``session`` is bound to SQLite, the only non-PostgreSQL dialect supported."""
+    return session.get_bind().dialect.name == "sqlite"
+
+
+def _dialect_insert(
+    session: AsyncSession, model: type[WalletProfileModel]
+) -> PostgresInsert | SqliteInsert:
+    """Choose the upsert-capable INSERT by the bound dialect, never by catching errors.
+
+    A database error from the chosen statement must propagate untouched: retrying it as
+    another dialect's statement masks the real failure (for example a missing relation).
+    """
+    if _is_sqlite(session):
+        return sqlite_insert(model)
+    return pg_insert(model)
 
 
 @dataclass
@@ -202,38 +222,20 @@ class WalletRepository:
             "updated_at": now,
         }
 
-        # Try PostgreSQL upsert first, fall back to SQLite for testing
-        try:
-            stmt = pg_insert(WalletProfileModel).values(**values, created_at=now)
-            stmt = stmt.on_conflict_do_update(
-                index_elements=["address"],
-                set_={
-                    "nonce": stmt.excluded.nonce,
-                    "first_seen_at": stmt.excluded.first_seen_at,
-                    "is_fresh": stmt.excluded.is_fresh,
-                    "matic_balance": stmt.excluded.matic_balance,
-                    "usdc_balance": stmt.excluded.usdc_balance,
-                    "analyzed_at": stmt.excluded.analyzed_at,
-                    "updated_at": stmt.excluded.updated_at,
-                },
-            )
-            await self.session.execute(stmt)
-        except Exception:
-            # Fall back to SQLite upsert for testing
-            sqlite_stmt = sqlite_insert(WalletProfileModel).values(**values, created_at=now)
-            sqlite_stmt = sqlite_stmt.on_conflict_do_update(
-                index_elements=["address"],
-                set_={
-                    "nonce": sqlite_stmt.excluded.nonce,
-                    "first_seen_at": sqlite_stmt.excluded.first_seen_at,
-                    "is_fresh": sqlite_stmt.excluded.is_fresh,
-                    "matic_balance": sqlite_stmt.excluded.matic_balance,
-                    "usdc_balance": sqlite_stmt.excluded.usdc_balance,
-                    "analyzed_at": sqlite_stmt.excluded.analyzed_at,
-                    "updated_at": sqlite_stmt.excluded.updated_at,
-                },
-            )
-            await self.session.execute(sqlite_stmt)
+        stmt = _dialect_insert(self.session, WalletProfileModel).values(**values, created_at=now)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["address"],
+            set_={
+                "nonce": stmt.excluded.nonce,
+                "first_seen_at": stmt.excluded.first_seen_at,
+                "is_fresh": stmt.excluded.is_fresh,
+                "matic_balance": stmt.excluded.matic_balance,
+                "usdc_balance": stmt.excluded.usdc_balance,
+                "analyzed_at": stmt.excluded.analyzed_at,
+                "updated_at": stmt.excluded.updated_at,
+            },
+        )
+        await self.session.execute(stmt)
 
         await self.session.flush()
         return dto
@@ -476,6 +478,20 @@ class RelationshipRepository:
                 related.add(rel.wallet_a)
         return list(related)
 
+    def _upsert_statement(self, values: dict[str, object]) -> PostgresInsert | SqliteInsert:
+        """Build the relationship upsert for the session's dialect (no error fallback)."""
+        if _is_sqlite(self.session):
+            sqlite_stmt = sqlite_insert(WalletRelationshipModel).values(**values)
+            return sqlite_stmt.on_conflict_do_update(
+                index_elements=["wallet_a", "wallet_b", "relationship_type"],
+                set_={"confidence": sqlite_stmt.excluded.confidence},
+            )
+        stmt = pg_insert(WalletRelationshipModel).values(**values)
+        return stmt.on_conflict_do_update(
+            constraint="uq_wallet_relationship",
+            set_={"confidence": stmt.excluded.confidence},
+        )
+
     async def upsert(self, dto: WalletRelationshipDTO) -> WalletRelationshipDTO:
         """Insert or update wallet relationship.
 
@@ -486,7 +502,7 @@ class RelationshipRepository:
             Updated WalletRelationshipDTO.
         """
         now = datetime.now(UTC)
-        values = {
+        values: dict[str, object] = {
             "wallet_a": dto.wallet_a.lower(),
             "wallet_b": dto.wallet_b.lower(),
             "relationship_type": dto.relationship_type,
@@ -494,22 +510,7 @@ class RelationshipRepository:
             "created_at": now,
         }
 
-        # Try PostgreSQL upsert first, fall back to SQLite for testing
-        try:
-            stmt = pg_insert(WalletRelationshipModel).values(**values)
-            stmt = stmt.on_conflict_do_update(
-                constraint="uq_wallet_relationship",
-                set_={"confidence": stmt.excluded.confidence},
-            )
-            await self.session.execute(stmt)
-        except Exception:
-            # Fall back to SQLite upsert for testing
-            sqlite_stmt = sqlite_insert(WalletRelationshipModel).values(**values)
-            sqlite_stmt = sqlite_stmt.on_conflict_do_update(
-                index_elements=["wallet_a", "wallet_b", "relationship_type"],
-                set_={"confidence": sqlite_stmt.excluded.confidence},
-            )
-            await self.session.execute(sqlite_stmt)
+        await self.session.execute(self._upsert_statement(values))
 
         await self.session.flush()
         return dto

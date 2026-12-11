@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 from sqlalchemy import event
 from sqlalchemy.dialects.postgresql import Insert as PostgresInsert
+from sqlalchemy.dialects.sqlite import Insert as SqliteInsert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -509,22 +510,25 @@ class TestRelationshipRepository:
     async def test_upsert_falls_back_when_the_primary_upsert_is_rejected(
         self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
     ) -> None:
-        """A rejected PostgreSQL upsert is retried with the SQLite statement."""
-        rejected: list[Executable] = []
+        """A SQLite session dispatches straight to the SQLite upsert, never via PostgreSQL.
 
-        def reject_postgresql_insert(state: ORMExecuteState) -> None:
-            if isinstance(state.statement, PostgresInsert):
-                rejected.append(state.statement)
-                raise RuntimeError("primary upsert rejected")
+        Replaces the former fallback test: retrying a failed PostgreSQL upsert as SQLite
+        masked real PostgreSQL errors, so the dialect now selects the statement.
+        """
+        statements: list[Executable] = []
 
-        event.listen(async_session.sync_session, "do_orm_execute", reject_postgresql_insert)
+        def record(state: ORMExecuteState) -> None:
+            statements.append(state.statement)
+
+        event.listen(async_session.sync_session, "do_orm_execute", record)
         repo = RelationshipRepository(async_session)
         await repo.upsert(sample_relationship_dto)
         await repo.upsert(replace(sample_relationship_dto, confidence=Decimal("0.42")))
         await async_session.commit()
 
         results = await repo.get_relationships(sample_relationship_dto.wallet_a)
-        assert len(rejected) == 2
+        assert not any(isinstance(s, PostgresInsert) for s in statements)
+        assert sum(isinstance(s, SqliteInsert) for s in statements) == 2
         assert [r.confidence for r in results] == [Decimal("0.42")]
 
 
