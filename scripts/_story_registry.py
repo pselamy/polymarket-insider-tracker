@@ -519,7 +519,19 @@ def _is_empty_literal(node: ast.expr) -> bool:
 
 def _is_statically_empty(node: ast.expr) -> bool:
     """Whether iterating ``node`` provably yields nothing (``for x in []:`` never runs its body)."""
-    return _is_empty_literal(node) or _is_empty_constructor(node)
+    return _is_empty_literal(node) or _is_empty_constructor(node) or _is_empty_range(node)
+
+
+def _is_empty_range(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "range"
+        and not node.keywords
+        and len(node.args) == 1
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == 0
+    )
 
 
 def _negated_truth(node: ast.UnaryOp) -> bool | None:
@@ -527,11 +539,21 @@ def _negated_truth(node: ast.UnaryOp) -> bool | None:
     return None if inner is None else not inner
 
 
+def _false_conjunction(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.BoolOp)
+        and isinstance(node.op, ast.And)
+        and any(_static_truth(value) is False for value in node.values)
+    )
+
+
 def _static_truth(node: ast.expr) -> bool | None:
     """The truth value of ``node`` when it is statically known, else ``None``.
 
     A constant, a statically empty container (falsy), or ``not`` of either.
     """
+    if _false_conjunction(node):
+        return False
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
         return _negated_truth(node)
     if isinstance(node, ast.Constant):
@@ -595,12 +617,31 @@ def _conditional_operands(node: ast.IfExp) -> list[ast.expr]:
     return [node.test, node.body if truth else node.orelse]
 
 
+def _clause_operands(generator: ast.comprehension) -> tuple[list[ast.AST], bool]:
+    operands: list[ast.AST] = [generator.iter]
+    if _is_statically_empty(generator.iter):
+        return operands, False
+    for condition in generator.ifs:
+        operands.append(condition)
+        if _static_truth(condition) is False:
+            return operands, False
+    return operands, True
+
+
 def _comprehension_operands(node: ast.expr) -> list[ast.AST]:
-    """A comprehension over a statically empty iterable evaluates only that iterable."""
+    """Keep only expressions reachable before an empty iterable or false filter."""
     generators: list[ast.comprehension] = getattr(node, "generators", [])
-    if _is_statically_empty(generators[0].iter):
-        return [generators[0].iter]
-    return list(ast.iter_child_nodes(node))
+    operands: list[ast.AST] = []
+    for generator in generators:
+        clause, live = _clause_operands(generator)
+        operands.extend(clause)
+        if not live:
+            return operands
+    if isinstance(node, ast.DictComp):
+        return [*operands, node.key, node.value]
+    if isinstance(node, ast.ListComp | ast.SetComp):
+        return [*operands, node.elt]
+    return operands
 
 
 def _evaluated_children(node: ast.AST) -> list[ast.AST]:
@@ -609,6 +650,8 @@ def _evaluated_children(node: ast.AST) -> list[ast.AST]:
         return list(_short_circuit_operands(node))
     if isinstance(node, ast.IfExp):
         return list(_conditional_operands(node))
+    if isinstance(node, ast.GeneratorExp):
+        return [node.generators[0].iter]
     if isinstance(node, _COMPREHENSIONS):
         return _comprehension_operands(node)
     return list(ast.iter_child_nodes(node))

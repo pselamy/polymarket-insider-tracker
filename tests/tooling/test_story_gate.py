@@ -119,6 +119,11 @@ STATICALLY_DEAD_ASSERTIONS = {
     "if-empty-list": "def test_x():\n    if []:\n        assert True\n",
     "if-not-true": "def test_x():\n    if not True:\n        assert True\n",
     "dead-ifexp-arm": "from pytest import raises\ndef test_x():\n    raises(E) if False else None\n",
+    "lazy-generator": "import pytest\ndef test_x():\n    (pytest.raises(ValueError) for x in [1])\n",
+    "false-filter": "import pytest\ndef test_x():\n    [pytest.raises(ValueError) for x in [1] if False]\n",
+    "false-and-filter": "def test_x():\n    {raises(E) for x in [1] if False and x}\n",
+    "later-empty": "def test_x():\n    {x: raises(E) for x in [1] for y in range(0)}\n",
+    "later-false": "def test_x():\n    [raises(E) for x in [1] for y in [1] if 0]\n",
     "empty-comprehension": "from pytest import raises\ndef test_x():\n    [raises(E) for e in []]\n",
 }
 
