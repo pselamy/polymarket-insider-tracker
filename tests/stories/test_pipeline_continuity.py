@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from tests.fakes import make_test_settings, v2_row
+from tests.fakes import make_test_settings, trade_row, v2_row
 from tests.integration._journey_harness import (
     make_sample_trade_event,
     pipeline_row,
@@ -40,6 +40,9 @@ PREFIX = f"{KEY_PREFIX}{source_id(OFFICIAL_V2_TRADES_URL, 'all')}:"
 CHECKPOINT_KEY = f"{PREFIX}checkpoint"
 LOSS_EVENTS_KEY = f"{PREFIX}loss-events"
 HORIZON_SECONDS = 600
+# The bounded walk reads at most 20 pages; 21 one-row pages newer than the boundary cannot be
+# proven complete in one cycle.
+UNPROVABLE_ROWS = 21
 
 
 def trade_id(transaction: int) -> str:
@@ -118,3 +121,34 @@ async def test_a_restart_beyond_the_horizon_records_a_durable_loss_event(
     reasons = [json.loads(event)["reason"] for event in loss_events]
     assert reasons == ["restart-beyond-horizon"]
     assert 'polymarket_ingest_loss_events_total{reason="restart-beyond-horizon"}' in metrics.text
+
+
+@story("PIPE-03.AC-3")
+async def test_an_unprovable_page_freezes_the_boundary_and_is_visible_as_degraded(
+    story_app: StoryAppFactory, boundaries: Boundaries
+) -> None:
+    boundaries.seed_history()
+    boundaries.pacer.pause()
+    async with story_app(make_test_settings(trades_url=None, dry_run=True)) as app:
+        await held(app)
+        before = Checkpoint.from_mapping(await redis_hash(app.backends, CHECKPOINT_KEY))
+        boundaries.clock.advance(UNPROVABLE_ROWS + 5)
+        boundaries.trades.page_size = 1
+        now = boundaries.now()
+        for offset in range(UNPROVABLE_ROWS, 0, -1):
+            row = trade_row(timestamp=now - offset, transaction=100 + offset, wallet=offset)
+            boundaries.trades.publish(v2_row(row))
+        await app.next_cycle()
+        frozen = Checkpoint.from_mapping(await redis_hash(app.backends, CHECKPOINT_KEY))
+        ready = await app.client.ready()
+        health = await app.client.health()
+        losses = await redis_list(app.backends, LOSS_EVENTS_KEY)
+
+    ingestion = health.json()["components"]["ingestion"]
+    assert frozen.boundary_time == before.boundary_time
+    assert ready.status == 200
+    assert ready.json()["components"] == {"database": "up", "redis": "up", "ingestion": "degraded"}
+    assert health.json()["status"] == "degraded"
+    assert ingestion["status"] == "degraded"
+    assert "possible-data-loss" in ingestion["last_error"]
+    assert losses == []

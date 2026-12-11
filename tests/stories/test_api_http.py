@@ -103,6 +103,42 @@ async def test_a_redis_outage_fails_readiness_and_recovery_restores_it(
     assert recovered.json()["components"]["redis"] == "up"
 
 
+@story("API-03.AC-3", "API-03.AC-4")
+async def test_a_database_outage_outranks_a_simultaneous_redis_outage_on_ready(
+    story_app: StoryAppFactory, boundaries: Boundaries
+) -> None:
+    boundaries.seed_history()
+    async with story_app(settings()) as app:
+        await ready_app(app)
+        boundaries.database_outage.state = ConnectionError("database connection refused")
+        boundaries.redis_outage.state = ConnectionError("Error 111 connecting to redis")
+        both_down = await app.client.ready()
+        boundaries.database_outage.state = None
+        redis_down = await app.client.ready()
+        boundaries.redis_outage.state = None
+        boundaries.database_outage.state = ConnectionError("database connection refused")
+        database_down = await app.client.ready()
+        health = await app.client.health()
+        boundaries.database_outage.state = None
+        recovered = await app.client.ready()
+
+    assert both_down.status == 503
+    assert both_down.json() == {
+        "ready": False,
+        "reason": "database_unreachable",
+        "components": {"database": "down", "redis": "down", "ingestion": "up"},
+    }
+    assert redis_down.status == 503
+    assert redis_down.json()["reason"] == "redis_unreachable"
+    assert redis_down.json()["components"] == {"database": "up", "redis": "down", "ingestion": "up"}
+    assert database_down.status == 503
+    assert database_down.json()["reason"] == "database_unreachable"
+    assert health.json()["components"]["database"]["status"] == "down"
+    assert "database connection refused" in health.json()["components"]["database"]["last_error"]
+    assert recovered.status == 200
+    assert recovered.json()["components"] == {"database": "up", "redis": "up", "ingestion": "up"}
+
+
 @story("API-04.AC-1", "OPS-04.AC-1")
 async def test_a_failed_ingestion_worker_outranks_a_redis_outage_on_ready(
     story_app: StoryAppFactory, boundaries: Boundaries

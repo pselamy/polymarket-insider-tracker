@@ -12,9 +12,11 @@ from polymarket_insider_tracker.storage.models import Base
 # this is the Alembic Config object
 config = context.config
 
-# Interpret the config file for Python logging
+# Interpret the config file for Python logging. Keep loggers that already exist enabled:
+# fileConfig's default disables them, which silences the application's warnings for the rest
+# of the process whenever migrations run in-process (an embedding caller or a test fixture).
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Target metadata for 'autogenerate' support
 target_metadata = Base.metadata

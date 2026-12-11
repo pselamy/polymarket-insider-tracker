@@ -83,12 +83,18 @@ class Matrix:
 
 @dataclass(frozen=True)
 class Executed:
-    """One JUnit test case as a bare test ID with its outcome and recorded properties."""
+    """One JUnit test case: its full node ID (parameters kept), bare test ID, outcome and
+    recorded properties."""
 
     test_id: str
     outcome: str
     clauses: tuple[str, ...]
     config: str | None
+    node_id: str = ""
+
+    @property
+    def node(self) -> str:
+        return self.node_id or self.test_id
 
 
 @dataclass
@@ -292,15 +298,34 @@ def blocked_report(matrix: Matrix) -> list[str]:
     ]
 
 
-def bare_test_id(classname: str, name: str, root: Path) -> str:
-    """``tests.pkg.test_mod.TestCls`` + ``test_x[param]`` → ``tests/pkg/test_mod.py::TestCls::test_x``."""
+def strip_parameters(node_id: str) -> str:
+    """``path.py::test_x[a-b]`` → ``path.py::test_x`` (the witness form of a node ID)."""
+    return node_id.split("[", 1)[0]
+
+
+def junit_node_id(classname: str, name: str, root: Path) -> str:
+    """``tests.pkg.test_mod.TestCls`` + ``test_x[p]`` → ``tests/pkg/test_mod.py::TestCls::test_x[p]``.
+
+    Parameter IDs are kept verbatim so every collected parameterized case stays distinct.
+    """
     parts = classname.split(".")
-    function = name.split("[", 1)[0]
     for cut in range(len(parts), 0, -1):
         module = Path(*parts[:cut]).with_suffix(".py")
         if (root / module).is_file():
-            return "::".join([module.as_posix(), *parts[cut:], function])
-    return "::".join([classname.replace(".", "/") + ".py", function])
+            return "::".join([module.as_posix(), *parts[cut:], name])
+    return "::".join([classname.replace(".", "/") + ".py", name])
+
+
+_COLLECTED_LINE = re.compile(r"^(\S+\.py::\S.*)$")
+
+
+def parse_collection(text: str) -> list[str]:
+    """Every node ID printed by ``pytest --collect-only -q`` (summary lines ignored)."""
+    return [
+        match.group(1).rstrip()
+        for match in map(_COLLECTED_LINE.match, text.splitlines())
+        if match is not None
+    ]
 
 
 def _outcome(case: ElementTree.Element) -> str:
@@ -318,8 +343,9 @@ def _executed(case: ElementTree.Element, root: Path) -> Executed:
     properties = _properties(case)
     clauses = tuple(value for name, value in properties if name == CLAUSE_PROPERTY)
     configs = [value for name, value in properties if name == CONFIG_PROPERTY]
-    test_id = bare_test_id(case.get("classname", ""), case.get("name", ""), root)
-    return Executed(test_id, _outcome(case), clauses, configs[0] if configs else None)
+    node_id = junit_node_id(case.get("classname", ""), case.get("name", ""), root)
+    config = configs[0] if configs else None
+    return Executed(strip_parameters(node_id), _outcome(case), clauses, config, node_id)
 
 
 def parse_junit(path: Path, root: Path) -> list[Executed]:
@@ -331,9 +357,9 @@ def parse_junit(path: Path, root: Path) -> list[Executed]:
 def _outcome_problems(executed: Sequence[Executed]) -> Iterator[str]:
     for case in executed:
         if case.outcome in _SKIPPED_OUTCOMES:
-            yield f"{case.test_id}: skipped or xfail is never story evidence"
+            yield f"{case.node}: skipped or xfail is never story evidence"
         if case.outcome in _FAILED_OUTCOMES:
-            yield f"{case.test_id}: {case.outcome}"
+            yield f"{case.node}: {case.outcome}"
 
 
 def _is_story_test(test_id: str) -> bool:
@@ -377,10 +403,10 @@ def _story_binding_problems(
             yield from _binding_problems(matrix, case, config)
 
 
-def _passed_ids(executed: Sequence[Executed], config: ConfigName) -> set[str]:
-    """Passed test IDs; a story test counts only when it ran in ``config``."""
+def _passed_nodes(executed: Sequence[Executed], config: ConfigName) -> set[str]:
+    """Passed full node IDs; a story test counts only when it ran in ``config``."""
     return {
-        case.test_id
+        case.node
         for case in executed
         if case.outcome == "passed" and (case.config == config or not _is_story_test(case.test_id))
     }
@@ -392,28 +418,58 @@ def _clause_bound(executed: Sequence[Executed], witness: Witness, clause_id: str
     return any(case.test_id == witness.test_id and clause_id in case.clauses for case in executed)
 
 
-def _witness_problem(
-    executed: Sequence[Executed], passed: set[str], clause: Clause, witness: Witness
-) -> str | None:
-    if witness.test_id not in passed:
+@dataclass(frozen=True)
+class _Evidence:
+    """What one configuration's run proved: the independent inventory and the passed nodes."""
+
+    executed: Sequence[Executed]
+    collected: Sequence[str]
+    passed: set[str]
+
+    def cases(self, test_id: str) -> list[str]:
+        """Every collected (parameterized) case of the witness ``test_id``."""
+        return [node for node in self.collected if strip_parameters(node) == test_id]
+
+
+def _unpassed_cases(evidence: _Evidence, witness: Witness) -> list[str]:
+    cases = evidence.cases(witness.test_id) or [witness.test_id]
+    return [node for node in cases if node not in evidence.passed]
+
+
+def _witness_problem(evidence: _Evidence, clause: Clause, witness: Witness) -> str | None:
+    unpassed = _unpassed_cases(evidence, witness)
+    if unpassed:
         return (
-            f"{clause.id}: witness {witness.test_id} did not execute and pass"
+            f"{clause.id}: witness case(s) {', '.join(unpassed)} did not execute and pass"
             f" (expected: {witness.assertion_summary})"
         )
-    if not _clause_bound(executed, witness, clause.id):
+    if not _clause_bound(evidence.executed, witness, clause.id):
         return f"{clause.id}: {witness.test_id} ran without binding the clause"
     return None
 
 
 def _witness_execution_problems(
-    matrix: Matrix, executed: Sequence[Executed], config: ConfigName
+    matrix: Matrix, evidence: _Evidence, config: ConfigName
 ) -> Iterator[str]:
-    passed = _passed_ids(executed, config)
     required = [pair for pair in witness_pairs(matrix) if config in pair[1].required_configs]
     for clause, witness in required:
-        problem = _witness_problem(executed, passed, clause, witness)
+        problem = _witness_problem(evidence, clause, witness)
         if problem is not None:
             yield f"{problem} [{config}]"
+
+
+def _inventory_problems(evidence: _Evidence) -> Iterator[str]:
+    """``executed == collected``: every independently collected node ran, nothing else did."""
+    ran = {case.node for case in evidence.executed if case.outcome != "skipped"}
+    yield from (
+        f"{node}: collected but not executed (deselected or omitted)"
+        for node in evidence.collected
+        if node not in ran
+    )
+    yield from (
+        f"{node}: executed but absent from the independent collection"
+        for node in sorted(ran - set(evidence.collected))
+    )
 
 
 def selected_test_ids(matrix: Matrix, config: ConfigName) -> list[str]:
@@ -426,32 +482,345 @@ def selected_test_ids(matrix: Matrix, config: ConfigName) -> list[str]:
     return [STORY_ROOT, *sorted(external)]
 
 
-def _is_empty_test(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    asserts = any(isinstance(node, ast.Assert) for node in ast.walk(function))
-    raises = any(
-        isinstance(node, ast.Attribute) and node.attr == "raises" for node in ast.walk(function)
+_NESTED_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_TERMINATORS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+_STATEMENT_HOLDERS = (ast.stmt, ast.excepthandler, ast.match_case)
+_BLOCK_FIELDS = ("body", "orelse", "finalbody")
+TestFunction = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def _reachable(block: Sequence[ast.stmt]) -> Iterator[ast.stmt]:
+    """The statements of ``block`` up to and including its first unconditional exit."""
+    for statement in block:
+        yield statement
+        if isinstance(statement, _TERMINATORS):
+            return
+
+
+_EMPTY_CONSTRUCTORS = frozenset(
+    {"list", "tuple", "set", "frozenset", "dict", "str", "bytes", "bytearray"}
+)
+_EMPTY_LITERALS = (ast.List, ast.Tuple, ast.Set)
+
+
+def _is_empty_constructor(node: ast.expr) -> bool:
+    """A no-argument ``set()``/``list()``/``dict()``/... call, which builds an empty container."""
+    if not isinstance(node, ast.Call) or node.args or node.keywords:
+        return False
+    return isinstance(node.func, ast.Name) and node.func.id in _EMPTY_CONSTRUCTORS
+
+
+def _is_empty_literal(node: ast.expr) -> bool:
+    """``[]``, ``()``, ``{}``, ``""`` or ``b""``: a literal that is statically empty."""
+    if isinstance(node, _EMPTY_LITERALS):
+        return not node.elts
+    if isinstance(node, ast.Dict):
+        return not node.keys
+    return isinstance(node, ast.Constant) and isinstance(node.value, str | bytes) and not node.value
+
+
+def _is_statically_empty(node: ast.expr) -> bool:
+    """Whether iterating ``node`` provably yields nothing (``for x in []:`` never runs its body)."""
+    return _is_empty_literal(node) or _is_empty_constructor(node) or _is_empty_range(node)
+
+
+def _signed_int(node: ast.UnaryOp) -> int | None:
+    value = _constant_int(node.operand)
+    if value is None:
+        return None
+    if isinstance(node.op, ast.USub):
+        return -value
+    return value if isinstance(node.op, ast.UAdd) else None
+
+
+def _constant_int(node: ast.expr) -> int | None:
+    if isinstance(node, ast.UnaryOp):
+        return _signed_int(node)
+    if isinstance(node, ast.Constant) and isinstance(node.value, int):
+        return node.value
+    return None
+
+
+def _range_is_empty(args: list[int]) -> bool:
+    try:
+        return len(range(*args)) == 0
+    except ValueError:
+        return True  # A zero step raises before reaching the loop body.
+    except OverflowError:
+        return False  # A range too large for len() is not empty.
+
+
+def _is_range_call(node: ast.Call) -> bool:
+    return (
+        isinstance(node.func, ast.Name)
+        and node.func.id == "range"
+        and not node.keywords
+        and 1 <= len(node.args) <= 3
     )
-    return not (asserts or raises)
 
 
-def module_test_functions(path: Path) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
-    """Every module-level ``test_*`` function of ``path``."""
+def _known_range_values(values: list[int | None]) -> bool:
+    return _range_is_empty([value for value in values if value is not None])
+
+
+def _is_empty_range(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call) or not _is_range_call(node):
+        return False
+    values = [_constant_int(arg) for arg in node.args]
+    if any(value is None for value in values):
+        return False
+    return _known_range_values(values)
+
+
+def _negated_truth(node: ast.UnaryOp) -> bool | None:
+    inner = _static_truth(node.operand)
+    return None if inner is None else not inner
+
+
+def _false_conjunction(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.BoolOp)
+        and isinstance(node.op, ast.And)
+        and any(_static_truth(value) is False for value in node.values)
+    )
+
+
+def _static_truth(node: ast.expr) -> bool | None:
+    """The truth value of ``node`` when it is statically known, else ``None``.
+
+    A constant, a statically empty container (falsy), or ``not`` of either.
+    """
+    if _false_conjunction(node):
+        return False
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return _negated_truth(node)
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    return False if _is_statically_empty(node) else None
+
+
+def _live_branches(statement: ast.If | ast.While) -> list[list[ast.stmt]]:
+    """Both branches, unless the test is static (``if False:`` runs only ``orelse``)."""
+    truth = _static_truth(statement.test)
+    if truth is None:
+        return [statement.body, statement.orelse]
+    return [statement.body] if truth else [statement.orelse]
+
+
+def _loop_blocks(statement: ast.For | ast.AsyncFor) -> list[list[ast.stmt]]:
+    """A loop over a statically empty iterable runs only its ``else`` block."""
+    if _is_statically_empty(statement.iter):
+        return [statement.orelse]
+    return [statement.body, statement.orelse]
+
+
+def _nested_blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
+    handlers: list[ast.ExceptHandler] = getattr(statement, "handlers", [])
+    cases: list[ast.match_case] = getattr(statement, "cases", [])
+    return [handler.body for handler in handlers] + [case.body for case in cases]
+
+
+def _blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
+    """The statement blocks ``statement`` may execute."""
+    if isinstance(statement, ast.If | ast.While):
+        return _live_branches(statement)
+    if isinstance(statement, ast.For | ast.AsyncFor):
+        return _loop_blocks(statement)
+    own: list[list[ast.stmt]] = [
+        getattr(statement, name) for name in _BLOCK_FIELDS if hasattr(statement, name)
+    ]
+    return own + _nested_blocks(statement)
+
+
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _short_circuit_operands(node: ast.BoolOp) -> Iterator[ast.expr]:
+    """The operands evaluated before a static operand decides the result.
+
+    ``False and x`` and ``True or x`` never evaluate ``x``.
+    """
+    stops_on = isinstance(node.op, ast.Or)
+    for operand in node.values:
+        yield operand
+        if _static_truth(operand) is stops_on:
+            return
+
+
+def _conditional_operands(node: ast.IfExp) -> list[ast.expr]:
+    """``a if False else b`` evaluates only ``b``; a dynamic test may evaluate either."""
+    truth = _static_truth(node.test)
+    if truth is None:
+        return [node.test, node.body, node.orelse]
+    return [node.test, node.body if truth else node.orelse]
+
+
+def _clause_operands(generator: ast.comprehension) -> tuple[list[ast.AST], bool]:
+    operands: list[ast.AST] = [generator.iter]
+    if _is_statically_empty(generator.iter):
+        return operands, False
+    for condition in generator.ifs:
+        operands.append(condition)
+        if _static_truth(condition) is False:
+            return operands, False
+    return operands, True
+
+
+def _comprehension_operands(node: ast.expr) -> list[ast.AST]:
+    """Keep only expressions reachable before an empty iterable or false filter."""
+    generators: list[ast.comprehension] = getattr(node, "generators", [])
+    operands: list[ast.AST] = []
+    for generator in generators:
+        clause, live = _clause_operands(generator)
+        operands.extend(clause)
+        if not live:
+            return operands
+    if isinstance(node, ast.DictComp):
+        return [*operands, node.key, node.value]
+    if isinstance(node, ast.ListComp | ast.SetComp):
+        return [*operands, node.elt]
+    return operands
+
+
+def _evaluated_children(node: ast.AST) -> list[ast.AST]:
+    """The direct sub-expressions of ``node`` that can actually be evaluated."""
+    if isinstance(node, ast.BoolOp):
+        return list(_short_circuit_operands(node))
+    if isinstance(node, ast.IfExp):
+        return list(_conditional_operands(node))
+    if isinstance(node, ast.GeneratorExp):
+        return [node.generators[0].iter]
+    if isinstance(node, _COMPREHENSIONS):
+        return _comprehension_operands(node)
+    return list(ast.iter_child_nodes(node))
+
+
+def _live_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """``node`` and the sub-expressions it can evaluate.
+
+    Never enters an (uncalled) ``lambda`` body, an operand skipped by a static short circuit
+    (``False and x``), the dead arm of a static conditional expression, or the body of a
+    comprehension over a statically empty iterable.
+    """
+    if isinstance(node, ast.Lambda):
+        return
+    yield node
+    for child in _evaluated_children(node):
+        yield from _live_nodes(child)
+
+
+def _expressions(statement: ast.stmt) -> Iterator[ast.AST]:
+    """The expressions ``statement`` itself evaluates (not those of its nested blocks)."""
+    for child in ast.iter_child_nodes(statement):
+        if not isinstance(child, _STATEMENT_HOLDERS):
+            yield from _live_nodes(child)
+
+
+def _is_raises_target(target: ast.expr) -> bool:
+    if isinstance(target, ast.Name):
+        return target.id == "raises"
+    if not isinstance(target, ast.Attribute) or target.attr != "raises":
+        return False
+    return isinstance(target.value, ast.Name) and target.value.id == "pytest"
+
+
+def _is_raises_call(node: ast.AST) -> bool:
+    """A callable-form ``pytest.raises`` invocation."""
+    return isinstance(node, ast.Call) and _is_raises_target(node.func) and len(node.args) >= 2
+
+
+def _entered_raises(statement: ast.stmt) -> bool:
+    if not isinstance(statement, ast.With | ast.AsyncWith):
+        return False
+    return any(
+        isinstance(item.context_expr, ast.Call) and _is_raises_target(item.context_expr.func)
+        for item in statement.items
+    )
+
+
+def _statement_asserts(statement: ast.stmt) -> bool:
+    if isinstance(statement, _NESTED_SCOPES):
+        return False
+    if isinstance(statement, ast.Assert):
+        return True
+    if _entered_raises(statement) or any(_is_raises_call(node) for node in _expressions(statement)):
+        return True
+    return any(_block_asserts(block) for block in _blocks(statement))
+
+
+def _block_asserts(block: Sequence[ast.stmt]) -> bool:
+    return any(_statement_asserts(statement) for statement in _reachable(block))
+
+
+def is_empty_test(function: TestFunction) -> bool:
+    """Whether no reachable statement of the executed test body asserts.
+
+    Only an ``assert`` or an entered or callable-form ``pytest.raises`` counts.
+    Nested ``def``/``async def``/``class`` bodies, uncalled ``lambda`` bodies, branches of a
+    static test such as ``if False:``/``while False:``, loop bodies over a statically empty
+    iterable such as ``for x in []:``, operands skipped by a static short circuit such as
+    ``False and raises(...)``, and statements after an unconditional exit never run as part of
+    the test, so their assertions do not count.
+    """
+    return not _block_asserts(function.body)
+
+
+def _collected_node(node: ast.stmt, prefix: tuple[str, ...]) -> Iterator[tuple[str, TestFunction]]:
+    if isinstance(node, TestFunction) and node.name.startswith("test"):
+        yield "::".join((*prefix, node.name)), node
+    if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+        yield from _collected_body(node.body, (*prefix, node.name))
+
+
+def _collected_body(
+    body: Sequence[ast.stmt], prefix: tuple[str, ...]
+) -> Iterator[tuple[str, TestFunction]]:
+    for node in body:
+        yield from _collected_node(node, prefix)
+
+
+def story_test_functions(path: Path) -> Iterator[tuple[str, TestFunction]]:
+    """``(qualified name, function)`` for every top-level ``test*`` function and every
+    ``test*`` method of a (nested) ``Test*`` class of ``path``, as pytest collects them."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith(
-            "test_"
-        ):
-            yield node
+    yield from _collected_body(tree.body, ())
 
 
 def empty_story_tests(root: Path) -> list[str]:
-    """Story test functions that assert nothing (no ``assert`` and no ``pytest.raises``)."""
+    """Story tests whose reachable body asserts nothing (no ``assert``, no ``raises`` call)."""
     return [
-        f"{path.relative_to(root).as_posix()}::{function.name}: empty story test (no assertion)"
+        f"{path.relative_to(root).as_posix()}::{name}: empty story test (no assertion)"
         for path in sorted((root / STORY_ROOT).glob("test_*.py"))
-        for function in module_test_functions(path)
-        if _is_empty_test(function)
+        for name, function in story_test_functions(path)
+        if is_empty_test(function)
     ]
+
+
+def _missing_edges(
+    sources: Mapping[str, tuple[str, ...]], targets: Mapping[str, tuple[str, ...]], arrow: str
+) -> Iterator[str]:
+    for source, linked in sources.items():
+        yield from (
+            f"{source} {arrow} {target}: not mirrored by {target}"
+            for target in linked
+            if source not in targets.get(target, ())
+        )
+
+
+def reconciliation_problems(matrix: Matrix, requirement_ids: set[str]) -> list[str]:
+    """Every disagreement between story requirements and requirement reconciliation, both ways."""
+    story_edges = {item.id: item.requirements for item in matrix.stories}
+    problems = [
+        f"requirement {r} is not reconciled"
+        for r in sorted(requirement_ids - set(matrix.requirement_ids))
+    ]
+    problems += [
+        f"reconciled requirement {r} is not in the requirements table"
+        for r in sorted(set(matrix.requirement_ids) - requirement_ids)
+    ]
+    problems += _missing_edges(story_edges, matrix.reconciliation, "->")
+    problems += _missing_edges(matrix.reconciliation, story_edges, "->")
+    return problems
 
 
 def _count_problems(certification: Certification) -> Iterator[str]:
@@ -465,16 +834,23 @@ def _count_problems(certification: Certification) -> Iterator[str]:
 
 
 def certify(
-    matrix: Matrix, executed: Sequence[Executed], config: ConfigName, root: Path
+    matrix: Matrix,
+    executed: Sequence[Executed],
+    config: ConfigName,
+    root: Path,
+    collected: Sequence[str],
 ) -> Certification:
-    """Certify ``config`` from executed results; any problem fails the gate."""
+    """Certify ``config`` from executed results against the independent ``collected`` inventory;
+    any problem fails the gate."""
+    evidence = _Evidence(executed, collected, _passed_nodes(executed, config))
     certification = Certification(blocked=blocked_report(matrix))
-    certification.collected = len(executed)
-    certification.executed = sum(1 for case in executed if case.outcome != "skipped")
+    certification.collected = len(collected)
+    certification.executed = len({case.node for case in executed if case.outcome != "skipped"})
     certification.problems.extend(structural_problems(matrix))
     certification.problems.extend(_outcome_problems(executed))
     certification.problems.extend(_story_binding_problems(matrix, executed, config))
-    certification.problems.extend(_witness_execution_problems(matrix, executed, config))
+    certification.problems.extend(_witness_execution_problems(matrix, evidence, config))
+    certification.problems.extend(_inventory_problems(evidence))
     certification.problems.extend(empty_story_tests(root))
     certification.problems.extend(_count_problems(certification))
     certification.certified = sum(1 for clause in matrix.clauses if clause.status == "active")

@@ -216,3 +216,25 @@ probe syncs the acquisition time (API-07.AC-2 note in the matrix). The story tes
 Local evidence: the hermetic gate passed (54 collected, 54 executed). A services run pointed at
 unreachable ports failed closed: 0 skipped, Redis connection errors, gate exit 1. The real
 PostgreSQL/Redis certification runs only in the CI `services` job and was not executed locally.
+
+## Row 135 Phase 2 Wave 2 — story gate hardening and remaining gap clauses (2026-12-11)
+
+Appended record. The Phase 1 entry above is unchanged. This entry does not close any G-0xx gap.
+
+The story gate now certifies against an independent, unfiltered `pytest --collect-only` inventory
+with full parameterized node IDs (`executed == collected`, case by case). It rejects a selecting
+`PYTEST_ADDOPTS` before running and never passes `PYTEST_ADDOPTS`/`PYTEST_PLUGINS` to its pytest
+children. Empty-test detection now covers `Test*` methods and only reachable statements, and
+requirement reconciliation is checked in both directions. These close Codex findings P1, P2 and P2
+against PR #257. Each was reproduced on `fbcdbf5` first, for example `53 passed, 1 deselected` with
+gate exit 0 under `PYTEST_ADDOPTS="-k 'not sigint'"`.
+
+The three Phase 1 `gap` clauses are now `active`: OPS-02.AC-4, OPS-03.AC-3 and PIPE-03.AC-3. New
+active clauses: API-03.AC-3/AC-4 (`database_unreachable` outranks `redis_unreachable` by
+registration order), CLI-01.AC-4 (startup-stage SIGTERM/SIGINT) and GATE-01.AC-6/AC-7. The registry
+has 84 clauses: 75 active, 9 blocked (OPEN-01..09, owner decisions), 0 gap. Eight mutation proofs,
+two of which also survived the whole pre-existing suite, are in
+[docs/testing/story-gate-verification.md](../../docs/testing/story-gate-verification.md).
+
+Local evidence: hermetic gate passed (89 collected, 89 executed). The `services` run of the new
+stories happens only in the CI `services` job and was not executed locally.

@@ -93,17 +93,35 @@ async def _await_readiness(
         await asyncio.sleep(0.01)
 
 
-async def _poll_ready(
-    session: aiohttp.ClientSession, port: int, timeout: float
+async def _poll_until_200(
+    session: aiohttp.ClientSession, url: str, timeout: float
 ) -> tuple[int, dict[str, Any]]:
-    """Poll GET /ready until it answers 200 or the bound passes; return the last status and body."""
+    """Poll GET ``url`` until it answers 200 or the bound passes; return the last status and body.
+
+    `/ready` and `/health` each run their own bounded dependency probe, so one may truthfully
+    dip for a moment under CI load just after the other answered 200 (see `_await_readiness`).
+    """
     deadline = asyncio.get_running_loop().time() + timeout
     while True:
-        async with session.get(f"http://127.0.0.1:{port}/ready") as resp:
+        async with session.get(url) as resp:
             body: dict[str, Any] = await resp.json()
             if resp.status == 200 or asyncio.get_running_loop().time() >= deadline:
                 return resp.status, body
         await asyncio.sleep(0.01)
+
+
+async def _poll_ready(
+    session: aiohttp.ClientSession, port: int, timeout: float
+) -> tuple[int, dict[str, Any]]:
+    """Poll GET /ready until it answers 200 or the bound passes; return the last status and body."""
+    return await _poll_until_200(session, f"http://127.0.0.1:{port}/ready", timeout)
+
+
+async def _settled_health(
+    session: aiohttp.ClientSession, port: int, *, timeout: float = 5.0
+) -> tuple[int, dict[str, Any]]:
+    """The settled GET /health status and body; the last non-200 answer if it never settles."""
+    return await _poll_until_200(session, f"http://127.0.0.1:{port}/health", timeout)
 
 
 async def _get_ready_until_200(
@@ -179,8 +197,7 @@ async def _observe_dry_run(
             async with session.get(f"http://127.0.0.1:{port}/live") as resp:
                 live_status, live_body = resp.status, await resp.json()
             ready_body = await _get_ready_until_200(session, port)
-            async with session.get(f"http://127.0.0.1:{port}/health") as resp:
-                health_status, health_body = resp.status, await resp.json()
+            health_status, health_body = await _settled_health(session, port)
             async with session.get(f"http://127.0.0.1:{port}/metrics") as resp:
                 metrics_status = resp.status
         server.publish(pipeline_row(trade, clock))
@@ -351,7 +368,7 @@ class TestEndToEndPipelineHarness:
         assert (
             dry_run_observed.health_status,
             "components" in dry_run_observed.health_body,
-        ) == (200, True)
+        ) == (200, True), dry_run_observed.health_body
 
     @pytest.mark.asyncio
     async def test_end_to_end_dry_run_metrics_endpoint_answers(
