@@ -273,3 +273,32 @@ def test_required_script_fails_closed_for_each_non_success_result(job_id: str, r
     results[job_id] = result
 
     assert _run_required_script(results) != 0
+
+
+def _upload_steps(job: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return [step for step in job["steps"] if "actions/upload-artifact@" in step.get("uses", "")]
+
+
+def test_services_job_certifies_the_real_service_stories_through_the_verifier() -> None:
+    job = _workflow()["jobs"]["services"]
+    verifier = _verifier()
+
+    assert _run_steps(job)[-1] == "uv run python scripts/verify.py --profile services"
+    assert verifier.gate_ids_for_profile("services")[-1] == "services-stories"
+    assert dict(verifier.GATES["services-stories"].environment) == {"RUN_SERVICE_TESTS": "1"}
+    profile_step = next(step for step in job["steps"] if step.get("run", "").endswith("services"))
+    assert profile_step["env"]["STORY_JUNIT_DIR"] == "${{ runner.temp }}/story-junit"
+    assert profile_step["env"]["PYTHONUNBUFFERED"] == "1"
+
+
+def test_story_diagnostics_are_failure_only_redacted_text_with_short_retention() -> None:
+    workflow = _workflow()
+    uploads = [step for job in workflow["jobs"].values() for step in _upload_steps(job)]
+
+    assert len(uploads) == 1
+    upload = uploads[0]
+    assert upload["if"] == "failure()"
+    assert re.fullmatch(r"actions/upload-artifact@[0-9a-f]{40}", upload["uses"])
+    assert 1 <= int(upload["with"]["retention-days"]) <= 3
+    assert upload["with"]["path"] == "${{ runner.temp }}/story-junit/*.junit.txt"
+    assert upload in _upload_steps(workflow["jobs"]["services"])

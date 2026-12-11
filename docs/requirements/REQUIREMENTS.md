@@ -124,3 +124,10 @@ directory the first run created, gave **56 passed, 0 failed**. Taken together: 5
 
 The suite does not prove the OPEN items above. In particular it runs alert delivery only with
 lowered thresholds or hand-built assessments, so a green run says nothing about FR-16.
+
+## Story coverage
+
+Every FR/NFR ID above is reconciled against `specs/story-matrix.json`. Each ID either maps to
+stories or states why it is out of story scope. `tests/stories/test_story_index.py` fails on any
+drift. The OPEN items and FR-06, FR-07, NFR-10 and NFR-20 are registered as `BLOCKED` clauses and
+are never reported green. See [docs/testing/story-matrix.md](../testing/story-matrix.md).

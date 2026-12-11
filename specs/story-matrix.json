@@ -1,0 +1,2245 @@
+{
+  "schema_version": 1,
+  "description": "Canonical story & acceptance registry (approach \u00a73.1). Certified only from executed JUnit results by scripts/story_gate.py in each configuration; blocked and gap clauses never count as green.",
+  "revision_baseline": "4d8e0c445a65f2a6f972da358abcd1fb98dd4ac7",
+  "sources": {
+    "audit": "pselamy/polymarket-insider-tracker#256 docs/testing/story-coverage.md (API-01..16, OPS-01..04, OPEN-1..5)",
+    "adversarial_review": "Codex story-coverage review of #256 (findings 1-9)",
+    "approach": "Row 131 story-coverage approach \u00a73.1, \u00a73.6, \u00a73.7, \u00a73.8, \u00a74A, \u00a74B #5 (Codex round 6)",
+    "requirements": "docs/requirements/REQUIREMENTS.md",
+    "health_contract": "specs/003-safe-observable-operation/contracts/health-endpoints.md",
+    "spec_003": "specs/003-safe-observable-operation/spec.md"
+  },
+  "audited_source_stories": [
+    "API-01",
+    "API-02",
+    "API-03",
+    "API-04",
+    "API-05",
+    "API-06",
+    "API-07",
+    "API-08",
+    "API-09",
+    "API-10",
+    "API-11",
+    "API-12",
+    "API-13",
+    "API-14",
+    "API-15",
+    "API-16",
+    "OPS-01",
+    "OPS-02",
+    "OPS-03",
+    "OPS-04"
+  ],
+  "audited_open_items": {
+    "OPEN-1": "OPEN-01",
+    "OPEN-2": "OPEN-02",
+    "OPEN-3": "OPEN-03",
+    "OPEN-4": "OPEN-04",
+    "OPEN-5": "OPEN-05"
+  },
+  "configurations": {
+    "hermetic": "scripts/story_gate.py --config hermetic (compatibility profile): production build_components, SQLite + fakeredis, service configuration scrubbed",
+    "services": "scripts/story_gate.py --config services (services profile, RUN_SERVICE_TESTS=1): the same stories on real PostgreSQL (disposable migrated database) and real Redis (logical DB 13); fails closed, never falls back to fakes"
+  },
+  "harness_notes": [
+    "One FakeClock drives the trades poller and the health monitor; the per-trade evaluation instant stays the system clock.",
+    "Redis outages are injected at the pipeline's readiness probe (ping_redis); the backing store stays real in the services configuration.",
+    "CLI stories run the real main() in a subprocess on the real clock with real signals and sockets."
+  ],
+  "stories": [
+    {
+      "id": "API-01",
+      "actor": "Orchestrator",
+      "goal": "Know the process is alive",
+      "sources": [
+        "README.md:105",
+        "specs/003-safe-observable-operation/contracts/health-endpoints.md"
+      ],
+      "requirements": [
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "API-01.AC-1",
+          "statement": "GET /live answers 200 application/json {\"live\": true} while the pipeline runs",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_live_answers_while_the_pipeline_runs",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "status 200, content type, exact body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-02",
+      "actor": "Orchestrator",
+      "goal": "Route work only to a ready monitor",
+      "sources": [
+        "README.md:106",
+        "specs/003-safe-observable-operation/spec.md US1 AS1"
+      ],
+      "requirements": [
+        "FR-28",
+        "NFR-02"
+      ],
+      "clauses": [
+        {
+          "id": "API-02.AC-1",
+          "statement": "After a successful acquisition GET /ready answers 200 with every component up",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_ready_lists_every_component_up_after_a_successful_acquisition",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact /ready body with database, redis, ingestion up"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-03",
+      "actor": "Orchestrator",
+      "goal": "Stop routing when a dependency is down, resume when it recovers",
+      "sources": [
+        "README.md:106",
+        "specs/003-safe-observable-operation/spec.md FR-002"
+      ],
+      "requirements": [
+        "FR-28",
+        "NFR-02"
+      ],
+      "clauses": [
+        {
+          "id": "API-03.AC-1",
+          "statement": "A Redis outage makes /ready 503 with reason redis_unreachable and redis down",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact 503 body"
+            }
+          ]
+        },
+        {
+          "id": "API-03.AC-2",
+          "statement": "Once the dependency recovers /ready answers 200 again",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "200 with redis up after the outage clears"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-04",
+      "actor": "Orchestrator",
+      "goal": "Tell a dead ingestion worker apart from a dependency outage",
+      "sources": [
+        "specs/003-safe-observable-operation/contracts/health-endpoints.md",
+        "specs/003-safe-observable-operation/spec.md US1 AS4, FR-006",
+        "#254"
+      ],
+      "requirements": [
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "API-04.AC-1",
+          "statement": "With a terminal ingestion failure and Redis down, /ready reports ingestion_worker_failed",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failed_ingestion_worker_outranks_a_redis_outage_on_ready",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact 503 body; reason ingestion_worker_failed outranks redis_unreachable"
+            }
+          ]
+        },
+        {
+          "id": "API-04.AC-2",
+          "statement": "With a terminal ingestion failure and the database unreachable, /ready reports ingestion_worker_failed",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "503, reason ingestion_worker_failed, database and ingestion down (hand-wired pipeline, hermetic only)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-05",
+      "actor": "Orchestrator",
+      "goal": "Not trust a source that never connected or went stale",
+      "sources": [
+        "README.md:106",
+        "specs/003-safe-observable-operation/contracts/health-endpoints.md"
+      ],
+      "requirements": [
+        "FR-01",
+        "NFR-02"
+      ],
+      "clauses": [
+        {
+          "id": "API-05.AC-1",
+          "statement": "A source with no successful acquisition keeps /ready 503 with ingestion down",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_source_that_never_answered_is_not_ready",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "503, ingestion down, /health last_error and null last_acquisition_time"
+            }
+          ]
+        },
+        {
+          "id": "API-05.AC-2",
+          "statement": "A last success older than the 60 s staleness bound makes /ready 503 with ingestion down",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "shared clock advanced 61 s: 503, ingestion down, staleness message"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-06",
+      "actor": "Operator",
+      "goal": "See recoverable trouble without losing readiness",
+      "sources": [
+        "README.md:106",
+        "specs/003-safe-observable-operation/spec.md US1 AS3"
+      ],
+      "requirements": [
+        "NFR-02",
+        "NFR-06"
+      ],
+      "clauses": [
+        {
+          "id": "API-06.AC-1",
+          "statement": "A failing source with a fresh success keeps /ready 200 with ingestion degraded",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "200 with ingestion degraded"
+            }
+          ]
+        },
+        {
+          "id": "API-06.AC-2",
+          "statement": "/health then reports status degraded and the ingestion component's last_error",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "/health 200 degraded with the HTTP 503 error"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-07",
+      "actor": "Operator",
+      "goal": "Tell a quiet market apart from a dead source",
+      "sources": [
+        "README.md:107",
+        "specs/003-safe-observable-operation/spec.md US1 AS1-AS2, FR-003"
+      ],
+      "requirements": [
+        "NFR-02"
+      ],
+      "clauses": [
+        {
+          "id": "API-07.AC-1",
+          "statement": "/health reports last_acquisition_time and last_trade_time and both freshness values separately, on one clock",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_separates_acquisition_and_trade_freshness_for_a_quiet_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact freshness values on the shared fake clock"
+            }
+          ]
+        },
+        {
+          "id": "API-07.AC-2",
+          "statement": "A fresh acquisition with a trade older than the staleness threshold stays healthy while the orchestrator probes",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_separates_acquisition_and_trade_freshness_for_a_quiet_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "healthy with trade freshness 105 s and acquisition freshness 5 s"
+            }
+          ],
+          "note": "Observation for owner triage: /health evaluates stream staleness before the ingestion probe syncs the acquisition time (health.py evaluate_overall_health). Under the real 5 s periodic check the lag is bounded; with no probe for more than 60 s the first /health of a quiet market reported degraded/stale in a story run. Not changed here."
+        },
+        {
+          "id": "API-07.AC-3",
+          "statement": "A running pipeline publishes a non-null last_acquisition_time to /health",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "last_acquisition_time not null after the first poll (hermetic only)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-08",
+      "actor": "Operator",
+      "goal": "See which component failed",
+      "sources": [
+        "README.md:107",
+        "specs/003-safe-observable-operation/contracts/health-endpoints.md"
+      ],
+      "requirements": [
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "API-08.AC-1",
+          "statement": "A down dependency makes /health 503 unhealthy with that component down and its last_error",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "503 unhealthy, redis down with the injected error"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-09",
+      "actor": "Operator",
+      "goal": "See the latest processing error",
+      "sources": [
+        "README.md:107",
+        "specs/003-safe-observable-operation/contracts/health-endpoints.md"
+      ],
+      "requirements": [
+        "NFR-06"
+      ],
+      "clauses": [
+        {
+          "id": "API-09.AC-1",
+          "statement": "/health.last_error is null when nothing failed",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_ready_lists_every_component_up_after_a_successful_acquisition",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "last_error is null"
+            }
+          ]
+        },
+        {
+          "id": "API-09.AC-2",
+          "statement": "A real assessment-insert failure appears in /health.last_error",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "last_error names the failed persistence"
+            }
+          ]
+        },
+        {
+          "id": "API-09.AC-3",
+          "statement": "A failure to persist the terminal error appears in /health.last_error",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "last_error contains 'Failed to persist terminal error' (hermetic only)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-10",
+      "actor": "Operator",
+      "goal": "Know whether the configured threshold can ever alert",
+      "sources": [
+        "README.md:193"
+      ],
+      "requirements": [
+        "FR-15"
+      ],
+      "clauses": [
+        {
+          "id": "API-10.AC-1",
+          "statement": "/health.alert_path reports unreachable for 0.80 and reachable for 0.40 with the 0.450 ceiling",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_reports_whether_the_threshold_can_alert_without_changing_status",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "alert_path status, threshold and ceiling"
+            }
+          ]
+        },
+        {
+          "id": "API-10.AC-2",
+          "statement": "The alert path never changes a status code",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_reports_whether_the_threshold_can_alert_without_changing_status",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "/health and /ready stay 200 for both thresholds"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-11",
+      "actor": "Operator",
+      "goal": "Never leak credentials through health output",
+      "sources": [
+        "README.md:107"
+      ],
+      "requirements": [
+        "NFR-08"
+      ],
+      "clauses": [
+        {
+          "id": "API-11.AC-1",
+          "statement": "No webhook secret, bot token or credential-bearing URL appears in /health or /metrics, even inside a failure",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_and_metrics_never_carry_a_credential",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "three secrets absent from both bodies while Redis reports a credential-bearing error"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-12",
+      "actor": "Scraper",
+      "goal": "Scrape Prometheus metrics",
+      "sources": [
+        "README.md:108"
+      ],
+      "requirements": [
+        "NFR-11"
+      ],
+      "clauses": [
+        {
+          "id": "API-12.AC-1",
+          "statement": "GET /metrics answers 200 text/plain with the documented metric families",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "status, content type, six named families"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-13",
+      "actor": "Scraper",
+      "goal": "Get a health gauge that matches /health",
+      "sources": [
+        "README.md:108"
+      ],
+      "requirements": [
+        "NFR-12"
+      ],
+      "clauses": [
+        {
+          "id": "API-13.AC-1",
+          "statement": "polymarket_health_status is 1 when healthy, even when /health was never called first",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "gauge 1.0 on the first scrape"
+            }
+          ]
+        },
+        {
+          "id": "API-13.AC-2",
+          "statement": "polymarket_health_status is 0.5 while degraded",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "gauge 0.5"
+            }
+          ]
+        },
+        {
+          "id": "API-13.AC-3",
+          "statement": "polymarket_health_status is 0 while a dependency is down",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_the_health_gauge_reads_zero_while_a_dependency_is_down",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "gauge 0.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-14",
+      "actor": "Operator",
+      "goal": "Move the health server with --health-port / HEALTH_PORT",
+      "sources": [
+        "README.md:98,103,141",
+        "specs/003-safe-observable-operation/spec.md US1 AS5, FR-004, SC-006"
+      ],
+      "requirements": [
+        "FR-24",
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "API-14.AC-1",
+          "statement": "Every route answers on the configured port, which is released on stop",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_every_route_answers_on_the_configured_port",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "four routes 200 on the port; port bindable after stop"
+            }
+          ]
+        },
+        {
+          "id": "API-14.AC-2",
+          "statement": "An occupied port fails start loudly and leaves nothing bound",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_an_occupied_health_port_fails_start_loudly",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "OSError naming the port; no bound address"
+            }
+          ]
+        },
+        {
+          "id": "API-14.AC-3",
+          "statement": "The CLI --health-port N serves on N and prints the same effective port",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "/ready 200 on N; 'Health Port: N' printed"
+            }
+          ]
+        },
+        {
+          "id": "API-14.AC-4",
+          "statement": "The CLI exits 1 with an actionable message when the port is occupied",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_an_occupied_health_port_fails_the_cli_with_an_actionable_error",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 1; 'Failed to bind health server on port N'"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-15",
+      "actor": "Scraper",
+      "goal": "Watch ingestion through /metrics",
+      "sources": [
+        "README.md:171"
+      ],
+      "requirements": [
+        "NFR-11"
+      ],
+      "clauses": [
+        {
+          "id": "API-15.AC-1",
+          "statement": "The polymarket_ingest_* families appear on /metrics",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "state, requests, rows, loss events and request-duration families"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-16",
+      "actor": "Orchestrator",
+      "goal": "Get a bounded readiness answer when a dependency hangs",
+      "sources": [
+        "specs/003-safe-observable-operation/spec.md FR-005"
+      ],
+      "requirements": [
+        "NFR-02"
+      ],
+      "clauses": [
+        {
+          "id": "API-16.AC-1",
+          "statement": "A hung Redis probe is answered down ('timed out') within one bounded budget on the real clock",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_hung_redis_probe_is_answered_down_within_one_bounded_budget",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "/ready 503 in under 1 s real time; /health 'timed out'"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OPS-01",
+      "actor": "Operator",
+      "goal": "Rehearse with --dry-run safely",
+      "sources": [
+        "README.md (RP-26, RP-35)",
+        "specs/003-safe-observable-operation/spec.md US2, FR-009"
+      ],
+      "requirements": [
+        "FR-21"
+      ],
+      "clauses": [
+        {
+          "id": "OPS-01.AC-1",
+          "statement": "A dry run persists the alerting assessment with delivery_disposition dry_run",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "one row, dry_run disposition and per-channel dry_run"
+            }
+          ]
+        },
+        {
+          "id": "OPS-01.AC-2",
+          "statement": "A dry run makes zero Discord/Telegram calls and writes no alert:dedup:* or alert:ambiguous:* keys",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "zero webhook requests; zero dedup/ambiguous keys"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OPS-02",
+      "actor": "Operator",
+      "goal": "Receive one alert per wallet/market/channel",
+      "sources": [
+        "README.md (RP-36)",
+        "specs/003-safe-observable-operation/spec.md SC-004"
+      ],
+      "requirements": [
+        "FR-18",
+        "FR-19"
+      ],
+      "clauses": [
+        {
+          "id": "OPS-02.AC-1",
+          "statement": "The first qualifying trade reaches every configured channel through the real Discord/Telegram clients",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "one request per webhook fake; delivered row"
+            }
+          ]
+        },
+        {
+          "id": "OPS-02.AC-2",
+          "statement": "A repeat for the same wallet and market is suppressed per channel",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "no new requests; duplicate disposition; two dedup keys"
+            }
+          ]
+        },
+        {
+          "id": "OPS-02.AC-3",
+          "statement": "A failed channel stays eligible while the delivered channel is suppressed",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_failed_channel_stays_eligible_while_the_delivered_one_is_suppressed",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "partial_failure then delivered/duplicate channel states; request counts"
+            }
+          ]
+        },
+        {
+          "id": "OPS-02.AC-4",
+          "statement": "An ambiguous delivery (outcome unknown) is held for the ambiguity window and not redelivered",
+          "status": "gap",
+          "witnesses": [],
+          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
+          "target_date": "2027-01-15",
+          "note": "Codex finding #2: ambiguity-window behaviour is proven only below the pipeline (tests/alerter); no production-assembly story yet."
+        }
+      ]
+    },
+    {
+      "id": "OPS-03",
+      "actor": "Operator",
+      "goal": "Keep alerting when assessment persistence fails",
+      "sources": [
+        "README.md:107"
+      ],
+      "requirements": [
+        "NFR-06"
+      ],
+      "clauses": [
+        {
+          "id": "OPS-03.AC-1",
+          "statement": "An assessment-insert failure at the real database does not block delivery",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "both webhooks receive the alert after the table is dropped"
+            }
+          ]
+        },
+        {
+          "id": "OPS-03.AC-2",
+          "statement": "The insert failure is visible in /health.last_error",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "'Failed to persist risk assessment' in last_error"
+            }
+          ]
+        },
+        {
+          "id": "OPS-03.AC-3",
+          "statement": "Wallet and funding persistence failures are warnings only (never /health.last_error)",
+          "status": "gap",
+          "witnesses": [],
+          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
+          "target_date": "2027-01-15",
+          "note": "Codex finding #6: REQUIREMENTS NFR-06 distinguishes these; no story yet."
+        }
+      ]
+    },
+    {
+      "id": "OPS-04",
+      "actor": "Operator",
+      "goal": "Have the process fail visibly when ingestion dies",
+      "sources": [
+        "specs/003-safe-observable-operation/spec.md US1 AS4, SC-002"
+      ],
+      "requirements": [
+        "FR-24"
+      ],
+      "clauses": [
+        {
+          "id": "OPS-04.AC-1",
+          "statement": "A terminal ingestion failure makes /ready 503 ingestion_worker_failed",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_a_failed_ingestion_worker_outranks_a_redis_outage_on_ready",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exact 503 body"
+            }
+          ]
+        },
+        {
+          "id": "OPS-04.AC-2",
+          "statement": "The CLI then exits 1 promptly (SC-002: within 5 s of the failure)",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_terminal_ingestion_failure_exits_one_promptly",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 1 within 6 s of readiness (1 s poll + 5 s bound); HTTP 401 logged; port released"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PIPE-01",
+      "actor": "Operator",
+      "goal": "Keep a durable complete-through boundary",
+      "sources": [
+        "README.md (RP-68)"
+      ],
+      "requirements": [
+        "FR-01",
+        "FR-04",
+        "NFR-03"
+      ],
+      "clauses": [
+        {
+          "id": "PIPE-01.AC-1",
+          "statement": "After an acquisition cycle the boundary checkpoint is in Redis under the official v2 namespace with the configured coverage",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_the_complete_through_boundary_is_durable_in_redis",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "Checkpoint decodes; coverage all"
+            }
+          ]
+        },
+        {
+          "id": "PIPE-01.AC-2",
+          "statement": "The checkpoint survives the pipeline stopping and never regresses",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_the_complete_through_boundary_is_durable_in_redis",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "boundary and written_at monotonic across stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PIPE-02",
+      "actor": "Operator",
+      "goal": "Restart without losing or repeating trades",
+      "sources": [
+        "README.md (RP-69)"
+      ],
+      "requirements": [
+        "FR-03",
+        "FR-04"
+      ],
+      "clauses": [
+        {
+          "id": "PIPE-02.AC-1",
+          "statement": "A restarted pipeline resumes from the boundary and never re-assesses a replayed trade",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_a_restart_resumes_the_boundary_and_never_reassesses_a_replayed_trade",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "exactly one row per trade across the restart"
+            },
+            {
+              "layer": "services",
+              "test_id": "tests/integration/test_v2_default_journey_services.py::test_v2_default_restart_resumes_the_boundary_and_deduplicates_replay",
+              "required_configs": [
+                "services"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "preserved real-Redis restart journey"
+            }
+          ]
+        },
+        {
+          "id": "PIPE-02.AC-2",
+          "statement": "A restart within the horizon records no loss event",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_a_restart_resumes_the_boundary_and_never_reassesses_a_replayed_trade",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "empty loss-events list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PIPE-03",
+      "actor": "Operator",
+      "goal": "See when continuity could not be proven",
+      "sources": [
+        "README.md (RP-70)"
+      ],
+      "requirements": [
+        "FR-04",
+        "NFR-03"
+      ],
+      "clauses": [
+        {
+          "id": "PIPE-03.AC-1",
+          "statement": "A restart beyond the recovery horizon records a durable restart-beyond-horizon loss event",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_a_restart_beyond_the_horizon_records_a_durable_loss_event",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "one loss event with that reason in Redis"
+            }
+          ]
+        },
+        {
+          "id": "PIPE-03.AC-2",
+          "statement": "The loss is counted on /metrics by reason",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_pipeline_continuity.py::test_a_restart_beyond_the_horizon_records_a_durable_loss_event",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "polymarket_ingest_loss_events_total{reason=restart-beyond-horizon}"
+            }
+          ]
+        },
+        {
+          "id": "PIPE-03.AC-3",
+          "statement": "An unprovable page enters possible-data-loss with a frozen boundary, visible as degraded",
+          "status": "gap",
+          "witnesses": [],
+          "owner": "Story-suite owner (selamy-labs-bot, Row 135 Phase 2)",
+          "target_date": "2027-01-15",
+          "note": "Codex finding #1: possible-data-loss is proven in tests/ingestor only; no production-assembly story yet."
+        }
+      ]
+    },
+    {
+      "id": "ASSESS-01",
+      "actor": "Operator",
+      "goal": "Keep a below-threshold assessment for research without alerting",
+      "sources": [
+        "README.md"
+      ],
+      "requirements": [
+        "FR-11",
+        "FR-14",
+        "FR-17"
+      ],
+      "clauses": [
+        {
+          "id": "ASSESS-01.AC-1",
+          "statement": "A volume-less niche trade scores 0.120 (0.200 x 0.35 + 0.200 x 0.25), is stored below_threshold and is never delivered",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_below_threshold_assessment_is_stored_and_never_delivered",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "cross-stage score literal, disposition, zero requests"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ASSESS-02",
+      "actor": "Operator",
+      "goal": "Score a stamped-volume trade explainably",
+      "sources": [
+        "README.md"
+      ],
+      "requirements": [
+        "FR-09",
+        "FR-11",
+        "FR-14",
+        "FR-17"
+      ],
+      "clauses": [
+        {
+          "id": "ASSESS-02.AC-1",
+          "statement": "A $3250 trade against $10,000 stamped volume scores 0.450 from size confidence 0.750, threshold recorded 0.400",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "score derived from the weights, recorded confidences and threshold"
+            },
+            {
+              "layer": "pipeline",
+              "test_id": "tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_score_is_consistent_across_stages",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "preserved cross-stage score math"
+            },
+            {
+              "layer": "pipeline",
+              "test_id": "tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_confidence_is_consistent_across_stages",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "preserved cross-stage confidence math"
+            },
+            {
+              "layer": "pipeline",
+              "test_id": "tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_volume_state_is_consistent_across_stages",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "preserved cross-stage volume state"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ASSESS-03",
+      "actor": "Operator",
+      "goal": "Record what delivery did for every alert",
+      "sources": [
+        "README.md"
+      ],
+      "requirements": [
+        "FR-17",
+        "FR-19"
+      ],
+      "clauses": [
+        {
+          "id": "ASSESS-03.AC-1",
+          "statement": "A delivered alert is stored with disposition delivered and per-channel delivered",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "row disposition and channel states"
+            }
+          ]
+        },
+        {
+          "id": "ASSESS-03.AC-2",
+          "statement": "A suppressed repeat is stored with disposition duplicate",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "second row duplicate"
+            }
+          ]
+        },
+        {
+          "id": "ASSESS-03.AC-3",
+          "statement": "A partly failed delivery is stored partial_failure with the failed channel named",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_failed_channel_stays_eligible_while_the_delivered_one_is_suppressed",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "partial_failure with discord failed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ASSESS-04",
+      "actor": "Operator",
+      "goal": "Keep the raw fresh-wallet evidence without scoring it (pre-T027)",
+      "sources": [
+        "specs/004-truthful-detection-contract"
+      ],
+      "requirements": [
+        "FR-12",
+        "FR-14"
+      ],
+      "clauses": [
+        {
+          "id": "ASSESS-04.AC-1",
+          "statement": "The stored row records fresh_wallet_confidence 0.700 while the score uses the size group only",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "pipeline",
+              "test_id": "tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "0.700 recorded; score equals the size-only formula"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-01",
+      "actor": "Operator",
+      "goal": "Stop the tracker cleanly with a signal",
+      "sources": [
+        "README.md",
+        "specs/003-safe-observable-operation/spec.md"
+      ],
+      "requirements": [
+        "FR-24",
+        "FR-29"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-01.AC-1",
+          "statement": "SIGTERM and SIGINT stop a ready process with exit code 0",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 0 for each signal in a real subprocess"
+            }
+          ]
+        },
+        {
+          "id": "CLI-01.AC-2",
+          "statement": "The health socket is released when the process exits",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "the port is bindable after exit"
+            }
+          ]
+        },
+        {
+          "id": "CLI-01.AC-3",
+          "statement": "The real process reaches readiness on its dependencies before the signal",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "/ready 200 with every component up"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-02",
+      "actor": "Operator",
+      "goal": "Get a failing exit code for a terminal failure",
+      "sources": [
+        "specs/003-safe-observable-operation/spec.md SC-002"
+      ],
+      "requirements": [
+        "FR-24"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-02.AC-1",
+          "statement": "A terminal ingestion failure is exit code 1",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_terminal_ingestion_failure_exits_one_promptly",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 1"
+            },
+            {
+              "layer": "cli",
+              "test_id": "tests/test_main.py::TestRunPipelineExitCode::test_exit_code_follows_the_terminal_state",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "in-process-stand-in",
+              "assertion_summary": "preserved parameterized terminal vs non-terminal exit codes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-03",
+      "actor": "Operator",
+      "goal": "Not fail a graceful shutdown for recoverable errors",
+      "sources": [
+        "specs/003-safe-observable-operation/spec.md"
+      ],
+      "requirements": [
+        "FR-24",
+        "NFR-06"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-03.AC-1",
+          "statement": "Recoverable per-trade errors are visible in /health yet SIGTERM still exits 0",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_recoverable_processing_errors_do_not_fail_a_graceful_shutdown",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "last_error set; exit 0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-04",
+      "actor": "Operator",
+      "goal": "Bound shutdown time",
+      "sources": [
+        "specs/003-safe-observable-operation/spec.md"
+      ],
+      "requirements": [
+        "FR-29"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-04.AC-1",
+          "statement": "A stop that overruns the shutdown timeout is abandoned and exits 1 within the bound",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_a_stop_that_overruns_the_shutdown_timeout_exits_one_within_the_bound",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 1 under 5 s real time; timeout logged"
+            },
+            {
+              "layer": "cli",
+              "test_id": "tests/test_main.py::TestRunPipelineShutdownTimeout::test_hanging_pipeline_stop_is_bounded_and_exits_error",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "in-process-stand-in",
+              "assertion_summary": "preserved in-process bound"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-05",
+      "actor": "Operator",
+      "goal": "Learn why the tracker could not start",
+      "sources": [
+        "README.md:141"
+      ],
+      "requirements": [
+        "FR-24",
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-05.AC-1",
+          "statement": "An occupied health port is exit 1 naming the port",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_an_occupied_health_port_fails_the_cli_with_an_actionable_error",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 1 and message"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CLI-06",
+      "actor": "Operator",
+      "goal": "Catch configuration mistakes before running",
+      "sources": [
+        "README.md"
+      ],
+      "requirements": [
+        "FR-24",
+        "FR-25"
+      ],
+      "clauses": [
+        {
+          "id": "CLI-06.AC-1",
+          "statement": "An out-of-range --health-port is configuration exit 2 with the reason",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "cli",
+              "test_id": "tests/stories/test_cli_lifecycle.py::test_an_out_of_range_health_port_is_a_configuration_error",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "subprocess-real-clock",
+              "assertion_summary": "exit 2 and message"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PRES-01",
+      "actor": "Maintainer",
+      "goal": "Keep concurrency barriers proven",
+      "sources": [
+        "approach \u00a73.6(4), \u00a73.7"
+      ],
+      "requirements": [
+        "NFR-17"
+      ],
+      "clauses": [
+        {
+          "id": "PRES-01.AC-1",
+          "statement": "Component probes run simultaneously (deterministic barrier)",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/ingestor/test_health_server.py::test_component_checks_run_concurrently",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "route",
+              "assertion_summary": "preserved barrier test"
+            }
+          ]
+        },
+        {
+          "id": "PRES-01.AC-2",
+          "statement": "Both detectors evaluate a trade concurrently (deterministic barrier)",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/test_pipeline.py::TestOnTrade::test_on_trade_runs_detectors_in_parallel",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "hand-wired-pipeline",
+              "assertion_summary": "preserved barrier test"
+            }
+          ]
+        },
+        {
+          "id": "PRES-01.AC-3",
+          "statement": "A metrics scrape alone evaluates the components for the gauge",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/ingestor/test_health_server.py::test_metrics_scrape_alone_evaluates_components_for_the_gauge",
+              "required_configs": [
+                "hermetic"
+              ],
+              "config_mode": "route",
+              "assertion_summary": "preserved route test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GATE-01",
+      "actor": "Maintainer",
+      "goal": "Trust the story registry only from executed evidence",
+      "sources": [
+        "approach \u00a73.1"
+      ],
+      "requirements": [
+        "NFR-17",
+        "NFR-18"
+      ],
+      "clauses": [
+        {
+          "id": "GATE-01.AC-1",
+          "statement": "Every story and clause ID is well formed and every source story (API-01..16, OPS-01..04) and OPEN item is registered",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_the_matrix_registers_every_source_story_and_open_item",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "ID sets equal the audited source lists"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-2",
+          "statement": "Every FR/NFR in docs/requirements/REQUIREMENTS.md is reconciled to stories or an explicit out-of-scope reason, and nothing else",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_every_requirement_is_reconciled_both_ways",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "bidirectional ID equality and referenced stories exist"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-3",
+          "statement": "Every witness names a collected test and every story test binds only registered clauses",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_witnesses_and_markers_agree_with_the_collected_story_tests",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "static marker/witness equality over the AST"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-4",
+          "statement": "Certification fails on a skip, an xfail, a failure, an orphan, an unknown clause, an unexecuted service configuration, an empty test, or a blocked clause without an owner",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_certification_fails_closed_on_every_forbidden_result",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "synthetic JUnit negative controls"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_certification_rejects_hermetic_results_offered_as_service_evidence",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "hermetic results never certify services"
+            },
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_certification_rejects_an_empty_story_test_and_an_ownerless_blocked_clause",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "empty-test and owner negative controls"
+            }
+          ]
+        },
+        {
+          "id": "GATE-01.AC-5",
+          "statement": "The current registry certifies cleanly from synthetic passing results and reports every blocked clause",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "nfr",
+              "test_id": "tests/stories/test_story_index.py::test_a_fully_passing_run_certifies_and_reports_blocked_clauses",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "positive control and BLOCKED lines"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OPEN-01",
+      "actor": "Operator",
+      "goal": "Know which surface README 'Status' means",
+      "sources": [
+        "README.md:169-171",
+        "pr256 story-coverage OPEN-1"
+      ],
+      "requirements": [
+        "NFR-11"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-01.AC-1",
+          "statement": "README 'Status' (lifecycle state, duplicate/invalid counts, recent loss events) maps to an operator surface",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "OPEN-1: no HTTP route returns these; owner decides README fix or new surface."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-02",
+      "actor": "Operator",
+      "goal": "Read /health fields where EXPOSED-API says they are",
+      "sources": [
+        "docs/requirements/EXPOSED-API.md EA-52",
+        "pr256 story-coverage OPEN-2"
+      ],
+      "requirements": [
+        "NFR-11"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-02.AC-1",
+          "statement": "EA-52 names top-level ingestion/trades; the body serves components.ingestion and streams.trades",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "OPEN-2: appended correction exists; original row not rewritten."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-03",
+      "actor": "Orchestrator",
+      "goal": "Read the documented /ready success body",
+      "sources": [
+        "README.md:106",
+        "pr256 story-coverage OPEN-3"
+      ],
+      "requirements": [
+        "FR-28"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-03.AC-1",
+          "statement": "README documents {\"ready\": true}; production also returns components",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "OPEN-3: legacy components-free body is unreachable in production."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-04",
+      "actor": "Operator",
+      "goal": "Get an alert on default configuration",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md FR-16",
+        "pr256 story-coverage OPEN-4",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "FR-16"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-04.AC-1",
+          "statement": "With default configuration a qualifying trade can produce an alert (0.80 threshold vs 0.450 ceiling)",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "FR-16 OPEN. Delivery stories use the journeys' 0.4 threshold; API-10 proves the unreachable default is disclosed."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-05",
+      "actor": "Operator",
+      "goal": "Know who may read the health server",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md NFR-09",
+        "pr256 story-coverage OPEN-5",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "NFR-09"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-05.AC-1",
+          "statement": "The health server's all-interface unauthenticated bind is decided and documented",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "NFR-09 (proposed)."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-06",
+      "actor": "Operator",
+      "goal": "Read acquisition figures that match the default v2 client",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md FR-06",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "FR-06"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-06.AC-1",
+          "statement": "README acquisition page size, depth and rate figures describe the default /v2/trades client",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15"
+        }
+      ]
+    },
+    {
+      "id": "OPEN-07",
+      "actor": "Operator",
+      "goal": "Know which client a custom trades URL gets",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md FR-07",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "FR-07"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-07.AC-1",
+          "statement": "README and code agree on custom URL client selection",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15"
+        }
+      ]
+    },
+    {
+      "id": "OPEN-08",
+      "actor": "Operator",
+      "goal": "Know what data is sent to Discord/Telegram",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md NFR-10",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "NFR-10"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-08.AC-1",
+          "statement": "The notification-data disclosure is decided and documented",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15",
+          "note": "NFR-10 (proposed)."
+        }
+      ]
+    },
+    {
+      "id": "OPEN-09",
+      "actor": "Operator",
+      "goal": "Run the quick start without a port collision",
+      "sources": [
+        "docs/requirements/REQUIREMENTS.md NFR-20",
+        "approach \u00a74B #5"
+      ],
+      "requirements": [
+        "NFR-20"
+      ],
+      "clauses": [
+        {
+          "id": "OPEN-09.AC-1",
+          "statement": "The default Adminer and health-server ports do not collide",
+          "status": "blocked",
+          "witnesses": [],
+          "owner": "Patrick / repo owner (pselamy)",
+          "target_date": "2027-01-15"
+        }
+      ]
+    }
+  ],
+  "requirement_reconciliation": {
+    "FR-01": {
+      "stories": [
+        "API-05",
+        "PIPE-01"
+      ]
+    },
+    "FR-02": {
+      "out_of_story_scope": "Coverage selection is configuration; proven by tests/ingestor and tests/test_trades_v2_config.py."
+    },
+    "FR-03": {
+      "stories": [
+        "PIPE-02"
+      ]
+    },
+    "FR-04": {
+      "stories": [
+        "PIPE-01",
+        "PIPE-02",
+        "PIPE-03"
+      ]
+    },
+    "FR-05": {
+      "out_of_story_scope": "Configuration-load rejection; proven by tests/test_config*.py."
+    },
+    "FR-06": {
+      "stories": [
+        "OPEN-06"
+      ]
+    },
+    "FR-07": {
+      "stories": [
+        "OPEN-07"
+      ]
+    },
+    "FR-08": {
+      "out_of_story_scope": "Startup ordering; proven by tests/test_pipeline.py ingestion wiring."
+    },
+    "FR-09": {
+      "stories": [
+        "ASSESS-02"
+      ]
+    },
+    "FR-10": {
+      "out_of_story_scope": "README documentation fix only (OPEN)."
+    },
+    "FR-11": {
+      "stories": [
+        "ASSESS-01",
+        "ASSESS-02"
+      ]
+    },
+    "FR-12": {
+      "stories": [
+        "ASSESS-04"
+      ]
+    },
+    "FR-13": {
+      "out_of_story_scope": "Funding tracing research context; proven by tests/profiler and test_end_to_end."
+    },
+    "FR-14": {
+      "stories": [
+        "ASSESS-01",
+        "ASSESS-02",
+        "ASSESS-04"
+      ]
+    },
+    "FR-15": {
+      "stories": [
+        "API-10"
+      ]
+    },
+    "FR-16": {
+      "stories": [
+        "OPEN-04"
+      ]
+    },
+    "FR-17": {
+      "stories": [
+        "ASSESS-01",
+        "ASSESS-02",
+        "ASSESS-03"
+      ]
+    },
+    "FR-18": {
+      "stories": [
+        "OPS-02"
+      ]
+    },
+    "FR-19": {
+      "stories": [
+        "ASSESS-03",
+        "OPS-02"
+      ]
+    },
+    "FR-20": {
+      "out_of_story_scope": "Documentation of DETECTOR_DEDUP_WINDOW_SECONDS (OPEN, README)."
+    },
+    "FR-21": {
+      "stories": [
+        "OPS-01"
+      ]
+    },
+    "FR-22": {
+      "out_of_story_scope": "Proposed alert disclaimer (spec 004 FR-017); no approved behaviour to witness yet."
+    },
+    "FR-23": {
+      "out_of_story_scope": "README sample equality; proven by tests/test_readme_sample.py."
+    },
+    "FR-24": {
+      "stories": [
+        "API-14",
+        "CLI-01",
+        "CLI-02",
+        "CLI-03",
+        "CLI-05",
+        "CLI-06",
+        "OPS-04"
+      ]
+    },
+    "FR-25": {
+      "stories": [
+        "CLI-06"
+      ]
+    },
+    "FR-26": {
+      "out_of_story_scope": "Deprecation warnings; proven by tests/test_websocket_url_validation.py and tests/test_api_key_deprecation.py."
+    },
+    "FR-27": {
+      "out_of_story_scope": "URL normalization at configuration load; proven by tests/test_config*.py."
+    },
+    "FR-28": {
+      "stories": [
+        "API-01",
+        "API-02",
+        "API-03",
+        "API-04",
+        "API-08",
+        "API-14",
+        "CLI-05",
+        "OPEN-03"
+      ]
+    },
+    "FR-29": {
+      "stories": [
+        "CLI-01",
+        "CLI-04"
+      ]
+    },
+    "FR-30": {
+      "out_of_story_scope": "scripts/runtime_services.py is exercised by the services and migrations gates."
+    },
+    "FR-31": {
+      "out_of_story_scope": "Live smoke check is opt-in and must not run in CI; proven by tests/tooling/test_trades_smoke*.py."
+    },
+    "FR-32": {
+      "out_of_story_scope": "Unmeasured README headline (OPEN); no observable story without a recall study."
+    },
+    "FR-33": {
+      "out_of_story_scope": "Deferred by the README."
+    },
+    "NFR-01": {
+      "out_of_story_scope": "Request-rate budget; proven by tests/ingestor cadence tests."
+    },
+    "NFR-02": {
+      "stories": [
+        "API-02",
+        "API-03",
+        "API-05",
+        "API-06",
+        "API-07",
+        "API-16"
+      ]
+    },
+    "NFR-03": {
+      "stories": [
+        "PIPE-01",
+        "PIPE-03"
+      ]
+    },
+    "NFR-04": {
+      "out_of_story_scope": "Provider failure handling; proven by tests/ingestor retry tests."
+    },
+    "NFR-05": {
+      "out_of_story_scope": "Channel rate limiting; proven by tests/alerter/test_channel_pacing.py."
+    },
+    "NFR-06": {
+      "stories": [
+        "API-06",
+        "API-09",
+        "CLI-03",
+        "OPS-03"
+      ]
+    },
+    "NFR-07": {
+      "out_of_story_scope": "No credential sent to the trades endpoint; proven by tests/ingestor request tests."
+    },
+    "NFR-08": {
+      "stories": [
+        "API-11"
+      ]
+    },
+    "NFR-09": {
+      "stories": [
+        "OPEN-05"
+      ]
+    },
+    "NFR-10": {
+      "stories": [
+        "OPEN-08"
+      ]
+    },
+    "NFR-11": {
+      "stories": [
+        "API-12",
+        "API-15",
+        "OPEN-01",
+        "OPEN-02"
+      ]
+    },
+    "NFR-12": {
+      "stories": [
+        "API-13"
+      ]
+    },
+    "NFR-13": {
+      "out_of_story_scope": "Packaging; proven by tests/test_setup.py."
+    },
+    "NFR-14": {
+      "out_of_story_scope": "Python 3.11-3.13 matrix of the compatibility job."
+    },
+    "NFR-15": {
+      "out_of_story_scope": "Licence file."
+    },
+    "NFR-16": {
+      "out_of_story_scope": "Test isolation is enforced by the scrubbed tests gate and tests/test_harness_isolation.py."
+    },
+    "NFR-17": {
+      "stories": [
+        "GATE-01",
+        "PRES-01"
+      ]
+    },
+    "NFR-18": {
+      "stories": [
+        "GATE-01"
+      ]
+    },
+    "NFR-19": {
+      "out_of_story_scope": "Quick-start timing is unmeasured (OPEN)."
+    },
+    "NFR-20": {
+      "stories": [
+        "OPEN-09"
+      ]
+    },
+    "NFR-21": {
+      "out_of_story_scope": "Scope statement; no runtime behaviour."
+    }
+  }
+}

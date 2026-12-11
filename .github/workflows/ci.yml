@@ -106,7 +106,19 @@ jobs:
       - name: Sync locked dependencies
         run: uv sync --locked --all-extras --python 3.13
       - name: Run service profile
+        env:
+          # The services-stories gate writes its redacted JUnit diagnostics here, unbuffered.
+          STORY_JUNIT_DIR: ${{ runner.temp }}/story-junit
+          PYTHONUNBUFFERED: "1"
         run: uv run python scripts/verify.py --profile services
+      - name: Keep redacted story diagnostics on failure only
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: story-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/story-junit/*.junit.txt
+          if-no-files-found: warn
+          retention-days: 3
 
   apple:
     name: Apple Silicon advisory compatibility
