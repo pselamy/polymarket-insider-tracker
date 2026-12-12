@@ -148,3 +148,12 @@ them, and the package is not published to PyPI, but they are importable and ther
 | EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is never read for acquisition, so `TradeStreamHandler` never runs. | `config.py`, `pipeline_components.py` |
 | EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8080` | With `docker compose --profile tools up`, Adminer holds host port 8080 and the tracker's health server cannot bind on the same default. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
 | EA-U7 | `DETECTOR_SIZE_VOLUME_THRESHOLD` accepts values `> 1.0` | Not a default, and allowed on purpose (spec 004 research R03: no invented maximum of 1). A value above 1.0 requires a trade larger than the whole 24h volume. Listed because the README claims the range is `(0.0, 1.0]`. | `config.py:DetectorSettings.size_volume_threshold`, `tests/test_config.py:test_detector_settings_size_volume_threshold_ratio_above_one_allowed` |
+
+### Correction (2026-12-11, appended; the EA-52 row is left as originally written)
+
+EA-52 lists top-level `/health` fields `ingestion` and `trades`. The served body has neither:
+per-component status is under `components` (`components.ingestion`) and stream status under
+`streams` (`streams.trades`). See `ingestor/health.py:_build_health_body` and
+`ingestor/alert_path_health.py:_build_health_body`. Story-level HTTP coverage of EA-49 to EA-53,
+including the routes whose behaviour no test checks at the HTTP boundary, is audited in
+[`docs/testing/story-coverage.md`](../testing/story-coverage.md).
