@@ -1,456 +1,198 @@
-# API story coverage audit
+# API and operator story coverage audit
 
-Audit of how well the test suite proves the tracker's API and operator user stories. It covers
-five things: the story list, the test that proves each story in CI, the gaps, three
-proof-by-breaking experiments, and a proposed suite shape. This change is documentation only. It
-adds no tests and changes no product code.
+This audit is reconciled to `upstream/main` at `4380f247412bed9b3f4404c345eb57be7216d7c7`.
+It is documentation only. The authoritative clause status and witness configuration are in
+`specs/story-matrix.json`; `active` means registered for certification, not a claim that this
+revision ran its gates. `blocked` and `gap` are not covered. The table below reproduces each
+clause's status and executable witness node IDs from that registry. Every cited witness file was
+opened and exists on that main revision. Multiple witnesses may cover different boundaries; consult
+the registry's assertion summaries and required configurations before interpreting a clause.
 
-| Item | Value |
-|---|---|
-| Revision audited | `4d8e0c4` (`origin/main` on 2026-12-10) |
-| Audit date | 2026-12-11 |
-| Python / uv | CPython 3.13.14, `uv run --locked` against the checked-in `uv.lock` |
-| Paths | `src/polymarket_insider_tracker/` is shortened to `src/…/` |
-| Navigation | CodeGraph was not initialised in this checkout, and this docs-only audit did not create an index. Searches used `rg`/`grep`. |
+## Current story inventory and witnesses
 
-## 0. Corrections to the brief
+The scope includes HTTP, acquisition continuity and loss, replay, assessments and dispositions,
+delivery, CLI and shutdown, and preservation and registry gates. The actual tests are grouped by
+behavior rather than one file per story. `tests/stories/_harness.py` uses production composition;
+`docs/testing/story-matrix.md` describes hermetic and real PostgreSQL/Redis configurations and
+`tests/stories/_boundaries.py` describes substituted external boundaries. Local fakes do not prove
+all real-service failure or timing behavior. The registry uses `active`, `blocked`, and `gap`;
+here **registered** means active, not independently certified by this audit.
 
-- **The HTTP surface uses aiohttp, not FastAPI.** The repository has no FastAPI app. The only
-  inbound HTTP surface is the `aiohttp.web.Application` built by `HealthMonitor._create_app`
-  (`src/…/ingestor/health.py:721-728`). It serves four `GET` routes: `/health`, `/metrics`,
-  `/ready` and `/live`. It binds `0.0.0.0:<HEALTH_PORT>` (`health.py:746`). Every "real HTTP
-  client → real app" judgement below means a real `aiohttp.ClientSession` calling that real
-  aiohttp server over loopback TCP.
-- **There is no browser UI, so viewport coverage does not apply.** The tracker has no HTML, no
-  inbound webhook and no WebSocket server (`docs/requirements/EXPOSED-API.md:103`). Its other
-  operator surfaces are the CLI, outbound Discord/Telegram HTTP posts, and rows in
-  PostgreSQL/Redis.
-- **CI runs the real-service journeys only in the `services` job, and none of them calls an HTTP
-  route.** The `services` job (`.github/workflows/ci.yml:66-110`) runs
-  `scripts/verify.py --profile services`. That profile is `services`, `redis-contract` and
-  `migrations` (`scripts/_verify_policy.py:154`). Its only pytest call is
-  `pytest tests/integration/test_redis_contract.py` with `RUN_SERVICE_TESTS=1`
-  (`_verify_policy.py:127-133`). That file re-exports the three tests of
-  `test_postgres_journey.py` and the three tests of `test_v2_default_journey_services.py`
-  (`tests/integration/test_redis_contract.py:34-55`), so those six journeys run against real
-  PostgreSQL and Redis in that job. The `compatibility` job runs `pytest` with `DATABASE_URL`,
-  `REDIS_URL` and `RUN_SERVICE_TESTS` removed from the environment
-  (`scripts/verify.py:55-57,93-110`), so the same tests skip there.
-  - **Runs in no CI job:** `tests/integration/test_migration_backfill.py`, which needs
-    `RUN_SERVICE_TESTS=1` (`:90-91`) and is not re-exported. The service-dependent tests of
-    `tests/integration/test_runtime_services.py` (`:382-383`) also never run. The `migrations`
-    gate runs the `scripts/runtime_services.py` script itself, not this test file.
-  - **None of the real-service journeys observes the HTTP API,** so every HTTP proof below runs on
-    `fakeredis` and SQLite.
-
-## 1. Stories
-
-Story IDs are new and local to this file. Each row cites the record it comes from. The existing
-local IDs are RP (README promise), EA (exposed API), FR/NFR (`docs/requirements/REQUIREMENTS.md`)
-and the spec slice IDs.
-
-The actors are:
-
-- **Orchestrator**: a Kubernetes-style prober.
-- **Operator**: a human running the tracker.
-- **Scraper**: a Prometheus scraper.
-
-### 1.1 Inbound HTTP API stories
-
-| ID | Actor | Goal | Observable API outcome | Sources |
-|---|---|---|---|---|
-| API-01 | Orchestrator | Know the process is alive | `GET /live` → 200 `{"live": true}` | `README.md:105`; `specs/003-safe-observable-operation/contracts/health-endpoints.md:10-20`; `EXPOSED-API.md:91` (EA-50); RP-29 |
-| API-02 | Orchestrator | Route work only to a ready monitor | `GET /ready` → 200 `{"ready": true, "components": {"database": "up", "redis": "up", "ingestion": "up"}}` | `README.md:106`; `health-endpoints.md:24-50`; spec 003 US1 AS1 (`spec.md:41-43`); FR-28, NFR-02 |
-| API-03 | Orchestrator | Stop routing when a dependency is down | `GET /ready` → 503, `reason` = `<component>_unreachable`, the component shown `down` | `README.md:106`; `health-endpoints.md:51-63`; spec 003 FR-002 (`spec.md:129-131`) |
-| API-04 | Orchestrator | Tell a dead ingestion worker apart from a dependency outage | `GET /ready` → 503, `reason` = `ingestion_worker_failed`, **even when a dependency is also down** | `health-endpoints.md:55,63`; spec 003 US1 AS4 (`spec.md:50-51`), FR-006 (`spec.md:138-139`); `health.py:586-598` (pipeline-lifecycle §3.3); fix `5660ccc` (#254) |
-| API-05 | Orchestrator | Not trust a source that never connected or went stale | `GET /ready` → 503 with `ingestion: down` when there has been no successful acquisition, or the last one is older than the staleness threshold (60 s) | `README.md:106`; `health-endpoints.md:30-35`; NFR-02 (`REQUIREMENTS.md:61`) |
-| API-06 | Operator | See recoverable trouble without losing readiness | A degraded or `possible-data-loss` source that still has a fresh success gives `/ready` → 200 with `ingestion: "degraded"`, and `/health` → 200 with `status: "degraded"` and the component's `last_error` | `README.md:106`; `health-endpoints.md:35-38,50`; spec 003 US1 AS3 (`spec.md:47-48`) |
-| API-07 | Operator | Tell a quiet market apart from a dead source | `/health` reports `last_acquisition_time`, `last_trade_time` and both freshness values separately. A fresh acquisition with an old trade stays `healthy`. | `README.md:107`; `health-endpoints.md:67-68`; spec 003 US1 AS1-AS2 (`spec.md:41-46`), FR-003 (`spec.md:132-133`) |
-| API-08 | Operator | See which component failed | `/health` → 503 `status: "unhealthy"`, with `components.<name>.status = "down"` and its `last_error` | `README.md:107`; `health-endpoints.md:70` |
-| API-09 | Operator | See the latest processing error | `/health.last_error` holds the pipeline's most recent worker or per-trade error, and is `null` when there is none | `README.md:107`; `health-endpoints.md:114-117`; NFR-06 (`REQUIREMENTS.md:65`) |
-| API-10 | Operator | Know whether the configured threshold can ever alert | `/health.alert_path` holds `reachable`/`unreachable`, the threshold and the ceiling. It never changes any status code. | `README.md:193`; RP-39; FR-15; `src/…/ingestor/alert_path_health.py:1-6` |
-| API-11 | Operator | Never leak credentials through health output | No credential or credential-bearing URL appears in `/health` or `/metrics` bodies | `README.md:107`; NFR-08 (`REQUIREMENTS.md:67`) |
-| API-12 | Scraper | Scrape Prometheus metrics | `GET /metrics` → 200 `text/plain; version=0.0.4` with the documented metric names | `README.md:108`; `health-endpoints.md:132`; EA-53; RP-33 |
-| API-13 | Scraper | Get a health gauge that matches `/health` | `polymarket_health_status` is 1, 0.5 or 0 to match `/health`'s healthy, degraded or unhealthy, even when nothing called `/health` before the scrape | `README.md:108`; RP-34; NFR-12; `health-endpoints.md:145` |
-| API-14 | Operator | Move the health server with `--health-port`/`HEALTH_PORT` | Every route answers on the effective port and none answers on the superseded one. An occupied port fails loudly. | `README.md:98,103,141`; spec 003 US1 AS5 (`spec.md:52-53`), FR-004, SC-006 (`spec.md:199-200`) |
-| API-15 | Scraper | Watch ingestion through `/metrics` | The `polymarket_ingest_*` family (state, requests, rows by disposition, boundary, lag, page span, loss events, request duration) appears on `/metrics` | `README.md:171`; RP-72; EA-53 |
-| API-16 | Orchestrator | Get a bounded readiness answer when a dependency hangs | A hung probe is marked `down` ("timed out") within one bounded budget, so `/ready` does not hang | spec 003 FR-005 (`spec.md:136-137`) |
-
-### 1.2 Operator outcome stories observed through the running app
-
-These outcomes are not HTTP responses of the tracker. Their caller-visible results are outbound
-HTTP calls to Discord/Telegram, persisted rows, Redis keys and the process exit code. They are
-listed because the integration suite claims them.
-
-| ID | Actor | Goal | Observable outcome | Sources |
-|---|---|---|---|---|
-| OPS-01 | Operator | Rehearse with `--dry-run` safely | Assessments are persisted with `delivery_disposition = "dry_run"`, with zero Discord/Telegram calls and zero `alert:dedup:*` / `alert:ambiguous:*` keys | `README.md` (RP-26, RP-35); spec 003 US2, FR-009 (`spec.md:144-145`); FR-21 |
-| OPS-02 | Operator | Receive one alert per wallet/market/channel | The first qualifying trade is delivered to every configured channel. A repeat is suppressed per channel, and a failed channel stays eligible. | RP-36; FR-18, FR-19; spec 003 SC-004 (`spec.md:195-196`) |
-| OPS-03 | Operator | Keep alerting when the database fails | Delivery still happens, and the failure is visible in `/health.last_error` | NFR-06 (`REQUIREMENTS.md:65`); `README.md:107` |
-| OPS-04 | Operator | Have the process fail visibly when ingestion dies | The pipeline enters `ERROR`, `/ready` → 503 `ingestion_worker_failed`, and the CLI exits 1 within 5 s | spec 003 US1 AS4 (`spec.md:50-51`), SC-002 (`spec.md:191-192`) |
-
-### 1.3 Open stories: records disagree or are unclear
-
-These stories are not mapped. They need an owner decision, not a test.
-
-| ID | Issue | Evidence |
+| Clause | Registry status | Outcome and executable witnesses |
 |---|---|---|
-| OPEN-1 | `README.md:169-171` says "Status exposes the lifecycle state (…), last success and last trade times, provider timestamp lag …, duplicate and invalid-row counts, and recent loss events". It does not say which surface "Status" is. No HTTP route returns a lifecycle-state name, duplicate or invalid-row counts, or a list of recent loss events. `/health` shows only `components.ingestion.status` (`up`/`degraded`/`down`) plus `last_error`. `/metrics` has counters (`polymarket_ingest_rows_total{disposition}`, `polymarket_ingest_loss_events_total{reason}`) and a numeric state gauge, but not a list of loss events. `IngestionStatus` is a Python object only. | `src/…/ingestor/trade_poller.py:111-134`, `health.py:674-696` |
-| OPEN-2 | `EXPOSED-API.md:93` (EA-52) lists top-level `/health` fields `ingestion` and `trades`. The served body has neither: they are `components.ingestion` and `streams.trades`. An appended correction in `EXPOSED-API.md` records this; the original row is not rewritten. | `health.py:674-696`, `alert_path_health.py:53-61` |
-| OPEN-3 | `README.md:106` documents the `/ready` success body as `{"ready": true}`. The production body also carries `components` (`health-endpoints.md:39-48`). The components-free body comes from `_legacy_ready_response` (`health.py:600-604`), which runs only when no component checker is installed. The production `Pipeline` always installs three (`src/…/pipeline.py:245-249`). | as cited |
-| OPEN-4 | On default settings no alert is reachable (threshold 0.80 against a ceiling of 0.450), so OPS-02 can only be shown with a lowered threshold. The suite uses 0.4 (`tests/integration/_journey_harness.py:63-65`). This is FR-16 and stays OPEN. | `REQUIREMENTS.md` FR-16 |
-| OPEN-5 | The health server binds all interfaces with no authentication, and this is not documented (NFR-09, proposed). No story can say what an unauthenticated remote caller should get. | `health.py:746` |
+| API-01.AC-1 | registered (active) | GET /live answers 200 application/json {"live": true} while the pipeline runs. `tests/stories/test_api_http.py::test_live_answers_while_the_pipeline_runs` (hermetic, services) |
+| API-02.AC-1 | registered (active) | After a successful acquisition GET /ready answers 200 with every component up. `tests/stories/test_api_http.py::test_ready_lists_every_component_up_after_a_successful_acquisition` (hermetic, services) |
+| API-03.AC-1 | registered (active) | A Redis outage makes /ready 503 with reason redis_unreachable and redis down. `tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it` (hermetic, services) |
+| API-03.AC-2 | registered (active) | Once the dependency recovers /ready answers 200 again. `tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it` (hermetic, services) |
+| API-03.AC-3 | registered (active) | With the database and Redis both unreachable, /ready answers 503 database_unreachable with both components down (registration order database, redis, ingestion decides the reason). `tests/stories/test_api_http.py::test_a_database_outage_outranks_a_simultaneous_redis_outage_on_ready` (hermetic, services) |
+| API-03.AC-4 | registered (active) | Each dependency outage alone reports its own reason (redis_unreachable, database_unreachable with the database last_error on /health) and full recovery restores /ready 200. `tests/stories/test_api_http.py::test_a_database_outage_outranks_a_simultaneous_redis_outage_on_ready` (hermetic, services) |
+| API-04.AC-1 | registered (active) | With a terminal ingestion failure and Redis down, /ready reports ingestion_worker_failed. `tests/stories/test_api_http.py::test_a_failed_ingestion_worker_outranks_a_redis_outage_on_ready` (hermetic, services) |
+| API-04.AC-2 | registered (active) | With a terminal ingestion failure and the database unreachable, /ready reports ingestion_worker_failed. `tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http` (hermetic) |
+| API-05.AC-1 | registered (active) | A source with no successful acquisition keeps /ready 503 with ingestion down. `tests/stories/test_api_http.py::test_a_source_that_never_answered_is_not_ready` (hermetic, services) |
+| API-05.AC-2 | registered (active) | A last success older than the 60 s staleness bound makes /ready 503 with ingestion down. `tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale` (hermetic, services) |
+| API-06.AC-1 | registered (active) | A failing source with a fresh success keeps /ready 200 with ingestion degraded. `tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale` (hermetic, services) |
+| API-06.AC-2 | registered (active) | /health then reports status degraded and the ingestion component's last_error. `tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale` (hermetic, services) |
+| API-07.AC-1 | registered (active) | /health reports last_acquisition_time and last_trade_time and both freshness values separately, on one clock. `tests/stories/test_api_http.py::test_health_separates_acquisition_and_trade_freshness_for_a_quiet_market` (hermetic, services) |
+| API-07.AC-2 | registered (active) | A fresh acquisition with a trade older than the staleness threshold stays healthy while the orchestrator probes. `tests/stories/test_api_http.py::test_health_separates_acquisition_and_trade_freshness_for_a_quiet_market` (hermetic, services) |
+| API-07.AC-3 | registered (active) | A running pipeline publishes a non-null last_acquisition_time to /health. `tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http` (hermetic) |
+| API-08.AC-1 | registered (active) | A down dependency makes /health 503 unhealthy with that component down and its last_error. `tests/stories/test_api_http.py::test_a_redis_outage_fails_readiness_and_recovery_restores_it` (hermetic, services) |
+| API-09.AC-1 | registered (active) | /health.last_error is null when nothing failed. `tests/stories/test_api_http.py::test_ready_lists_every_component_up_after_a_successful_acquisition` (hermetic, services) |
+| API-09.AC-2 | registered (active) | A real assessment-insert failure appears in /health.last_error. `tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health` (hermetic, services) |
+| API-09.AC-3 | registered (active) | A failure to persist the terminal error appears in /health.last_error. `tests/stories/test_pipeline_http.py::test_worker_failure_outranks_unreachable_database_over_http` (hermetic) |
+| API-10.AC-1 | registered (active) | /health.alert_path reports unreachable for 0.80 and reachable for 0.40 with the 0.450 ceiling. `tests/stories/test_api_http.py::test_health_reports_whether_the_threshold_can_alert_without_changing_status` (hermetic, services) |
+| API-10.AC-2 | registered (active) | The alert path never changes a status code. `tests/stories/test_api_http.py::test_health_reports_whether_the_threshold_can_alert_without_changing_status` (hermetic, services) |
+| API-11.AC-1 | registered (active) | No webhook secret, bot token or credential-bearing URL appears in /health or /metrics, even inside a failure. `tests/stories/test_api_http.py::test_health_and_metrics_never_carry_a_credential` (hermetic, services) |
+| API-12.AC-1 | registered (active) | GET /metrics answers 200 text/plain with the documented metric families. `tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series` (hermetic, services) |
+| API-13.AC-1 | registered (active) | polymarket_health_status is 1 when healthy, even when /health was never called first. `tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series` (hermetic, services) |
+| API-13.AC-2 | registered (active) | polymarket_health_status is 0.5 while degraded. `tests/stories/test_api_http.py::test_a_failing_source_is_degraded_while_fresh_then_down_once_stale` (hermetic, services) |
+| API-13.AC-3 | registered (active) | polymarket_health_status is 0 while a dependency is down. `tests/stories/test_api_http.py::test_the_health_gauge_reads_zero_while_a_dependency_is_down` (hermetic, services) |
+| API-14.AC-1 | registered (active) | Every route answers on the configured port, which is released on stop. `tests/stories/test_api_http.py::test_every_route_answers_on_the_configured_port` (hermetic, services) |
+| API-14.AC-2 | registered (active) | An occupied port fails start loudly and leaves nothing bound. `tests/stories/test_api_http.py::test_an_occupied_health_port_fails_start_loudly` (hermetic, services) |
+| API-14.AC-3 | registered (active) | The CLI --health-port N serves on N and prints the same effective port. `tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port` (hermetic, services) |
+| API-14.AC-4 | registered (active) | The CLI exits 1 with an actionable message when the port is occupied. `tests/stories/test_cli_lifecycle.py::test_an_occupied_health_port_fails_the_cli_with_an_actionable_error` (hermetic, services) |
+| API-15.AC-1 | registered (active) | The polymarket_ingest_* families appear on /metrics. `tests/stories/test_api_http.py::test_metrics_scrape_serves_prometheus_text_with_health_and_ingest_series` (hermetic, services) |
+| API-16.AC-1 | registered (active) | A hung Redis probe is answered down ('timed out') within one bounded budget on the real clock. `tests/stories/test_api_http.py::test_a_hung_redis_probe_is_answered_down_within_one_bounded_budget` (hermetic, services) |
+| OPS-01.AC-1 | registered (active) | A dry run persists the alerting assessment with delivery_disposition dry_run. `tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing` (hermetic, services) |
+| OPS-01.AC-2 | registered (active) | A dry run makes zero Discord/Telegram calls and writes no alert:dedup:* or alert:ambiguous:* keys. `tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing` (hermetic, services) |
+| OPS-02.AC-1 | registered (active) | The first qualifying trade reaches every configured channel through the real Discord/Telegram clients. `tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market` (hermetic, services) |
+| OPS-02.AC-2 | registered (active) | A repeat for the same wallet and market is suppressed per channel. `tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market` (hermetic, services) |
+| OPS-02.AC-3 | registered (active) | A failed channel stays eligible while the delivered channel is suppressed. `tests/stories/test_operator_outcomes.py::test_a_failed_channel_stays_eligible_while_the_delivered_one_is_suppressed` (hermetic, services) |
+| OPS-02.AC-4 | registered (active) | An ambiguous delivery (outcome unknown) is held for the ambiguity window and not redelivered. `tests/stories/test_operator_outcomes.py::test_an_ambiguous_delivery_is_held_for_the_window_and_not_redelivered` (hermetic, services) |
+| OPS-03.AC-1 | registered (active) | An assessment-insert failure at the real database does not block delivery. `tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health` (hermetic, services) |
+| OPS-03.AC-2 | registered (active) | The insert failure is visible in /health.last_error. `tests/stories/test_operator_outcomes.py::test_an_assessment_insert_failure_still_delivers_and_surfaces_in_health` (hermetic, services) |
+| OPS-03.AC-3 | registered (active) | Wallet and funding persistence failures are warnings only (never /health.last_error). `tests/stories/test_operator_outcomes.py::test_wallet_and_funding_persistence_failures_are_warnings_only` (hermetic, services) |
+| OPS-04.AC-1 | registered (active) | A terminal ingestion failure makes /ready 503 ingestion_worker_failed. `tests/stories/test_api_http.py::test_a_failed_ingestion_worker_outranks_a_redis_outage_on_ready` (hermetic, services) |
+| OPS-04.AC-2 | registered (active) | The CLI then exits 1 promptly (SC-002: within 5 s of the failure). `tests/stories/test_cli_lifecycle.py::test_a_terminal_ingestion_failure_exits_one_promptly` (hermetic, services) |
+| PIPE-01.AC-1 | registered (active) | After an acquisition cycle the boundary checkpoint is in Redis under the official v2 namespace with the configured coverage. `tests/stories/test_pipeline_continuity.py::test_the_complete_through_boundary_is_durable_in_redis` (hermetic, services) |
+| PIPE-01.AC-2 | registered (active) | The checkpoint survives the pipeline stopping and never regresses. `tests/stories/test_pipeline_continuity.py::test_the_complete_through_boundary_is_durable_in_redis` (hermetic, services) |
+| PIPE-02.AC-1 | registered (active) | A restarted pipeline resumes from the boundary and never re-assesses a replayed trade. `tests/stories/test_pipeline_continuity.py::test_a_restart_resumes_the_boundary_and_never_reassesses_a_replayed_trade` (hermetic, services); `tests/integration/test_v2_default_journey_services.py::test_v2_default_restart_resumes_the_boundary_and_deduplicates_replay` (services) |
+| PIPE-02.AC-2 | registered (active) | A restart within the horizon records no loss event. `tests/stories/test_pipeline_continuity.py::test_a_restart_resumes_the_boundary_and_never_reassesses_a_replayed_trade` (hermetic, services) |
+| PIPE-03.AC-1 | registered (active) | A restart beyond the recovery horizon records a durable restart-beyond-horizon loss event. `tests/stories/test_pipeline_continuity.py::test_a_restart_beyond_the_horizon_records_a_durable_loss_event` (hermetic, services) |
+| PIPE-03.AC-2 | registered (active) | The loss is counted on /metrics by reason. `tests/stories/test_pipeline_continuity.py::test_a_restart_beyond_the_horizon_records_a_durable_loss_event` (hermetic, services) |
+| PIPE-03.AC-3 | registered (active) | An unprovable page enters possible-data-loss with a frozen boundary, visible as degraded. `tests/stories/test_pipeline_continuity.py::test_an_unprovable_page_freezes_the_boundary_and_is_visible_as_degraded` (hermetic, services) |
+| ASSESS-01.AC-1 | registered (active) | A volume-less niche trade scores 0.120 (0.200 x 0.35 + 0.200 x 0.25), is stored below_threshold and is never delivered. `tests/stories/test_operator_outcomes.py::test_a_below_threshold_assessment_is_stored_and_never_delivered` (hermetic, services) |
+| ASSESS-02.AC-1 | registered (active) | A $3250 trade against $10,000 stamped volume scores 0.450 from size confidence 0.750, threshold recorded 0.400. `tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing` (hermetic, services); `tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_score_is_consistent_across_stages` (hermetic); `tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_confidence_is_consistent_across_stages` (hermetic); `tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_volume_state_is_consistent_across_stages` (hermetic) |
+| ASSESS-03.AC-1 | registered (active) | A delivered alert is stored with disposition delivered and per-channel delivered. `tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market` (hermetic, services) |
+| ASSESS-03.AC-2 | registered (active) | A suppressed repeat is stored with disposition duplicate. `tests/stories/test_operator_outcomes.py::test_live_alerts_reach_each_channel_once_per_wallet_and_market` (hermetic, services) |
+| ASSESS-03.AC-3 | registered (active) | A partly failed delivery is stored partial_failure with the failed channel named. `tests/stories/test_operator_outcomes.py::test_a_failed_channel_stays_eligible_while_the_delivered_one_is_suppressed` (hermetic, services) |
+| ASSESS-04.AC-1 | registered (active) | The stored row records fresh_wallet_confidence 0.700 while the score uses the size group only. `tests/stories/test_operator_outcomes.py::test_a_dry_run_persists_the_alert_assessment_and_delivers_nothing` (hermetic, services) |
+| CLI-01.AC-1 | registered (active) | SIGTERM and SIGINT stop a ready process with exit code 0. `tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port` (hermetic, services) |
+| CLI-01.AC-2 | registered (active) | The health socket is released when the process exits. `tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port` (hermetic, services) |
+| CLI-01.AC-3 | registered (active) | The real process reaches readiness on its dependencies before the signal. `tests/stories/test_cli_lifecycle.py::test_a_signal_stops_the_running_cli_cleanly_and_releases_its_port` (hermetic, services) |
+| CLI-01.AC-4 | registered (active) | SIGTERM or SIGINT delivered while the pipeline is still starting (before the health server binds) is honoured once start completes: never ready, shutdown logged, exit 0, port released. `tests/stories/test_cli_lifecycle.py::test_a_signal_during_startup_stops_the_cli_cleanly_once_start_completes` (hermetic, services) |
+| CLI-02.AC-1 | registered (active) | A terminal ingestion failure is exit code 1. `tests/stories/test_cli_lifecycle.py::test_a_terminal_ingestion_failure_exits_one_promptly` (hermetic, services); `tests/test_main.py::TestRunPipelineExitCode::test_exit_code_follows_the_terminal_state` (hermetic) |
+| CLI-03.AC-1 | registered (active) | Recoverable per-trade errors are visible in /health yet SIGTERM still exits 0. `tests/stories/test_cli_lifecycle.py::test_recoverable_processing_errors_do_not_fail_a_graceful_shutdown` (hermetic, services) |
+| CLI-04.AC-1 | registered (active) | A stop that overruns the shutdown timeout is abandoned and exits 1 within the bound. `tests/stories/test_cli_lifecycle.py::test_a_stop_that_overruns_the_shutdown_timeout_exits_one_within_the_bound` (hermetic, services); `tests/test_main.py::TestRunPipelineShutdownTimeout::test_hanging_pipeline_stop_is_bounded_and_exits_error` (hermetic) |
+| CLI-05.AC-1 | registered (active) | An occupied health port is exit 1 naming the port. `tests/stories/test_cli_lifecycle.py::test_an_occupied_health_port_fails_the_cli_with_an_actionable_error` (hermetic, services) |
+| CLI-06.AC-1 | registered (active) | An out-of-range --health-port is configuration exit 2 with the reason. `tests/stories/test_cli_lifecycle.py::test_an_out_of_range_health_port_is_a_configuration_error` (hermetic, services) |
+| PRES-01.AC-1 | registered (active) | Component probes run simultaneously (deterministic barrier). `tests/ingestor/test_health_server.py::test_component_checks_run_concurrently` (hermetic) |
+| PRES-01.AC-2 | registered (active) | Both detectors evaluate a trade concurrently (deterministic barrier). `tests/test_pipeline.py::TestOnTrade::test_on_trade_runs_detectors_in_parallel` (hermetic) |
+| PRES-01.AC-3 | registered (active) | A metrics scrape alone evaluates the components for the gauge. `tests/ingestor/test_health_server.py::test_metrics_scrape_alone_evaluates_components_for_the_gauge` (hermetic) |
+| GATE-01.AC-1 | registered (active) | Every story and clause ID is well formed and every source story (API-01..16, OPS-01..04) and OPEN item is registered. `tests/stories/test_story_index.py::test_the_matrix_registers_every_source_story_and_open_item` (hermetic, services) |
+| GATE-01.AC-2 | registered (active) | Every FR/NFR in docs/requirements/REQUIREMENTS.md is reconciled to stories or an explicit out-of-scope reason, nothing else, and every story->requirement edge is mirrored by a requirement->story edge and vice versa. `tests/stories/test_story_index.py::test_every_requirement_is_reconciled_both_ways` (hermetic, services); `tests/stories/test_story_index.py::test_a_one_way_requirement_edge_fails_reconciliation` (hermetic, services) |
+| GATE-01.AC-3 | registered (active) | Every witness names a collected test and every story test binds only registered clauses. `tests/stories/test_story_index.py::test_witnesses_and_markers_agree_with_the_collected_story_tests` (hermetic, services) |
+| GATE-01.AC-4 | registered (active) | Certification fails on a skip, an xfail, a failure, an orphan, an unknown clause, an unexecuted service configuration, an empty test (no reachable assert or pytest.raises/raises call in a top-level test or a Test* method), or a blocked clause without an owner. `tests/stories/test_story_index.py::test_certification_fails_closed_on_every_forbidden_result` (hermetic, services); `tests/stories/test_story_index.py::test_certification_rejects_hermetic_results_offered_as_service_evidence` (hermetic, services); `tests/stories/test_story_index.py::test_certification_rejects_an_empty_story_test_and_an_ownerless_blocked_clause` (hermetic, services); `tests/stories/test_story_index.py::test_only_a_reachable_assertion_makes_a_story_test_non_empty` (hermetic, services) |
+| GATE-01.AC-5 | registered (active) | The current registry certifies cleanly from synthetic passing results and reports every blocked clause. `tests/stories/test_story_index.py::test_a_fully_passing_run_certifies_and_reports_blocked_clauses` (hermetic, services) |
+| GATE-01.AC-6 | registered (active) | Certification compares executed JUnit cases with an independent, unfiltered collect-only inventory of full parameterized node IDs: every collected case of every witness must execute and pass (executed == collected). `tests/stories/test_story_index.py::test_every_collected_parameter_case_must_execute_and_pass` (hermetic, services); `tests/stories/test_story_index.py::test_a_failed_parameter_case_is_not_hidden_by_a_passing_sibling` (hermetic, services) |
+| GATE-01.AC-7 | registered (active) | A PYTEST_ADDOPTS that selects, deselects, stops early or reshapes collection (e.g. -k 'not sigint') fails story_gate.py before any run, and PYTEST_ADDOPTS/PYTEST_PLUGINS are never inherited by its pytest children. `tests/tooling/test_story_gate.py::test_a_selecting_pytest_addopts_fails_the_gate_before_any_run` (hermetic, services); `tests/tooling/test_story_gate.py::test_a_non_selecting_pytest_addopts_is_allowed_but_never_inherited` (hermetic, services); `tests/tooling/test_story_gate.py::test_the_collection_inventory_keeps_full_parameterized_node_ids` (hermetic, services) |
+| OPEN-01.AC-1 | blocked | README 'Status' (lifecycle state, duplicate/invalid counts, recent loss events) maps to an operator surface. No witness registered |
+| OPEN-02.AC-1 | blocked | EA-52 names top-level ingestion/trades; the body serves components.ingestion and streams.trades. No witness registered |
+| OPEN-03.AC-1 | blocked | README documents {"ready": true}; production also returns components. No witness registered |
+| OPEN-04.AC-1 | blocked | With default configuration a qualifying trade can produce an alert (0.80 threshold vs 0.450 ceiling). No witness registered |
+| OPEN-05.AC-1 | blocked | The health server's all-interface unauthenticated bind is decided and documented. No witness registered |
+| OPEN-06.AC-1 | blocked | README acquisition page size, depth and rate figures describe the default /v2/trades client. No witness registered |
+| OPEN-07.AC-1 | blocked | README and code agree on custom URL client selection. No witness registered |
+| OPEN-08.AC-1 | blocked | The notification-data disclosure is decided and documented. No witness registered |
+| OPEN-09.AC-1 | blocked | The default Adminer and health-server ports do not collide. No witness registered |
 
-## 2. Map: the test that proves each story in CI
+The registry lists nine blocked operator decisions, OPEN-01 through OPEN-09, including the EA-52
+correction, readiness body, default threshold, bind authentication, v2 acquisition figures, custom
+URL selection, notification disclosure, and default port collision. Owners and target dates are
+recorded in `specs/story-matrix.json`; see also `docs/requirements/REQUIREMENTS.md` and the appended
+correction in `docs/requirements/EXPOSED-API.md`. API-08 describes a down dependency; it is not an
+exhaustive explanation of unhealthy status, which also includes stream state
+(`src/polymarket_insider_tracker/ingestor/health.py`, `tests/ingestor/test_health.py`). API-14
+includes printed configuration matching the effective port. OPS-03 distinguishes assessment-insert
+errors from wallet and funding persistence warnings. OPS-02 separates successful delivery,
+deduplication, failed-channel eligibility, and the ambiguity window in its four clauses above.
 
-### 2.1 CI jobs
+## Current gate and evidence limits
 
-The CI jobs that run these tests:
+The `stories` and `services-stories` gates are specified in `scripts/_verify_policy.py` and run by
+`scripts/story_gate.py`; `docs/testing/story-matrix.md` explains independent collection, JUnit
+execution certification, skip/xfail rejection, configuration checks and blocked reporting. The
+service configuration fails closed when prerequisites are missing and uses disposable PostgreSQL
+and Redis. `tests/stories/test_pipeline_http.py` and `tests/stories/test_api_http.py` provide
+HTTP scenarios; the matrix specifies which scenarios require each configuration. Unlike the older
+six Redis-contract re-exports, these story witnesses include HTTP. The re-exports in
+`tests/integration/test_redis_contract.py` include cleanup and expiry checks as well as journeys;
+they are not six full end-to-end HTTP journeys. Registry membership and collected IDs alone do not
+prove semantic adequacy: assertion bindings and failure sensitivity still need review.
 
-- **compatibility**: "Python {3.11, 3.12, 3.13} compatibility" (`ci.yml:41-64`). It runs
-  `verify.py --profile compatibility`, which runs `pytest` with service configuration removed.
-  The "Required checks" aggregator job depends on it (`ci.yml:173-192`). Branch-protection settings live outside the repository and were not inspected.
-- **apple**: the macOS advisory job (`ci.yml:111-134`). It runs the same profile with
-  `continue-on-error: true`, so it does not gate merges.
-- **services**: runs no HTTP test.
+Dry-run safety specifically requires no delivery-state writes as well as no sends. The closed G-018
+record in `specs/audit/gap-register.md`, channel-scoped `tests/alerter/test_deduplication.py`, and
+`tests/integration/test_end_to_end.py` provide that narrower evidence; dry run alone does not establish
+shared-state isolation. Tests use controlled boundaries, and no real notification is authorized by
+this audit.
 
-Each test drives the HTTP surface in one of three ways:
+## Historical proof by breaking
 
-- **APP**: real HTTP over a real app. A real `aiohttp.ClientSession` calls the real
-  `AlertPathHealthMonitor` server of a started, real `Pipeline`. Only the outer boundaries are
-  replaced:
-  - the trades HTTP API, by `httpx.MockTransport` (`tests/fakes/trades.py`)
-  - Redis, by `fakeredis`
-  - PostgreSQL, by file-backed SQLite (`tests/conftest.py:56-80`)
-  - Polygon web3, by `FakeEth`
-  - the CLOB SDK, monkeypatched to `FakeBaseClobClient` (`tests/fakes/pipeline.py:164-173`)
-  - delivery, by `FakeAlertChannel` objects in place of `DiscordChannel`/`TelegramChannel`
+The original audit reported experiments on `4d8e0c4`, not on the current main tree. Its command
+was `env -u DATABASE_URL -u REDIS_URL -u RUN_SERVICE_TESTS uv run --locked pytest -q -o addopts="" -p no:cacheprovider`.
+The unmodified locally run, service-scrubbed suite was reported as 5074 passed and 17 skipped.
+Removing HTTP readiness priority and removing acquisition-time synchronization each reportedly
+left that same locally run suite at 5074 passed, 17 skipped. Disconnecting the error provider
+reportedly produced 1 failure, 5073 passed and 17 skipped. The service tests were not run against
+these mutations. The ad-hoc scripts and raw outputs were not retained, so their caller-visible
+results are reported observations, not independently reproducible receipts in this document.
+These historical results do not establish current mutation sensitivity; the current registry maps
+API-04, API-07 and API-09 to newer witnesses above.
 
-  **Caveat:** the collaborators are assembled by hand in `wire_pipeline`
-  (`tests/fakes/pipeline.py:230-299`, via `install_components`). The production assembly from
-  `Settings` (`pipeline_components.py`) never sits behind an HTTP assertion.
-- **ROUTE**: the real HTTP route over stubbed components. A real client calls a real
-  `HealthMonitor` server whose component checkers are static stubs (`wire_components`,
-  `tests/ingestor/test_health_server.py:31-41`), or whose state is seeded by calling
-  `record_event`/`record_acquisition`. This proves the route logic, not the pipeline's behaviour.
-- **INTERNAL**: no HTTP at all. The test calls `pipeline.check_readiness()`,
-  `health_monitor.evaluate_components()` or reads an attribute. `Pipeline.check_readiness`
-  (`pipeline.py:304-312`) **duplicates** the readiness logic of the `/ready` handler
-  (`health.py:606-620`). A test that passes through it does not prove what `/ready` returns
-  (see §4, break 1).
+## Conditional suite shape and preservation
 
-### 2.2 Story map
+The accepted cross-project approach sections 3–4 is a conditional target, not a claim of completed
+implementation. Phase 1 is additive with **zero test deletions**. Keep the existing registry and
+reconcile it against approved source requirements; require reviewed clause-to-assertion bindings,
+representative red-before-green faults and execution in every required configuration. Unresolved
+owner decisions remain visibly blocked. The existing gate has useful collection and execution
+checks; registry membership, a filename, or a passing test body alone cannot establish that every
+clause is actually asserted.
 
-| Story | Proving test(s), as `file::test` | Kind | CI | Clean boundary? |
-|---|---|---|---|---|
-| API-01 | `tests/integration/test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_live_endpoint_answers`; `tests/ingestor/test_health_server.py::test_live_endpoint` | APP; ROUTE | compatibility | Yes |
-| API-02 | `test_end_to_end.py::…::test_end_to_end_dry_run_ready_endpoint_answers`; `test_health_server.py::test_ready_endpoint_all_up` | APP (asserts only `ready is True`); ROUTE (stubbed checkers) | compatibility | APP yes; ROUTE stubs components |
-| API-03 | `test_health_server.py::test_ready_endpoint_database_down`; `tests/test_pipeline_edges.py::test_unreachable_redis_is_reported_down` | ROUTE; INTERNAL | compatibility | **No APP-level test** |
-| API-04 | `test_health_server.py::test_ready_endpoint_ingestion_crashed` (only ingestion is down); `tests/ingestor/test_health_edges.py::test_a_failed_ingestion_worker_outranks_a_down_dependency_registered_before_it` (calls the classmethod); `test_end_to_end.py::…::test_end_to_end_worker_crash_causes_pipeline_error_and_unready`, `tests/test_terminal_error_durable.py::TestTerminalErrorDurable::test_failure_persisted_after_worker_exit_and_read_by_health`, `tests/test_pipeline.py::TestWorkerSupervision::test_worker_crash_transitions_pipeline_to_error_and_fails_readiness` | ROUTE; INTERNAL ×4 | compatibility | **No HTTP test of the priority rule.** Break 1 survived. |
-| API-05 | `tests/ingestor/test_readiness.py` (function level); `test_pipeline.py::TestReadinessRequiresSuccessfulAcquisition::*` | INTERNAL | compatibility | **No HTTP test** |
-| API-06 | `test_health_server.py::test_ready_endpoint_reports_degraded_component_without_failing`, `::test_health_endpoint_reports_degraded_component_with_error`; `test_pipeline.py::TestIngestionComponentTruthfulness::*` | ROUTE; INTERNAL | compatibility | No APP-level test |
-| API-07 | `test_health_server.py::test_health_endpoint_quiet_market_period` (monitor seeded directly); `test_pipeline_edges.py::test_polled_trade_arrival_time_reaches_the_health_monitor` (reads an attribute) | ROUTE; INTERNAL | compatibility | **Pipeline → `/health` freshness unproven.** Break 3b survived. |
-| API-08 | `test_health_server.py::test_health_endpoint_returns_503_when_component_down`; `tests/ingestor/test_health.py::TestHealthMonitorHTTPEndpoints::test_health_endpoint_unhealthy`; `tests/test_redaction.py::…::test_health_endpoint_reports_failure_without_the_secret` | ROUTE; ROUTE; APP-lite (a real idle pipeline, with a fault injected into `fakeredis.hgetall` through `monkeypatch`) | compatibility | Mostly |
-| API-09 | `test_pipeline.py::TestProcessingErrorVisibility::test_pipeline_wires_stats_last_error_into_health_body`; `test_health_server.py::test_health_endpoint_reports_pipeline_last_error`, `::test_health_endpoint_last_error_is_null_without_recorded_errors`; `test_health_edges.py::test_failing_last_error_provider_is_reported_not_raised` | real `Pipeline` monitor over HTTP, but `stats.last_error` is **assigned directly**; ROUTE ×3 | compatibility | Seeded state. Break 2 was caught by exactly one test. |
-| API-10 | `tests/detector/test_alert_path.py::test_the_alert_path_object_never_changes_any_health_answer`, `::test_the_pipeline_sets_the_alert_path_on_its_monitor` | ROUTE over the monitor of a real, unstarted `Pipeline` | compatibility | Yes (pipeline not started) |
-| API-11 | `test_redaction.py::TestHealthOutputRedaction::test_component_error_with_embedded_dsn_never_reaches_health_output`, `::test_metrics_output_contains_no_secret_after_failing_checks`; `::test_detector_failures_stay_redacted_through_stats_and_health`; `::test_health_endpoint_reports_failure_without_the_secret` | ROUTE; APP-lite (real pipeline, `process_trade` called directly) | compatibility | Yes |
-| API-12 | `test_health_server.py::test_metrics_endpoint`; `test_health.py::TestHealthMonitorHTTPEndpoints::test_metrics_endpoint`; `test_end_to_end.py::…::test_end_to_end_dry_run_metrics_endpoint_answers` (status only) | ROUTE; ROUTE; APP | compatibility | Asserts 2 of 14 metric names |
-| API-13 | `test_health_server.py::test_prometheus_health_gauge_agrees_with_health_endpoint`, `::test_prometheus_health_gauge_reports_degraded_component`, `::test_metrics_scrape_alone_evaluates_components_for_the_gauge` | ROUTE | compatibility | Yes. The gauge is a process-global `REGISTRY`. |
-| API-14 | `test_health_server.py::test_health_routes_only_on_effective_port`, `::test_port_already_in_use_raises_actionable_error`; `test_pipeline_edges.py::test_unbindable_health_port_fails_start_and_closes_built_connections`; `tests/test_main.py::TestMain::test_main_with_health_port_override` (monkeypatches `cli.run_pipeline`); the APP tests bind `settings.health_port` | ROUTE; INTERNAL; CLI with a stubbed app | compatibility | **The chain is split.** No single test runs `--health-port N`, then the real bind, then a `GET` on N. |
-| API-15 | none over HTTP. `tests/ingestor/test_trade_poller.py` reads `prometheus_client.REGISTRY` in-process (`:77`). | INTERNAL | compatibility | **Untested over HTTP** |
-| API-16 | `test_health_server.py::test_hanging_component_check_is_bounded_and_marked_down`, `::test_probe_with_every_component_hung_stays_inside_one_budget` | INTERNAL (`evaluate_components`) | compatibility | No HTTP test |
-| OPS-01 | `test_end_to_end.py::TestEndToEndPipelineHarness::test_end_to_end_dry_run_*` (21 tests sharing one `dry_run_observed` journey); `tests/integration/test_v2_default_journey.py::test_end_to_end_dry_run_pipeline_through_the_default_url` (no HTTP); `test_postgres_journey.py`, `test_v2_default_journey_services.py` (real services, via the `test_redis_contract.py` re-export in the **services** job; no HTTP) | APP; real-service (no HTTP) | compatibility; services | Yes, but the HTTP-observing journey uses the **non-default** v1 trades URL (`tests/fakes/pipeline.py:75`, `https://trades.invalid/trades`) |
-| OPS-02 | `test_end_to_end.py::…::test_end_to_end_live_delivery_and_deduplication`; the channel wire format is in `tests/alerter/test_dispatcher.py` (a real `DiscordChannel`/`TelegramChannel` with `httpx.AsyncClient` routed to `FakeWebhookServer`, `:101`) | APP (`FakeAlertChannel`); boundary | compatibility | Yes. The real channels and the real pipeline are never joined in one test. |
-| OPS-03 | `test_end_to_end.py::…::test_end_to_end_persistence_failure_does_not_block_delivery`; `test_pipeline.py` (flaky-database test, `:1040-1057`, asserts `stats.last_error` at `:1056`) | APP; INTERNAL | compatibility | **`/health.last_error` is never asserted after a real persistence failure** |
-| OPS-04 | `test_end_to_end.py::…::test_end_to_end_worker_crash_causes_pipeline_error_and_unready` (INTERNAL readiness); `test_main.py::TestRunPipelineExitCode::test_exit_code_follows_the_terminal_state` (stand-in pipeline that calls `enter_terminal_state()` itself) | INTERNAL; CLI with a stand-in | compatibility | **No test joins crash → `/ready` 503 → exit 1** |
+Expand real-service HTTP scenarios where necessary for startup and schema readiness, dependency
+failure and recovery, readiness priority, health errors and acquisition timestamps, and metrics.
+Fail closed on unavailable PostgreSQL or Redis and report collected and executed counts. Preserve
+controlled clocks and barriers *and* bounded real-clock and subprocess cases for SIGTERM/SIGINT,
+socket release, shutdown timeout, and terminal versus nonterminal exit codes. Preserve the
+simultaneous component checks and scrape-before-health witnesses in
+`tests/ingestor/test_health_server.py`, server start/stop and idempotent-start behavior in
+`tests/ingestor/test_health.py`, and both exit-code outcomes in `tests/test_main.py`.
 
-## 3. Gaps
+Before any later retirement, publish an N:M assertion and behavior ledger covering positive and
+negative controls, lifecycle, transport, concurrency and evidence behavior. Name each executable
+replacement, configuration, CI gate and fault sensitivity, or explain verified redundancy; require
+non-skipped passing execution on main. In particular, inventory every dry-run cross-stage assertion
+in `tests/integration/test_end_to_end.py`, including scoring, persisted evidence, volume,
+confidence, wallet age and rendered alert content. Neither OPS-01 nor health stories alone replace
+that evidence. No deletion is proposed here.
 
-### 3.1 API stories that no test proves at the HTTP boundary
+The target failure-diagnostics contract requires a durable expected-run record before services
+start, unbuffered streaming capture, an external-to-pytest redacting collector with verified
+readback and short retention, and an independent parallel watchdog **not** gated on completion of
+the services job. Missing or incomplete artifacts, or a timed-out receipt, must fail closed as
+`PARTIAL_DIAGNOSTICS` or `MISSING_DIAGNOSTICS`. Abrupt runner loss can truncate logs or lose local
+state. The currently documented JUnit failure upload in `docs/testing/story-matrix.md` is narrower;
+this audit does not claim the watchdog or full diagnostics contract has been implemented or verified.
 
-- **API-04, the priority rule.** No test sends `GET /ready` while the ingestion worker *and* a
-  dependency are both down. Break 1 reintroduced the #254 regression inside the handler, and the
-  whole suite stayed green.
-- **API-05.** Never-connected and stale sources are proven only through `check_readiness`. No
-  test checks that `/ready` returns 503 for them.
-- **API-07, end to end.** No test reads `/health` freshness from a running pipeline. Break 3b
-  removed the acquisition-time sync, and the whole suite stayed green.
-- **API-15.** No test scrapes a `polymarket_ingest_*` series over HTTP.
-- **API-16.** The bounded budget is never measured through `/ready`.
-- **API-03 and API-06 on the real app.** These are proven only on stubbed routes or internally.
-- **OPS-03.** The `/health.last_error` half is never asserted.
-- **OPS-04.** The crash, the `/ready` answer and the exit code are proven in three disconnected
-  pieces.
-- **The default trades URL with HTTP observation.** The only APP-level tests run on the v1 client
-  over a non-default URL. The default `/v2/trades` journey (`test_v2_default_journey.py`) never
-  calls an HTTP route.
+## Review response (Codex adversarial brief)
 
-### 3.2 Tests tied to no production story
-
-- **The legacy `/ready` path.** `tests/ingestor/test_health.py::TestHealthMonitorHTTPEndpoints::test_ready_endpoint_ready`
-  and `::test_ready_endpoint_not_ready` run on a monitor with no component checkers, so they hit
-  `_legacy_ready_response` (`health.py:600-604`). Production never takes that branch
-  (`pipeline.py:245-249`).
-- **Stream-only `/health` verdicts.** `test_health.py::…::test_health_endpoint_healthy` and
-  `::test_health_endpoint_unhealthy` set the verdict through `record_event` or
-  `set_stream_disconnected` on a monitor without checkers. That is a state the running pipeline
-  does not produce on its own.
-- **Exact duplicates.** `test_health.py::…::test_live_endpoint` and `::test_metrics_endpoint`
-  repeat `test_health_server.py::test_live_endpoint` and `::test_metrics_endpoint` with weaker
-  assertions.
-
-### 3.3 Weaknesses of each HTTP test
-
-**`tests/integration/test_end_to_end.py`** (APP; the strongest file):
-
-- **Probes that assert almost nothing:**
-  - `…_health_endpoint_lists_components` asserts only `200` and `"components" in body`. It checks
-    no component status, freshness, `last_error` or `alert_path`.
-  - `…_metrics_endpoint_answers` asserts only `200`.
-  - `…_ready_endpoint_answers` asserts only `ready is True`.
-- **`/ready` is retried until it passes.** The journey reaches `/ready` only after
-  `_get_ready_until_200` has polled it for up to 5 s (`:96-116`). `_await_readiness` (`:79-93`)
-  does the same, and its docstring says readiness "truthfully dips" under instrumentation. A
-  `/ready` that flaps between 503 and 200 therefore passes.
-- **Readiness is mostly checked off the HTTP route.**
-  - `…_dry_run_reports_readiness` and the crash test call the internal `check_readiness`.
-  - The crash test asserts only `reason is not None` (`:712`).
-  - The persistence-failure test never looks at `/health`.
-- **Two clocks.** The trades poller runs on `FakeClock(POLL_START)`, a 2026-09 epoch, while
-  `HealthMonitor` uses the wall clock. A `/health` probe of this harness therefore reports
-  acquisition freshness of about 7.9 million seconds. The weak `/health` assertion hides this.
-  Observed with the probe in §4.3.
-- **Polling waits.** `run_until` polls every 2 ms for up to 5 s
-  (`tests/integration/_journey_harness.py:161-167`). This is bounded, but timing-sensitive under
-  load.
-- **One fixture, 21 tests.** The 21 dry-run tests share one fixture journey, so a single
-  journey failure fails all 21, and their pass count overstates independent evidence.
-
-**`tests/ingestor/test_health_server.py`** (ROUTE):
-
-- **Hard-coded ports.** Fifteen literal ports (`19101`-`19115`) are used. `tests/test_redaction.py`
-  uses three more (`19116`-`19118`, at `:564,601,1313,1320`). A parallel run or a busy host collides. The newer tests use
-  `port=0` or `unused_tcp_port`.
-- **Stubbed component state.** Every `/ready` and `/health` verdict comes from static
-  `ComponentStatus` stubs, so the file proves the route's mapping, not real dependency probing.
-- **Hung-checker sleeps and a wall-clock bound.** Two tests use `asyncio.sleep(30)` hung checkers
-  that are cut off by the 0.09 s per-check budget (`COMPONENT_CHECK_TIMEOUT_SECONDS`,
-  `health.py:32`). `test_probe_with_every_component_hung_stays_inside_one_budget`
-  asserts `elapsed < 0.5` on real time.
-- **Partial assertions.** `test_metrics_endpoint` asserts 2 of 14 metric names.
-  `test_health_routes_only_on_effective_port` asserts only `200` per route.
-
-**`tests/ingestor/test_health.py`**: three tests sleep a real `0.2` s (`:392,413,434`). The HTTP
-class exercises the legacy path (§3.2).
-
-**`tests/test_pipeline.py::TestProcessingErrorVisibility`**: it assigns
-`pipeline.stats.last_error` directly and never runs a failing trade. It does catch a broken
-provider wiring (break 2), but not a pipeline that stops recording errors. That case is covered
-only internally, at `:1056`.
-
-**`tests/detector/test_alert_path.py`** (`_health`): asserts status codes of the four routes.
-These are real and specific. The pipeline is never started.
-
-**`tests/test_redaction.py`** HTTP tests: they make specific negative assertions (the secret is
-absent) and one positive assertion (503). `test_health_endpoint_reports_failure_without_the_secret`
-uses `monkeypatch.setattr(redis, "hgetall", …)` to inject a fault at the Redis boundary, which
-AGENTS.md permits.
-
-**`tests/test_main.py`**: the port-override and exit-code tests replace `cli.run_pipeline` or use
-stand-in pipelines. Their assertions are on a settings value or a returned exit code, never on a
-bound socket.
-
-**Prometheus state is process-global.** Metrics live in the default `REGISTRY`, so gauge and
-counter values carry over between tests. The gauge tests pass because each scrape re-evaluates
-the gauge, not because state is isolated. Counter assertions in `test_trade_poller.py` read deltas
-from the shared registry.
-
-## 4. Proof by breaking
-
-### 4.1 Method
-
-1. `git checkout -b scratch/break-proof` from `bot/row131-story-coverage-audit` (= `4d8e0c4`).
-2. Apply one break and commit it **locally** (`--no-verify`) so the tree is clean.
-   `tests/tooling/test_traceability.py` fails on a dirty tree.
-3. Run the targeted HTTP tests, then the full suite with the CI `tests` gate's scrubbed
-   environment:
-
-   ```bash
-   export TMPDIR=/tmp/pit-tmp
-   env -u DATABASE_URL -u REDIS_URL -u RUN_SERVICE_TESTS \
-     uv run --locked pytest -q -o addopts="" -p no:cacheprovider
-   ```
-
-4. Reset to the audit branch before the next break. At the end:
-   `git checkout bot/row131-story-coverage-audit && git branch -D scratch/break-proof`.
-   The scratch branch was never pushed: `git ls-remote bot | grep -c scratch` printed `0`.
-
-`RUN_SERVICE_TESTS` does not apply to these breaks. The real-service journeys run in the
-`services` job, but none of them calls an HTTP route (§0), so they cannot observe a broken route
-handler. Local Docker was unavailable ("permission denied … docker.sock"), so they were not run
-locally. They do run through `Pipeline` code, so break 2 and break 3b cannot be proven harmless to
-them. A grep of both journey files finds no assertion on acquisition time, `/health` or
-`last_error`. They assert persisted rows, Redis keys, the boundary and deduplication, none of
-which these breaks touch. That conclusion comes from reading the files; the journeys were not
-run against the breaks.
-
-**The baseline.** The checkout was a shallow clone (`git rev-parse --is-shallow-repository` →
-`true`, 50 commits). Because of that, 31 `test_traceability.py` tests failed on the unmodified
-branch with `git show <sha>:… returned non-zero exit status 128`. After
-`git fetch --unshallow origin`, that file passed 42/42, and the unmodified full suite gave the baseline receipt at the
-end of §4.5.
-
-### 4.2 Break 1 (API-04): `/ready` stops preferring `ingestion_worker_failed`
-
-The break reintroduces the #254 regression only in the HTTP handler.
-
-```diff
---- a/src/polymarket_insider_tracker/ingestor/health.py
-+++ b/src/polymarket_insider_tracker/ingestor/health.py
-@@ -611,7 +611,10 @@ class HealthMonitor:
-         components = await self.evaluate_components()
-         comp_summary = self.components_summary(components)
-         if not self.all_components_up(components):
--            reason = self.first_failure_reason(components)
-+            reason = next(
-+                (self._reason_for_component(n) for n, c in components.items() if c.is_down),
-+                "unhealthy",
-+            )
-             return web.json_response(
-                 {"ready": False, "reason": reason, "components": comp_summary},
-                 status=503,
-```
-
-| Run | Result |
+| Finding | Change |
 |---|---|
-| The 9 HTTP-related files (`test_health_server`, `test_health`, `test_health_edges`, `test_readiness`, `test_end_to_end`, `test_pipeline`, `test_alert_path`, `test_terminal_error_durable`, `test_pipeline_edges`) | `199 passed` |
-| Full suite (after unshallow) | `5074 passed, 17 skipped` in 237 s. **Nothing failed.** |
-| Caller-visible effect: an ad-hoc `GET /ready` script outside the repo, with `database` and `ingestion` both stubbed `down` | broken: `503 {'reason': 'database_unreachable', …}`; fixed: `503 {'reason': 'ingestion_worker_failed', …}` |
-
-**Verdict: the break was not caught.** The tests that name this rule test
-`HealthMonitor.first_failure_reason` directly, or the parallel `Pipeline.check_readiness`. Neither
-is the code path the orchestrator calls.
-
-### 4.3 Break 3b (API-07): the running pipeline stops passing acquisition time to `/health`
-
-```diff
---- a/src/polymarket_insider_tracker/pipeline.py
-+++ b/src/polymarket_insider_tracker/pipeline.py
-@@ -280,8 +280,6 @@ class Pipeline:
-         # Only a completed fetch proves the source was reached; the request-start
-         # timestamp (last_acquisition_at) must never masquerade as acquisition
-         # freshness when the request itself failed.
--        if status.last_success_at is not None:
--            self._health_monitor.record_acquisition(status.last_success_at.timestamp())
-         if status.last_trade_at is not None:
-             self._health_monitor.record_trade_arrival(status.last_trade_at.timestamp())
-```
-
-| Run | Result |
-|---|---|
-| Full suite | `5074 passed, 17 skipped` in 343 s. **Nothing failed.** |
-| Caller-visible effect: an ad-hoc script that starts a `wire_pipeline` app, waits for the first successful poll and sends `GET /health` | broken: `last_acquisition_time: None, acquisition_freshness_seconds: None`; fixed: `last_acquisition_time: 1788983720.0` |
-
-**Verdict: the break was not caught.** It removes half of spec 003 US1 AS1 ("identifies the last
-acquisition and trade times separately"). Reading `health.py:373-380` also implies that a
-quiet market with no trades would mark its stream stale after the 60 s threshold, because
-acquisition time is the only other proof of activity. That consequence was not executed. For comparison, break 3 (an early `return` that drops *both* syncs) was caught by
-exactly one test: `test_pipeline_edges.py::test_polled_trade_arrival_time_reaches_the_health_monitor`.
-It fails on an internal attribute (`health_monitor.last_trade_time`), not on `/health`.
-
-### 4.4 Break 2 (API-09): `/health.last_error` disconnected from the pipeline
-
-```diff
---- a/src/polymarket_insider_tracker/pipeline.py
-+++ b/src/polymarket_insider_tracker/pipeline.py
-@@ -246,7 +246,7 @@ class Pipeline:
-         self._health_monitor.set_component_checker("database", self._check_database)
-         self._health_monitor.set_component_checker("redis", self._check_redis)
-         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
--        self._health_monitor.set_last_error_provider(lambda: self._stats.last_error)
-+        self._health_monitor.set_last_error_provider(lambda: None)
-```
-
-| Run | Result |
-|---|---|
-| Full suite | `1 failed, 5073 passed, 17 skipped` in 300 s |
-| The failing test | `tests/test_pipeline.py::TestProcessingErrorVisibility::test_pipeline_wires_stats_last_error_into_health_body`: `AssertionError: assert None == 'scoring failed for trade t-42'` |
-
-**Verdict: caught, by a single test.** That test seeds `stats.last_error` by assignment.
-`test_end_to_end_persistence_failure_does_not_block_delivery` and every other APP journey still
-passed, because none of them reads `/health.last_error` after a real failure (OPS-03).
-
-### 4.5 Tautological tests
-
-A test is flagged when it still passed even though its story's behaviour was broken.
-
-| Test | Broken story it still passed |
-|---|---|
-| `test_health_server.py::test_ready_endpoint_ingestion_crashed` | API-04: only one component is down, so the priority rule is never exercised |
-| `test_end_to_end.py::…::test_end_to_end_worker_crash_causes_pipeline_error_and_unready` | API-04 / OPS-04: internal readiness, and only `reason is not None` |
-| `test_terminal_error_durable.py::…::test_failure_persisted_after_worker_exit_and_read_by_health` | API-04 at the HTTP boundary: it asserts the reason through `check_readiness`, not `/ready` |
-| `test_end_to_end.py::…::test_end_to_end_dry_run_health_endpoint_lists_components` | API-07: only `200` and a `components` key |
-| `test_health_server.py::test_health_endpoint_quiet_market_period` | API-07 end to end: it seeds the monitor directly, so it cannot see the pipeline wiring |
-| `test_pipeline.py::TestIngestionComponentTruthfulness::test_failed_acquisition_never_reports_acquisition_freshness` | API-07: it asserts acquisition time is absent after failure, so it cannot tell "never recorded" from "correctly withheld" |
-
-**Baseline receipt.** The unmodified full suite on `4d8e0c4`, unshallowed, with `TMPDIR` outside
-the checkout and the same command as above: `5074 passed, 17 skipped, 47 warnings in 343.70s`. So
-breaks 1 and 3b changed nothing a test observes, and break 2 changed exactly one test.
-
-## 5. Proposal: make the story list the suite
-
-**Shape.** Add `tests/stories/`, with one module per story and the story ID in its name:
-
-- `test_api_04_ready_prefers_ingestion_worker_failed.py`
-- `test_ops_01_dry_run_is_inert.py`
-- and so on, one per story
-
-Each module holds one scenario per acceptance clause. Each scenario:
-
-- Starts the real `Pipeline` from production assembly (`build_components` with a test `Settings`),
-  not the hand-wired `wire_pipeline`. This proves the composition that operators run.
-- Puts fakes only at the boundary: `httpx.MockTransport` trades and webhook servers (the existing
-  `FakeV2TradesServer` and `FakeWebhookServer`), `fakeredis` (already contract-tested against real
-  Redis), file-backed SQLite, `FakeEth`, and the CLOB SDK double.
-- Observes only through what the caller sees: `GET` on the bound port, recorded outbound
-  webhook/Telegram requests, persisted rows and Redis keys, and the CLI exit code.
-- Never calls `check_readiness`, `evaluate_components` or private attributes.
-
-**Shared fixtures.** A single `story_app(settings, *, trades, channels, db)` async fixture would:
-
-- start the app on `port=0`
-- drive every component from **one** `FakeClock`, which also removes the two-clock skew in §3.3
-- yield a typed client with `ready()`, `health()` and `metrics()` helpers that parse each body
-  into a dataclass
-
-Readiness would be awaited with a bounded `until(lambda: …)` used only *before* the
-`Act` step, never around an assertion. Add a `test_story_index.py` that fails when a story ID
-appears in this file without a `tests/stories/test_<id>_*.py` module, or the reverse. That makes
-the story list the suite's table of contents. A real-service variant of each OPS story would run
-in the `services` job. The existing `test_redis_contract.py` re-export pattern already does this
-for the journeys; it should be replaced by an explicit `stories-services` gate so that selection
-does not depend on an import side effect. That gate would also pick up
-`test_migration_backfill.py`, which runs in no CI job today (§0).
-
-**CI artifacts.** Keep evidence (JSON bodies, metrics scrapes, request logs) as pytest output and
-`--junitxml` written to the runner's temp directory, summarised into `$GITHUB_STEP_SUMMARY`. Do
-not add `actions/upload-artifact`: recordings stay off GitHub artifact storage, and a failure is
-reproduced by re-running the named story test locally.
-
-**Delete or fold in once the story tests land:**
-
-- `test_health.py::TestHealthMonitorHTTPEndpoints`: the legacy-path and duplicate route tests
-  (§3.2). Move the legacy `/ready` branch behind an explicit decision, or delete it.
-- Most of `test_health_server.py`'s stubbed-checker route tests, once API-02 to API-08 and
-  API-12/13 exist at APP level. Keep the bounded-probe and port-collision cases as boundary tests
-  on `port=0`.
-- The 21 `test_end_to_end_dry_run_*` single-assertion tests, folded into OPS-01 and API-01/02/07
-  scenarios with complete body assertions.
-- `test_main.py::TestMain::test_main_with_health_port_override` and `TestRunPipelineExitCode`'s
-  stand-in variant, once API-14 and OPS-04 run the real CLI path in-process (`main([...])` with
-  boundary fakes) and assert a real bind and a real exit code.
-- Keep the function-level tests (`test_readiness.py`, `first_failure_reason`) as fast
-  characterization, but stop citing them as story proof.
-
-New story tests need their own specify → plan → tasks approval under the constitution. This
-audit proposes them and implements none.
+| 1 | `docs/testing/story-coverage.md` — Current story inventory and witnesses: added all registered pipeline, assessment, CLI and lifecycle clauses. |
+| 2 | `docs/testing/story-coverage.md` — Current story inventory and witnesses: split OPS-02 into four registered clauses and witnesses. |
+| 3 | `docs/testing/story-coverage.md` — Conditional suite shape and preservation: retained dry-run cross-stage evidence and required a pre-deletion ledger. |
+| 4 | `docs/testing/story-coverage.md` — Current gate and evidence limits; Conditional suite shape and preservation: identify current real-service HTTP witnesses and remaining target failure scenarios. |
+| 5 | `docs/testing/story-coverage.md` — Historical proof by breaking; Current gate and evidence limits: scoped experiments to the service-scrubbed run, disclosed missing receipts and qualified re-exports. |
+| 6 | `docs/testing/story-coverage.md` — Current story inventory and witnesses: corrected OPS-03, API-08 and API-14 and recorded OPEN-06–09 alongside OPEN-01–05. |
+| 7 | `docs/testing/story-coverage.md` — Conditional suite shape and preservation: preserve lifecycle, concurrency, scrape and exit witnesses; require an assertion-level ledger. |
+| 8 | `docs/testing/story-coverage.md` — Conditional suite shape and preservation: retain real-clock and subprocess witnesses alongside deterministic timing. |
+| 9 | `docs/testing/story-coverage.md` — Current gate and evidence limits; Conditional suite shape and preservation: require executed scenario certification and failure-surviving, fail-closed diagnostics. |
