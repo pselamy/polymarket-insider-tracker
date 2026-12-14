@@ -4,7 +4,7 @@
 **Date**: 2026-12-14
 **Spec**: [spec.md](spec.md)
 
-This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli`. *(Break #1–#5 Option A [Preserve / Keep today's behavior] structures are shown as the active default; Option B alternatives are noted per [plan.md](plan.md#behavior-changes-that-need-the-owners-approval).)*
+This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli` under the owner's 2026-12-14 decisions (decisions ledger row 191; [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics)).
 
 **Storage schema impact**: **None.** Feature 005 adds no Alembic migrations, alters no PostgreSQL tables (`risk_assessments`, `funding_transfers`, etc.), and alters no Redis key patterns (`alert:dedup:*`, `alert:ambiguous:*`, observation boundary keys).
 
@@ -19,8 +19,8 @@ Holds an isolated `absl.flags.FlagValues` instance (cloned from `flags.FLAGS` an
 | Field | Type | Registered Flag Name | Short Name | Default | Parser |
 |---|---|---|---|---|---|
 | `flag_values` | `flags.FlagValues` | — | — | Isolated empty clone | `FlagValues.__call__` |
-| `help` | `flags.Flag[bool]` | `help` | `h` | `False` | `_EagerBoolParser(_EarlyHelp)` on `flags.Flag(..., boolean=True)` *(Option A; plain `BooleanParser` under Option B)* |
-| `version` | `flags.Flag[bool]` | `version` | `None` | `False` | `_EagerBoolParser(_EarlyVersion)` on `flags.Flag(..., boolean=True)` *(Option A; plain `BooleanParser` under Option B)* |
+| `help` | `flags.Flag[bool]` | `help` | `h` | `False` | `_EagerBoolParser(_EarlyHelp)` on `flags.Flag(..., boolean=True)` (preserves eager left-to-right ordering per `#2`) |
+| `version` | `flags.Flag[bool]` | `version` | `None` | `False` | `_EagerBoolParser(_EarlyVersion)` on `flags.Flag(..., boolean=True)` (preserves eager left-to-right ordering per `#2`) |
 | `config_check` | `flags.FlagHolder[bool]` | `config-check` | `None` | `False` | `BooleanParser` |
 | `log_level` | `flags.FlagHolder[str \| None]` | `log-level` | `None` | `None` | `EnumParser(["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], case_sensitive=True)` |
 | `dry_run` | `flags.FlagHolder[bool \| None]` | `dry-run` | `None` | `None` | `BooleanParser` |
@@ -39,20 +39,23 @@ Frozen dataclass produced by `parse_cli_flags(argv: Sequence[str]) -> ParsedCliF
 | `dry_run` | `bool \| None` | `None` if omitted (defer to `DRY_RUN` / `False`); `True` on `--dry-run` / `--dry-run=true`; `False` on `--nodry-run` / `--dry-run=false`. |
 | `health_port` | `int \| None` | `None` if omitted (defer to `HEALTH_PORT` / `8080`); otherwise the parsed base-10 integer (range `1`–`65535` validated by `validate_config`). |
 
-### 1.3 `_CompatArgumentParser` Compatibility Shim *(Break #3 Option A + Break #4 Option A — active default)*
+### 1.3 Public Python CLI Boundary (`#3` & `#4`, Breaks Approved 2026-12-14)
 
-Real `argparse.ArgumentParser` subclass returned by `create_parser() -> argparse.ArgumentParser` in `__main__.py` solely for Python importers while `main()` parses exclusively via `absl-py` (`cli_flags.parse_cli_flags()`):
-- Preserves `isinstance(create_parser(), argparse.ArgumentParser)` and `.add_argument(...)` mutability (`Break #4 Option A`).
-- Registers matching option strings (`-h`/`--help`, `--version`, `--config-check`, `--log-level`, `--dry-run`, `--nodry-run`, `--health-port` with `type=int`) so `_actions` naturally exposes `.option_strings` (`tests/detector/test_capability_consistency.py:746-768`).
-- `parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace`: while un-mutated via `.add_argument(...)`, delegates to `parse_cli_flags(...)`, prints help/version and raises `SystemExit(0)` (or `141` on `BrokenPipeError`), prints value-free 2-line error to `stderr` and raises `SystemExit(2)` on `CliUsageError`, or returns `argparse.Namespace(config_check=parsed.config_check, log_level=parsed.log_level, dry_run=bool(parsed.dry_run), dry_run_override=parsed.dry_run, health_port=parsed.health_port)` — preserving `args.dry_run is False` on `[]` (`tests/test_main.py:76-84`). If mutated by `.add_argument(...)`, falls back to `argparse.ArgumentParser.parse_args(...)`.
-- `format_help() -> str`: returns `render_help_text()`.
-- *(If owner approves Break #4 Option B instead, `create_parser()` returns the non-`ArgumentParser` `absl.flags`-backed `CliParser` adapter; if owner approves Break #3 Option B, `create_parser()` is removed.)*
+`create_parser()` and `import argparse` are removed completely from `src/polymarket_insider_tracker/__main__.py` (no `argparse` compatibility shim, no `_CompatArgumentParser`, no `CliParser` adapter, no second parser):
+- `polymarket_insider_tracker.cli_flags` exports:
+  - `LogLevelName = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]`
+  - `ParsedCliFlags` (frozen dataclass above, with tri-state `dry_run: bool | None = None`)
+  - `CliUsageError(Exception)`
+  - `parse_cli_flags(argv: Sequence[str]) -> ParsedCliFlags`
+  - `registered_flag_names() -> frozenset[str]` (`frozenset({"-h", "--help", "--version", "--config-check", "--log-level", "--dry-run", "--nodry-run", "--health-port"})`)
+  - `render_help_text() -> str`
+- `polymarket_insider_tracker.__main__` updates `apply_cli_overrides(settings: Settings, parsed: ParsedCliFlags) -> None` to accept `ParsedCliFlags` directly (applying `dry_run`, `log_level`, and `health_port` whenever non-`None`) and keeps `main`, `validate_config`, `run_config_check`, `configure_logging`, `print_banner`, `run_pipeline`, and `EXIT_*` constants intact.
 
 ### 1.4 `CliUsageError` (Value-Free Diagnostic Error)
 
-Typed `Exception` raised by `parse_cli_flags()` whenever Stage 1 (banned `--flagfile`/`--undefok`), Stage 2 (ambiguous prefix / forbidden single-dash syntax), Stage 3 (`flags.Error` / `ValueError` from `FlagValues.__call__`), or Stage 4 (bare `--` or unexpected positional arguments) fails.
+Typed `Exception` raised by `parse_cli_flags()` whenever Stage 1 (banned `--flagfile`/`--undefok`), Stage 2/3 (`flags.Error` / `ValueError` from `FlagValues.__call__`, including abbreviated prefixes and Stage 2 sentinel-mapped `--h`/`--noh`/single-dash forms), or Stage 4 (bare `--` or unexpected positional arguments) fails.
 
-Carries strictly one fixed value-free message from [contracts/cli.md §5.1](contracts/cli.md#51-exact-value-free-cli-usage-error-messages-stderr-exit-2--new-in-005) — **never** interpolating raw user input, unknown flag tokens, positional arguments, or raw `str(exc)` from `absl.flags`. Mapped by `main()` to the exact 2-line LF format on `stderr`, `0` bytes on `stdout`, and `EXIT_CONFIG_ERROR` (`2`).
+Carries strictly one fixed value-free message from [contracts/cli.md §5.1](contracts/cli.md#51-exact-value-free-cli-usage-error-messages-stderr-exit-2--new-in-005) (Classes 1–11) — **never** interpolating raw user input, unknown flag tokens, positional arguments, or raw `str(exc)` from `absl.flags`. Mapped by `main()` to the exact 2-line LF format on `stderr`, `0` bytes on `stdout`, and `EXIT_CONFIG_ERROR` (`2`).
 
 ### 1.5 `_SettingsOverrides` (`TypedDict` for Pre-Validation CLI Precedence)
 
@@ -152,10 +155,10 @@ POLYMARKET_TRADES_URL
 argv (from polymarket-insider-tracker OR python -m polymarket_insider_tracker)
         │
         ▼
-  parse_cli_flags(argv)   [Stage 1 banned-directive guard -> Stage 2 syntax/prefix guard ->
+  parse_cli_flags(argv)   [Stage 1 banned-directive guard -> Stage 2 syntax & -- guard (no prefix expansion) ->
                            Stage 3 isolated FlagValues + _EagerBoolParser + _Base10IntParser ->
                            Stage 4 separator/positional check]
-        ├── CliUsageError (value-free §5.1 Class 1..12)
+        ├── CliUsageError (value-free §5.1 Class 1..11)
         │       └──► exact 2-line LF stderr, 0 stdout bytes ──► exit 2
         ├── parsed.help == True    ──► stdout exact 2,136 bytes (§3.1) + flush ──► exit 0 (or 141 on EPIPE)
         ├── parsed.version == True ──► stdout exact 33 bytes (§3.2) + flush    ──► exit 0 (or 141 on EPIPE)
@@ -163,7 +166,7 @@ argv (from polymarket-insider-tracker OR python -m polymarket_insider_tracker)
                 │
                 ▼
         validate_config(health_port=parsed.health_port, log_level=parsed.log_level, dry_run=parsed.dry_run)
-                ├── health_port outside 1..65535 -> exact CLI-06.AC-1 stderr (echoes <N>, Break #5 Option A default) ──► exit 2
+                ├── health_port outside 1..65535 -> exact CLI-06.AC-1 stderr (echoes <N>, preserved per #5) ──► exit 2
                 ├── Settings(**overrides) raises ValidationError -> value-free redacted stderr ──► exit 2
                 └── valid Settings (CLI overrides already won over invalid env / .env)
                         │

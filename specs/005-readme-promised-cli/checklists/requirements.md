@@ -44,12 +44,19 @@
      for size anomalies, niche-market context, and wallet observations."`, with matching short
      descriptions (package metadata and CLI `--help`) stating only verified capabilities. Clarified;
      remains `OPEN` for implementation.
-  3. `FR-061` — One flat installed command (`polymarket-insider-tracker`) running the same entry
-     point as `python -m polymarket_insider_tracker`, moving from `argparse` to `absl-py` (owner
-     decision, 2026-12-13; `absl-py` mechanics left to the plan to verify against documentation),
-     preserving all five hyphenated flags and keeping `scripts/runtime_services.py`,
-     `scripts/trades_smoke.py`, and `scripts/verify.py` as repository scripts with no sub-commands.
-     Clarified; remains `OPEN` for implementation.
+  3. `FR-061` & `FR-058` — One flat installed command (`polymarket-insider-tracker`) running the
+     same entry point as `python -m polymarket_insider_tracker`, moving from `argparse` to
+     `absl-py` (owner decision, 2026-12-13), preserving all five hyphenated flags and keeping
+     `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` as
+     repository scripts with no sub-commands. Amended on 2026-12-14 (owner decisions ledger row
+     191) to explicitly authorize Principle V breaks `#1` (rejecting `argparse` prefix
+     abbreviations as unknown flags), `#3` (replacing `create_parser()` / `argparse.Namespace`
+     helpers with the `cli_flags` API: `parse_cli_flags`, `ParsedCliFlags`,
+     `registered_flag_names`, `apply_cli_overrides(settings, parsed)`), and `#4` (moot under `#3`;
+     no `argparse` shim or second parser) with documented migration paths, and to explicitly
+     preserve `#2` (eager left-to-right `--help`/`--version` ordering) and `#5` (unchanged
+     out-of-range `--health-port` message echoing `<N>`). Clarified and approved; remains `OPEN`
+     for implementation.
   4. `FR-021` — Every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope, the
      retired official v1 URL remains rejected at configuration load, a private proxy serving the old
      v1 format fails closed with terminal `incompatible-schema` without advancing the boundary, and

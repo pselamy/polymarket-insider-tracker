@@ -246,7 +246,7 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   2. **`--no<bool>=<value>` raises raw `ValueError`** (`_flagvalues.py:861-862`), NOT `flags.Error`. `parse_cli_flags` MUST catch `(flags.Error, ValueError)`.
   3. **Stock `absl.flags` accepts undesired forms** unless explicitly rejected: single-dash long names (`-dry-run`, `-log-level`, `_flagvalues.py:826-829`), `-h=true`/`-h=false`/`-noh`/`--noh`/`--h`, bare `--` (whereas `argparse` at `4380f24` exits `2` on bare `--`), and `IntegerParser`'s hex `0x...` / octal `0o...` prefixes (`_argument_parser.py:275-287`). By contrast, `argparse` at `4380f24` registers `--health-port` with `type=int` (`src/polymarket_insider_tracker/__main__.py:97-102`, specifically `type=int` at line `99`), so Python `int(text)` base-10 rules apply — accepting `8080`, `+8080`, `-1`, `8_080`, `' 8080 '`, and `08080`, and rejecting `0x1f90`, `0o17620`, `0b1010`, `''`, and `8080.0`.
   4. **Missing value followed by another flag**: `_parse_args` (`_flagvalues.py:806-810,855-856`) unconditionally consumes the next token as the flag's value (`--log-level --dry-run` fails enum validation; `--health-port --config-check` fails int validation; `--health-port -1` parses `-1`, which `validate_config` rejects as out of `1–65535`).
-  5. **Exact Python `int()` preservation & range check compatibility (`CLI-06.AC-1`)**: Registering `--health-port` with `_Base10IntParser` calling Python `int(argument)` directly (with no absl lower/upper bounds and no stricter regex) preserves every form accepted by `argparse` `type=int` (`__main__.py:99`), rejects `0x1f90`, `0o17620`, `0b1010`, `""`, `8080.0`, and non-integer tokens as value-free parser errors (Class 7, exit `2`), and routes valid base-10 integers outside `1..65535` (e.g. `0`, `-1`, `70000`, `99999`) to `validate_config(health_port=...)` (`__main__.py:265-268,280-286`), preserving `tests/stories/test_cli_lifecycle.py:243-251` (`CLI-06.AC-1`: `"Port must be between 1 and 65535, got 70000"`) and `tests/test_main.py:337-349` (`"health_port"` on `99999`).
+  5. **Exact Python `int()` preservation & range check compatibility (`CLI-06.AC-1`)**: Registering `--health-port` with `_Base10IntParser` calling Python `int(argument)` directly (with no absl lower/upper bounds and no stricter regex) preserves every form accepted by `argparse` `type=int` (`__main__.py:99`), rejects `0x1f90`, `0o17620`, `0b1010`, `""`, `8080.0`, and non-integer tokens as value-free parser errors (Class 6, exit `2`), and routes valid base-10 integers outside `1..65535` (e.g. `0`, `-1`, `70000`, `99999`) to `validate_config(health_port=...)` (`__main__.py:265-268,280-286`), preserving `tests/stories/test_cli_lifecycle.py:243-251` (`CLI-06.AC-1`: `"Port must be between 1 and 65535, got 70000"`) and `tests/test_main.py:337-349` (`"health_port"` on `99999`), explicitly kept unchanged per owner decision `#5` (2026-12-14).
   6. **Multiple simultaneous errors inside `_parse_args`**: Known-flag parse errors (first left-to-right) raise immediately during the loop, before unknown flags (`_flagvalues.py:737-741`, first left-to-right), which precede post-parse positional rejection.
 - **Reproducible Probe 3B (`_Base10IntParser` using `int(argument)` & `_EagerBoolParser` behavior)**:
   ```bash
@@ -499,13 +499,14 @@ Every `absl-py` finding below was verified directly against the installed `absl-
 
 ---
 
-## 6. Providing `--version` & Baseline `argparse` Eager Ordering (`4380f24`)
+## 6. Providing `--version` & Eager Help/Version Ordering Without Abbreviations
 
-- **Question**: How can `--version` be provided in `absl-py 2.5.1`, and how does baseline `argparse` at `4380f24` order `--help`, `--version`, abbreviations, bare `--`, and invalid arguments?
+- **Question**: How can `--version` be provided in `absl-py 2.5.1`, how does baseline `argparse` at `4380f24` order `--help`, `--version`, abbreviations, bare `--`, and invalid arguments, and what does `absl-py 2.5.1` do on every combination once `#1` removes prefix abbreviations while `#2` preserves eager help/version?
 - **Checked**:
   - Searched all modules under `absl/` in `absl-py 2.5.1`: no built-in `--version` flag exists.
-  - Live probe against baseline `create_parser()` (`src/polymarket_insider_tracker/__main__.py:53-104`).
-- **Reproducible Probe 6 (Baseline `argparse` behavior at `4380f24`)**:
+  - `absl/flags/_flagvalues.py:733-741,803-913` (`FlagValues.__call__`, `_parse_args`).
+  - Live probes against baseline `create_parser()` (`src/polymarket_insider_tracker/__main__.py:53-104`) and against the chosen Stage 1–4 `absl-py==2.5.1` pipeline.
+- **Reproducible Probe 6A (Baseline `argparse` behavior at `4380f24`)**:
   ```bash
   uv run python -c "
   import io, contextlib
@@ -563,7 +564,156 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--he', '--help']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
   ['--help', '--he']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
   ```
-- **Decision**: Because `spec.md:43` did not explicitly authorize breaking `argparse` eager `--help`/`--version` ordering or prefix abbreviations, **Option A (Preserve)** uses `_EagerBoolParser` on `flags.Flag(..., boolean=True)` (verified in Probe 1B and Probe 3B) to preserve exact baseline left-to-right eager behavior while keeping `parse_cli_flags` pure (no I/O or `sys.exit` inside `parse()`). See `plan.md` section **Behavior Changes That Need the Owner's Approval** for Option A vs Option B.
+- **Reproducible Probe 6B (Chosen `absl-py==2.5.1` Stage 1–4 behavior with `#1` abbreviations removed and `#2` eager help/version preserved)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 --python 3.11 python -c "
+  import copy
+  from absl import flags
+
+  class _EarlyHelp(Exception): pass
+  class _EarlyVersion(Exception): pass
+
+  class _EagerBoolParser(flags.BooleanParser):
+      def __init__(self, sig):
+          super().__init__()
+          self._sig = sig
+      def parse(self, argument):
+          val = super().parse(argument)
+          if val:
+              raise self._sig()
+          return val
+
+  class _Base10IntParser(flags.ArgumentParser[int]):
+      def parse(self, argument):
+          if isinstance(argument, int) and not isinstance(argument, bool):
+              return argument
+          if isinstance(argument, str):
+              return int(argument)
+          raise ValueError('not a base-10 integer')
+      def flag_type(self):
+          return 'int'
+
+  def parse_chosen(argv):
+      for tok in argv:
+          if tok in {'--flagfile', '-flagfile'} or tok.startswith(('--flagfile=', '-flagfile=')):
+              return 'CLASS1_FLAGFILE'
+          if tok in {'--undefok', '-undefok'} or tok.startswith(('--undefok=', '-undefok=')):
+              return 'CLASS2_UNDEFOK'
+      normalized, saw_dd, skip_next = [], False, False
+      for tok in argv:
+          if skip_next:
+              normalized.append(tok); skip_next = False; continue
+          if tok == '--':
+              saw_dd = True; break
+          if tok in {'--log-level', '--health-port'}:
+              normalized.append(tok); skip_next = True; continue
+          if tok == '-h':
+              normalized.append(tok); continue
+          if tok in {'--h', '--noh'} or tok.startswith(('--h=', '--noh=')) or (tok.startswith('-') and not tok.startswith('--') and tok != '-'):
+              normalized.append('--__invalid_flag_sentinel__'); continue
+          normalized.append(tok)
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      flags.DEFINE_flag(flags.Flag(_EagerBoolParser(_EarlyHelp), flags.ArgumentSerializer(), 'help', False, '', short_name='h', boolean=True), flag_values=fv)
+      flags.DEFINE_flag(flags.Flag(_EagerBoolParser(_EarlyVersion), flags.ArgumentSerializer(), 'version', False, '', boolean=True), flag_values=fv)
+      flags.DEFINE_boolean('config-check', False, '', flag_values=fv)
+      flags.DEFINE_enum('log-level', None, ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'], '', flag_values=fv)
+      flags.DEFINE_boolean('dry-run', None, '', flag_values=fv)
+      flags.DEFINE(_Base10IntParser(), 'health-port', None, '', flag_values=fv)
+      try:
+          rem = fv(['prog', *normalized])
+      except _EarlyHelp:
+          return 'HELP(0)'
+      except _EarlyVersion:
+          return 'VERSION(0)'
+      except flags.UnrecognizedFlagError:
+          return 'CLASS3_UNKNOWN(2)'
+      except (flags.Error, ValueError) as e:
+          return f'ERR({type(e).__name__}, 2)'
+      if saw_dd:
+          return 'CLASS10_DOUBLE_DASH(2)'
+      if rem[1:]:
+          return 'CLASS9_POSITIONAL(2)'
+      return 'OK(0)'
+
+  for argv in [
+      ['--version', '--help'], ['--help', '--version'],
+      ['--help', '--unknown'], ['--unknown', '--help'],
+      ['--version', '--unknown'], ['--unknown', '--version'],
+      ['--help', 'extra'], ['extra', '--help'],
+      ['--version', 'extra'], ['extra', '--version'],
+      ['--help', '--log-level', 'INVALID'], ['--log-level', 'INVALID', '--help'],
+      ['--log-level', '--help'], ['--health-port', '--version'],
+      ['--help', '--'], ['--version', '--'], ['--', '--help'], ['--', '--version'],
+      ['-dry-run', '--help'], ['--help', '-dry-run'],
+      ['--he', '--help'], ['--help', '--he'],
+      ['--he', '--version'], ['--version', '--he'],
+      ['--h', '--help'], ['--help', '--h'],
+      ['--dry', '--help'], ['--help', '--dry'],
+      ['--help', 'false'], ['-h', 'false'],
+      ['--help=false', '--unknown'], ['--nohelp', '--unknown'],
+      ['--help=false', '--he'], ['--nohelp', '--he'],
+      ['--nodry-run=true', '--help'], ['--help', '--nodry-run=true'],
+      ['--flagfile=x', '--help'], ['--help', '--flagfile=x'],
+      ['--undefok=x', '--help'], ['--help', '--undefok=x'],
+      ['--dry'], ['--conf'], ['--ver'], ['--log', 'DEBUG'], ['--hea', '8080'], ['--hel'], ['--he'], ['--h'],
+  ]:
+      print(f'{argv!r:40} -> {parse_chosen(argv)}')
+  "
+  ```
+  Captured output:
+  ```text
+  ['--version', '--help']                  -> VERSION(0)
+  ['--help', '--version']                  -> HELP(0)
+  ['--help', '--unknown']                  -> HELP(0)
+  ['--unknown', '--help']                  -> HELP(0)
+  ['--version', '--unknown']               -> VERSION(0)
+  ['--unknown', '--version']               -> VERSION(0)
+  ['--help', 'extra']                      -> HELP(0)
+  ['extra', '--help']                      -> HELP(0)
+  ['--version', 'extra']                   -> VERSION(0)
+  ['extra', '--version']                   -> VERSION(0)
+  ['--help', '--log-level', 'INVALID']     -> HELP(0)
+  ['--log-level', 'INVALID', '--help']     -> ERR(IllegalFlagValueError, 2)
+  ['--log-level', '--help']                -> ERR(IllegalFlagValueError, 2)
+  ['--health-port', '--version']           -> ERR(IllegalFlagValueError, 2)
+  ['--help', '--']                         -> HELP(0)
+  ['--version', '--']                      -> VERSION(0)
+  ['--', '--help']                         -> CLASS10_DOUBLE_DASH(2)
+  ['--', '--version']                      -> CLASS10_DOUBLE_DASH(2)
+  ['-dry-run', '--help']                   -> HELP(0)
+  ['--help', '-dry-run']                   -> HELP(0)
+  ['--he', '--help']                       -> HELP(0)
+  ['--help', '--he']                       -> HELP(0)
+  ['--he', '--version']                    -> VERSION(0)
+  ['--version', '--he']                    -> VERSION(0)
+  ['--h', '--help']                        -> HELP(0)
+  ['--help', '--h']                        -> HELP(0)
+  ['--dry', '--help']                      -> HELP(0)
+  ['--help', '--dry']                      -> HELP(0)
+  ['--help', 'false']                      -> HELP(0)
+  ['-h', 'false']                          -> HELP(0)
+  ['--help=false', '--unknown']            -> CLASS3_UNKNOWN(2)
+  ['--nohelp', '--unknown']                -> CLASS3_UNKNOWN(2)
+  ['--help=false', '--he']                 -> CLASS3_UNKNOWN(2)
+  ['--nohelp', '--he']                     -> CLASS3_UNKNOWN(2)
+  ['--nodry-run=true', '--help']           -> ERR(ValueError, 2)
+  ['--help', '--nodry-run=true']           -> HELP(0)
+  ['--flagfile=x', '--help']               -> CLASS1_FLAGFILE
+  ['--help', '--flagfile=x']               -> CLASS1_FLAGFILE
+  ['--undefok=x', '--help']                -> CLASS2_UNDEFOK
+  ['--help', '--undefok=x']                -> CLASS2_UNDEFOK
+  ['--dry']                                -> CLASS3_UNKNOWN(2)
+  ['--conf']                               -> CLASS3_UNKNOWN(2)
+  ['--ver']                                -> CLASS3_UNKNOWN(2)
+  ['--log', 'DEBUG']                       -> CLASS3_UNKNOWN(2)
+  ['--hea', '8080']                        -> CLASS3_UNKNOWN(2)
+  ['--hel']                                -> CLASS3_UNKNOWN(2)
+  ['--he']                                 -> CLASS3_UNKNOWN(2)
+  ['--h']                                  -> CLASS3_UNKNOWN(2)
+  ```
+- **Why `--he --help` and `--help --he` exit `0` now that `#1` removed abbreviations**: In `absl/flags/_flagvalues.py:803-913`, `_parse_args` iterates left-to-right; when `flag is not None` (`:888`), it calls `flag.parse(value)` immediately (`:890`), so `_EagerBoolParser` raises `_EarlyHelp` / `_EarlyVersion` on the first true `-h`/`--help` or `--version` token. When `flag is None` (any unknown flag, including `--he`, `--dry`, `--hel`, and Stage-2 sentinel-mapped `--h` / `-dry-run`), `_parse_args` **defers** the token into `unparsed_names_and_args` (`:894`) and raises `UnrecognizedFlagError` only after the loop returns to `FlagValues.__call__` (`:737-741`). Thus in `--he --help`, `--he` is deferred at `:894` and `--help` fires `_EarlyHelp` at `:890` (exit `0`); in `--help --he`, `--help` fires `_EarlyHelp` at `:890` before reaching `--he` (exit `0`). By contrast, `--he` alone (or `--help=false --he`) finishes the loop without triggering `_EarlyHelp` and raises `UnrecognizedFlagError` at `:739` (Class 3, exit `2`).
+- **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering) recorded on 2026-12-14 (decisions ledger row 191, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion (verified in Probes 1B, 3B, and 6B). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
 
 ---
 

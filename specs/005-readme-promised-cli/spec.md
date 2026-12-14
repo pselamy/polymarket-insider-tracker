@@ -6,7 +6,7 @@
 
 **Updated**: 2026-12-14
 
-**Status**: Clarified (owner answers recorded 2026-12-13; ready for planning)
+**Status**: Clarified & Principle V CLI compatibility choices approved (owner answers recorded 2026-12-13; CLI compatibility decisions recorded 2026-12-14, decisions ledger row 191)
 
 **Input**: User description: "It's a CLI. It should do what we promised in the README. Lots of people
 are starring our project. That's why we need to deliver on the labeled capabilities. Before we do
@@ -42,6 +42,16 @@ interface looks like."
 - Q: Should the README headline `"Detect informed money before the market moves."` be backed by a new lead-time measurement or reworded to match verified capabilities? (`FR-001`) → A: Reword the README headline to exactly `"Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."` The headline and matching short descriptions (package metadata and command-line description) must state only verified capabilities.
 - Q: Should the CLI stay one flat command or add sub-commands for configuration check, service verification, and live-safe smoke checks, and which command-line library should it use? (`FR-061`) → A: Keep one flat installed command, `polymarket-insider-tracker`, running the same entry point as `python -m polymarket_insider_tracker`, and move the command line from `argparse` to `absl-py` (owner decision, 2026-12-13). The five current flags keep their exact hyphenated spellings and meanings; `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` stay repository scripts, with no sub-commands. How `absl-py` registers flags, renders help, or reports errors is not stated in this specification and is left to the plan, which must verify `absl-py`'s behavior against its documentation.
 - Q: How should custom HTTP(S) `POLYMARKET_TRADES_URL` proxies be reconciled between the README (v2 envelope for any custom proxy) and code (v2 only on exact `/v2/trades` path)? (`FR-021`) → A: Change the code so every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope while keeping the retired official v1 URL rejected at configuration load. A private proxy still serving the old v1 format fails closed with a terminal `incompatible-schema` error without advancing the checkpoint, and the migration note documents this change per Constitution Principle V.
+
+### Session 2026-12-14 (Owner Principle V CLI Compatibility Decisions — Decisions Ledger Row 191)
+
+Under Constitution Principle V (`.specify/memory/constitution.md:L54-L56`), the owner recorded explicit decisions on all five CLI compatibility and diagnostic items raised during planning (`FR-058`, `FR-061`):
+
+- **#1 `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)**: **BREAK APPROVED.** Undocumented `argparse` long-flag prefix abbreviations are rejected as unknown flags (exit `2`, value-free diagnostic on `stderr`; no separate ambiguous-prefix error class). **Migration path**: scripts and operators relying on abbreviated prefixes must switch to full canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`, or `-h`).
+- **#2 `--help` / `--version` eager left-to-right ordering and interaction with invalid arguments**: **PRESERVED (keep today's behavior).** `--help`/`-h` and `--version` execute eagerly in left-to-right token order while unknown flags and positional arguments are deferred (`--version --help` prints version, `--help --version` prints help; earlier invalid known-flag values and `--` before `--help`/`--version` still fail with exit `2`). Because `#1` removes prefix abbreviations, former abbreviated prefixes (`--he`, `--h`, `--dry`, etc.) are ordinary unknown flags deferred by `absl.flags` when followed by eager `--help`/`--version`.
+- **#3 Python helpers `create_parser()` / `apply_cli_overrides()` and parser defaults**: **BREAK APPROVED.** Remove `create_parser()` and replace `apply_cli_overrides(settings, args: argparse.Namespace)` with the typed `cli_flags` API (`parse_cli_flags`, `ParsedCliFlags` with tri-state `dry_run: bool | None = None`, `registered_flag_names`, and `apply_cli_overrides(settings, parsed: ParsedCliFlags)`). **Migration path**: callers invoking `polymarket_insider_tracker.__main__.main(argv)` require no changes; callers of `create_parser().parse_args(argv)` migrate to `parse_cli_flags(argv)` (handling tri-state `dry_run: bool | None`), callers inspecting `parser._actions` migrate to `registered_flag_names()`, and callers of `apply_cli_overrides(settings, namespace)` pass `ParsedCliFlags`.
+- **#4 `create_parser()` concrete return type (`argparse.ArgumentParser`)**: **BREAK APPROVED and moot** because `#3` removes `create_parser()` completely. No `argparse` compatibility shim, no `CliParser` adapter, no second parser, and no `import argparse` in `__main__.py`.
+- **#5 Out-of-range `--health-port` diagnostic message**: **PRESERVED (keep today's message).** Keep `health_port: Port must be between 1 and 65535, got <N>` unchanged on `stderr` (exit `2`), which echoes the supplied integer `<N>` and is pinned by existing tests (`tests/stories/test_cli_lifecycle.py:243-251`, `tests/test_main.py:337-349`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -171,9 +181,13 @@ break and supplies a migration path.
 2. **Given** the tool's help output, **When** compared against the README and interface contract,
    **Then** all three list the exact same options, defaults, environment fallbacks, precedence rules,
    and exit codes.
-3. **Given** a CLI invocation that worked before feature 005, **When** run after feature 005, **Then**
-   it preserves compatible behavior unless an approved specification explicitly authorizes a change
-   and provides a documented migration path.
+3. **Given** a CLI invocation or programmatic helper call that worked before feature 005, **When**
+   run after feature 005, **Then** it preserves compatible behavior — including eager left-to-right
+   `--help`/`--version` ordering (`#2`) and the out-of-range `--health-port` diagnostic (`#5`) —
+   except for the explicitly authorized breaks (`#1` rejecting abbreviated long-flag prefixes and
+   `#3`/`#4` replacing `create_parser()` / `argparse.Namespace` helpers with the `cli_flags` API)
+   whose migration paths are documented in `FR-058`, `contracts/cli.md`, `README.md`, and
+   `CHANGELOG.md`.
 
 ### Edge Cases
 
@@ -182,8 +196,11 @@ break and supplies a migration path.
   overrides (such as `0.40`).
 - A setting is supplied via both a CLI option and an environment variable (`--log-level` vs
   `LOG_LEVEL`, `--dry-run` vs `DRY_RUN`, `--health-port` vs `HEALTH_PORT`).
-- An unknown flag, an unexpected positional argument, a flag missing its value, or a `--health-port`
-  outside `1–65535` is supplied.
+- An unknown flag, an abbreviated long-flag prefix (`--dry`, `--conf`, `--he`, etc., rejected as an
+  unknown flag per owner decision `#1`), an unexpected positional argument, a flag missing its value,
+  or a `--health-port` outside `1–65535` (preserving the integer-echoing configuration diagnostic
+  per owner decision `#5`) is supplied, or `--help`/`--version` is combined with other tokens
+  (preserving eager left-to-right ordering per owner decision `#2`).
 - A deprecated setting (`POLYMARKET_WS_URL` or `POLYMARKET_API_KEY`) or legacy `DATABASE_URL` driver
   (`postgresql://`, `postgresql+asyncpg://`) or asyncpg-only query option is supplied.
 - The retired official v1 trades URL (`https://data-api.polymarket.com/trades`) is rejected at
@@ -1036,13 +1053,60 @@ are NOT promises currently made by `README.md`.*
   `src/polymarket_insider_tracker/__main__.py:72-104` prints `"default: from settings"` without
   naming environment variables, defaults, or precedence, *verified*.
 
-- **FR-058** *(CLI backward compatibility per Constitution Principle V)*: Command-line invocations,
-  flags, and environment variables that work at revision `4380f24` MUST remain compatible unless an
-  approved specification explicitly authorizes a breaking change AND supplies a documented migration
-  path.
-  Source: Constitution Principle V (`.specify/memory/constitution.md:L54-L56`). State: OPEN
-  (governing constraint for feature 005 CLI changes); baseline parser and flag handling at
-  `src/polymarket_insider_tracker/__main__.py:53-104,759-801`, *verified*.
+- **FR-058** *(CLI backward compatibility and owner-approved Principle V breaks)*: Command-line
+  invocations, flags, environment variables, and programmatic helpers that work at revision
+  `4380f24` MUST remain compatible unless this approved specification explicitly authorizes a
+  breaking change AND supplies a documented migration path. Under the 2026-12-14 owner decision
+  (decisions ledger row 191), this specification explicitly authorizes **three breaks with migration
+  paths** and explicitly **preserves two behaviors**:
+  - **Authorized Break #1 — `argparse` prefix abbreviations**: Abbreviated long flags (`--dry`,
+    `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) MUST be rejected as unknown flags
+    (exit `2`, value-free `stderr`, no ambiguous-prefix error class). **Migration path**: pass full
+    canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`,
+    `--health-port`, `--help`, or `-h`), documented in `README.md`, `CHANGELOG.md`, and
+    `contracts/cli.md`.
+  - **Authorized Break #3 — Python CLI helpers (`create_parser()` / `apply_cli_overrides()`) and
+    parser defaults** & **Authorized Break #4 — `create_parser()` concrete return type (moot under
+    #3)**: `create_parser()` and `import argparse` are removed from
+    `src/polymarket_insider_tracker/__main__.py` (no `argparse` compatibility shim, no `CliParser`
+    adapter, no second parser), and `apply_cli_overrides(settings, args: argparse.Namespace)` is
+    replaced by `apply_cli_overrides(settings, parsed: ParsedCliFlags)` paired with the
+    `polymarket_insider_tracker.cli_flags` API (`parse_cli_flags`, `ParsedCliFlags` with tri-state
+    `dry_run: bool | None = None`, and `registered_flag_names`). **Migration path**:
+    `polymarket_insider_tracker.__main__.main(argv)` callers remain unchanged; callers of
+    `create_parser().parse_args(argv)` migrate to `parse_cli_flags(argv)` (handling tri-state
+    `dry_run: bool | None`), callers inspecting `parser._actions` migrate to
+    `registered_flag_names()`, and callers of `apply_cli_overrides(settings, namespace)` pass
+    `ParsedCliFlags`; in-repo tests (`tests/test_main.py`,
+    `tests/detector/test_capability_consistency.py`) migrate without weakening assertions, and the
+    migration note is published in `README.md`, `CHANGELOG.md`, and `contracts/cli.md`.
+  - **Preserved Behavior #2 — Eager `--help` / `--version` ordering**: Left-to-right eager execution
+    of `--help`/`-h` and `--version` with deferred unknown flags and positionals MUST be preserved
+    (`--version --help` prints version, `--help --version` prints help; earlier invalid known-flag
+    values and `--` before `--help`/`--version` still fail with exit `2`).
+  - **Preserved Behavior #5 — Out-of-range `--health-port` diagnostic**: Valid base-10 integer
+    `--health-port` values outside `1–65535` MUST preserve today's exact `stderr` message
+    (`health_port: Port must be between 1 and 65535, got <N>`, exit `2`), keeping
+    `tests/stories/test_cli_lifecycle.py:243-251` and `tests/test_main.py:337-349` intact.
+  - **Acceptance criteria**:
+    1. Every canonical CLI flag invocation, environment variable, and `main(argv)` call working at
+       `4380f24` continues to work identically (with authorized text updates for `--help` and
+       value-free CLI usage errors).
+    2. Abbreviated long flags (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)
+       fail with exit `2` and the fixed value-free unknown-flag message, and `README.md`,
+       `CHANGELOG.md`, and `contracts/cli.md` document the migration to full flag names.
+    3. `create_parser()` and `import argparse` do not exist in `__main__.py`; `cli_flags` exposes
+       `parse_cli_flags`, `ParsedCliFlags` (`dry_run: bool | None = None`), and
+       `registered_flag_names`; `apply_cli_overrides(settings, parsed)` accepts `ParsedCliFlags`;
+       in-repo tests migrate without weakening assertions; and migration notes are published.
+    4. Eager left-to-right `--help`/`-h` and `--version` ordering (`#2`) and the integer-echoing
+       out-of-range `--health-port` diagnostic (`#5`) remain preserved and tested.
+  Source: Constitution Principle V (`.specify/memory/constitution.md:L54-L56`); owner decisions
+  (2026-12-14, decisions ledger row 191). State: OPEN (clarified & approved; baseline parser,
+  helpers, out-of-range diagnostic, and test callers at
+  `src/polymarket_insider_tracker/__main__.py:53-104,265-268,280-286,759-801`,
+  `tests/test_main.py:42-84,337-349`, `tests/detector/test_capability_consistency.py:29,746-768`,
+  and `tests/stories/test_cli_lifecycle.py:243-251`), *verified*.
 
 - **FR-059** *(Every runtime configuration key documented)*: Every environment variable read by
   runtime configuration MUST be documented in `README.md` and `.env.example` with its default,
@@ -1069,12 +1133,16 @@ are NOT promises currently made by `README.md`.*
 - **FR-061** *(Flat CLI command shape, library decision, and repository-script boundary)*: The CLI
   MUST be exposed as one flat installed command, `polymarket-insider-tracker`, that runs the exact
   same entry point as `python -m polymarket_insider_tracker`, with **no sub-commands**. Per the
-  2026-12-13 owner decision (see Clarifications and Assumptions), the command-line library moves
-  from `argparse` to `absl-py`; how `absl-py` registers flags, renders help, or reports errors is
-  not stated in this specification and is left to the plan, which must verify `absl-py`'s behavior
-  against its documentation. The five current flags MUST keep their exact hyphenated spellings and
-  meanings (`--version`, `--config-check`, `--log-level`, `--dry-run`, `--health-port`), alongside
-  `--help`. The operational repository utilities `scripts/runtime_services.py`,
+  2026-12-13 and 2026-12-14 owner decisions (see Clarifications and Assumptions; decisions ledger
+  row 191), the command-line library moves from `argparse` to `absl-py` with **no `argparse`
+  compatibility shim or second parser** (`create_parser()` and `import argparse` are removed from
+  `__main__.py` and replaced by the `cli_flags` API: `parse_cli_flags`, `ParsedCliFlags`,
+  `registered_flag_names`, and `apply_cli_overrides(settings, parsed)`). The five current flags
+  MUST keep their exact hyphenated spellings and meanings (`--version`, `--config-check`,
+  `--log-level`, `--dry-run`, `--health-port`), alongside `--help`/`-h`; abbreviated long-flag
+  prefixes are rejected as unknown flags (`#1`), eager left-to-right `--help`/`--version` ordering
+  is preserved (`#2`), and today's out-of-range `--health-port` diagnostic message is preserved
+  (`#5`). The operational repository utilities `scripts/runtime_services.py`,
   `scripts/trades_smoke.py`, and `scripts/verify.py` MUST remain separate repository scripts rather
   than sub-commands of `polymarket-insider-tracker`.
   - **Acceptance criteria**:
@@ -1085,19 +1153,24 @@ are NOT promises currently made by `README.md`.*
        prints version and exits `0` before configuration validation; `--config-check` validates
        offline configuration and exits without running the pipeline; `--log-level <level>` overrides
        `LOG_LEVEL`; `--dry-run` overrides `DRY_RUN` without sending alerts or writing deduplication
-       keys; `--health-port <port>` overrides `HEALTH_PORT`.
+       keys; `--health-port <port>` overrides `HEALTH_PORT`. Abbreviated prefixes (`--dry`,
+       `--conf`, etc.) are rejected as unknown flags (`FR-058` Break #1).
     3. No sub-commands are defined; unexpected positional arguments fail with a configuration/usage
        error (`FR-056`).
     4. `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
        separate repository scripts invoked as documented in `README.md` (`README:L70, L178,
        L243-L246`).
-    5. The CLI uses `absl-py` instead of `argparse` (owner decision, 2026-12-13), with library
-       flag-registration, help-rendering, and error-reporting mechanics deferred to the plan and
-       verified against `absl-py`'s documentation.
-  Source: New in feature 005; owner clarification (2026-12-13); context at `README:L70, L83-L99,
-  L178, L243-L246`. State: OPEN (clarified; at `4380f24`, `pyproject.toml:1-20` neither defines a
-  `[project.scripts]` console entry point for `polymarket-insider-tracker` nor declares `absl-py`,
-  while `src/polymarket_insider_tracker/__main__.py:12,53-104,772-805` implements the flat five-flag
+    5. The CLI uses `absl-py` exclusively (owner decisions, 2026-12-13 and 2026-12-14), with
+       `cli_flags` (`parse_cli_flags`, `ParsedCliFlags`, `registered_flag_names`) and
+       `apply_cli_overrides(settings, parsed)` replacing `create_parser()` / `argparse.Namespace`
+       (zero `import argparse` or compatibility shim in `__main__.py`), preserving eager
+       `--help`/`--version` ordering (`#2`) and the out-of-range `--health-port` message (`#5`),
+       and verified against `absl-py` documentation and probes in the plan.
+  Source: New in feature 005; owner clarifications (2026-12-13, 2026-12-14 decisions ledger row 191);
+  context at `README:L70, L83-L99, L178, L243-L246`. State: OPEN (clarified & approved; at
+  `4380f24`, `pyproject.toml:1-20` neither defines a `[project.scripts]` console entry point for
+  `polymarket-insider-tracker` nor declares `absl-py`, while
+  `src/polymarket_insider_tracker/__main__.py:12,53-104,759-805` implements the flat five-flag
   entry point with `argparse` and `scripts/runtime_services.py:337-389`,
   `scripts/trades_smoke.py:371-434`, and `scripts/verify.py:347-387` exist as standalone repository
   scripts), *verified*.
@@ -1289,8 +1362,11 @@ as promises in `README.md`.*
   behavior and status label match the published description and qualifiers.
 - **SC-004**: 100% of configuration settings read by the application are documented with matching
   defaults, accepted ranges, and behaviors (zero undocumented settings and zero range mismatches).
-- **SC-005**: 100% of pre-existing command-line invocations remain compatible unless an approved
-  specification explicitly authorizes a breaking change and supplies a documented migration path.
+- **SC-005**: 100% of pre-existing command-line invocations and programmatic helper behaviors remain
+  compatible, except where this approved specification explicitly authorizes a breaking change
+  (abbreviated option prefixes and replaced parser helper signatures) and supplies a documented
+  migration path; explicitly preserved help/version ordering and out-of-range port diagnostics
+  remain unchanged.
 - **SC-006**: 100% of formatted alerts across every supported delivery channel include the
   research-only, non-accusatory, non-financial-advice statement, and 0% of logs, health outputs,
   configuration checks, or error messages expose credentials or credential-bearing URLs.
@@ -1308,9 +1384,13 @@ as promises in `README.md`.*
   `DETECTOR_ALERT_THRESHOLD=0.80` and the unreachable-default-path disclosure stand unchanged
   (affirmed by the owner on 2026-12-13 during clarification of `FR-046`).
 - The command-line library moves from `argparse` to `absl-py` (owner decision, 2026-12-13;
-  referenced by `FR-061`). How `absl-py` registers flags, renders help, or reports errors is not
-  stated in this specification and is left to the plan, which must verify `absl-py`'s behavior
-  against its documentation.
+  referenced by `FR-061`), and under the 2026-12-14 owner decisions (decisions ledger row 191,
+  `FR-058` and `FR-061`) breaks `#1` (rejecting abbreviated long-flag prefixes as unknown flags),
+  `#3` (replacing `create_parser()` and `argparse.Namespace`-based `apply_cli_overrides()` with the
+  `cli_flags` API), and `#4` (`create_parser()` concrete return type, moot under `#3`, with zero
+  `argparse` compatibility shim or second parser) are explicitly authorized with migration paths,
+  while `#2` (eager left-to-right `--help`/`--version` ordering) and `#5` (unchanged out-of-range
+  `--health-port` diagnostic echoing `<N>`) are explicitly preserved.
 - Slices 001 through 004 retain their own requirement IDs; feature 005 cross-references them without
   renumbering existing slices.
 - No web UI, no trading execution, no financial advice, and no account creation are in scope.
