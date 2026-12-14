@@ -1,5 +1,7 @@
 # README promises
 
+> **Register of record:** [REGISTER.md](REGISTER.md) is now the single reconciled requirement register of record; this file remains as the line-by-line audit of statements in `README.md`.
+
 Every statement in `README.md` that tells a user what the tracker does or how it behaves, one row
 each. Audited against `origin/main` at `49f8770` on 2026-12-10.
 
@@ -96,7 +98,7 @@ non-default path is noted.
 | RP-43 | "Niche Market Context ... `1.5x` multiplier ... (or `0.20` base confidence) when usable 24-hour volume is `< $50,000`, or from a real niche-prone category (`science`, `tech`, `finance`, `other`) only when no volume value was observed" | `detector/size_anomaly.py:SizeAnomalyDetector` | DELIVERED | `tests/detector/test_size_anomaly.py`, `tests/detector/test_size_anomaly_edges.py` |
 | RP-44 | "Low-Activity Proxy Wallets ... transaction count `< 5` ... on trades `>= $1,000` ... recorded in the `004.1` evidence envelope with `confidence = null`, contribution `0`" | `detector/fresh_wallet.py:FreshWalletDetector`, `detector/scorer.py:calculate_weighted_score` | DELIVERED | `tests/detector/test_fresh_wallet.py`, `tests/detector/test_fresh_wallet_contract.py`, `tests/detector/test_scorer_g1.py` |
 | RP-45 | "Funding Chains ... persisted as research context for candidate wallets; never affects risk score, signal count, or alert wording" | `pipeline.py:Pipeline._persist_wallet_and_funding` (called only for fresh-wallet signals), `profiler/funding.py` | DELIVERED | `tests/detector/test_capability_consistency.py`, `tests/test_pipeline.py` |
-| RP-46 | "Sniper Clusters ... Standalone DBSCAN clustering library ... not wired into the live pipeline or scorer" | `detector/sniper.py:SniperDetector` (no runtime caller) | DELIVERED (as a disclosure: the library exists and is not wired) | `tests/detector/test_sniper.py` (library only) |
+| RP-46 | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Formerly "Sniper Clusters ... Standalone DBSCAN clustering library ... not wired into the live pipeline or scorer" | none — deleted in PR #255 (`be89ffb`) along with its README row and ML dependencies | REMOVED (PR #255) | none (deleted with module in PR #255) |
 | RP-47 | "Backtesting & Calibration ... Deferred ... no executable backtest or statistical calibration workflow exists" | none, by design | MISSING (disclosed as deferred) | `tests/detector/test_capability_consistency.py` asserts no `--calibrate` flag |
 | RP-48 | "Every persisted assessment records `scoring_algorithm_version = "004.1"` and its complete `004.1` evidence envelope; rows created before versioning existed are labeled `legacy-unversioned`" | `detector/scorer.py` (`SCORING_ALGORITHM_VERSION`), `assessment_row.py`, `storage/models.py` (`scoring_config` column), `alembic/versions/rev_20260910_0000_safe_observable_operation.py` | DELIVERED | `tests/integration/test_migration_backfill.py`, `tests/detector/test_scoring_config_messages.py`, `tests/test_assessment_row.py` |
 | RP-49 | "Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice" | README text; alert text avoids prohibited terms (`alerter/formatter.py`) | DELIVERED in the README. The README does not promise that alerts repeat the sentence, and they do not; tests check only that alerts avoid words such as "illegal" and "financial advice". (Spec 004 FR-017 does require alerts to state it; see REQUIREMENTS.md FR-22.) | `tests/detector/test_capability_consistency.py` (prohibited terms) |
@@ -145,11 +147,11 @@ are listed here.
 | ID | README wording (short quote) | Delivered by | Status | Test |
 |---|---|---|---|---|
 | RP-74 | "Public trades query ──> Ingestor ──> Profiler ──> Detector ──> Alerter" | `pipeline.py:Pipeline`, `pipeline_components.py:build_components` | DELIVERED | `tests/integration/test_pipeline_wiring_characterization.py`, `tests/integration/test_end_to_end.py` |
-| RP-75 | "`ingestor/` ... CLOB REST client with rate limiting; deprecated WebSocket handler retained" | `ingestor/clob_client.py:ClobClient`, `RateLimiter`; `ingestor/websocket.py:TradeStreamHandler` (no runtime caller) | DELIVERED | `tests/ingestor/test_clob_client.py`, `tests/ingestor/test_websocket.py` |
+| RP-75 | "`ingestor/` ... Near-real-time trade poller (strict rows, durable Redis boundary, loss detection) + CLOB REST client with rate limiting" (l.230; deprecated WebSocket handler clause removed in PR #255) | `ingestor/trade_poller.py:TradePoller`, `ingestor/clob_client.py:ClobClient`, `RateLimiter` | DELIVERED (legacy WebSocket module deleted in PR #255, `be89ffb`) | `tests/ingestor/test_trade_poller.py`, `tests/ingestor/test_clob_client.py` |
 | RP-76 | "`shutdown.py` Graceful SIGTERM/SIGINT handling with cleanup callbacks" | `shutdown.py:GracefulShutdown` | DELIVERED | `tests/test_shutdown.py`, `tests/test_shutdown_edges.py` |
 | RP-77 | "The `static` profile checks the lock, Black ..., Ruff ..., strict mypy, strict Pyright, Vulture ..., and Complexipy" | `scripts/verify.py`, `scripts/_verify_policy.py` | DELIVERED | `tests/tooling/test_verify.py`, `tests/tooling/test_complexipy.py` |
 | RP-78 | "Unit tests use working fakes and real values instead of `unittest.mock`; an AST policy test rejects any spelling of that framework" | `tests/tooling/test_test_quality.py` | DELIVERED | `tests/tooling/test_test_quality.py` |
-| RP-79 | Docker services: "PostgreSQL 15 \| 5432", "Redis 7 \| 6379 \| Caching and pub/sub", "Adminer \| 8080", "RedisInsight \| 5540" | `docker-compose.yml` | PARTLY. Services and ports match. The tracker uses Redis for state and deduplication only; it does not use pub/sub or streams at runtime (the Redis Streams `EventPublisher` is unwired, see DEAD-CODE C2). Adminer's default host port 8080 equals the tracker's default `HEALTH_PORT` 8080, so `--profile tools` and the tracker collide on defaults. | NONE |
+| RP-79 | Docker services: "PostgreSQL 15 \| 5432", "Redis 7 \| 6379 \| Caching, ingestion boundary and alert deduplication state", "Adminer \| 8080", "RedisInsight \| 5540" (l.290-295; "pub/sub" wording and unwired Redis Streams publisher removed in PR #255) | `docker-compose.yml` | PARTLY. Services, ports, and Redis description match after PR #255 (`be89ffb`). Adminer's default host port 8080 equals the tracker's default `HEALTH_PORT` 8080, so `--profile tools` and the tracker collide on defaults. | NONE |
 
 ## Troubleshooting, disclaimer, licence (README lines 300-345)
 
@@ -163,8 +165,8 @@ are listed here.
 
 ## Summary
 
-- 85 rows (RP-01 to RP-84, plus RP-66a): DELIVERED 76, PARTLY 7 (RP-08, RP-14, RP-61, RP-65,
-  RP-66, RP-66a, RP-79), MISSING 2 (RP-01, RP-47). RP-51 is DELIVERED but notes one variable the
+- 85 rows (RP-01 to RP-84, plus RP-66a): DELIVERED 75, PARTLY 7 (RP-08, RP-14, RP-61, RP-65,
+  RP-66, RP-66a, RP-79), MISSING 2 (RP-01, RP-47), REMOVED 1 (RP-46, deleted in PR #255). RP-51 is DELIVERED but notes one variable the
   README table omits (`DETECTOR_DEDUP_WINDOW_SECONDS`).
 - The two items a new user is most likely to hit:
   1. RP-08 / RP-38: on defaults the tracker never sends an alert. This is disclosed at startup,
