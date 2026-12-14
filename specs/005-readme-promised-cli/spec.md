@@ -6,7 +6,7 @@
 
 **Updated**: 2026-12-14
 
-**Status**: Draft (not yet clarified; three questions open for Patrick)
+**Status**: Clarified (owner answers recorded 2026-12-13; ready for planning)
 
 **Input**: User description: "It's a CLI. It should do what we promised in the README. Lots of people
 are starring our project. That's why we need to deliver on the labeled capabilities. Before we do
@@ -34,34 +34,45 @@ interface looks like."
   branches; `*unchecked*` means no source line was opened. Exact per-marker counts are recorded in
   [checklists/requirements.md](checklists/requirements.md).
 
+## Clarifications
+
+### Session 2026-12-13
+
+- Q: Should the default alert threshold remain `0.80` with the unreachable-default-path disclosure (slice 004 `FR-002` / `D2 = R0`), or be lowered so defaults alert? (`FR-046`) → A: Keep the default `DETECTOR_ALERT_THRESHOLD=0.80` and the unreachable-default-path disclosure. Slice 004 `FR-002` and owner decision `D2 = R0` stand unchanged; the newcomer story shows the default disclosure and a dry run with the threshold lowered to `0.40`.
+- Q: Should the README headline `"Detect informed money before the market moves."` be backed by a new lead-time measurement or reworded to match verified capabilities? (`FR-001`) → A: Reword the README headline to exactly `"Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."` The headline and matching short descriptions (package metadata and command-line description) must state only verified capabilities.
+- Q: Should the CLI stay one flat command or add sub-commands for configuration check, service verification, and live-safe smoke checks? (`FR-061`) → A: Keep one flat installed command, `polymarket-insider-tracker`, running the same entry point as `python -m polymarket_insider_tracker`. The five current flags keep their exact hyphenated spellings and meanings; `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` stay repository scripts, with no sub-commands.
+- Q: How should custom HTTP(S) `POLYMARKET_TRADES_URL` proxies be reconciled between the README (v2 envelope for any custom proxy) and code (v2 only on exact `/v2/trades` path)? (`FR-021`) → A: Change the code so every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope while keeping the retired official v1 URL rejected at configuration load. A private proxy still serving the old v1 format fails closed with a terminal `incompatible-schema` error without advancing the checkpoint, and the migration note documents this change per Constitution Principle V.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A newcomer installs the tool and verifies a real alert path (Priority: P1)
 
 Someone who starred the repository follows the quick-start instructions, validates their
 configuration, and runs a dry-run check to confirm that the tracker evaluates a suspicious trade,
-reports whether alerts are reachable under the active configuration, and formats the expected alert
-text when configured with a reachable threshold.
+discloses that the default alert path is unreachable under `DETECTOR_ALERT_THRESHOLD=0.80`, and
+formats the expected alert text when run with a reachable threshold (`DETECTOR_ALERT_THRESHOLD=0.40`).
 
 **Why this priority**: The README headline, summary, and "What It Detects" table are the public
-contract newcomers evaluate first. Under the approved slice 004 default posture (`0.80` threshold vs
+contract newcomers evaluate first. Under the affirmed slice 004 default posture (`0.80` threshold vs
 `0.450` pre-T027 ceiling), default configuration cannot raise an alert and must disclose that plainly
-while a reachable threshold override demonstrates end-to-end alert formatting and dry-run safety.
+while a reachable threshold override (`0.40`) demonstrates end-to-end alert formatting and dry-run
+safety.
 
 **Independent Test**: From a clean checkout, follow the documented setup and service verification
-steps, run configuration check under defaults to observe the reachability disclosure, then feed a
-qualifying fixture trade through a dry run with a reachable threshold (or the revised default if
-slice 004 is amended during clarification) and verify the recorded assessment and formatted output
-match the sample alert.
+steps, run configuration check under defaults (`DETECTOR_ALERT_THRESHOLD=0.80`) to observe the
+unreachable-default-path disclosure, then feed a qualifying fixture trade through a dry run with
+`DETECTOR_ALERT_THRESHOLD=0.40` and verify the recorded assessment and formatted output match the
+sample alert.
 
 **Acceptance Scenarios**:
 
-1. **Given** a clean checkout and the default configuration, **When** the operator runs configuration
-   validation, **Then** the output states plainly whether any trade can reach the configured alert
-   threshold, reports the active threshold and best-case attainable score, and explains why.
-2. **Given** a clean checkout with a reachable alert threshold, dry-run mode enabled, and default
-   assessment persistence (`DETECTOR_PERSIST_ASSESSMENTS=true`), **When** a trade exceeds the size
-   rule in a niche market, **Then** the tracker persists the risk assessment with dry-run
+1. **Given** a clean checkout and the default configuration (`DETECTOR_ALERT_THRESHOLD=0.80`),
+   **When** the operator runs configuration validation, **Then** the output discloses that the
+   default alert path is unreachable, reports the active threshold (`0.800`) and best-case
+   attainable score (`0.450`), and explains why (`wallet_group_status = unqualified_pre_T027`).
+2. **Given** a clean checkout with `DETECTOR_ALERT_THRESHOLD=0.40`, dry-run mode enabled, and
+   default assessment persistence (`DETECTOR_PERSIST_ASSESSMENTS=true`), **When** a trade exceeds
+   the size rule in a niche market, **Then** the tracker persists the risk assessment with dry-run
    disposition, performs zero external notification sends, writes zero deduplication state, and
    formats alert text matching the published sample.
 3. **Given** no notification channel credentials are configured, **When** a qualifying assessment
@@ -136,22 +147,27 @@ the persisted records and formatted alerts against each capability's stated cont
 
 ### User Story 4 - A user discovers the full command-line interface from the tool and README (Priority: P2)
 
-A user installs the package, runs the documented command name with help, and sees every option,
-default, environment-variable fallback, precedence rule, and exit code without reading source code,
-while existing working invocations remain protected by compatibility governance.
+A user installs the package, runs the documented flat command (`polymarket-insider-tracker`) with
+help, and sees every option, default, environment-variable fallback, precedence rule, and exit code
+without reading source code, while existing working invocations remain protected by compatibility
+governance.
 
 **Why this priority**: Patrick requires an unambiguous, fully specified CLI product contract whose
 help text, README, and interface specification stay synchronized.
 
-**Independent Test**: Invoke the installed command's help and compare every option, default,
+**Independent Test**: Invoke `polymarket-insider-tracker --help` and compare every option, default,
 environment fallback, precedence rule, and exit code against the README and interface contract;
 verify pre-existing CLI invocations remain compatible unless an approved specification authorizes a
 break and supplies a migration path.
 
 **Acceptance Scenarios**:
 
-1. **Given** a locked installation, **When** the user invokes the documented console command name,
-   **Then** it runs the same CLI entry point as module invocation.
+1. **Given** a locked installation, **When** the user invokes `polymarket-insider-tracker` with any
+   of the five documented hyphenated flags (`--version`, `--config-check`, `--log-level`,
+   `--dry-run`, `--health-port`) or `--help`, **Then** it runs the exact same flat CLI entry point
+   as `python -m polymarket_insider_tracker` with no sub-commands, while
+   `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
+   separate repository scripts.
 2. **Given** the tool's help output, **When** compared against the README and interface contract,
    **Then** all three list the exact same options, defaults, environment fallbacks, precedence rules,
    and exit codes.
@@ -162,14 +178,18 @@ break and supplies a migration path.
 ### Edge Cases
 
 - The configured alert threshold exceeds the highest attainable score under active live sources
-  (default `0.80` vs `0.450` ceiling pre-T027).
+  (default `0.80` vs `0.450` ceiling pre-T027), which is disclosed without blocking lower-threshold
+  overrides (such as `0.40`).
 - A setting is supplied via both a CLI option and an environment variable (`--log-level` vs
   `LOG_LEVEL`, `--dry-run` vs `DRY_RUN`, `--health-port` vs `HEALTH_PORT`).
-- An unknown flag, a flag missing its value, or a `--health-port` outside `1–65535` is supplied.
+- An unknown flag, an unexpected positional argument, a flag missing its value, or a `--health-port`
+  outside `1–65535` is supplied.
 - A deprecated setting (`POLYMARKET_WS_URL` or `POLYMARKET_API_KEY`) or legacy `DATABASE_URL` driver
   (`postgresql://`, `postgresql+asyncpg://`) or asyncpg-only query option is supplied.
-- The retired official v1 trades URL (`https://data-api.polymarket.com/trades`) or a custom HTTP(S)
-  proxy URL on a path other than `/v2/trades` is supplied.
+- The retired official v1 trades URL (`https://data-api.polymarket.com/trades`) is rejected at
+  configuration load; a custom HTTP(S) proxy URL on any accepted path uses the v2
+  `{data, pagination}` envelope, and a private proxy serving the retired v1 JSON-array schema fails
+  closed with terminal `incompatible-schema` without advancing the Redis boundary.
 - A quiet market produces empty or unchanged trade responses while acquisition continues succeeding.
 - Trade volume exceeds one cycle's reachable depth, causing `possible-data-loss` behind a frozen
   boundary until continuity is proven or the recovery horizon expires.
@@ -187,14 +207,28 @@ break and supplies a migration path.
 
 ##### 1. Headline and Product Summary (`README:L3, L9`)
 
-- **FR-001** *(Headline claim)*: `README:L3` states **"Detect informed money before the market
-  moves."** [NEEDS CLARIFICATION: Nothing measures lead time over price moves, and the only recorded
-  recall run failed (`specs/004-truthful-detection-contract/evidence/t027-partb-run1.md`). Keep the
-  headline and add an explicit lead-time measurement, or reword the headline to match verified
-  monitoring capabilities?]
-  Source: `README:L3`. INV: FR-32. State: OPEN; no lead-time detector or measurement exists in
-  `src/polymarket_insider_tracker/pipeline.py:520-562` or
-  `src/polymarket_insider_tracker/detector/scorer.py:290-370`, *verified*.
+- **FR-001** *(Truthful headline and short descriptions)*: `README:L3` MUST state the exact
+  headline **"Monitor public Polymarket trades for size anomalies, niche-market context, and wallet
+  observations."**, and the matching short descriptions in package metadata (`pyproject.toml`
+  `project.description`) and command-line help output MUST state only verified runtime capabilities
+  without claiming predictive lead time, price-movement anticipation, or proven insider trading.
+  - **Acceptance criteria**:
+    1. `README.md` line 3 contains the exact headline `**Monitor public Polymarket trades for size
+       anomalies, niche-market context, and wallet observations.**`.
+    2. `pyproject.toml` `project.description` and the CLI `--help` description describe only
+       verified monitoring capabilities (no `"before the market moves"`, `"informed money"`, or
+       `"detect insider activity/trading"` claims).
+    3. Automated documentation/capability consistency tests verify the headline and short
+       descriptions match verified capabilities.
+  Source: `README:L3`; owner clarification (2026-12-13); Constitution Principles I and II
+  (`.specify/memory/constitution.md:L22-L36`). INV: FR-32. State: OPEN (clarified; at `4380f24`,
+  `README.md:3` states `"Detect informed money before the market moves."`, `pyproject.toml:4` states
+  `"Detect insider activity on Polymarket"`, and
+  `src/polymarket_insider_tracker/__main__.py:61` states
+  `"Detect insider trading activity on Polymarket prediction markets."`; no lead-time detector or
+  measurement exists in `src/polymarket_insider_tracker/pipeline.py:520-562` or
+  `src/polymarket_insider_tracker/detector/scorer.py:290-370`, and T027 Part B run 1 failed recall
+  in `specs/004-truthful-detection-contract/evidence/t027-partb-run1.md:3-5,60-61`), *verified*.
 
 ##### 2. Supported Runtime and Verification Profiles (`README:L13-L25`, `L240-L286`)
 
@@ -449,19 +483,43 @@ default, accepted range, and behavior:
   `http`, and userinfo, and emits a value-free migration message naming
   `https://data-api.polymarket.com/v2/trades`.
 
-- **FR-021** *(`POLYMARKET_TRADES_URL` custom HTTP(S) proxy envelope contract)*: Disagreement
-  between `README.md` and code over custom HTTP(S) proxy handling:
-  - **README (`README:L126`)**: states `"custom HTTP(S) proxies must serve the documented v2
-    envelope"`, without restricting the proxy URL path.
-  - **Code (`src/polymarket_insider_tracker/ingestor/acquisition.py:76,85-87,349-378`)**:
-    `make_trades_source` selects `V2TradesSource` only when
-    `urlsplit(url).path.rstrip("/") == "/v2/trades"` (`uses_v2_envelope`), and routes every other
-    custom HTTP(S) proxy path to the legacy v1 `TradesSourceClient`.
-  Code and `README.md` MUST be reconciled so every accepted custom HTTP(S) proxy URL either uses the
-  documented v2 envelope or explicitly documents and validates the `/v2/trades` path requirement.
-  Source: `README:L126`. INV: FR-07. State: OPEN (README/code disagreement; not yet resolved into a
-  single chosen proxy behavior); `src/polymarket_insider_tracker/ingestor/acquisition.py:76,85-87,349-378`,
-  *verified*.
+- **FR-021** *(`POLYMARKET_TRADES_URL` custom HTTP(S) proxy v2-envelope contract)*: Every accepted
+  HTTP(S) `POLYMARKET_TRADES_URL` — including custom proxy URLs on any path (such as `/trades` or a
+  prefixed path) — MUST use the documented Data API v2 `{data, pagination}` envelope in both
+  production trade acquisition and the live smoke check. The retired official v1 URL
+  (`https://data-api.polymarket.com/trades`) MUST continue to be rejected at configuration load with
+  its value-free migration message (`FR-020`). Any custom proxy that still serves the retired v1
+  JSON-array body MUST fail closed on the first acquisition cycle with a terminal
+  `incompatible-schema` error without advancing the durable Redis boundary.
+  - **Acceptance criteria**:
+    1. Configuring a custom HTTP(S) `POLYMARKET_TRADES_URL` on a non-`/v2/trades` path (e.g.,
+       `https://proxy.example.com/polymarket/v2/trades` or `http://localhost:8080/trades`) passes
+       configuration validation and constructs the v2 envelope client in both production acquisition
+       and live smoke execution.
+    2. Configuring the retired official v1 URL (`https://data-api.polymarket.com/trades`, across
+       trailing slashes, query strings, `http`, or userinfo) still fails at configuration load with
+       the value-free migration message naming `https://data-api.polymarket.com/v2/trades`.
+    3. A custom proxy returning a v1 JSON-array body (or any non-`{data, pagination}` body) fails
+       closed with terminal `incompatible-schema`, transitions ingestion to `failed`, and leaves
+       the durable Redis boundary unadvanced.
+    4. **Migration note (Constitution Principle V)**: Operators who previously pointed
+       `POLYMARKET_TRADES_URL` at a private proxy serving the retired v1 JSON-array schema on a
+       path other than `/v2/trades` will experience a clean fail-closed terminal
+       `incompatible-schema` error on the first poll cycle instead of legacy v1 fallback; they must
+       upgrade the proxy to serve the documented v2 `{data, pagination}` envelope (or remain on the
+       prior revision until the proxy is upgraded). Release/migration documentation MUST state this
+       explicitly.
+  Source: `README:L126`; `.env.example:L29`; owner clarification (2026-12-13); Constitution
+  Principle V (`.specify/memory/constitution.md:L54-L56`). INV: FR-07. State: OPEN (clarified; at
+  `4380f24`, `src/polymarket_insider_tracker/endpoints.py:15-18,60-68` rejects the official v1
+  route and `tests/test_trades_v2_config.py:99-118` accepts custom HTTP(S) paths, while
+  `src/polymarket_insider_tracker/ingestor/acquisition.py:76,85-87,349-378` and
+  `src/polymarket_insider_tracker/ingestor/v2_smoke.py:94-135` still gate v2 selection on
+  `uses_v2_envelope` (`path.rstrip("/") == "/v2/trades"`) and route other custom paths to legacy v1
+  `TradesSourceClient`; v2 envelope errors already map to terminal `incompatible-schema` at
+  `src/polymarket_insider_tracker/ingestor/acquisition.py:278-285` and transition the poller to
+  `failed` without advancing the boundary at
+  `src/polymarket_insider_tracker/ingestor/trade_poller.py:427-435`), *verified*.
 
 - **FR-022** *(`POLYMARKET_TRADES_COVERAGE`)*: Optional, default `all`. Accepts `all` (all public
   participant observations, `takerOnly=false` in README wording) or `taker-only` (the provider's
@@ -787,24 +845,37 @@ default, accepted range, and behavior:
   today); `src/polymarket_insider_tracker/detector/scorer.py:38,47-58,63,66-94,207-232,306-312,349-369`,
   *verified*.
 
-- **FR-046** *(Default alert-path posture and slice 004 alignment)*: Under the approved slice 004
-  contract (`specs/004-truthful-detection-contract/spec.md:L110-L111` FR-002 and `:L349` owner
-  decision D2 = R0), `DETECTOR_ALERT_THRESHOLD` remains `0.80` while only the size group scores
-  pre-T027 (ceiling `0.450 = 0.75 * (0.35 + 0.25)`), so the default alert path is intentionally
-  unreachable and disclosed as such (`README:L135, L193`).
-  [NEEDS CLARIFICATION: Keep the approved slice 004 decision (D2 = R0: retain default threshold
-  `0.80` with the unreachable default alert path disclosed), or revisit it so a qualifying trade can
-  alert under defaults? Changing the `0.80` default amends slice 004 FR-002 and requires owner
-  approval and a migration path under Constitution Principle V.]
-  Source: `README:L9, L135, L193`; `specs/004-truthful-detection-contract/spec.md:L110-L111, L349`.
-  INV: FR-16. State: OPEN pending owner decision on revisiting slice 004; default threshold `0.80`
-  defined at `src/polymarket_insider_tracker/config.py:393-399` and
+- **FR-046** *(Default alert-path posture and slice 004 alignment)*: The default alert threshold
+  MUST remain `DETECTOR_ALERT_THRESHOLD=0.80`, preserving slice 004 `FR-002` and owner decision
+  `D2 = R0` unchanged (`specs/004-truthful-detection-contract/spec.md:L110-L111, L349`). While only
+  the size group scores in the default pre-T027 posture (maximum attainable score
+  `0.450 = 0.75 * (0.35 + 0.25)`), the default alert path MUST remain unreachable and be disclosed
+  as `unreachable` on the startup log, `--config-check`, and `/health` (`FR-047`). Operators opting
+  into size-only alerts MUST be able to lower `DETECTOR_ALERT_THRESHOLD` to a reachable value
+  (e.g., `0.40`), and the newcomer walkthrough (User Story 1) MUST demonstrate both the default
+  unreachable disclosure and a dry run with `DETECTOR_ALERT_THRESHOLD=0.40`.
+  - **Acceptance criteria**:
+    1. With no threshold override, `DETECTOR_ALERT_THRESHOLD` resolves to `0.80`, the computed
+       best-case pre-T027 ceiling is `0.450`, and the startup log, `--config-check` (`Alert Path:`),
+       and `/health` (`alert_path`) all disclose `status="unreachable"` with `threshold=0.800`,
+       `ceiling=0.450`, and `wallet_group_status="unqualified_pre_T027"`.
+    2. With `DETECTOR_ALERT_THRESHOLD=0.40` and `--dry-run`, `--config-check` reports
+       `status="reachable"` (`ceiling 0.450 >= threshold 0.400`), and a qualifying niche-market
+       size-anomaly fixture trade produces a persisted `dry_run` assessment and formatted alert
+       output with zero external sends and zero Redis deduplication writes.
+    3. Slice 004 `FR-002`, owner decision `D2 = R0`, default weights, and the `0.80` default remain
+       unmodified (no breaking change and no migration path required under Constitution Principle V).
+  Source: `README:L9, L135, L193`; `specs/004-truthful-detection-contract/spec.md:L110-L111, L349`;
+  owner clarification (2026-12-13). INV: FR-16. State: delivered (confirmed unchanged by owner on
+  2026-12-13); default threshold `0.80` defined at
+  `src/polymarket_insider_tracker/config.py:393-399` and
   `src/polymarket_insider_tracker/detector/scorer.py:38`, default weights (`0.40`, `0.35`, `0.25`)
   defined at `src/polymarket_insider_tracker/detector/scorer.py:47-53`, saturated size confidences
   (`MAX_VOLUME_CONFIDENCE=0.5`, `MAX_NICHE_CONFIDENCE=0.75`) defined at
   `src/polymarket_insider_tracker/detector/size_anomaly.py:41-45`, and ceiling `0.450` vs `0.80`
-  computed at `src/polymarket_insider_tracker/detector/scorer.py:79-94` and
-  `src/polymarket_insider_tracker/detector/alert_path.py:37,87-116`, *verified*.
+  and `unreachable`/`reachable` reporting computed at
+  `src/polymarket_insider_tracker/detector/scorer.py:79-94` and
+  `src/polymarket_insider_tracker/detector/alert_path.py:37,61-84,87-127`, *verified*.
 
 - **FR-047** *(Runtime alert-path reachability disclosure on three surfaces)*: The runtime MUST
   disclose `default alert path unreachable` on the startup log, `--config-check` (`Alert Path:`),
@@ -979,14 +1050,33 @@ are NOT promises currently made by `README.md`.*
   research-only / non-advice disclaimer in any alert format, and `README.md:199-213` /
   `tests/test_readme_sample.py:95-131` pin the disclaimer-free sample, *verified*.
 
-- **FR-061** *(CLI command shape)*: Define the top-level CLI command structure.
-  [NEEDS CLARIFICATION: Keep one command that only runs the monitoring pipeline as today, or adopt
-  one command with sub-commands for the operational workflows `README.md` currently shows as
-  separate scripts or flags (configuration check at `README:L83`, service/migration verification at
-  `README:L70`, and live-safe smoke check at `README:L178`)?]
-  Source: New in feature 005 (context: separate invocations shown at `README:L70, L83-L84, L178`).
-  State: OPEN; current entry point parses only flat options at
-  `src/polymarket_insider_tracker/__main__.py:53-104`, *verified*.
+- **FR-061** *(Flat CLI command shape and repository-script boundary)*: The CLI MUST be exposed as
+  one flat installed command, `polymarket-insider-tracker`, that runs the exact same entry point as
+  `python -m polymarket_insider_tracker`, with **no sub-commands**. The five current flags MUST keep
+  their exact hyphenated spellings and meanings (`--version`, `--config-check`, `--log-level`,
+  `--dry-run`, `--health-port`), alongside `--help`. The operational repository utilities
+  `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` MUST remain
+  separate repository scripts rather than sub-commands of `polymarket-insider-tracker`.
+  - **Acceptance criteria**:
+    1. A locked installation exposes the console command `polymarket-insider-tracker`, and invoking
+       `polymarket-insider-tracker` or `python -m polymarket_insider_tracker` with identical
+       arguments and environment produces identical behavior and exit codes.
+    2. All five existing flags retain their exact hyphenated spellings and meanings: `--version`
+       prints version and exits `0` before configuration validation; `--config-check` validates
+       offline configuration and exits without running the pipeline; `--log-level <level>` overrides
+       `LOG_LEVEL`; `--dry-run` overrides `DRY_RUN` without sending alerts or writing deduplication
+       keys; `--health-port <port>` overrides `HEALTH_PORT`.
+    3. No sub-commands are defined; unexpected positional arguments fail with a configuration/usage
+       error (`FR-056`).
+    4. `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
+       separate repository scripts invoked as documented in `README.md` (`README:L70, L178,
+       L243-L246`).
+  Source: New in feature 005; owner clarification (2026-12-13); context at `README:L70, L83-L99,
+  L178, L243-L246`. State: OPEN (clarified; at `4380f24`, `pyproject.toml:1-20` defines no
+  `[project.scripts]` console entry point for `polymarket-insider-tracker`, while
+  `src/polymarket_insider_tracker/__main__.py:53-104,772-805` already implements the flat five-flag
+  entry point and `scripts/runtime_services.py:337-389`, `scripts/trades_smoke.py:371-434`, and
+  `scripts/verify.py:347-387` exist as standalone repository scripts), *verified*.
 
 ---
 
@@ -1143,8 +1233,9 @@ as promises in `README.md`.*
 
 ### Key Entities
 
-- **Command**: The installed CLI entry point, its command/sub-command shape, flags, defaults,
-  environment-variable fallbacks, precedence rules, human-readable output, and exit codes.
+- **Command**: The installed flat CLI entry point (`polymarket-insider-tracker`, no sub-commands),
+  its flags, defaults, environment-variable fallbacks, precedence rules, human-readable output, and
+  exit codes.
 - **Configuration Setting**: An environment variable or CLI flag with its requiredness, default,
   validation range, deprecation status, redaction rule, and documented behavior.
 - **Labeled Capability**: A row of the README "What It Detects" table together with its operational
@@ -1163,14 +1254,15 @@ as promises in `README.md`.*
 
 - **SC-001**: A new user following only the public quick-start guide completes the local foundation
   verification path (excluding the first download of database and cache container images) in under
-  5 minutes and observes a clear report of whether alerts are reachable under the active
-  configuration.
+  5 minutes, observes the default unreachable-alert-path disclosure, and verifies end-to-end alert
+  formatting in a dry run with the alert threshold lowered to `0.40`.
 - **SC-002**: 100% of options, defaults, environment-variable fallbacks, precedence rules, and exit
   codes displayed by the command-line help appear identically in the public documentation and the
   interface contract, with zero unlisted or contradictory entries.
-- **SC-003**: 100% of capabilities listed in the public "What It Detects" table have at least one
-  executable acceptance scenario whose observed runtime behavior and status label match the
-  published description and qualifiers.
+- **SC-003**: The public headline, matching package and command-line short descriptions, and 100% of
+  capabilities listed in the public "What It Detects" table state only verified capabilities, and
+  every listed capability has at least one executable acceptance scenario whose observed runtime
+  behavior and status label match the published description and qualifiers.
 - **SC-004**: 100% of configuration settings read by the application are documented with matching
   defaults, accepted ranges, and behaviors (zero undocumented settings and zero range mismatches).
 - **SC-005**: 100% of pre-existing command-line invocations remain compatible unless an approved
@@ -1187,12 +1279,12 @@ as promises in `README.md`.*
   (Patrick, 2026-12-13).
 - "Labeled capabilities" refers to the README "What It Detects" table and the headline/summary
   claims; capabilities explicitly labeled `Deferred` (Backtesting & Calibration) remain deferred.
-- Slice 004's owner decision D2 = R0 (`specs/004-truthful-detection-contract/spec.md:L349`) keeping
-  `DETECTOR_ALERT_THRESHOLD=0.80` governs until Patrick explicitly decides otherwise during
-  clarification of FR-046.
-- Any choice of command-line parsing library (such as migrating from `argparse` to `absl-py`) is an
-  implementation/plan decision and belongs in the plan and constitution compliance record, not in
-  this specification.
+- Slice 004's `FR-002` and owner decision `D2 = R0`
+  (`specs/004-truthful-detection-contract/spec.md:L110-L111, L349`) keeping
+  `DETECTOR_ALERT_THRESHOLD=0.80` and the unreachable-default-path disclosure stand unchanged
+  (affirmed by the owner on 2026-12-13 during clarification of `FR-046`).
+- Any choice of command-line parsing library is an implementation/plan decision and belongs in the
+  plan and constitution compliance record, not in this specification.
 - Slices 001 through 004 retain their own requirement IDs; feature 005 cross-references them without
   renumbering existing slices.
 - No web UI, no trading execution, no financial advice, and no account creation are in scope.
