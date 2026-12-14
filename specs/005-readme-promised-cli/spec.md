@@ -47,11 +47,11 @@ interface looks like."
 
 Under Constitution Principle V (`.specify/memory/constitution.md:L54-L56`), the owner recorded explicit decisions on all five CLI compatibility and diagnostic items raised during planning (`FR-058`, `FR-061`):
 
-- **#1 `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)**: **BREAK APPROVED.** Undocumented `argparse` long-flag prefix abbreviations are rejected as unknown flags (exit `2`, value-free diagnostic on `stderr`; no separate ambiguous-prefix error class). **Migration path**: scripts and operators relying on abbreviated prefixes must switch to full canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`, or `-h`).
-- **#2 `--help` / `--version` eager left-to-right ordering and interaction with invalid arguments**: **PRESERVED (keep today's behavior).** `--help`/`-h` and `--version` execute eagerly in left-to-right token order while unknown flags and positional arguments are deferred (`--version --help` prints version, `--help --version` prints help; earlier invalid known-flag values and `--` before `--help`/`--version` still fail with exit `2`). Because `#1` removes prefix abbreviations, former abbreviated prefixes (`--he`, `--h`, `--dry`, etc.) are ordinary unknown flags deferred by `absl.flags` when followed by eager `--help`/`--version`.
+- **#1 `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)**: **BREAK APPROVED.** Undocumented `argparse` long-flag prefix abbreviations are treated as unknown flags (no separate ambiguous-prefix error class): whenever no eager `--help`/`-h` or `--version` fires (`#2`, `contracts/cli.md §2.3`), they fail with exit `2` and a value-free unknown-flag diagnostic on `stderr`; when an eager `--help`/`-h` or `--version` fires (for example `--he --help` or `--help --he`), they are deferred as unknown flags and the eager action prints help/version and exits `0`. **Migration path**: scripts and operators relying on abbreviated prefixes must switch to full canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`, or `-h`).
+- **#2 `--help` / `--version` eager left-to-right ordering and interaction with invalid arguments**: **PRESERVED (keep today's behavior).** `--help`/`-h` and `--version` execute eagerly in left-to-right token order while unknown flags and positional arguments are deferred (`--version --help` prints version, `--help --version` prints help; banned directives, earlier invalid known-flag values, and `--` before `--help`/`--version` still fail with exit `2`). Because `#1` removes prefix abbreviations, former abbreviated prefixes (`--he`, `--h`, `--dry`, etc.) are ordinary unknown flags deferred by `absl.flags` when an eager `--help`/`-h` or `--version` fires (so `--he --help` and `--help --he` print help and exit `0`).
 - **#3 Python helpers `create_parser()` / `apply_cli_overrides()` and parser defaults**: **BREAK APPROVED.** Remove `create_parser()` and replace `apply_cli_overrides(settings, args: argparse.Namespace)` with the typed `cli_flags` API (`parse_cli_flags`, `ParsedCliFlags` with tri-state `dry_run: bool | None = None`, `registered_flag_names`, and `apply_cli_overrides(settings, parsed: ParsedCliFlags)`). **Migration path**: callers invoking `polymarket_insider_tracker.__main__.main(argv)` require no changes; callers of `create_parser().parse_args(argv)` migrate to `parse_cli_flags(argv)` (handling tri-state `dry_run: bool | None`), callers inspecting `parser._actions` migrate to `registered_flag_names()`, and callers of `apply_cli_overrides(settings, namespace)` pass `ParsedCliFlags`.
 - **#4 `create_parser()` concrete return type (`argparse.ArgumentParser`)**: **BREAK APPROVED and moot** because `#3` removes `create_parser()` completely. No `argparse` compatibility shim, no `CliParser` adapter, no second parser, and no `import argparse` in `__main__.py`.
-- **#5 Out-of-range `--health-port` diagnostic message**: **PRESERVED (keep today's message).** Keep `health_port: Port must be between 1 and 65535, got <N>` unchanged on `stderr` (exit `2`), which echoes the supplied integer `<N>` and is pinned by existing tests (`tests/stories/test_cli_lifecycle.py:243-251`, `tests/test_main.py:337-349`).
+- **#5 Out-of-range `--health-port` diagnostic message**: **PRESERVED (keep today's message).** When no CLI usage error or eager `--help`/`-h` or `--version` fires, keep `health_port: Port must be between 1 and 65535, got <N>` unchanged on `stderr` (exit `2`), which echoes the supplied integer `<N>` and is pinned by existing tests (`tests/stories/test_cli_lifecycle.py:243-251`, `tests/test_main.py:337-349`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -184,8 +184,9 @@ break and supplies a migration path.
 3. **Given** a CLI invocation or programmatic helper call that worked before feature 005, **When**
    run after feature 005, **Then** it preserves compatible behavior — including eager left-to-right
    `--help`/`--version` ordering (`#2`) and the out-of-range `--health-port` diagnostic (`#5`) —
-   except for the explicitly authorized breaks (`#1` rejecting abbreviated long-flag prefixes and
-   `#3`/`#4` replacing `create_parser()` / `argparse.Namespace` helpers with the `cli_flags` API)
+   except for the explicitly authorized breaks (`#1` treating abbreviated long-flag prefixes as unknown
+   flags — exiting `2` whenever no eager `--help`/`-h` or `--version` fires — and `#3`/`#4` replacing
+   `create_parser()` / `argparse.Namespace` helpers with the `cli_flags` API)
    whose migration paths are documented in `FR-058`, `contracts/cli.md`, `README.md`, and
    `CHANGELOG.md`.
 
@@ -196,8 +197,10 @@ break and supplies a migration path.
   overrides (such as `0.40`).
 - A setting is supplied via both a CLI option and an environment variable (`--log-level` vs
   `LOG_LEVEL`, `--dry-run` vs `DRY_RUN`, `--health-port` vs `HEALTH_PORT`).
-- An unknown flag, an abbreviated long-flag prefix (`--dry`, `--conf`, `--he`, etc., rejected as an
-  unknown flag per owner decision `#1`), an unexpected positional argument, a flag missing its value,
+- An unknown flag, an abbreviated long-flag prefix (`--dry`, `--conf`, `--he`, etc., treated as an
+  unknown flag per owner decision `#1` — failing with exit `2` when no eager `--help`/`-h` or
+  `--version` fires and deferred when eager help/version fires per `#2`), an unexpected positional
+  argument, a flag missing its value,
   or a `--health-port` outside `1–65535` (preserving the integer-echoing configuration diagnostic
   per owner decision `#5`) is supplied, or `--help`/`--version` is combined with other tokens
   (preserving eager left-to-right ordering per owner decision `#2`).
@@ -1060,8 +1063,12 @@ are NOT promises currently made by `README.md`.*
   (decisions ledger row 191), this specification explicitly authorizes **three breaks with migration
   paths** and explicitly **preserves two behaviors**:
   - **Authorized Break #1 — `argparse` prefix abbreviations**: Abbreviated long flags (`--dry`,
-    `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) MUST be rejected as unknown flags
-    (exit `2`, value-free `stderr`, no ambiguous-prefix error class). **Migration path**: pass full
+    `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) MUST be treated as unknown flags
+    (no ambiguous-prefix error class): whenever no eager `--help`/`-h` or `--version` fires (per
+    Preserved Behavior `#2` and `contracts/cli.md §2.3`), they fail with exit `2` and the fixed
+    value-free unknown-flag diagnostic on `stderr`; when an eager `--help`/`-h` or `--version` fires
+    (for example `--he --help` or `--help --he`), they are deferred as unknown flags and the eager
+    action prints help/version and exits `0`. **Migration path**: pass full
     canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`,
     `--health-port`, `--help`, or `-h`), documented in `README.md`, `CHANGELOG.md`, and
     `contracts/cli.md`.
@@ -1081,19 +1088,25 @@ are NOT promises currently made by `README.md`.*
     `tests/detector/test_capability_consistency.py`) migrate without weakening assertions, and the
     migration note is published in `README.md`, `CHANGELOG.md`, and `contracts/cli.md`.
   - **Preserved Behavior #2 — Eager `--help` / `--version` ordering**: Left-to-right eager execution
-    of `--help`/`-h` and `--version` with deferred unknown flags and positionals MUST be preserved
-    (`--version --help` prints version, `--help --version` prints help; earlier invalid known-flag
-    values and `--` before `--help`/`--version` still fail with exit `2`).
-  - **Preserved Behavior #5 — Out-of-range `--health-port` diagnostic**: Valid base-10 integer
-    `--health-port` values outside `1–65535` MUST preserve today's exact `stderr` message
+    of `--help`/`-h` and `--version` with deferred unknown flags (including former abbreviated
+    prefixes such as `--he --help`, which prints help and exits `0`) and deferred positionals MUST
+    be preserved (`--version --help` prints version, `--help --version` prints help; banned
+    directives, earlier invalid known-flag values, and `--` before `--help`/`--version` still fail
+    with exit `2`).
+  - **Preserved Behavior #5 — Out-of-range `--health-port` diagnostic**: When no CLI usage error or
+    eager `--help`/`-h` or `--version` fires, valid base-10 integer `--health-port` values outside
+    `1–65535` MUST preserve today's exact `stderr` message
     (`health_port: Port must be between 1 and 65535, got <N>`, exit `2`), keeping
     `tests/stories/test_cli_lifecycle.py:243-251` and `tests/test_main.py:337-349` intact.
   - **Acceptance criteria**:
     1. Every canonical CLI flag invocation, environment variable, and `main(argv)` call working at
        `4380f24` continues to work identically (with authorized text updates for `--help` and
        value-free CLI usage errors).
-    2. Abbreviated long flags (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)
-       fail with exit `2` and the fixed value-free unknown-flag message, and `README.md`,
+    2. Whenever no eager `--help`/`-h` or `--version` fires (per `#2` and `contracts/cli.md §2.3`),
+       abbreviated long flags (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)
+       fail with exit `2` and the fixed value-free unknown-flag message (while invocations where
+       eager help/version fires, such as `--he --help` and `--help --he`, defer them as unknown
+       flags, print help/version, and exit `0`), and `README.md`,
        `CHANGELOG.md`, and `contracts/cli.md` document the migration to full flag names.
     3. `create_parser()` and `import argparse` do not exist in `__main__.py`; `cli_flags` exposes
        `parse_cli_flags`, `ParsedCliFlags` (`dry_run: bool | None = None`), and
@@ -1140,7 +1153,9 @@ are NOT promises currently made by `README.md`.*
   `registered_flag_names`, and `apply_cli_overrides(settings, parsed)`). The five current flags
   MUST keep their exact hyphenated spellings and meanings (`--version`, `--config-check`,
   `--log-level`, `--dry-run`, `--health-port`), alongside `--help`/`-h`; abbreviated long-flag
-  prefixes are rejected as unknown flags (`#1`), eager left-to-right `--help`/`--version` ordering
+  prefixes are treated as unknown flags (`#1`: failing with exit `2` whenever no eager `--help`/`-h`
+  or `--version` fires, and deferred when eager help/version fires per `#2`, e.g. `--he --help`
+  prints help and exits `0`), eager left-to-right `--help`/`--version` ordering
   is preserved (`#2`), and today's out-of-range `--health-port` diagnostic message is preserved
   (`#5`). The operational repository utilities `scripts/runtime_services.py`,
   `scripts/trades_smoke.py`, and `scripts/verify.py` MUST remain separate repository scripts rather
@@ -1154,9 +1169,13 @@ are NOT promises currently made by `README.md`.*
        offline configuration and exits without running the pipeline; `--log-level <level>` overrides
        `LOG_LEVEL`; `--dry-run` overrides `DRY_RUN` without sending alerts or writing deduplication
        keys; `--health-port <port>` overrides `HEALTH_PORT`. Abbreviated prefixes (`--dry`,
-       `--conf`, etc.) are rejected as unknown flags (`FR-058` Break #1).
-    3. No sub-commands are defined; unexpected positional arguments fail with a configuration/usage
-       error (`FR-056`).
+       `--conf`, `--he`, etc.) are treated as unknown flags (`FR-058` Break #1): they fail with
+       exit `2` and the value-free unknown-flag diagnostic whenever no eager `--help`/`-h` or
+       `--version` fires, and are deferred when eager help/version fires (`#2`, so `--he --help`
+       prints help and exits `0`).
+    3. No sub-commands are defined; whenever no eager `--help`/`-h` or `--version` fires (`#2`),
+       unexpected positional arguments in standalone argument position (not consumed as the value of
+       `--log-level` or `--health-port`) fail with a configuration/usage error (`FR-056`, exit `2`).
     4. `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
        separate repository scripts invoked as documented in `README.md` (`README:L70, L178,
        L243-L246`).
@@ -1385,7 +1404,9 @@ as promises in `README.md`.*
   (affirmed by the owner on 2026-12-13 during clarification of `FR-046`).
 - The command-line library moves from `argparse` to `absl-py` (owner decision, 2026-12-13;
   referenced by `FR-061`), and under the 2026-12-14 owner decisions (decisions ledger row 191,
-  `FR-058` and `FR-061`) breaks `#1` (rejecting abbreviated long-flag prefixes as unknown flags),
+  `FR-058` and `FR-061`) breaks `#1` (treating abbreviated long-flag prefixes as unknown flags —
+  exiting `2` whenever no eager `--help`/`-h` or `--version` fires, and deferred when eager
+  help/version fires per `#2`),
   `#3` (replacing `create_parser()` and `argparse.Namespace`-based `apply_cli_overrides()` with the
   `cli_flags` API), and `#4` (`create_parser()` concrete return type, moot under `#3`, with zero
   `argparse` compatibility shim or second parser) are explicitly authorized with migration paths,

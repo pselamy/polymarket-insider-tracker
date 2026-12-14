@@ -696,6 +696,8 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       ['--log-level=--'], ['--health-port=--'],
       ['--help', '--log-level', '--'],
       ['--help', '--'], ['--version', '--'], ['--', '--help'], ['--', '--version'],
+      ['--unknown', '--'], ['--he', '--'], ['-dry-run', '--'], ['--unknown', '--', '--help'],
+      ['--unknown', '--help', '--'], ['extra', '--'], ['--dry-run', 'false', '--'], ['--', '--flagfile=x'],
       ['-dry-run', '--help'], ['--help', '-dry-run'],
       ['--he', '--help'], ['--help', '--he'],
       ['--he', '--version'], ['--version', '--he'],
@@ -739,6 +741,14 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--version', '--']                      -> VERSION(0)
   ['--', '--help']                         -> CLASS10_DOUBLE_DASH(2)
   ['--', '--version']                      -> CLASS10_DOUBLE_DASH(2)
+  ['--unknown', '--']                      -> CLASS3_UNKNOWN(2)
+  ['--he', '--']                           -> CLASS3_UNKNOWN(2)
+  ['-dry-run', '--']                       -> CLASS3_UNKNOWN(2)
+  ['--unknown', '--', '--help']            -> CLASS3_UNKNOWN(2)
+  ['--unknown', '--help', '--']            -> HELP(0)
+  ['extra', '--']                          -> CLASS10_DOUBLE_DASH(2)
+  ['--dry-run', 'false', '--']             -> CLASS10_DOUBLE_DASH(2)
+  ['--', '--flagfile=x']                   -> CLASS1_FLAGFILE(2)
   ['-dry-run', '--help']                   -> HELP(0)
   ['--help', '-dry-run']                   -> HELP(0)
   ['--he', '--help']                       -> HELP(0)
@@ -770,7 +780,7 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--he']                                 -> CLASS3_UNKNOWN(2)
   ['--h']                                  -> CLASS3_UNKNOWN(2)
   ```
-- **Why `--` directly after `--log-level` or `--health-port` produces Class 4 (missing value), matching `argparse`**: In Stage 2, checking `if tok == '--':` **before** `if skip_next:` means the token position immediately after a value-taking flag is **not** exempt from the `--` split. Splitting at the first `--` truncates `normalized` to `['--log-level']` (or `['--health-port']`), so Stage 3 raises `flags.Error('Missing value for flag --log-level')` (Class 4, exit `2`, `stderr`, empty `stdout`) on all four invocations (`--log-level --`, `--health-port --`, `--log-level -- --help`, `--log-level -- INFO`), matching `argparse`'s `expected one argument` outcome from Probe 6B while keeping `--log-level=--` (Class 5), `--health-port=--` (Class 6), `--health-port -1` (`-1 != '--'`, still skipped by `skip_next`), and `--help --log-level --` (eager help, exit `0`) aligned with `argparse` as well.
+- **Why `--` directly after `--log-level` or `--health-port` produces Class 4 (missing value), matching `argparse`, and why `--unknown --` produces Class 3**: In Stage 2, checking `if tok == '--':` **before** `if skip_next:` means the token position immediately after a value-taking flag is **not** exempt from the `--` split. Splitting at the first `--` truncates `normalized` to `['--log-level']` (or `['--health-port']`), so Stage 3 raises `flags.Error('Missing value for flag --log-level')` (Class 4, exit `2`, `stderr`, empty `stdout`) on all four invocations (`--log-level --`, `--health-port --`, `--log-level -- --help`, `--log-level -- INFO`), matching `argparse`'s `expected one argument` outcome from Probe 6B while keeping `--log-level=--` (Class 5), `--health-port=--` (Class 6), `--health-port -1` (`-1 != '--'`, still skipped by `skip_next`), and `--help --log-level --` (eager help, exit `0`) aligned with `argparse` as well. Furthermore, Stage 4 (`if saw_dd: return CLASS10`) runs **only after Stage 3 succeeds without firing eager help/version**: for `--unknown --` (and `--he --`, `-dry-run --`, `--unknown -- --help`), Stage 3 raises `UnrecognizedFlagError` (`CLASS3_UNKNOWN(2)`) before Stage 4 is reached, whereas `extra --` and `--dry-run false --` succeed in Stage 3 (positionals do not fail Stage 3) and hit `CLASS10_DOUBLE_DASH(2)` in Stage 4, and `-- --flagfile=x` fails in Stage 1 (`CLASS1_FLAGFILE(2)`).
 - **Why `--he --help` and `--help --he` exit `0` now that `#1` removed abbreviations**: In `absl/flags/_flagvalues.py:803-913`, `_parse_args` iterates left-to-right; when `flag is not None` (`:888`), it calls `flag.parse(value)` immediately (`:890`), so `_EagerBoolParser` raises `_EarlyHelp` / `_EarlyVersion` on the first true `-h`/`--help` or `--version` token. When `flag is None` (any unknown flag, including `--he`, `--dry`, `--hel`, and Stage-2 sentinel-mapped `--h` / `-dry-run`), `_parse_args` **defers** the token into `unparsed_names_and_args` (`:894`) and raises `UnrecognizedFlagError` only after the loop returns to `FlagValues.__call__` (`:737-741`). Thus in `--he --help`, `--he` is deferred at `:894` and `--help` fires `_EarlyHelp` at `:890` (exit `0`); in `--help --he`, `--help` fires `_EarlyHelp` at `:890` before reaching `--he` (exit `0`). By contrast, `--he` alone (or `--help=false --he`) finishes the loop without triggering `_EarlyHelp` and raises `UnrecognizedFlagError` at `:739` (Class 3, exit `2`).
 - **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering) recorded on 2026-12-14 (decisions ledger row 191, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion and split unconditionally at the first `--` in Stage 2 (before `skip_next`; verified in Probes 1B, 3B, 6B, and 6C). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
 

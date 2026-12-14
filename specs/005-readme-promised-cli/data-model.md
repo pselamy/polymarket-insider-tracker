@@ -53,7 +53,7 @@ Frozen dataclass produced by `parse_cli_flags(argv: Sequence[str]) -> ParsedCliF
 
 ### 1.4 `CliUsageError` (Value-Free Diagnostic Error)
 
-Typed `Exception` raised by `parse_cli_flags()` whenever Stage 1 (banned `--flagfile`/`--undefok`), Stage 2/3 (`flags.Error` / `ValueError` from `FlagValues.__call__`, including abbreviated prefixes and Stage 2 sentinel-mapped `--h`/`--noh`/single-dash forms), or Stage 4 (bare `--` or unexpected positional arguments) fails.
+Typed `Exception` raised by `parse_cli_flags()` whenever Stage 1 (banned `--flagfile`/`--undefok`), Stage 2/3 (`flags.Error` / `ValueError` from `FlagValues.__call__`, including abbreviated prefixes and Stage 2 sentinel-mapped `--h`/`--noh`/single-dash forms), or Stage 4 (reached only after Stage 3 succeeds without eager help/version: bare `--` first [Class 10], else unexpected positional arguments in standalone argument position [Class 9]) fails.
 
 Carries strictly one fixed value-free message from [contracts/cli.md §5.1](contracts/cli.md#51-exact-value-free-cli-usage-error-messages-stderr-exit-2--new-in-005) (Classes 1–11) — **never** interpolating raw user input, unknown flag tokens, positional arguments, or raw `str(exc)` from `absl.flags`. Mapped by `main()` to the exact 2-line LF format on `stderr`, `0` bytes on `stdout`, and `EXIT_CONFIG_ERROR` (`2`).
 

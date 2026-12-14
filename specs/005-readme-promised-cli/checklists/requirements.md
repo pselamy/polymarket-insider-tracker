@@ -49,8 +49,9 @@
      `absl-py` (owner decision, 2026-12-13), preserving all five hyphenated flags and keeping
      `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` as
      repository scripts with no sub-commands. Amended on 2026-12-14 (owner decisions ledger row
-     191) to explicitly authorize Principle V breaks `#1` (rejecting `argparse` prefix
-     abbreviations as unknown flags), `#3` (replacing `create_parser()` / `argparse.Namespace`
+     191) to explicitly authorize Principle V breaks `#1` (treating `argparse` prefix
+     abbreviations as unknown flags — exiting `2` whenever no eager `--help`/`-h` or `--version`
+     fires, and deferred when eager help/version fires per `#2`), `#3` (replacing `create_parser()` / `argparse.Namespace`
      helpers with the `cli_flags` API: `parse_cli_flags`, `ParsedCliFlags`,
      `registered_flag_names`, `apply_cli_overrides(settings, parsed)`), and `#4` (moot under `#3`;
      no `argparse` shim or second parser) with documented migration paths, and to explicitly
