@@ -80,8 +80,8 @@ a disposable key namespace, proving the in-memory `fakeredis` used by unit tests
 
 ```bash
 uv run --env-file .env alembic upgrade head
-uv run --env-file .env python -m polymarket_insider_tracker --config-check
-uv run --env-file .env python -m polymarket_insider_tracker
+uv run --env-file .env polymarket-insider-tracker --config-check  # or: uv run --env-file .env python -m polymarket_insider_tracker --config-check
+uv run --env-file .env polymarket-insider-tracker                 # or: uv run --env-file .env python -m polymarket_insider_tracker
 ```
 
 The final command contacts configured external services. It is outside the deterministic foundation
@@ -90,7 +90,7 @@ verification above.
 ### CLI Options
 
 ```bash
-python -m polymarket_insider_tracker --help
+polymarket-insider-tracker --help  # or: python -m polymarket_insider_tracker --help
   --version          Show version
   --config-check     Validate offline configuration syntax and exit
   --log-level DEBUG  Override log level
