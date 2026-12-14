@@ -627,9 +627,22 @@ default, accepted range, and behavior:
   observation identity (preserving several distinct wallet rows per transaction while suppressing
   exact repeats), and deliver each new observation to the detection pipeline exactly once, oldest
   first.
-  Source: `README:L151-L155`. INV: FR-03. State: delivered;
-  `src/polymarket_insider_tracker/ingestor/trade_rows.py:192-238,271-281,308-319` and
-  `src/polymarket_insider_tracker/ingestor/trade_poller.py:742-780`, *verified*.
+  Source: `README:L151-L155`. INV: FR-03. State: delivered for client-side validation, composite
+  identity deduplication, oldest-first ordering, and suppressing duplicate delivery
+  (`src/polymarket_insider_tracker/ingestor/trade_rows.py:192-238,271-281,308-319` and
+  `src/polymarket_insider_tracker/ingestor/trade_poller.py:742-762`); **OPEN** for the `README:L153`
+  claim of exactly-once delivery on callback failure: in `_deliver_one`
+  (`src/polymarket_insider_tracker/ingestor/trade_poller.py:764-780`), when `self._on_trade`
+  (`:766-767`) raises `Exception`, `:768-774` logs the error and increments `callback_errors`
+  without re-raising, and `:776-780` still calls `self.boundary.record_identity(...)`, updates
+  `last_trade_at`, and counts `RowDisposition.EMITTED`, while `_deliver`
+  (`src/polymarket_insider_tracker/ingestor/trade_poller.py:755-762`) still adds the identity to
+  `delivered` (`:761`) for boundary retention/advancement (`:640-649,731-739`), so a failed
+  callback is treated as delivered and that observation is not retried (`at-most-once`, not
+  `exactly-once` on that path). `tests/ingestor/test_trade_poller.py:345-365`
+  (`test_callback_errors_are_counted_and_do_not_stop_the_cycle`) pins that callback exceptions are
+  logged and counted in `callback_errors` while the poller stays `RUNNING` and advances
+  `boundary_time` past the failed observations, *verified*.
   *Observed behavior beyond the README*: `src/polymarket_insider_tracker/ingestor/trade_rows.py:192-238` hashes
   `(transactionHash, lowercased proxyWallet, conditionId, asset, side, canonical price, canonical
   size, timestamp)` with SHA-256, and `src/polymarket_insider_tracker/ingestor/trade_poller.py:753` orders emitted rows by
@@ -694,7 +707,7 @@ default, accepted range, and behavior:
 - **FR-040** *(Size anomalies and non-operational order-book depth)*: Flag a trade whose notional is
   strictly greater (`>`) than `DETECTOR_SIZE_VOLUME_THRESHOLD` (default `2%`) of usable 24-hour
   Gamma USD volume (`0–600 s` recency window). Order-book depth impact MUST remain non-operational
-  (`FR-006`).
+  (slice 004 `FR-006`).
   Source: `README:L187`. INV: FR-09. State: delivered;
   `src/polymarket_insider_tracker/detector/size_anomaly.py:31,168-181,231,241,334-338`,
   `src/polymarket_insider_tracker/detector/volume_state.py:32,168-170,253-265`,
@@ -753,7 +766,7 @@ default, accepted range, and behavior:
 
 - **FR-044** *(Backtesting and calibration — deferred)*: Persisted `risk_assessments` rows provide
   future-compatible research records; no executable backtest or statistical calibration workflow
-  exists in this release (`FR-014`), and documentation MUST keep this capability labeled Deferred.
+  exists in this release (slice 004 `FR-014`), and documentation MUST keep this capability labeled Deferred.
   Source: `README:L191`. INV: FR-33. State: deferred by `README:L191` and slice 004 FR-014;
   `src/polymarket_insider_tracker/__main__.py:53-104` and absence of `--backtest`/`--calibrate`
   checked by `tests/detector/test_capability_consistency.py:746-768`, *verified*.
