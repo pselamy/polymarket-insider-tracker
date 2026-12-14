@@ -44,12 +44,19 @@
      for size anomalies, niche-market context, and wallet observations."`, with matching short
      descriptions (package metadata and CLI `--help`) stating only verified capabilities. Clarified;
      remains `OPEN` for implementation.
-  3. `FR-061` — One flat installed command (`polymarket-insider-tracker`) running the same entry
-     point as `python -m polymarket_insider_tracker`, moving from `argparse` to `absl-py` (owner
-     decision, 2026-12-13; `absl-py` mechanics left to the plan to verify against documentation),
-     preserving all five hyphenated flags and keeping `scripts/runtime_services.py`,
-     `scripts/trades_smoke.py`, and `scripts/verify.py` as repository scripts with no sub-commands.
-     Clarified; remains `OPEN` for implementation.
+  3. `FR-061` & `FR-058` — One flat installed command (`polymarket-insider-tracker`) running the
+     same entry point as `python -m polymarket_insider_tracker`, moving from `argparse` to
+     `absl-py` (owner decision, 2026-12-13, `PIT-DEC-004`, `PIT-DEC-006`), preserving all five hyphenated flags and keeping
+     `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` as
+     repository scripts with no sub-commands. Amended on 2026-12-14 (`PIT-DEC-007`) to explicitly authorize Principle V breaks `#1` (treating `argparse` prefix
+     abbreviations as unknown flags — exiting `2` whenever no eager `--help`/`-h` or `--version`
+     fires, and deferred when eager help/version fires per `#2`), `#3` (replacing `create_parser()` / `argparse.Namespace`
+     helpers with the `cli_flags` API: `parse_cli_flags`, `ParsedCliFlags`,
+     `registered_flag_names`, `apply_cli_overrides(settings, parsed)`), and `#4` (moot under `#3`;
+     no `argparse` shim or second parser) with documented migration paths, and to explicitly
+     preserve `#2` (eager left-to-right `--help`/`--version` ordering) and `#5` (unchanged
+     out-of-range `--health-port` message echoing `<N>`). Clarified and approved; remains `OPEN`
+     for implementation.
   4. `FR-021` — Every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope, the
      retired official v1 URL remains rejected at configuration load, a private proxy serving the old
      v1 format fails closed with terminal `incompatible-schema` without advancing the boundary, and
@@ -70,17 +77,19 @@
   - **`*located*`**: **0**
   - **`*unchecked*`**: **0**
 - **Implementation state breakdown at revision `4380f24`** (all 81 rows):
-  - **`OPEN`**: **22** (17 FR + 5 NFR) — ready for `$speckit-plan` and implementation:
-    - FR Part I (10): `FR-001`, `FR-014` *(delivered for default `DETECTOR_PERSIST_ASSESSMENTS=true`;
+  - **`OPEN`**: **23** (18 FR + 5 NFR) — ready for `$speckit-plan` and implementation:
+    - FR Part I (11): `FR-001`, `FR-014` *(delivered for default `DETECTOR_PERSIST_ASSESSMENTS=true`;
       OPEN documentation nuance)*, `FR-021`, `FR-030`, `FR-033`, `FR-033a`, `FR-033b`, `FR-034`
       *(delivered for core ordering/dedup; OPEN for callback-failure `at-most-once` wording)*,
       `FR-043`, `FR-046` *(delivered for unchanged `0.80` default and three disclosure surfaces;
-      OPEN for newcomer walkthrough demonstrating the default disclosure and a `0.40` dry run)*
+      OPEN for newcomer walkthrough demonstrating the default disclosure and a `0.40` dry run)*,
+      `FR-054` *(delivered for root `LICENSE:1-21`; OPEN for `pyproject.toml` `[project]` MIT
+      `license` metadata, `PIT-NFR-024`, scheduled with `[project.scripts]` in `#285`)*
     - FR Part II (7): `FR-055`, `FR-056`, `FR-057`, `FR-058`, `FR-059`, `FR-060`, `FR-061`
     - NFR Part I (1): `NFR-004`
     - NFR Part II (4): `NFR-012`, `NFR-013`, `NFR-014`, `NFR-015`
   - **Deferred**: **2** (`FR-026a`, `FR-044`)
-  - **Delivered**: **57** (46 FR + 11 NFR)
+  - **Delivered**: **56** (45 FR + 11 NFR)
 - **Source-verification policy** (kept here rather than in Success Criteria so Success Criteria
   remain user-facing and technology-agnostic): every requirement row must remain `*verified*`
   against the target revision before `$speckit-plan` begins.
@@ -92,5 +101,5 @@
   technology-agnostic.
 - **Readiness status** (`12/16` items checked, up from `9/16`): the 4 unchecked items are the 3
   deliberate source-citation items above plus `Feature meets measurable outcomes defined in Success
-  Criteria` (which stays unchecked until implementation closes the 22 `OPEN` rows). Specification
+  Criteria` (which stays unchecked until implementation closes the 23 `OPEN` rows). Specification
   clarification is complete and ready for `$speckit-plan`.
