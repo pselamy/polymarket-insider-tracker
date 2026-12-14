@@ -36,13 +36,13 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-004 — Requirements-then-PRD-then-CLI-design process, `absl-py`, and Spec Kit cheat-sheet north star
 
-- **Status:** Confirmed by owner (2026-12-13); requirements register merged in [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263), PRD in draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264), CLI design in draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262)
+- **Status:** Confirmed by owner (2026-12-13); requirements register merged in [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263), PRD merged in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) (`e317f18`), CLI design in draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262)
 - **Decision:** Follow a strict documentation sequence before CLI implementation: enumerate and cite every functional and non-functional requirement, then author a PRD, then produce a design document that specifies every detail of the command-line interface unambiguously. Owner words: `"Before we do anything, we need to make sure we enumerate and cite every last functional and non-functional requirement. Then we can have a PRD, and then we'll have a design document. In the design document, I need to understand, in great detail and with no ambiguity, what every single piece of the CLI interface looks like."` Adopt `absl-py` for the command line (`PIT-FR-126`), use Spec Kit with the [GitHub Spec Kit cheat sheet](https://github.com/github/spec-kit/blob/main/docs/cheat-sheet.md) as the north star (owner words: `"not spec of specs"`), and retain `"the best in CI checks (the ones that work anyway)"`.
 - **Reason:** Ensures product promises, CLI behavior, and tool choices are fully specified and agreed before implementation begins, while keeping Spec Kit usage aligned with upstream practice rather than custom meta-specifications.
 - **Boundary:** Applies to `pselamy/polymarket-insider-tracker`; CLI implementation remains gated on the requirements register, PRD, and unambiguous CLI design document.
 - **Deferred:** Runtime migration of `src/polymarket_insider_tracker/__main__.py` from `argparse` to `absl-py` (`PIT-FR-126`) and verification of `absl-py` across CPython 3.11–3.13 (tracked in draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262)).
 - **Revisit trigger:** If `absl-py` proves incompatible with a required CPython 3.11–3.13 runtime or CLI compatibility contract during design verification, or if the owner changes the Spec Kit workflow.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-13); tracked in [PR #260](https://github.com/pselamy/polymarket-insider-tracker/pull/260), [PR #261](https://github.com/pselamy/polymarket-insider-tracker/pull/261), draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262), [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263), and draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-13); tracked in [PR #260](https://github.com/pselamy/polymarket-insider-tracker/pull/260), [PR #261](https://github.com/pselamy/polymarket-insider-tracker/pull/261), draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262), [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263), and [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
 
 ## PIT-DEC-005 — The command line is a product delivering README-promised capabilities
 
@@ -52,7 +52,7 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Boundary:** Covers the public CLI surface and `README.md` promises within the read-only research scope of `pselamy/polymarket-insider-tracker`; does not authorize trading execution, a web UI, or a BFF layer.
 - **Deferred:** Package/container distribution beyond checkout-only v1 (`PIT-DEC-009`) and backtesting/calibration workflows (`PIT-FR-028`, `PIT-FR-155`).
 - **Revisit trigger:** A future owner decision to change product positioning, add a non-CLI client, or narrow the README capability contract.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-13); tracked in [PR #260](https://github.com/pselamy/polymarket-insider-tracker/pull/260) and draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-13); tracked in [PR #260](https://github.com/pselamy/polymarket-insider-tracker/pull/260) and [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
 
 ## PIT-DEC-006 — Feature 005 clarifications: default `0.80` threshold, verified headline, flat CLI command, v2 custom URLs
 
@@ -91,17 +91,17 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Boundary:** Documentation alignment only; leaves `TradePoller` delivery and boundary-advancement behavior unchanged.
 - **Deferred:** Any future at-least-once or effectively-once callback-retry design with downstream idempotency keys and acknowledgment semantics.
 - **Revisit trigger:** An operational requirement to retry failed trade callbacks with an approved end-to-end idempotency and dead-letter specification.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); recorded in [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263) and tracked in draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262) and draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); recorded in [PR #263](https://github.com/pselamy/polymarket-insider-tracker/pull/263) and [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264), and tracked in draft [PR #262](https://github.com/pselamy/polymarket-insider-tracker/pull/262).
 
 ## PIT-DEC-009 — Commit v1 PRD to checkout-only distribution
 
-- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); reflected in draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) (`docs/product/PRD.md`)
+- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); reflected in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) (`e317f18`, `docs/product/PRD.md`)
 - **Decision:** Decided by adopting the recommendation (owner word: `"recommendations"`): commit the v1 Product Requirements Document to checkout-only distribution (`git clone`, `uv sync --locked --all-extras`, and local Docker Compose PostgreSQL/Redis) without promising PyPI wheel or container-image publishing milestones in v1. Aligns with `PIT-FR-061`, `PIT-FR-063`, and `PIT-NFR-015`.
 - **Reason:** Matches the existing repository quick-start (`README.md`) and `pyproject.toml`, keeping v1 focused on delivering the labeled CLI capabilities (`PIT-DEC-005`) rather than building unreleased packaging infrastructure first.
 - **Boundary:** Applies to v1 distribution commitments in `docs/product/PRD.md`; does not prevent adding `[project.scripts]` (`PIT-FR-040`) for local locked installs.
 - **Deferred:** PyPI package publishing, OCI container image publishing, and release-signing automation to a post-v1 specification.
 - **Revisit trigger:** After Feature 005 ships, if user demand warrants a separate specification for PyPI or container releases.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); tracked in draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); recorded in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264).
 
 ## PIT-DEC-010 — Retire `#246`/`#250` Git source-binding and native report-recovery outcomes
 
@@ -168,7 +168,7 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-016 — Clear owner read hold on PR `#252` and extend the decision register
 
-- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); [PR #252](https://github.com/pselamy/polymarket-insider-tracker/pull/252) merged as `7bb23bb`
+- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); [PR #252](https://github.com/pselamy/polymarket-insider-tracker/pull/252) merged as `7bb23bb`, register extension merged in [PR #265](https://github.com/pselamy/polymarket-insider-tracker/pull/265) as `bdae9ef`
 - **Decision:** Decided by adopting the recommendation (owner word: `"recommendations"`): clear the owner's `[HOLD — MINE TO READ]` gate on [PR #252](https://github.com/pselamy/polymarket-insider-tracker/pull/252), merge `docs/decisions/README.md` with `PIT-DEC-001` onto `main`, and extend the register with the December 2026 decisions and open decisions.
 - **Reason:** Establishes `docs/decisions/README.md` on `main` so every product, compatibility, and governance decision has one durable public citation inside the repository.
 - **Boundary:** Clears the read hold on [PR #252](https://github.com/pselamy/polymarket-insider-tracker/pull/252) and authorizes extending `docs/decisions/README.md` without altering `PIT-DEC-001`.
@@ -219,7 +219,7 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 ## PIT-DEC-021 — Keep the owner's planning backlog outside this public repository
 
 - **Status:** Conservative default recorded by the supervising session (2026-12-14; publication left unchosen by the owner, reversible at the owner's word)
-- **Decision:** The owner's planning backlog is kept outside this repository. Public product records committed here remain the requirement register (`docs/requirements/REGISTER.md`), the Product Requirements Document (`docs/product/PRD.md`, draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264)), this decision register (`docs/decisions/README.md`), Spec Kit feature artifacts (`specs/`), and GitHub issues and pull requests.
+- **Decision:** The owner's planning backlog is kept outside this repository. Public product records committed here remain the requirement register (`docs/requirements/REGISTER.md`), the Product Requirements Document (`docs/product/PRD.md`, merged in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) as `e317f18`), this decision register (`docs/decisions/README.md`, extended in [PR #265](https://github.com/pselamy/polymarket-insider-tracker/pull/265) as `bdae9ef`), Spec Kit feature artifacts (`specs/`), and GitHub issues and pull requests.
 - **Reason:** Conservative public-repository hygiene: keeps internal planning machinery out of the public MIT repository unless the owner explicitly chooses to publish it.
 - **Boundary:** Applies to all commits, pull requests, and documentation in `pselamy/polymarket-insider-tracker`; public docs must remain self-contained and free of private planning artifacts or local paths.
 - **Deferred:** Any future publication of internal planning artifacts unless explicitly requested by the owner.
@@ -245,9 +245,9 @@ Split from `PIT-DEC-014` (`docs/requirements/DEAD-CODE.md`): should the reposito
 - **Option A — Keep `wallet_relationships` and `RelationshipRepository`:** Retain the table, model, and repository for planned future graph or clustering detection, recording an explicit keep entry in this register and `docs/requirements/DEAD-CODE.md` with no schema or code removal.
 - **Option B — Schedule removal of `wallet_relationships` and `RelationshipRepository`:** Schedule an approved Alembic schema migration and Constitution Principle V deprecation/removal change after explicit owner sign-off.
 
-### Target users and roadmap order in the Product Requirements Document (draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264))
+### Target users and roadmap order in the Product Requirements Document ([PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264), merged as `e317f18`)
 
-Should the proposed target-user / non-target-user profiles (`docs/product/PRD.md` Section 2) and proposed internal roadmap sequencing (`docs/product/PRD.md` Section 9) in draft [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) be confirmed as written or revised?
+Should the proposed target-user / non-target-user profiles (`docs/product/PRD.md` Section 2) and proposed internal roadmap sequencing (`docs/product/PRD.md` Section 9) merged in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) be confirmed as written or revised?
 
 - **Option A — Confirm proposed Section 2 target users and Section 9 roadmap order:** Remove the pending-confirmation labels in `docs/product/PRD.md` and record owner confirmation in this register.
 - **Option B — Revise target users and/or roadmap order:** Update `docs/product/PRD.md` Sections 2 and/or 9 to reflect the owner's revised audience boundaries or post-Feature-005 sequencing before locking downstream tracker milestones.
