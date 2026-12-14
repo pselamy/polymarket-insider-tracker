@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | `ARCHIVE_ENABLED` | false | Unchanged A0 |
 | `ARCHIVE_FEATURING_ENABLED` | false | Requires archive on; starts featuring/enrichment workers |
-| Notional cutoff | 5000 | Versioned; clarify-locked provisional |
+| Notional cutoff | 3000 | Versioned with `featuring_config_version` (`b.v2`; was 5000 under `b.v1`) |
 | Enrichment caps | 60s / 8 RPC / 10 pages or 15s | Versioned; revise after ops data |
 | Classifier-control rate | provisional 0.1% | Versioned; bounded |
 | Version stamps | featuring/enrichment/fingerprint/feature | Bump on definition change |

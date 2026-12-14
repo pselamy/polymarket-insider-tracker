@@ -11,10 +11,12 @@ from typing import Protocol
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from polymarket_insider_tracker.archive_defaults import DEFAULT_FINGERPRINT_VERSION
 from polymarket_insider_tracker.constants import (
     LABEL_SOURCE_UNKNOWN,
     REGIME_UNKNOWN,
 )
+from polymarket_insider_tracker.ingestor.archive.fingerprint import compute_fill_fingerprint
 from polymarket_insider_tracker.ingestor.archive.state import CollectorState, ensure_archive_start
 from polymarket_insider_tracker.ingestor.trade_rows import OutcomeResolution, TradeObservation
 from polymarket_insider_tracker.storage.repos import TradeArchiveRepository, TradeTapeDTO
@@ -89,15 +91,39 @@ def _outcome_fields(
     return None, None, "not_attempted", None, None
 
 
+def _provisional_weak_fingerprint(
+    observation: TradeObservation, *, fingerprint_version: str
+) -> tuple[str | None, str | None]:
+    event = observation.event
+    if not event.trade_id or not event.asset_id:
+        return None, None
+    try:
+        result = compute_fill_fingerprint(
+            transaction_hash=event.trade_id,
+            token_id=event.asset_id,
+            fingerprint_version=fingerprint_version,
+            log_index=None,
+            price=event.price,
+            size_shares=event.size,
+        )
+    except ValueError:
+        return None, None
+    return result.fill_fingerprint, result.fingerprint_version
+
+
 def _to_dto(
     observation: TradeObservation,
     *,
     source_id: str,
     archive_start_at: datetime,
     raw_retention: bool,
+    fingerprint_version: str,
 ) -> TradeTapeDTO:
     event = observation.event
     outcome, outcome_index, status, repaired, repaired_index = _outcome_fields(observation)
+    fill_fingerprint, fp_version = _provisional_weak_fingerprint(
+        observation, fingerprint_version=fingerprint_version
+    )
     return TradeTapeDTO(
         trade_ts=event.timestamp,
         observation_id=observation.identity,
@@ -123,6 +149,8 @@ def _to_dto(
         info_knowability_regime=REGIME_UNKNOWN,
         knowability_label_source=LABEL_SOURCE_UNKNOWN,
         raw_row_json=_raw_json(observation, retain=raw_retention),
+        fill_fingerprint=fill_fingerprint,
+        fingerprint_version=fp_version,
     )
 
 
@@ -136,11 +164,13 @@ class ArchiveWriter:
         source_id: str,
         raw_retention: bool = True,
         metrics: ArchiveMetrics | None = None,
+        fingerprint_version: str = DEFAULT_FINGERPRINT_VERSION,
     ) -> None:
         self._session = session
         self._source_id = source_id
         self._raw_retention = raw_retention
         self._metrics = metrics if metrics is not None else NullArchiveMetrics()
+        self._fingerprint_version = fingerprint_version
         self._repo = TradeArchiveRepository(session)
 
     async def write(self, observation: TradeObservation) -> ArchiveWriteResult:
@@ -165,6 +195,7 @@ class ArchiveWriter:
             source_id=self._source_id,
             archive_start_at=state.archive_start_at,
             raw_retention=self._raw_retention,
+            fingerprint_version=self._fingerprint_version,
         )
         _observe_anomalies(observation, raw_retention=self._raw_retention)
         try:

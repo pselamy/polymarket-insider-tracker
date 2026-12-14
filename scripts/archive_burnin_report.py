@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed post-run archive burn-in analysis pack (early $500 / production $5k lenses)."""
+"""Fixed post-run archive burn-in analysis pack (early $500 / production $3k lenses)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from sqlalchemy.engine import Connection, Engine
 from polymarket_insider_tracker.config import get_settings
 
 EARLY_CUTOFF = 500.0
-PROD_CUTOFF = 5000.0
+PROD_CUTOFF = 3000.0
 GALLERY_LIMIT = 5
 
 TRADE_CATEGORICAL: tuple[str, ...] = (

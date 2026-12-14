@@ -1,0 +1,23 @@
+{
+  "checked_at": "2026-12-04T22:09:48.905303+00:00",
+  "mode": "live",
+  "database_host_hint": "localhost",
+  "feature_version": "b.v11",
+  "analysis_surface": "prefer_fully_enriched",
+  "order_contract_counts": {
+    "fully_enriched": 200
+  },
+  "row_count": 200,
+  "mismatch_count": 0,
+  "mismatches": [],
+  "notes": [
+    "secs_to_deadline from markets.raw_market_json endDate at known_at<=trade_ts",
+    "denominators use fill_fingerprint match-once prior windows admitted tape",
+    "market-context fields included under feature_version b.v3+",
+    "field_status honesty reasons required under feature_version b.v4+",
+    "\u00a75/\u00a76 wallet-in-market + same-side burst under feature_version b.v6+",
+    "gated wallet/funding Core status fields under feature_version b.v7+",
+    "exact market cluster + funded_by_prior_winner under feature_version b.v8+",
+    "scoped to feature_version so legacy rows are excluded"
+  ]
+}

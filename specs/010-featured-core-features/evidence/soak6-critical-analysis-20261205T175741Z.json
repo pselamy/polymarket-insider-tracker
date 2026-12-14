@@ -1,0 +1,2881 @@
+{
+  "run": "soak6",
+  "mark": "2026-12-05T16:57:28Z",
+  "ended": "2026-12-05T17:57:41Z",
+  "checked_at": "2026-12-05T18:40:56.689978+00:00",
+  "surface": "stored fully_enriched b.v13",
+  "cohorts": {
+    "all_eligible_fe": {
+      "n": 238
+    },
+    "ge_5000": {
+      "n": 134
+    },
+    "ge_3000_lt_5000": {
+      "n": 104
+    }
+  },
+  "findings": [],
+  "field_matrix": {
+    "archive_start_at": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "avg_entry_price": {
+      "n": 238,
+      "non_null": 213,
+      "non_null_pct": 89.5,
+      "ok_null": 25,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "bet_outcome_prob": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    },
+    "burst_id": {
+      "n": 238,
+      "non_null": 84,
+      "non_null_pct": 35.3,
+      "ok_null": 154,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "burst_notional_2h": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "category_concentration": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "category_key_missing": 238
+      }
+    },
+    "cluster_same_side_share": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "cluster_wallets_in_this_market": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "could_outcome_be_knowable": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "counterparty_in_same_cluster": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "event_concentration": {
+      "n": 238,
+      "non_null": 157,
+      "non_null_pct": 66.0,
+      "ok_null": 81,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "fills_in_market_so_far": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "first_funded_at": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 66,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "first_funded_tx_hash": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "first_funder": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "first_funding_exact": {
+      "n": 238,
+      "non_null": 72,
+      "non_null_pct": 30.3,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 75
+      }
+    },
+    "funded_by_prior_winner": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "funder_fanout": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "funding_cluster_id": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "funding_cluster_size": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "funding_lookup_status": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "funding_route": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_route_not_produced": 238
+      }
+    },
+    "funding_source": {
+      "n": 238,
+      "non_null": 75,
+      "non_null_pct": 31.5,
+      "ok_null": 163,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "funding_to_notional_ratio": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "is_burst_originator": {
+      "n": 238,
+      "non_null": 84,
+      "non_null_pct": 35.3,
+      "ok_null": 154,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "is_deadline_contract": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "last_deposit_at": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 66,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "last_deposit_to_trade_secs": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 66,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "last_deposit_usdc": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "last_funder": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "lifetime_expected_wins": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_first_trade_ts": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_is_first_trade": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 89,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_markets": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_resolved_bets": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_trades": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_wins": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "max_profit_usdc": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    },
+    "outcome_rank_in_event": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "owner_address": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "identity_not_produced": 238
+      }
+    },
+    "payoff_multiple": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    },
+    "price_before_1h": {
+      "n": 238,
+      "non_null": 34,
+      "non_null_pct": 14.3,
+      "ok_null": 204,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_before_1m": {
+      "n": 238,
+      "non_null": 126,
+      "non_null_pct": 52.9,
+      "ok_null": 112,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_before_24h": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 238,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_drift_1h": {
+      "n": 238,
+      "non_null": 34,
+      "non_null_pct": 14.3,
+      "ok_null": 204,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "proposal_pending": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "same_side_wallets_2h": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "same_side_wallets_30m": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "same_side_wallets_5m": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "secs_after_burst_start": {
+      "n": 238,
+      "non_null": 84,
+      "non_null_pct": 35.3,
+      "ok_null": 154,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "secs_funding_to_first_bet": {
+      "n": 238,
+      "non_null": 28,
+      "non_null_pct": 11.8,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "wallet_hydrate_partial": 38,
+        "ok": 28,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "secs_to_deadline": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "size_vs_market_median_24h": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "size_vs_volume_24h": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "volume_1h_rebuilt": {
+      "n": 238,
+      "non_null": 136,
+      "non_null_pct": 57.1,
+      "ok_null": 102,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "volume_24h_rebuilt": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "wallet_age_at_trade": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "wallet_created_at": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "identity_not_produced": 238
+      }
+    },
+    "wallet_entry_rank": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "wallet_history_complete": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "wallet_hydrate_status": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "wallet_type": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "identity_not_produced": 238
+      }
+    },
+    "wallets_same_first_funder": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    }
+  },
+  "arm_mix": {
+    "funding": {
+      "miss": 163,
+      "hit": 69,
+      "partial": 6
+    },
+    "hydrate": {
+      "partial": 128,
+      "hit": 89,
+      "skipped_budget": 19,
+      "miss": 2
+    },
+    "receipt": {
+      "ok": 144,
+      "partial": 94
+    },
+    "side": {
+      "BUY": 205,
+      "SELL": 33
+    },
+    "band": {
+      "ge_3000_lt_5000": 104,
+      "ge_5000": 134
+    },
+    "core_status": {
+      "ok": 238
+    }
+  },
+  "key_fill": {
+    "price_before_1m": {
+      "n": 238,
+      "non_null": 126,
+      "non_null_pct": 52.9,
+      "ok_null": 112,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_before_1h": {
+      "n": 238,
+      "non_null": 34,
+      "non_null_pct": 14.3,
+      "ok_null": 204,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_before_24h": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 238,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "price_drift_1h": {
+      "n": 238,
+      "non_null": 34,
+      "non_null_pct": 14.3,
+      "ok_null": 204,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "volume_1h_rebuilt": {
+      "n": 238,
+      "non_null": 136,
+      "non_null_pct": 57.1,
+      "ok_null": 102,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "volume_24h_rebuilt": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "size_vs_volume_24h": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "size_vs_market_median_24h": {
+      "n": 238,
+      "non_null": 144,
+      "non_null_pct": 60.5,
+      "ok_null": 94,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "first_funder": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "first_funded_at": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 66,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "last_deposit_at": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 66,
+        "funding_lookup_pending": 6,
+        "funding_hit_no_evidence": 3
+      }
+    },
+    "funding_to_notional_ratio": {
+      "n": 238,
+      "non_null": 66,
+      "non_null_pct": 27.7,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "first_funding_exact": {
+      "n": 238,
+      "non_null": 72,
+      "non_null_pct": 30.3,
+      "ok_null": 3,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "ok": 75
+      }
+    },
+    "lifetime_trades": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_markets": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "wallet_age_at_trade": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "lifetime_wins": {
+      "n": 238,
+      "non_null": 89,
+      "non_null_pct": 37.4,
+      "ok_null": 0,
+      "status_top": {
+        "wallet_hydrate_partial": 128,
+        "ok": 89,
+        "wallet_hydrate_skipped_budget": 19,
+        "wallet_hydrate_miss": 2
+      }
+    },
+    "could_outcome_be_knowable": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "secs_to_deadline": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "outcome_rank_in_event": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "event_concentration": {
+      "n": 238,
+      "non_null": 157,
+      "non_null_pct": 66.0,
+      "ok_null": 81,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "category_concentration": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "category_key_missing": 238
+      }
+    },
+    "funding_cluster_id": {
+      "n": 238,
+      "non_null": 0,
+      "non_null_pct": 0.0,
+      "ok_null": 0,
+      "status_top": {
+        "funding_lookup_miss": 163,
+        "exact_funding_required": 69,
+        "funding_lookup_pending": 6
+      }
+    },
+    "same_side_wallets_5m": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "burst_notional_2h": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "wallet_entry_rank": {
+      "n": 238,
+      "non_null": 238,
+      "non_null_pct": 100.0,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 238
+      }
+    },
+    "bet_outcome_prob": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    },
+    "payoff_multiple": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    },
+    "max_profit_usdc": {
+      "n": 238,
+      "non_null": 205,
+      "non_null_pct": 86.1,
+      "ok_null": 0,
+      "status_top": {
+        "ok": 205,
+        "buy_side_exposure_proxy": 33
+      }
+    }
+  },
+  "ge5k_price_before": {
+    "price_before_1m:nn:ok": 72,
+    "price_before_1h:null:ok": 115,
+    "price_before_24h:null:ok": 134,
+    "price_before_1h:nn:ok": 19,
+    "price_before_1m:null:ok": 62
+  },
+  "ratio_stats": {
+    "n": 66,
+    "p50": 5.328,
+    "p90": 92.050295996954,
+    "p99": 190.65645955451348,
+    "max": 360.03910833333333,
+    "gt_100": 6,
+    "gt_10": 25
+  },
+  "size_vs_vol_ge5k": {
+    "n": 85,
+    "p50": 0.116696,
+    "p90": 1.169277,
+    "max": 20.897526
+  },
+  "secs_to_deadline": {
+    "non_null": 238,
+    "negative": 55,
+    "neg_pct": 23.1
+  },
+  "funding_hit_clocks": {
+    "n": 69,
+    "first_funded_at": 66,
+    "last_deposit_at": 66,
+    "first_funder": 66,
+    "hit_no_evidence_clock": 3,
+    "clock_missing": 0
+  },
+  "hydrate_hit_lifetime": {
+    "n": 89,
+    "lifetime_trades": 89,
+    "lifetime_markets": 89
+  },
+  "smells": {
+    "ok_null:price_before_24h": 238,
+    "price_ok_null:price_before_24h": 238,
+    "unknown_regime_knowable_true": 238,
+    "live_fe_funding_status_diff": 238,
+    "live_fe_hydrate_status_diff": 238,
+    "ok_null:price_drift_1h": 204,
+    "ok_null:price_before_1h": 204,
+    "price_ok_null:price_before_1h": 204,
+    "price_ok_null:price_drift_1h": 204,
+    "ok_null:funding_source": 163,
+    "ok_null:burst_id": 154,
+    "ok_null:is_burst_originator": 154,
+    "ok_null:secs_after_burst_start": 154,
+    "ok_null:price_before_1m": 112,
+    "price_ok_null:price_before_1m": 112,
+    "ok_null:volume_1h_rebuilt": 102,
+    "ok_null:size_vs_volume_24h": 94,
+    "ok_null:volume_24h_rebuilt": 94,
+    "ok_null:size_vs_market_median_24h": 94,
+    "ok_null:lifetime_is_first_trade": 89,
+    "ok_null:event_concentration": 81,
+    "concentration_ok_null:event_concentration": 81,
+    "ok_null:avg_entry_price": 25,
+    "negative_secs_non_deadline": 12,
+    "funding_ratio_gt_100": 6,
+    "ok_null:last_funder": 3,
+    "ok_null:first_funder": 3,
+    "ok_null:last_deposit_usdc": 3,
+    "ok_null:first_funding_exact": 3,
+    "ok_null:first_funded_tx_hash": 3,
+    "ok_null:funding_to_notional_ratio": 3,
+    "hit_funder_ok_null": 3,
+    "size_ratio_gt_10:size_vs_volume_24h": 2,
+    "size_ratio_gt_10:size_vs_market_median_24h": 2
+  },
+  "smell_samples": {
+    "ok_null:burst_id": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a26744b7024b029",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:funding_source": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "09bcb707b75a8a40",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:price_drift_1h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "09bcb707b75a8a40",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:price_before_1h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "09bcb707b75a8a40",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:price_before_1m": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0ca0728c799732b3",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:price_before_24h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      }
+    ],
+    "ok_null:volume_1h_rebuilt": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:size_vs_volume_24h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0ca0728c799732b3",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:volume_24h_rebuilt": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0ca0728c799732b3",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:is_burst_originator": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a26744b7024b029",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:secs_after_burst_start": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a26744b7024b029",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:size_vs_market_median_24h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0ca0728c799732b3",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "price_ok_null:price_before_1m": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0b1b9b8c3041f74d",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0c9f8ca6e8ef2b77",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0ca0728c799732b3",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "price_ok_null:price_before_1h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "09bcb707b75a8a40",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "price_ok_null:price_before_24h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      }
+    ],
+    "price_ok_null:price_drift_1h": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "09bcb707b75a8a40",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "unknown_regime_knowable_true": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "core_knowable": true,
+          "regime": "unknown"
+        }
+      }
+    ],
+    "live_fe_funding_status_diff": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "hit"
+        }
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "miss"
+        }
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "hit"
+        }
+      }
+    ],
+    "live_fe_hydrate_status_diff": [
+      {
+        "obs": "003889f15ebff894",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "partial"
+        }
+      },
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "hit"
+        }
+      },
+      {
+        "obs": "02274b614f9272fb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "partial"
+        }
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "partial"
+        }
+      },
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "partial"
+        }
+      },
+      {
+        "obs": "04981481313330f7",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "partial"
+        }
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "hit"
+        }
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "live": "not_attempted",
+          "fe": "hit"
+        }
+      }
+    ],
+    "ok_null:event_concentration": [
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "11d728b9c4e95de0",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "151d477ad5e19485",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "22fb30db5c6002cc",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "26941f9b96ab912f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "skipped_budget",
+        "detail": null
+      }
+    ],
+    "ok_null:lifetime_is_first_trade": [
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "04b4cea3e4835907",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0c325deb6e224f9d",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0cc5622cb25624c1",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "11a58fb32fbe114b",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "11d728b9c4e95de0",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      }
+    ],
+    "size_ratio_gt_10:size_vs_volume_24h": [
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "value": 20.897526
+        }
+      },
+      {
+        "obs": "0cc5622cb25624c1",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "value": 11.252514
+        }
+      }
+    ],
+    "size_ratio_gt_10:size_vs_market_median_24h": [
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "value": 20.897526
+        }
+      },
+      {
+        "obs": "0cc5622cb25624c1",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": {
+          "value": 11.252514
+        }
+      }
+    ],
+    "concentration_ok_null:event_concentration": [
+      {
+        "obs": "0047f1cdcce6728f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0287ef716537302c",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a2dbc2c5cdafe4b",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "11d728b9c4e95de0",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "151d477ad5e19485",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "22fb30db5c6002cc",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "26941f9b96ab912f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "skipped_budget",
+        "detail": null
+      }
+    ],
+    "ok_null:avg_entry_price": [
+      {
+        "obs": "03cddf1c11620664",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "0a68b6e64a605d26",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "0c325deb6e224f9d",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "11d728b9c4e95de0",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "26941f9b96ab912f",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "skipped_budget",
+        "detail": null
+      },
+      {
+        "obs": "3da41e2f43aafb49",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": null
+      },
+      {
+        "obs": "5e3aad7a9e9e87bb",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "67ece13e06647f90",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "funding_ratio_gt_100": [
+      {
+        "obs": "083a529cd53f0b51",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "ratio": 190.65645955451348,
+          "deposit": "17.06",
+          "notional": 3252.5992
+        }
+      },
+      {
+        "obs": "119f180231057d73",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "ratio": 182.4812370281501,
+          "deposit": "135.1966",
+          "notional": 24670.84281
+        }
+      },
+      {
+        "obs": "3b0bcbfb367be486",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "ratio": 360.03910833333333,
+          "deposit": "12",
+          "notional": 4320.4693
+        }
+      },
+      {
+        "obs": "5fce33be98392e38",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "ratio": 112.25785516791103,
+          "deposit": "135.1966",
+          "notional": 15176.880341994
+        }
+      },
+      {
+        "obs": "9850b85248ef8c82",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "ratio": 105.237674006724,
+          "deposit": "50",
+          "notional": 5261.8837003362
+        }
+      },
+      {
+        "obs": "a77d079e62000cc4",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "ratio": 154.71241806376787,
+          "deposit": "135.1966",
+          "notional": 20916.5929
+        }
+      }
+    ],
+    "negative_secs_non_deadline": [
+      {
+        "obs": "28f98dda7a1c087f",
+        "band": "ge_3000_lt_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "secs": -43649.0
+        }
+      },
+      {
+        "obs": "2f5e7fb86bb630fe",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "secs": -1477.0
+        }
+      },
+      {
+        "obs": "48a147faf4e57fe7",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "secs": -614.0
+        }
+      },
+      {
+        "obs": "58049add0ad22885",
+        "band": "ge_5000",
+        "funding": "partial",
+        "hydrate": "hit",
+        "detail": {
+          "secs": -1477.0
+        }
+      },
+      {
+        "obs": "7e7a3058540068a1",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "secs": -104.0
+        }
+      },
+      {
+        "obs": "890a8ebf6f146126",
+        "band": "ge_3000_lt_5000",
+        "funding": "hit",
+        "hydrate": "hit",
+        "detail": {
+          "secs": -820.0
+        }
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "secs": -1162.0
+        }
+      },
+      {
+        "obs": "a9fbde4b69e71061",
+        "band": "ge_5000",
+        "funding": "miss",
+        "hydrate": "partial",
+        "detail": {
+          "secs": -1001.0
+        }
+      }
+    ],
+    "ok_null:last_funder": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:first_funder": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:last_deposit_usdc": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:first_funding_exact": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:first_funded_tx_hash": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "ok_null:funding_to_notional_ratio": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": null
+      }
+    ],
+    "hit_funder_ok_null": [
+      {
+        "obs": "7d07bcd684bcaa92",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "clock_status": "funding_hit_no_evidence"
+        }
+      },
+      {
+        "obs": "878a6b7e48ccfd45",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "clock_status": "funding_hit_no_evidence"
+        }
+      },
+      {
+        "obs": "98ad6892535195de",
+        "band": "ge_5000",
+        "funding": "hit",
+        "hydrate": "partial",
+        "detail": {
+          "clock_status": "funding_hit_no_evidence"
+        }
+      }
+    ]
+  },
+  "ok_null_by_field": {
+    "price_before_24h": 238,
+    "price_drift_1h": 204,
+    "price_before_1h": 204,
+    "funding_source": 163,
+    "burst_id": 154,
+    "is_burst_originator": 154,
+    "secs_after_burst_start": 154,
+    "price_before_1m": 112,
+    "volume_1h_rebuilt": 102,
+    "size_vs_volume_24h": 94,
+    "volume_24h_rebuilt": 94,
+    "size_vs_market_median_24h": 94,
+    "lifetime_is_first_trade": 89,
+    "event_concentration": 81,
+    "avg_entry_price": 25,
+    "last_funder": 3,
+    "first_funder": 3,
+    "last_deposit_usdc": 3,
+    "first_funding_exact": 3,
+    "first_funded_tx_hash": 3,
+    "funding_to_notional_ratio": 3
+  },
+  "band_fill_compare": {
+    "ge_5000_n": 134,
+    "ge_3000_lt_5000_n": 104,
+    "fields": {
+      "first_funder": {
+        "ge5k": 29.9,
+        "mid": 25.0
+      },
+      "first_funded_at": {
+        "ge5k": 29.9,
+        "mid": 25.0
+      },
+      "lifetime_trades": {
+        "ge5k": 36.6,
+        "mid": 38.5
+      },
+      "price_before_24h": {
+        "ge5k": 0.0,
+        "mid": 0.0
+      },
+      "volume_24h_rebuilt": {
+        "ge5k": 63.4,
+        "mid": 56.7
+      },
+      "funding_to_notional_ratio": {
+        "ge5k": 29.9,
+        "mid": 25.0
+      }
+    }
+  },
+  "funding_partial": {
+    "n": 6,
+    "with_funder": 0,
+    "status_first_funder": {
+      "funding_lookup_pending": 6
+    }
+  },
+  "top_first_funders": [
+    [
+      "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1",
+      37
+    ],
+    [
+      "0x4d97dcd97ec945f40cf65f87097ace5ea0476045",
+      22
+    ],
+    [
+      "0x1184d0edb04ad37fa64fd1db0ef33c2819636db6",
+      7
+    ]
+  ]
+}

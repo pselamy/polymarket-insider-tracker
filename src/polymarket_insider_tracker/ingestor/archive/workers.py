@@ -20,6 +20,7 @@ from polymarket_insider_tracker.ingestor.archive.decisions_client import (
     HttpxDecisionsClient,
     NullDecisionsClient,
 )
+from polymarket_insider_tracker.ingestor.archive.gamma_market_fields import gamma_series_slug
 from polymarket_insider_tracker.ingestor.archive.knowability import (
     KNOWABILITY_POLICY_VERSION,
     classify_market,
@@ -136,7 +137,7 @@ async def _persist_warm(
     coordinator: MarketWarmCoordinator,
 ) -> None:
     question = _str_field(raw, "question")
-    series_slug = _str_field(raw, "seriesSlug") or _str_field(raw, "series_slug")
+    series_slug = gamma_series_slug(raw)
     category = _str_field(raw, "category")
     decisions = _decisions_client(archive, budget=coordinator.budget)
     budget = decisions.budget if isinstance(decisions, HttpxDecisionsClient) else None
@@ -514,8 +515,9 @@ async def enrichment_loop(
     runners = default_arm_runners()
     health = enrichment_health()
     while not stop_event.is_set():
+        worked = False
         try:
-            await _enrichment_pass(
+            worked = await _enrichment_pass(
                 db_manager,
                 archive=archive,
                 runners=runners,
@@ -525,10 +527,19 @@ async def enrichment_loop(
         except Exception as exc:
             health.record_loop_error()
             logger.warning("enrichment loop error: %s", redact_exception_message(exc))
-        try:
-            await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
-        except TimeoutError:
-            continue
+        await _wait_enrichment_interval(stop_event, interval_seconds, worked=worked)
+
+
+async def _wait_enrichment_interval(
+    stop_event: asyncio.Event, interval_seconds: float, *, worked: bool
+) -> None:
+    if worked:
+        await asyncio.sleep(0)
+        return
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
+    except TimeoutError:
+        return
 
 
 async def _enrichment_pass(
@@ -538,7 +549,7 @@ async def _enrichment_pass(
     runners: dict[str, Any],
     receipt_fetcher: Callable[[str], Awaitable[Any]] | None = None,
     polygon_rpc_url: str | None = None,
-) -> None:
+) -> bool:
     from datetime import UTC, datetime
 
     from polymarket_insider_tracker.ingestor.archive.enrichment import ArmRunner, enrich_work_item
@@ -553,14 +564,12 @@ async def _enrichment_pass(
 
     typed_runners = cast(dict[str, ArmRunner], runners)
     hydrate_json = build_http_hydrate_fetcher()
-    funding = (
-        build_transfer_funding_runner(polygon_rpc_url) if polygon_rpc_url else None
-    )
+    funding = build_transfer_funding_runner(polygon_rpc_url) if polygon_rpc_url else None
     async with db_manager.get_async_session() as session:
         repo = FeaturingEnrichmentRepository(session)
         work = await repo.claim_next_pending(now=datetime.now(UTC))
         if work is None:
-            return
+            return False
         result = await enrich_work_item(
             session,
             work,
@@ -581,6 +590,7 @@ async def _enrichment_pass(
         else:
             await repo.complete_work(work.work_id, finished_at=finished)
         await session.commit()
+        return True
 
 
 async def stop_archive_workers(handles: ArchiveWorkerHandles) -> None:

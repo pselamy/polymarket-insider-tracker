@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -54,20 +54,49 @@ class SameSideBurstInputs:
 
 def produce_same_side_burst_core(inputs: SameSideBurstInputs) -> ProducerResult:
     """Materialize same-side window counts and burst fields."""
-    fills = sorted_by_tape_order(list(inputs.matching_side_fills))
+    normalized = _normalize_inputs(inputs)
+    fills = sorted_by_tape_order(list(normalized.matching_side_fills))
     field_status: dict[str, str] = {}
     values: dict[str, Any] = {}
     for field_id, window in _WINDOWS:
-        values[field_id] = _wallets_before(fills, inputs.subject_trade_ts, window)
+        values[field_id] = _wallets_before(fills, normalized.subject_trade_ts, window)
         field_status[field_id] = FIELD_OK
-    values["burst_notional_2h"] = _burst_notional(fills, inputs.subject_trade_ts)
+    values["burst_notional_2h"] = _burst_notional(fills, normalized.subject_trade_ts)
     field_status["burst_notional_2h"] = FIELD_OK
-    burst = _active_burst(fills, inputs)
+    burst = _active_burst(fills, normalized)
     values.update(burst)
     for key in ("burst_id", "is_burst_originator", "secs_after_burst_start"):
         field_status[key] = FIELD_OK
     status = core_status_from_fields(field_status)
     return ProducerResult(status=status, values=values, field_status=field_status)
+
+
+def _normalize_inputs(inputs: SameSideBurstInputs) -> SameSideBurstInputs:
+    """SQLite may return naive timestamps; compare only as UTC-aware."""
+    return SameSideBurstInputs(
+        subject_wallet=inputs.subject_wallet,
+        subject_observation_id=inputs.subject_observation_id,
+        subject_trade_ts=_as_utc(inputs.subject_trade_ts),
+        matching_side_fills=tuple(_normalize_fill(fill) for fill in inputs.matching_side_fills),
+    )
+
+
+def _normalize_fill(fill: SameSideFill) -> SameSideFill:
+    return SameSideFill(
+        trade_ts=_as_utc(fill.trade_ts),
+        observation_id=fill.observation_id,
+        proxy_wallet=fill.proxy_wallet,
+        notional_usdc=fill.notional_usdc,
+        fill_fingerprint=fill.fill_fingerprint,
+        block_number=fill.block_number,
+        log_index=fill.log_index,
+    )
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _wallets_before(

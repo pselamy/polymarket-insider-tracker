@@ -697,6 +697,8 @@ class TradeTapeDTO:
     info_knowability_regime: str | None
     knowability_label_source: str | None
     raw_row_json: object | None
+    fill_fingerprint: str | None = None
+    fingerprint_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -759,6 +761,8 @@ class TradeArchiveRepository:
             "info_knowability_regime": dto.info_knowability_regime,
             "knowability_label_source": dto.knowability_label_source,
             "raw_row_json": dto.raw_row_json,
+            "fill_fingerprint": dto.fill_fingerprint,
+            "fingerprint_version": dto.fingerprint_version,
         }
 
     def _dialect_name(self) -> str:

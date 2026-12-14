@@ -11,7 +11,7 @@ A fill is **featured-eligible** when all hold:
 2. Knowability regime from A1 markets snapshot (`known_at` ≤ `trade_ts`) is
    `private_edge_possible` (legacy `private_settlement_possible` /
    `private_factor_possible` remain eligible during transition).
-3. Per-fill `notional_usdc` ≥ versioned cutoff (provisional default **5000**).
+3. Per-fill `notional_usdc` ≥ versioned cutoff (default **3000** under `featuring_config_version` `b.v2`; was provisional **5000** under `b.v1`).
 
 Otherwise not featured, with an explicit reason code.
 

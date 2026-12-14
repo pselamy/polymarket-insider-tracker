@@ -1,9 +1,9 @@
 """Closed bias / honesty reason codes for Core field materialization.
 
 Every Core field on ``trade_features.payload["core"]`` MUST carry a
-``field_status`` entry. ``ok`` means definitionally complete (value or honest
-null). Any other code names the bias or incompleteness source so analysis can
-gate or stratify without guessing from the value alone.
+``field_status`` entry. ``ok`` means definitionally complete (value present, or
+a contract-allowed sparse null). Any other code names the bias or incompleteness
+source so analysis can gate or stratify without guessing from the value alone.
 """
 
 from __future__ import annotations
@@ -22,6 +22,24 @@ __all__ = [
     "CORE_BIAS_REASONS",
     "CORE_EXPLAINED_REASONS",
     "CORE_FIELD_REASONS",
+    "EXPLAINED_CATEGORY_KEY_MISSING",
+    "EXPLAINED_EVENT_KEY_MISSING",
+    "EXPLAINED_EXACT_FUNDING_REQUIRED",
+    "EXPLAINED_FUNDING_HIT_NO_EVIDENCE",
+    "EXPLAINED_FUNDING_CLOCK_MISSING",
+    "EXPLAINED_FUNDING_LOOKUP_FAILED",
+    "EXPLAINED_FUNDING_LOOKUP_MISS",
+    "EXPLAINED_FUNDING_LOOKUP_PARTIAL",
+    "EXPLAINED_FUNDING_LOOKUP_PENDING",
+    "EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET",
+    "EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED",
+    "EXPLAINED_IDENTITY_NOT_PRODUCED",
+    "EXPLAINED_PRIOR_PRINT_ABSENT",
+    "EXPLAINED_WALLET_HYDRATE_FAILED",
+    "EXPLAINED_WALLET_HYDRATE_MISS",
+    "EXPLAINED_WALLET_HYDRATE_PARTIAL",
+    "EXPLAINED_WALLET_HYDRATE_PENDING",
+    "EXPLAINED_WALLET_HYDRATE_SKIPPED_BUDGET",
     "FIELD_OK",
     "STATUS_DEGRADED",
     "combine_producer_results",
@@ -38,6 +56,25 @@ BIAS_WASH_DENOMINATOR = "rejected_wash_denominator"
 BIAS_REGIME_UNMAPPED = "regime_unmapped"
 BIAS_SIBLING_PRICES_MISSING = "sibling_prices_missing"
 
+EXPLAINED_IDENTITY_NOT_PRODUCED = "identity_not_produced"
+EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED = "funding_route_not_produced"
+EXPLAINED_WALLET_HYDRATE_PARTIAL = "wallet_hydrate_partial"
+EXPLAINED_WALLET_HYDRATE_MISS = "wallet_hydrate_miss"
+EXPLAINED_WALLET_HYDRATE_FAILED = "wallet_hydrate_failed"
+EXPLAINED_WALLET_HYDRATE_PENDING = "wallet_hydrate_pending"
+EXPLAINED_WALLET_HYDRATE_SKIPPED_BUDGET = "wallet_hydrate_skipped_budget"
+EXPLAINED_FUNDING_LOOKUP_MISS = "funding_lookup_miss"
+EXPLAINED_FUNDING_LOOKUP_PARTIAL = "funding_lookup_partial"
+EXPLAINED_FUNDING_LOOKUP_FAILED = "funding_lookup_failed"
+EXPLAINED_FUNDING_LOOKUP_PENDING = "funding_lookup_pending"
+EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET = "funding_lookup_skipped_budget"
+EXPLAINED_FUNDING_CLOCK_MISSING = "funding_clock_missing"
+EXPLAINED_FUNDING_HIT_NO_EVIDENCE = "funding_hit_no_evidence"
+EXPLAINED_EXACT_FUNDING_REQUIRED = "exact_funding_required"
+EXPLAINED_CATEGORY_KEY_MISSING = "category_key_missing"
+EXPLAINED_EVENT_KEY_MISSING = "event_key_missing"
+EXPLAINED_PRIOR_PRINT_ABSENT = "prior_print_absent"
+
 # Caps / rejects that can change or hide a value → top-level degraded.
 CORE_BIAS_REASONS = frozenset(
     {
@@ -48,7 +85,28 @@ CORE_BIAS_REASONS = frozenset(
 )
 # Named nulls that are intentional under the current producer contract.
 CORE_EXPLAINED_REASONS = frozenset(
-    {BIAS_BUY_SIDE_EXPOSURE_PROXY, BIAS_SIBLING_PRICES_MISSING}
+    {
+        BIAS_BUY_SIDE_EXPOSURE_PROXY,
+        BIAS_SIBLING_PRICES_MISSING,
+        EXPLAINED_IDENTITY_NOT_PRODUCED,
+        EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED,
+        EXPLAINED_WALLET_HYDRATE_PARTIAL,
+        EXPLAINED_WALLET_HYDRATE_MISS,
+        EXPLAINED_WALLET_HYDRATE_FAILED,
+        EXPLAINED_WALLET_HYDRATE_PENDING,
+        EXPLAINED_WALLET_HYDRATE_SKIPPED_BUDGET,
+        EXPLAINED_FUNDING_LOOKUP_MISS,
+        EXPLAINED_FUNDING_LOOKUP_PARTIAL,
+        EXPLAINED_FUNDING_LOOKUP_FAILED,
+        EXPLAINED_FUNDING_LOOKUP_PENDING,
+        EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET,
+        EXPLAINED_FUNDING_CLOCK_MISSING,
+        EXPLAINED_FUNDING_HIT_NO_EVIDENCE,
+        EXPLAINED_EXACT_FUNDING_REQUIRED,
+        EXPLAINED_CATEGORY_KEY_MISSING,
+        EXPLAINED_EVENT_KEY_MISSING,
+        EXPLAINED_PRIOR_PRINT_ABSENT,
+    }
 )
 CORE_FIELD_REASONS = CORE_BIAS_REASONS | CORE_EXPLAINED_REASONS | frozenset({FIELD_OK})
 

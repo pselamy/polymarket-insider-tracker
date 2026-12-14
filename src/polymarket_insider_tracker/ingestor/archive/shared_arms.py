@@ -6,7 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from polymarket_insider_tracker.ingestor.archive.funding_sync import funding_payload_current
-from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import hydrate_payload_current
+from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import (
+    hydrate_dim_blocks_reuse,
+    hydrate_payload_current,
+)
 from polymarket_insider_tracker.storage.models import (
     ArchiveWalletModel,
     ProxyFundingModel,
@@ -67,24 +70,30 @@ async def _maybe_reuse_arm(
 
 async def _hydrate_reuse_allowed(session: AsyncSession, trade: TradeModel) -> bool:
     result = await session.execute(
-        select(ArchiveWalletModel.payload)
+        select(ArchiveWalletModel)
         .where(ArchiveWalletModel.proxy_wallet == trade.proxy_wallet)
         .order_by(ArchiveWalletModel.known_at.desc())
         .limit(1)
     )
-    payload = result.scalar_one_or_none()
-    return hydrate_payload_current(payload)
+    row = result.scalar_one_or_none()
+    if row is None or not hydrate_payload_current(row.payload):
+        return False
+    return not hydrate_dim_blocks_reuse(row, can_upgrade=True)
 
 
 async def _funding_reuse_allowed(session: AsyncSession, trade: TradeModel) -> bool:
+    from polymarket_insider_tracker.ingestor.archive.funding_sync import funding_dim_blocks_reuse
+
     result = await session.execute(
-        select(ProxyFundingModel.payload)
+        select(ProxyFundingModel)
         .where(ProxyFundingModel.proxy_wallet == trade.proxy_wallet)
         .order_by(ProxyFundingModel.known_at.desc())
         .limit(1)
     )
-    payload = result.scalar_one_or_none()
-    return funding_payload_current(payload)
+    row = result.scalar_one_or_none()
+    if row is None or not funding_payload_current(row.payload):
+        return False
+    return not funding_dim_blocks_reuse(row, can_upgrade=True)
 
 
 async def apply_tape_pair_assist(session: AsyncSession, trade: TradeModel) -> list[str]:

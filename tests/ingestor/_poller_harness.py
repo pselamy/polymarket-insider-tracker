@@ -66,6 +66,8 @@ def build_poller(
     abandon_write: AbandonFn | None = None,
     loss_mirror: LossMirrorFn | None = None,
     sleeper: Sleeper | None = None,
+    monitor_worker_count: int = 2,
+    monitor_queue_max: int = 256,
 ) -> TradePoller:
     """A poller over ``server`` on the fake clock; the shared wiring recipe."""
     return TradePoller(
@@ -79,6 +81,8 @@ def build_poller(
         archive_write=archive_write,
         abandon_write=abandon_write,
         loss_mirror=loss_mirror,
+        monitor_worker_count=monitor_worker_count,
+        monitor_queue_max=monitor_queue_max,
     )
 
 

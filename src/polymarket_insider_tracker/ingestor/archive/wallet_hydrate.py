@@ -16,7 +16,9 @@ from polymarket_insider_tracker.storage.models import ArchiveWalletModel
 
 __all__ = [
     "HydrateWalkRunner",
+    "hydrate_dim_blocks_reuse",
     "hydrate_payload_current",
+    "hydrate_payload_truncated",
     "is_stub_hydrate_payload",
     "lifetime_is_first_trade_value",
     "require_hydrate_status",
@@ -33,10 +35,10 @@ HydrateWalkRunner = Callable[[ArmContext], Awaitable[HydrateWalkResult]]
 
 
 def lifetime_is_first_trade_value(*, complete: bool, empty_walk: bool) -> bool | None:
-    """True only on a complete empty hydrate walk; else null."""
-    if complete and empty_walk:
-        return True
-    return None
+    """True on complete empty walk, False on complete non-empty walk, else null."""
+    if not complete:
+        return None
+    return empty_walk
 
 
 def require_hydrate_status(status: str | None) -> str:
@@ -57,6 +59,22 @@ def hydrate_payload_current(payload: object | None) -> bool:
     if is_stub_hydrate_payload(payload) or not isinstance(payload, dict):
         return False
     return _CURRENT_PAYLOAD_KEYS.issubset(payload)
+
+
+def hydrate_payload_truncated(payload: object | None) -> bool:
+    """True when a hydrate walk stopped early for page budget."""
+    if not isinstance(payload, dict):
+        return False
+    return payload.get("truncated") is True
+
+
+def hydrate_dim_blocks_reuse(row: ArchiveWalletModel, *, can_upgrade: bool) -> bool:
+    """When True, inner walk and sibling reuse must not short-circuit."""
+    if not can_upgrade:
+        return False
+    if row.wallet_hydrate_status == "hit" and row.lifetime_is_first_trade is None:
+        return True
+    return row.wallet_hydrate_status == "partial" and hydrate_payload_truncated(row.payload)
 
 
 async def run_hydrate_arm(context: ArmContext) -> str:
@@ -110,13 +128,14 @@ def _stub_pending() -> HydrateWalkResult:
 
 
 def _reusable_hydrate_status(existing: ArchiveWalletModel, *, can_upgrade: bool) -> bool:
-    """Reuse completed non-stub rows; stub pending is not reused when a real walk is available."""
+    """Reuse completed non-stub rows; upgrade stub pending or hit rows missing first-trade flag."""
     if is_stub_hydrate_payload(existing.payload):
         return not can_upgrade and existing.wallet_hydrate_status == "pending"
     if not hydrate_payload_current(existing.payload):
         return False
-    status = existing.wallet_hydrate_status
-    return status in _HIT_STATUSES or status == "ok"
+    if hydrate_dim_blocks_reuse(existing, can_upgrade=can_upgrade):
+        return False
+    return existing.wallet_hydrate_status in _HIT_STATUSES or existing.wallet_hydrate_status == "ok"
 
 
 async def _latest_wallet(context: ArmContext) -> ArchiveWalletModel | None:

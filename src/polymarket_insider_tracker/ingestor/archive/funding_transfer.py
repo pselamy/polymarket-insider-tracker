@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -21,17 +22,45 @@ from polymarket_insider_tracker.storage.models import ProxyFundingModel
 
 __all__ = [
     "InboundTransfer",
+    "POLYMARKET_PROTOCOL_CONTRACTS",
     "WRITER_SCHEMA",
     "build_transfer_funding_runner",
+    "funding_payload_has_protocol_funder",
+    "install_polygon_poa_middleware",
     "lookup_funding_from_transfers",
     "transfers_to_funding_result",
 ]
+
+logger = logging.getLogger(__name__)
 
 _TOPIC_ADDR_OFFSET = 12
 _POLYGON_BLOCK_SECONDS = 2
 WRITER_SCHEMA = "transfer_logs_v2"
 _FIRST_LIMIT = 1
 _LAST_LIMIT = 20
+
+# Polymarket settlement/exchange contracts whose outbound USDC transfers are
+# bet payouts/redemptions rather than external wallet funding.
+POLYMARKET_PROTOCOL_CONTRACTS: frozenset[str] = frozenset(
+    {
+        "0x4d97dcd97ec945f40cf65f87097ace5ea0476045",  # ConditionalTokens (CTF)
+        "0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e",  # CTFExchange
+        "0xc5d563a36ae78145c45a50134d48a1215220f80a",  # NegRiskCTFExchange
+        "0xd91e80cf2e7be2e162c6513ced06f1dd0da35296",  # NegRiskAdapter
+        "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1",  # Polymarket settlement proxy
+    }
+)
+
+
+def funding_payload_has_protocol_funder(payload: object | None) -> bool:
+    """True when payload first/last funder is a Polymarket protocol contract."""
+    if not isinstance(payload, dict):
+        return False
+    for key in ("first_funder", "last_funder"):
+        funder = payload.get(key)
+        if isinstance(funder, str) and funder.lower() in POLYMARKET_PROTOCOL_CONTRACTS:
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -76,7 +105,18 @@ def _scanner_for_rpc(rpc_url: str) -> TransferLogScanner:
     from web3 import AsyncWeb3
 
     w3 = AsyncWeb3(AsyncWeb3.AsyncHTTPProvider(rpc_url))
+    install_polygon_poa_middleware(w3)
     return TransferLogScanner(_LightweightRpcHost(w3))
+
+
+def install_polygon_poa_middleware(w3: object) -> None:
+    """Enable eth_getBlock on Polygon (POA extraData > 32 bytes)."""
+    from web3.middleware import ExtraDataToPOAMiddleware
+
+    onion = getattr(w3, "middleware_onion", None)
+    if onion is None:
+        return
+    onion.inject(ExtraDataToPOAMiddleware, layer=0)
 
 
 class _LightweightRpcHost:
@@ -132,6 +172,7 @@ def transfers_to_funding_result(
     exactness_reason: str = "lookback_only",
 ) -> FundingLookupResult:
     ordered = sorted(transfers, key=lambda row: (row.block_number, row.tx_hash))
+    ordered = [row for row in ordered if row.funder.lower() not in POLYMARKET_PROTOCOL_CONTRACTS]
     exact = _exactness(
         has_inbound=bool(ordered),
         truncated=truncated,
@@ -248,7 +289,13 @@ async def _scan_tokens(
         if not context.ledger.can_spend_rpc():
             return _ScanChunk(inbound, True, pruned, covered)
         chunk = await _scan_token(
-            scanner, str(context.trade.proxy_wallet), token, context.ledger, from_block, limit
+            scanner,
+            str(context.trade.proxy_wallet),
+            token,
+            context.ledger,
+            from_block,
+            limit,
+            max_block=context.trade.block_number,
         )
         inbound, truncated, pruned, covered = _fold_scan_chunk(
             inbound, truncated, pruned, covered, chunk
@@ -288,6 +335,8 @@ async def _scan_token(
     ledger: BudgetLedger,
     from_block: int | str,
     limit: int,
+    *,
+    max_block: int | None = None,
 ) -> _ScanChunk:
     ledger.spend_rpc(1)
     try:
@@ -296,13 +345,24 @@ async def _scan_token(
         )
     except Exception:
         return _ScanChunk([], truncated=True, pruned=False, covered_from_block=None)
-    transfers = [_inbound_from_log(entry) for entry in outcome.logs]
+    transfers = [
+        row
+        for entry in outcome.logs
+        if (row := _inbound_from_log(entry)) is not None
+        and _is_external_inbound(row, max_block=max_block)
+    ]
     return _ScanChunk(
-        [row for row in transfers if row is not None],
+        transfers,
         truncated=False,
         pruned=outcome.pruned,
         covered_from_block=outcome.start_block,
     )
+
+
+def _is_external_inbound(row: InboundTransfer, *, max_block: int | None) -> bool:
+    if row.funder.lower() in POLYMARKET_PROTOCOL_CONTRACTS:
+        return False
+    return max_block is None or row.block_number <= max_block
 
 
 async def _resolve_genesis_bound(
@@ -336,10 +396,11 @@ async def _head_block(scanner: TransferLogScanner, ledger: BudgetLedger) -> _Hea
         w3 = scanner.polygon_client.select_web3()
         number = int(await w3.eth.block_number)
         block = await w3.eth.get_block(number)
-    except Exception:
+    except Exception as exc:
+        logger.warning("funding head block RPC failed err=%s", type(exc).__name__)
         return None
-    ts = block.get("timestamp") if isinstance(block, dict) else getattr(block, "timestamp", None)
-    if not isinstance(ts, int):
+    ts = _timestamp_seconds(block)
+    if ts is None:
         return None
     return _Head(number, ts)
 
@@ -416,10 +477,24 @@ async def _block_timestamp(
     try:
         w3 = scanner.polygon_client.select_web3()
         block = await w3.eth.get_block(block_number)
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "funding block timestamp RPC failed block=%s err=%s",
+            block_number,
+            type(exc).__name__,
+        )
         return None
-    ts = block.get("timestamp") if isinstance(block, dict) else getattr(block, "timestamp", None)
-    return int(ts) if isinstance(ts, int) else None
+    return _timestamp_seconds(block)
+
+
+def _timestamp_seconds(block: object) -> int | None:
+    raw = block.get("timestamp") if isinstance(block, dict) else getattr(block, "timestamp", None)
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _inbound_from_log(log: object) -> InboundTransfer | None:

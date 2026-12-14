@@ -1,0 +1,594 @@
+{
+  "generated_at": "2026-12-13T17:22:02.378232+00:00",
+  "n": 479,
+  "markets_with_series_slug": 0,
+  "markets_with_series_slug_pct": 0.0,
+  "fields_under_100_pct": 48,
+  "fields": {
+    "archive_start_at": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "avg_entry_price": {
+      "fill": 426,
+      "fill_pct": 88.9,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 53
+    },
+    "bet_outcome_prob": {
+      "fill": 401,
+      "fill_pct": 83.7,
+      "status": {
+        "buy_side_exposure_proxy": 78,
+        "ok": 401
+      },
+      "ok_null": 0
+    },
+    "burst_id": {
+      "fill": 376,
+      "fill_pct": 78.5,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 103
+    },
+    "burst_notional_2h": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "category_concentration": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "category_key_missing": 479
+      },
+      "ok_null": 0
+    },
+    "cluster_same_side_share": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "cluster_wallets_in_this_market": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "could_outcome_be_knowable": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "counterparty_in_same_cluster": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "event_concentration": {
+      "fill": 404,
+      "fill_pct": 84.3,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 75
+    },
+    "fills_in_market_so_far": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "first_funded_at": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "first_funded_tx_hash": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "first_funder": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "first_funding_exact": {
+      "fill": 81,
+      "fill_pct": 16.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "ok": 81
+      },
+      "ok_null": 0
+    },
+    "funded_by_prior_winner": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "funder_fanout": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "funding_cluster_id": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "funding_cluster_size": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    },
+    "funding_lookup_status": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "funding_route": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_route_not_produced": 479
+      },
+      "ok_null": 0
+    },
+    "funding_source": {
+      "fill": 96,
+      "fill_pct": 20.0,
+      "status": {
+        "funding_lookup_miss": 364,
+        "ok": 115
+      },
+      "ok_null": 19
+    },
+    "funding_to_notional_ratio": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "is_burst_originator": {
+      "fill": 376,
+      "fill_pct": 78.5,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 103
+    },
+    "is_deadline_contract": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "last_deposit_at": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "last_deposit_to_trade_secs": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "last_deposit_usdc": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "last_funder": {
+      "fill": 38,
+      "fill_pct": 7.9,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 38
+      },
+      "ok_null": 0
+    },
+    "lifetime_expected_wins": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "lifetime_first_trade_ts": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "lifetime_is_first_trade": {
+      "fill": 118,
+      "fill_pct": 24.6,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 64
+    },
+    "lifetime_markets": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "lifetime_resolved_bets": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "lifetime_trades": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "lifetime_wins": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "max_profit_usdc": {
+      "fill": 401,
+      "fill_pct": 83.7,
+      "status": {
+        "buy_side_exposure_proxy": 78,
+        "ok": 401
+      },
+      "ok_null": 0
+    },
+    "outcome_rank_in_event": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "owner_address": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "identity_not_produced": 479
+      },
+      "ok_null": 0
+    },
+    "payoff_multiple": {
+      "fill": 401,
+      "fill_pct": 83.7,
+      "status": {
+        "buy_side_exposure_proxy": 78,
+        "ok": 401
+      },
+      "ok_null": 0
+    },
+    "price_before_1h": {
+      "fill": 150,
+      "fill_pct": 31.3,
+      "status": {
+        "prior_print_absent": 329,
+        "ok": 150
+      },
+      "ok_null": 0
+    },
+    "price_before_1m": {
+      "fill": 428,
+      "fill_pct": 89.4,
+      "status": {
+        "ok": 428,
+        "prior_print_absent": 51
+      },
+      "ok_null": 0
+    },
+    "price_before_24h": {
+      "fill": 9,
+      "fill_pct": 1.9,
+      "status": {
+        "prior_print_absent": 470,
+        "ok": 9
+      },
+      "ok_null": 0
+    },
+    "price_drift_1h": {
+      "fill": 150,
+      "fill_pct": 31.3,
+      "status": {
+        "prior_print_absent": 329,
+        "ok": 150
+      },
+      "ok_null": 0
+    },
+    "proposal_pending": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "same_side_wallets_2h": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "same_side_wallets_30m": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "same_side_wallets_5m": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "secs_after_burst_start": {
+      "fill": 376,
+      "fill_pct": 78.5,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 103
+    },
+    "secs_funding_to_first_bet": {
+      "fill": 13,
+      "fill_pct": 2.7,
+      "status": {
+        "funding_lookup_miss": 383,
+        "funding_hit_no_evidence": 15,
+        "funding_lookup_partial": 43,
+        "ok": 13,
+        "wallet_hydrate_partial": 25
+      },
+      "ok_null": 0
+    },
+    "secs_to_deadline": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "size_vs_market_median_24h": {
+      "fill": 441,
+      "fill_pct": 92.1,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 38
+    },
+    "size_vs_volume_24h": {
+      "fill": 441,
+      "fill_pct": 92.1,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 38
+    },
+    "volume_1h_rebuilt": {
+      "fill": 441,
+      "fill_pct": 92.1,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 38
+    },
+    "volume_24h_rebuilt": {
+      "fill": 441,
+      "fill_pct": 92.1,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 38
+    },
+    "wallet_age_at_trade": {
+      "fill": 182,
+      "fill_pct": 38.0,
+      "status": {
+        "ok": 182,
+        "wallet_hydrate_skipped_budget": 16,
+        "wallet_hydrate_partial": 264,
+        "wallet_hydrate_failed": 17
+      },
+      "ok_null": 0
+    },
+    "wallet_created_at": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "identity_not_produced": 479
+      },
+      "ok_null": 0
+    },
+    "wallet_entry_rank": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "wallet_history_complete": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "wallet_hydrate_status": {
+      "fill": 479,
+      "fill_pct": 100.0,
+      "status": {
+        "ok": 479
+      },
+      "ok_null": 0
+    },
+    "wallet_type": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "identity_not_produced": 479
+      },
+      "ok_null": 0
+    },
+    "wallets_same_first_funder": {
+      "fill": 0,
+      "fill_pct": 0.0,
+      "status": {
+        "funding_lookup_miss": 383,
+        "exact_funding_required": 53,
+        "funding_lookup_partial": 43
+      },
+      "ok_null": 0
+    }
+  },
+  "database_host": "localhost",
+  "order_as_of_contract": "fully_enriched",
+  "feature_version": "b.v14"
+}

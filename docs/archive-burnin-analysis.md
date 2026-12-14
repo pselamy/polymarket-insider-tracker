@@ -8,7 +8,7 @@ labels in C, retention in D). When a phase ships new fields or honesty rules, up
 doc and `scripts/archive_burnin_report.py` in the same change — do not keep analyzing
 against an obsolete field set.
 
-Production featuring cutoff stays **$5000**. Early analysis burns use **`$500`** via
+Production featuring cutoff is **$3000** (`featuring_config_version` `b.v2`). Early analysis burns use **`$500`** via
 `ARCHIVE_FEATURING_NOTIONAL_CUTOFF_USDC=500` (env override only).
 
 ## Run contract
@@ -55,7 +55,7 @@ uv run --env-file .env python scripts/archive_burnin_report.py \
 | Featuring / queue | reason mix; first-vs-later unknown; work trigger×status |
 | Markets | policy version + regime + label_source + source_version breakdowns |
 | Early lens ($500) | Full key-field breakdowns for `notional ≥ 500` |
-| Production lens ($5k) | Full key-field breakdowns for `notional ≥ 5000` |
+| Production lens ($3k) | Full key-field breakdowns for `notional ≥ 3000` |
 | Unexpected values | Any key-field values outside the allowlist |
 | Sample gallery | Five representative full-table bundles (canvas) |
 

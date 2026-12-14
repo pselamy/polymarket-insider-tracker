@@ -4,7 +4,8 @@
 Requires ``--i-am-using-disposable-db``. Never point at burn-in.
 
 ``--dry-run``: synthetic edge suite (CI-safe, no Postgres).
-Live path: load ``trade_features.payload["core"]``, recompute from admitted
+Live path: load ``trade_features.payload["core"]`` (prefer ``fully_enriched``),
+recompute from admitted
 ``trades`` (+ FP match-once windows + trade-time markets), write a receipt under
 ``specs/010-featured-core-features/evidence/``.
 """
@@ -79,7 +80,7 @@ _EVIDENCE = (
     Path(__file__).resolve().parents[1] / "specs" / "010-featured-core-features" / "evidence"
 )
 
-_FEATURES_SELECT = text("""
+_FEATURES_SELECT_LIVE = text("""
     SELECT
       tf.observation_id,
       tf.order_as_of_contract,
@@ -107,6 +108,101 @@ _FEATURES_SELECT = text("""
       AND tf.feature_version = :feature_version
       AND tf.order_as_of_contract = 'live_as_of'
     ORDER BY t.trade_ts DESC
+    LIMIT :limit_n
+    """)
+
+_FEATURES_SELECT_FULLY = text("""
+    SELECT
+      tf.observation_id,
+      tf.order_as_of_contract,
+      tf.feature_version,
+      tf.payload,
+      t.side,
+      t.price,
+      t.size_shares,
+      t.notional_usdc,
+      t.trade_ts,
+      t.condition_id,
+      t.token_id,
+      t.proxy_wallet,
+      t.block_number,
+      t.log_index,
+      t.fill_fingerprint,
+      t.archive_start_at,
+      t.wallet_hydrate_status,
+      t.funding_lookup_status
+    FROM trade_features tf
+    JOIN trades t
+      ON t.observation_id = tf.observation_id
+     AND t.trade_ts = tf.trade_ts
+    WHERE tf.payload -> 'core' IS NOT NULL
+      AND tf.feature_version = :feature_version
+      AND tf.order_as_of_contract = 'fully_enriched'
+    ORDER BY t.trade_ts DESC
+    LIMIT :limit_n
+    """)
+
+_FEATURES_SELECT_PREFER_FULLY = text("""
+    WITH ranked AS (
+      SELECT
+        tf.observation_id,
+        tf.order_as_of_contract,
+        tf.feature_version,
+        tf.payload,
+        t.side,
+        t.price,
+        t.size_shares,
+        t.notional_usdc,
+        t.trade_ts,
+        t.condition_id,
+        t.token_id,
+        t.proxy_wallet,
+        t.block_number,
+        t.log_index,
+        t.fill_fingerprint,
+        t.archive_start_at,
+        t.wallet_hydrate_status,
+        t.funding_lookup_status,
+        ROW_NUMBER() OVER (
+          PARTITION BY tf.observation_id, tf.trade_ts
+          ORDER BY
+            CASE tf.order_as_of_contract
+              WHEN 'fully_enriched' THEN 0
+              WHEN 'live_as_of' THEN 1
+              ELSE 2
+            END,
+            tf.materialized_at DESC
+        ) AS rn
+      FROM trade_features tf
+      JOIN trades t
+        ON t.observation_id = tf.observation_id
+       AND t.trade_ts = tf.trade_ts
+      WHERE tf.payload -> 'core' IS NOT NULL
+        AND tf.feature_version = :feature_version
+        AND tf.order_as_of_contract IN ('fully_enriched', 'live_as_of')
+    )
+    SELECT
+      observation_id,
+      order_as_of_contract,
+      feature_version,
+      payload,
+      side,
+      price,
+      size_shares,
+      notional_usdc,
+      trade_ts,
+      condition_id,
+      token_id,
+      proxy_wallet,
+      block_number,
+      log_index,
+      fill_fingerprint,
+      archive_start_at,
+      wallet_hydrate_status,
+      funding_lookup_status
+    FROM ranked
+    WHERE rn = 1
+    ORDER BY trade_ts DESC
     LIMIT :limit_n
     """)
 
@@ -153,7 +249,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_dry()
     if not args.database_url:
         return _fail("DATABASE_URL / --database-url is required for live recompute")
-    return _run_live(args.database_url, limit=args.limit, feature_version=feature_version)
+    return _run_live(
+        args.database_url,
+        limit=args.limit,
+        feature_version=feature_version,
+        analysis_surface=args.analysis_surface,
+    )
 
 
 def _run_dry() -> int:
@@ -163,7 +264,7 @@ def _run_dry() -> int:
     return 0 if mismatch_n == 0 else 1
 
 
-def _run_live(database_url: str, *, limit: int, feature_version: str) -> int:
+def _run_live(database_url: str, *, limit: int, feature_version: str, analysis_surface: str) -> int:
     try:
         url = normalize_database_url(database_url)
     except Exception as exc:
@@ -175,6 +276,7 @@ def _run_live(database_url: str, *, limit: int, feature_version: str) -> int:
             limit=limit,
             host_hint=_host_hint(database_url),
             feature_version=feature_version,
+            analysis_surface=analysis_surface,
         )
     finally:
         engine.dispose()
@@ -503,9 +605,16 @@ def _same_side_burst_edge_cases() -> list[dict[str, Any]]:
 
 
 def _live_report(
-    engine: Engine, *, limit: int, host_hint: str, feature_version: str
+    engine: Engine,
+    *,
+    limit: int,
+    host_hint: str,
+    feature_version: str,
+    analysis_surface: str,
 ) -> dict[str, Any]:
-    rows = _load_feature_rows(engine, limit=limit, feature_version=feature_version)
+    rows = _load_feature_rows(
+        engine, limit=limit, feature_version=feature_version, analysis_surface=analysis_surface
+    )
     mismatches: list[dict[str, Any]] = []
     for row in rows:
         observed = _stored_core_fields(row["payload"])
@@ -534,6 +643,8 @@ def _live_report(
         "mode": "live",
         "database_host_hint": host_hint,
         "feature_version": feature_version,
+        "analysis_surface": analysis_surface,
+        "order_contract_counts": _order_contract_counts(rows),
         "row_count": len(rows),
         "mismatch_count": len(mismatches),
         "mismatches": mismatches[:50],
@@ -544,17 +655,35 @@ def _live_report(
             "field_status honesty reasons required under feature_version b.v4+",
             "§5/§6 wallet-in-market + same-side burst under feature_version b.v6+",
             "gated wallet/funding Core status fields under feature_version b.v7+",
+            "exact market cluster + funded_by_prior_winner under feature_version b.v8+",
             "scoped to feature_version so legacy rows are excluded",
         ],
     }
 
 
-def _load_feature_rows(engine: Engine, *, limit: int, feature_version: str) -> list[dict[str, Any]]:
+def _load_feature_rows(
+    engine: Engine, *, limit: int, feature_version: str, analysis_surface: str
+) -> list[dict[str, Any]]:
+    select_sql = _features_select_sql(analysis_surface)
     with engine.connect() as conn:
-        result = conn.execute(
-            _FEATURES_SELECT, {"limit_n": limit, "feature_version": feature_version}
-        )
+        result = conn.execute(select_sql, {"limit_n": limit, "feature_version": feature_version})
         return [dict(row._mapping) for row in result]
+
+
+def _features_select_sql(analysis_surface: str):
+    if analysis_surface == "live_as_of":
+        return _FEATURES_SELECT_LIVE
+    if analysis_surface == "fully_enriched":
+        return _FEATURES_SELECT_FULLY
+    return _FEATURES_SELECT_PREFER_FULLY
+
+
+def _order_contract_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in rows:
+        key = str(row.get("order_as_of_contract"))
+        out[key] = out.get(key, 0) + 1
+    return out
 
 
 def _recompute_row(engine: Engine, row: Mapping[str, Any]) -> ProducerResult:
@@ -774,6 +903,15 @@ _LATEST_WALLET_SELECT = text("""
     LIMIT 1
     """)
 
+_WALLET_ASOF_SELECT = text("""
+    SELECT payload, wallet_hydrate_status, lifetime_is_first_trade
+    FROM wallets
+    WHERE proxy_wallet = :proxy_wallet
+      AND known_at <= :trade_ts
+    ORDER BY known_at DESC
+    LIMIT 1
+    """)
+
 _LATEST_FUNDING_SELECT = text("""
     SELECT payload, funding_lookup_status, funding_source, first_funding_exact,
            owner_address, wallet_type
@@ -853,12 +991,27 @@ def _event_id_from_raw(raw: object | None) -> str | None:
 def _wallet_funding_from_row(engine: Engine, *, row: Mapping[str, Any]) -> ProducerResult:
     wallet = _latest_wallet_dim(engine, proxy_wallet=str(row["proxy_wallet"]))
     funding = _latest_funding_dim(engine, proxy_wallet=str(row["proxy_wallet"]))
+    hyd_status = _trade_arm_status(
+        row.get("wallet_hydrate_status"),
+        None if wallet is None else wallet.get("wallet_hydrate_status"),
+    )
+    fund_status = _trade_arm_status(
+        row.get("funding_lookup_status"),
+        None if funding is None else funding.get("funding_lookup_status"),
+    )
+    funding_bound = funding if _funding_arm_binds_payload(fund_status) else None
+    wallet_bound = wallet if _hydrate_arm_binds_payload(hyd_status) else None
     archive_start = row.get("archive_start_at")
     cohort: tuple[str, ...] = ()
     market_fills: tuple[ClusterMarketFill, ...] = ()
     trade_ts = row.get("trade_ts")
-    if funding is not None and funding.get("first_funding_exact") is True and trade_ts is not None:
-        funder = payload_first_funder(funding.get("payload"))
+    funder_wallet: dict[str, Any] | None = None
+    if (
+        funding_bound is not None
+        and funding_bound.get("first_funding_exact") is True
+        and trade_ts is not None
+    ):
+        funder = payload_first_funder(funding_bound.get("payload"))
         if funder is not None:
             with engine.connect() as conn:
                 cohort = tuple(exact_funder_cohort_sync(conn, funder=funder, trade_ts=trade_ts))
@@ -868,31 +1021,38 @@ def _wallet_funding_from_row(engine: Engine, *, row: Mapping[str, Any]) -> Produ
                 trade_ts=trade_ts,
                 members=(str(row["proxy_wallet"]), *cohort),
             )
+            funder_wallet = _wallet_as_of_dim(engine, proxy_wallet=funder, trade_ts=trade_ts)
     fingerprint = row.get("fill_fingerprint")
     return produce_wallet_funding_core(
         WalletFundingCoreInputs(
-            wallet_hydrate_status=row.get("wallet_hydrate_status")
-            or (None if wallet is None else wallet.get("wallet_hydrate_status")),
-            funding_lookup_status=row.get("funding_lookup_status")
-            or (None if funding is None else funding.get("funding_lookup_status")),
+            wallet_hydrate_status=hyd_status,
+            funding_lookup_status=fund_status,
             archive_start_at=archive_start,
             trade_ts=trade_ts,
             trade_notional_usdc=row.get("notional_usdc"),
-            hydrate_payload=None if wallet is None else wallet.get("payload"),
-            funding_payload=None if funding is None else funding.get("payload"),
-            funding_source=None if funding is None else funding.get("funding_source"),
-            first_funding_exact=None if funding is None else funding.get("first_funding_exact"),
-            owner_address=None if funding is None else funding.get("owner_address"),
-            wallet_type=None if funding is None else funding.get("wallet_type"),
-            wallet_created_at=None if funding is None else funding.get("wallet_created_at"),
+            hydrate_payload=None if wallet_bound is None else wallet_bound.get("payload"),
+            funding_payload=None if funding_bound is None else funding_bound.get("payload"),
+            funding_source=None if funding_bound is None else funding_bound.get("funding_source"),
+            first_funding_exact=(
+                None if funding_bound is None else funding_bound.get("first_funding_exact")
+            ),
+            owner_address=None if funding_bound is None else funding_bound.get("owner_address"),
+            wallet_type=None if funding_bound is None else funding_bound.get("wallet_type"),
+            wallet_created_at=(
+                None if funding_bound is None else funding_bound.get("wallet_created_at")
+            ),
             lifetime_is_first_trade=(
-                None if wallet is None else wallet.get("lifetime_is_first_trade")
+                None if wallet_bound is None else wallet_bound.get("lifetime_is_first_trade")
             ),
             subject_wallet=str(row["proxy_wallet"]),
             subject_token_id=str(row["token_id"]) if row.get("token_id") is not None else None,
             subject_fingerprint=str(fingerprint) if fingerprint else None,
             exact_funder_cohort=cohort,
             cluster_market_fills=market_fills,
+            funder_hydrate_status=(
+                None if funder_wallet is None else funder_wallet.get("wallet_hydrate_status")
+            ),
+            funder_hydrate_payload=None if funder_wallet is None else funder_wallet.get("payload"),
         )
     )
 
@@ -943,6 +1103,18 @@ def _cluster_market_fills_sync(
 def _latest_wallet_dim(engine: Engine, *, proxy_wallet: str) -> dict[str, Any] | None:
     with engine.connect() as conn:
         row = conn.execute(_LATEST_WALLET_SELECT, {"proxy_wallet": proxy_wallet}).mappings().first()
+        return dict(row) if row is not None else None
+
+
+def _wallet_as_of_dim(
+    engine: Engine, *, proxy_wallet: str, trade_ts: datetime
+) -> dict[str, Any] | None:
+    with engine.connect() as conn:
+        row = (
+            conn.execute(_WALLET_ASOF_SELECT, {"proxy_wallet": proxy_wallet, "trade_ts": trade_ts})
+            .mappings()
+            .first()
+        )
         return dict(row) if row is not None else None
 
 
@@ -1059,10 +1231,32 @@ def _host_hint(url: str) -> str:
         return "unknown"
 
 
+def _trade_arm_status(trade_status: str | None, dimension_status: str | None) -> str | None:
+    """Prefer trade arm status; fall back to dimension status if trade arm is unset."""
+    return trade_status or dimension_status
+
+
+def _funding_arm_binds_payload(status: str | None) -> bool:
+    return status in {"hit", "partial"}
+
+
+def _hydrate_arm_binds_payload(status: str | None) -> bool:
+    return status == "hit"
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database-url", default="")
     parser.add_argument("--limit", type=int, default=500)
+    parser.add_argument(
+        "--analysis-surface",
+        choices=("prefer_fully_enriched", "fully_enriched", "live_as_of"),
+        default="prefer_fully_enriched",
+        help=(
+            "Which stored snapshot contract to verify against. "
+            "Default prefers fully_enriched, falling back to live_as_of per row."
+        ),
+    )
     parser.add_argument(
         "--feature-version",
         default="",

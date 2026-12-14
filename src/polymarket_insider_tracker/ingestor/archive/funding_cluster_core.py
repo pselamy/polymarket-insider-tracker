@@ -12,6 +12,7 @@ from polymarket_insider_tracker.ingestor.archive.single_trade_core import match_
 __all__ = [
     "ClusterMarketFill",
     "LOW_FANOUT_MAX",
+    "exact_funded_by_prior_winner",
     "exact_funder_cluster_values",
     "exact_market_cluster_values",
 ]
@@ -143,6 +144,58 @@ def _is_cluster_counterparty(row: ClusterMarketFill, *, subject: str, fingerprin
     if wallet is None or wallet == subject:
         return False
     return _norm(row.fill_fingerprint) == fingerprint
+
+
+def exact_funded_by_prior_winner(
+    *,
+    first_funding_exact: bool | None,
+    funder_hydrate_status: str | None,
+    funder_wins: int | None,
+    funder_expected_wins: float | None,
+    funder_resolved_bets: int | None,
+) -> bool | None:
+    """True when exact first funder outperformed closed-position chance before trade.
+
+    Provisional under gated_wallet_funding: uses hydrate hit closed-position tallies
+    (wins vs expected_wins), not Useful ``lifetime_skill_pvalue``. Null when inexact,
+    funder hydrate incomplete, or entry prices missing.
+    """
+    skill = _funder_skill_inputs(
+        first_funding_exact=first_funding_exact,
+        funder_hydrate_status=funder_hydrate_status,
+        funder_wins=funder_wins,
+        funder_expected_wins=funder_expected_wins,
+        funder_resolved_bets=funder_resolved_bets,
+    )
+    if skill is None:
+        return None
+    wins, expected = skill
+    return wins > expected
+
+
+def _funder_skill_inputs(
+    *,
+    first_funding_exact: bool | None,
+    funder_hydrate_status: str | None,
+    funder_wins: int | None,
+    funder_expected_wins: float | None,
+    funder_resolved_bets: int | None,
+) -> tuple[int, float] | None:
+    if not _exact_funder_hit(first_funding_exact, funder_hydrate_status):
+        return None
+    if not _has_resolved_bets(funder_resolved_bets):
+        return None
+    if funder_wins is None or funder_expected_wins is None:
+        return None
+    return funder_wins, funder_expected_wins
+
+
+def _exact_funder_hit(first_funding_exact: bool | None, hydrate_status: str | None) -> bool:
+    return first_funding_exact is True and hydrate_status == "hit"
+
+
+def _has_resolved_bets(resolved_bets: int | None) -> bool:
+    return resolved_bets is not None and resolved_bets >= 1
 
 
 def _norm(value: str | None) -> str | None:

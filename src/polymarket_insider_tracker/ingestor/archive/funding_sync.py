@@ -17,7 +17,9 @@ __all__ = [
     "FundingLookupRunner",
     "WRITER_SCHEMA_CURRENT",
     "append_proxy_funding",
+    "funding_dim_blocks_reuse",
     "funding_payload_current",
+    "funding_payload_scan_incomplete",
     "is_stub_funding_payload",
     "run_funding_arm",
 ]
@@ -125,13 +127,45 @@ def funding_payload_current(payload: object | None) -> bool:
     return payload.get("writer_schema") == WRITER_SCHEMA_CURRENT
 
 
+def funding_payload_scan_incomplete(payload: object | None) -> bool:
+    """True when a Transfer scan stopped early (RPC/page cap) or pruned history."""
+    if not isinstance(payload, dict):
+        return False
+    return payload.get("truncated") is True or payload.get("pruned") is True
+
+
+def funding_dim_blocks_reuse(row: ProxyFundingModel, *, can_upgrade: bool) -> bool:
+    """When True, inner lookup and sibling reuse must not short-circuit."""
+    if not can_upgrade:
+        return False
+    if _protocol_funder_needs_rescan(row.payload, can_upgrade=True):
+        return True
+    return (
+        row.funding_lookup_status == "partial"
+        and funding_payload_scan_incomplete(row.payload)
+    )
+
+
 def _reusable_funding(row: ProxyFundingModel, *, can_upgrade: bool) -> bool:
     """Reuse completed non-stub rows; stub pending is not reused when a runner is available."""
     if is_stub_funding_payload(row.payload):
         return not can_upgrade and row.funding_lookup_status == "pending"
     if not funding_payload_current(row.payload):
         return False
+    if funding_dim_blocks_reuse(row, can_upgrade=can_upgrade):
+        return False
     return row.funding_lookup_status in _SUCCESS
+
+
+def _protocol_funder_needs_rescan(payload: object | None, *, can_upgrade: bool) -> bool:
+    """Refuse reuse of protocol-funder payloads when a transfer scanner is available."""
+    if not can_upgrade:
+        return False
+    from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
+        funding_payload_has_protocol_funder,
+    )
+
+    return funding_payload_has_protocol_funder(payload)
 
 
 async def _latest_funding(context: ArmContext) -> ProxyFundingModel | None:

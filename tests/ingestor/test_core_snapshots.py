@@ -245,6 +245,11 @@ async def test_live_as_of_immutable_fully_enriched_gains_core() -> None:
         frozen = dict(live_payload)
         trade.log_index = 3
         await apply_observation_fingerprint(context, receipt_status="ok")
+        from polymarket_insider_tracker.ingestor.archive.enrichment_arms import (
+            materialize_fully_enriched_after_arms,
+        )
+
+        await materialize_fully_enriched_after_arms(context)
         rows = (
             (
                 await session.execute(

@@ -6,7 +6,7 @@
 
 ## Decision 1 — Featuring gate
 
-**Decision:** Feature when regime is `private_edge_possible` **and** notional ≥ versioned cutoff (provisional **$5000**). `unknown` and `no_private_edge` are not featured by default. `unknown` opt-in requires explicit versioned policy/config bump.
+**Decision:** Feature when regime is `private_edge_possible` **and** notional ≥ versioned cutoff. Provisional clarify-locked default was **$5000** (`featuring_config_version` `b.v1`); production default is now **$3000** under `b.v2`. `unknown` and `no_private_edge` are not featured by default. `unknown` opt-in requires explicit versioned policy/config bump.
 
 **Rationale:** Spec clarifications 2026-11-25 + Data.md Featuring lock. Cost gate, not recall guarantee.
 

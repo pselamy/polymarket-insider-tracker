@@ -42,7 +42,7 @@ async def test_hydrate_stub_marks_payload_and_null_first_trade() -> None:
         assert row.wallet_hydrate_status == "pending"
         assert row.payload == {"source": "data_api_stub"}
         assert row.lifetime_is_first_trade is None
-        assert lifetime_is_first_trade_value(complete=True, empty_walk=False) is None
+        assert lifetime_is_first_trade_value(complete=True, empty_walk=False) is False
         # known_at is observe-time, not trade_ts (as-of rematerialize uses latest ≤ trade_ts).
         assert row.known_at.replace(tzinfo=None) >= ts.replace(tzinfo=None)
     await engine.dispose()

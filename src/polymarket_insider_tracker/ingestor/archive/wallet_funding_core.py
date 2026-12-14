@@ -2,16 +2,35 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK, core_status_from_fields
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_EXACT_FUNDING_REQUIRED,
+    EXPLAINED_FUNDING_CLOCK_MISSING,
+    EXPLAINED_FUNDING_HIT_NO_EVIDENCE,
+    EXPLAINED_FUNDING_LOOKUP_FAILED,
+    EXPLAINED_FUNDING_LOOKUP_MISS,
+    EXPLAINED_FUNDING_LOOKUP_PARTIAL,
+    EXPLAINED_FUNDING_LOOKUP_PENDING,
+    EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET,
+    EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED,
+    EXPLAINED_IDENTITY_NOT_PRODUCED,
+    EXPLAINED_WALLET_HYDRATE_FAILED,
+    EXPLAINED_WALLET_HYDRATE_MISS,
+    EXPLAINED_WALLET_HYDRATE_PARTIAL,
+    EXPLAINED_WALLET_HYDRATE_PENDING,
+    EXPLAINED_WALLET_HYDRATE_SKIPPED_BUDGET,
+    FIELD_OK,
+    core_status_from_fields,
+)
 from polymarket_insider_tracker.ingestor.archive.core_producers import ProducerResult
 from polymarket_insider_tracker.ingestor.archive.funding_cluster_core import (
     ClusterMarketFill,
+    exact_funded_by_prior_winner,
     exact_funder_cluster_values,
     exact_market_cluster_values,
 )
@@ -22,6 +41,43 @@ __all__ = [
     "WalletFundingCoreInputs",
     "produce_wallet_funding_core",
 ]
+
+_STATUS_ECHO = (
+    "wallet_hydrate_status",
+    "funding_lookup_status",
+    "archive_start_at",
+    "wallet_history_complete",
+)
+_IDENTITY_FIELDS = ("owner_address", "wallet_type", "wallet_created_at")
+_LIFETIME_FIELDS = (
+    "lifetime_is_first_trade",
+    "lifetime_trades",
+    "lifetime_markets",
+    "lifetime_first_trade_ts",
+    "wallet_age_at_trade",
+    "lifetime_resolved_bets",
+    "lifetime_wins",
+    "lifetime_expected_wins",
+)
+_FUNDING_DETAIL_FIELDS = (
+    "funding_source",
+    "first_funding_exact",
+    "first_funder",
+    "first_funded_tx_hash",
+    "last_funder",
+    "last_deposit_usdc",
+    "funding_to_notional_ratio",
+)
+_CLUSTER_FIELDS = (
+    "wallets_same_first_funder",
+    "funder_fanout",
+    "funding_cluster_id",
+    "funding_cluster_size",
+    "cluster_wallets_in_this_market",
+    "cluster_same_side_share",
+    "counterparty_in_same_cluster",
+    "funded_by_prior_winner",
+)
 
 
 @dataclass(frozen=True)
@@ -44,12 +100,15 @@ class WalletFundingCoreInputs:
     subject_fingerprint: str | None = None
     exact_funder_cohort: Sequence[str] = field(default_factory=tuple)
     cluster_market_fills: Sequence[ClusterMarketFill] = field(default_factory=tuple)
+    funder_hydrate_status: str | None = None
+    funder_hydrate_payload: object | None = None
 
 
 def produce_wallet_funding_core(inputs: WalletFundingCoreInputs) -> ProducerResult:
     """Materialize gated wallet/funding Core fields from arm dimensions."""
     values = _core_values(inputs)
-    field_status = dict.fromkeys(values, FIELD_OK)
+    funding = _funding_map(inputs)
+    field_status = _field_status(inputs, values, funding)
     if _stub_success(inputs):
         return ProducerResult(status="draft", values=values, field_status=field_status)
     status = core_status_from_fields(field_status)
@@ -76,6 +135,14 @@ def _core_values(inputs: WalletFundingCoreInputs) -> dict[str, Any]:
         subject_token_id=inputs.subject_token_id,
         subject_fingerprint=inputs.subject_fingerprint,
         fills=inputs.cluster_market_fills,
+    )
+    funder_skill = _funder_skill_map(inputs)
+    prior_winner = exact_funded_by_prior_winner(
+        first_funding_exact=inputs.first_funding_exact,
+        funder_hydrate_status=inputs.funder_hydrate_status,
+        funder_wins=_skill_int(funder_skill, "wins"),
+        funder_expected_wins=_skill_float(funder_skill, "expected_wins"),
+        funder_resolved_bets=_skill_int(funder_skill, "resolved_bets"),
     )
     return {
         "wallet_hydrate_status": inputs.wallet_hydrate_status,
@@ -112,8 +179,182 @@ def _core_values(inputs: WalletFundingCoreInputs) -> dict[str, Any]:
         "cluster_wallets_in_this_market": market["cluster_wallets_in_this_market"],
         "cluster_same_side_share": market["cluster_same_side_share"],
         "counterparty_in_same_cluster": market["counterparty_in_same_cluster"],
-        "funded_by_prior_winner": None,
+        "funded_by_prior_winner": prior_winner,
     }
+
+
+def _field_status(
+    inputs: WalletFundingCoreInputs,
+    values: Mapping[str, Any],
+    funding: dict[str, Any] | None,
+) -> dict[str, str]:
+    status = dict.fromkeys(_STATUS_ECHO, FIELD_OK)
+    _stamp_identity(status, values)
+    status["funding_route"] = _route_status(values["funding_route"])
+    _stamp_lifetime(status, inputs, values)
+    _stamp_funding_details(status, inputs, values)
+    status["first_funded_at"] = _clock_status(
+        inputs, values["first_funded_at"], funding, "first_funded_block", "first_funded_tx_hash"
+    )
+    status["last_deposit_at"] = _clock_status(
+        inputs, values["last_deposit_at"], funding, "last_funded_block", "first_funded_tx_hash"
+    )
+    status["secs_funding_to_first_bet"] = _derived_secs_status(
+        values["secs_funding_to_first_bet"],
+        clock_reason=status["first_funded_at"],
+        hydrate_reason=status["lifetime_first_trade_ts"],
+    )
+    status["last_deposit_to_trade_secs"] = _derived_secs_status(
+        values["last_deposit_to_trade_secs"],
+        clock_reason=status["last_deposit_at"],
+        hydrate_reason=FIELD_OK,
+    )
+    _stamp_cluster(status, inputs, values)
+    return status
+
+
+def _stamp_identity(status: dict[str, str], values: Mapping[str, Any]) -> None:
+    for key in _IDENTITY_FIELDS:
+        status[key] = FIELD_OK if values[key] is not None else EXPLAINED_IDENTITY_NOT_PRODUCED
+
+
+def _route_status(route: object) -> str:
+    return FIELD_OK if route is not None else EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED
+
+
+def _stamp_lifetime(
+    status: dict[str, str], inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> None:
+    for key in _LIFETIME_FIELDS:
+        if values[key] is not None:
+            status[key] = FIELD_OK
+        elif inputs.wallet_hydrate_status == "hit":
+            # Hit with a null lifetime field is not analysis-safe as ok (S-027).
+            status[key] = EXPLAINED_WALLET_HYDRATE_PARTIAL
+        else:
+            status[key] = _hydrate_incomplete_reason(inputs.wallet_hydrate_status)
+
+
+def _stamp_funding_details(
+    status: dict[str, str], inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> None:
+    for key in _FUNDING_DETAIL_FIELDS:
+        status[key] = _funding_detail_status(key, inputs, values, status)
+
+
+def _funding_detail_status(
+    key: str,
+    inputs: WalletFundingCoreInputs,
+    values: Mapping[str, Any],
+    status: Mapping[str, str],
+) -> str:
+    if values[key] is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status != "hit":
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    if key == "funding_to_notional_ratio":
+        # Null ratio with a deposit present is incomputable/sparse, not missing evidence.
+        if values["last_deposit_usdc"] is not None:
+            return FIELD_OK
+        return status.get("last_deposit_usdc", EXPLAINED_FUNDING_HIT_NO_EVIDENCE)
+    # Hit with null funder/tx/deposit/exact is not analysis-safe as ok (soak6 S-018).
+    return EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+
+
+def _clock_status(
+    inputs: WalletFundingCoreInputs,
+    clock: object,
+    funding: dict[str, Any] | None,
+    block_key: str,
+    tx_key: str,
+) -> str:
+    if clock is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status != "hit":
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    if _has_block_or_tx(funding, block_key, tx_key):
+        return EXPLAINED_FUNDING_CLOCK_MISSING
+    return EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+
+
+def _has_block_or_tx(funding: dict[str, Any] | None, block_key: str, tx_key: str) -> bool:
+    if funding is None:
+        return False
+    block = funding.get(block_key)
+    if isinstance(block, int) and not isinstance(block, bool):
+        return True
+    tx_hash = funding.get(tx_key)
+    return isinstance(tx_hash, str) and bool(tx_hash)
+
+
+def _derived_secs_status(value: object, *, clock_reason: str, hydrate_reason: str) -> str:
+    if value is not None:
+        return FIELD_OK
+    if clock_reason != FIELD_OK:
+        return clock_reason
+    if hydrate_reason != FIELD_OK:
+        return hydrate_reason
+    return FIELD_OK
+
+
+def _stamp_cluster(
+    status: dict[str, str], inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> None:
+    for key in _CLUSTER_FIELDS:
+        if key == "funded_by_prior_winner":
+            status[key] = _prior_winner_status(inputs, values[key])
+        else:
+            status[key] = _cluster_gate_status(inputs, values[key])
+
+
+def _cluster_gate_status(inputs: WalletFundingCoreInputs, value: object) -> str:
+    if value is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status != "hit":
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    if inputs.first_funding_exact is not True:
+        return EXPLAINED_EXACT_FUNDING_REQUIRED
+    return FIELD_OK
+
+
+def _prior_winner_status(inputs: WalletFundingCoreInputs, value: object) -> str:
+    if value is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status != "hit":
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    if inputs.first_funding_exact is not True:
+        return EXPLAINED_EXACT_FUNDING_REQUIRED
+    if inputs.funder_hydrate_status != "hit":
+        return _hydrate_incomplete_reason(inputs.funder_hydrate_status)
+    return FIELD_OK
+
+
+def _hydrate_incomplete_reason(status: str | None) -> str:
+    if status == "partial":
+        return EXPLAINED_WALLET_HYDRATE_PARTIAL
+    if status == "miss":
+        return EXPLAINED_WALLET_HYDRATE_MISS
+    if status == "failed":
+        return EXPLAINED_WALLET_HYDRATE_FAILED
+    if status == "skipped_budget":
+        return EXPLAINED_WALLET_HYDRATE_SKIPPED_BUDGET
+    if status in {"pending", "not_attempted", None, ""}:
+        return EXPLAINED_WALLET_HYDRATE_PENDING
+    return EXPLAINED_WALLET_HYDRATE_PENDING
+
+
+def _funding_incomplete_reason(status: str | None) -> str:
+    if status == "partial":
+        return EXPLAINED_FUNDING_LOOKUP_PARTIAL
+    if status == "miss":
+        return EXPLAINED_FUNDING_LOOKUP_MISS
+    if status == "failed":
+        return EXPLAINED_FUNDING_LOOKUP_FAILED
+    if status == "skipped_budget":
+        return EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET
+    if status in {"pending", "not_attempted", None, ""}:
+        return EXPLAINED_FUNDING_LOOKUP_PENDING
+    return EXPLAINED_FUNDING_LOOKUP_PENDING
 
 
 def _history_complete(hydrate_status: str | None) -> bool | None:
@@ -171,7 +412,8 @@ def _secs_between(start_iso: str | None, end_iso: str | None) -> float | None:
 def _secs_to_trade(trade_ts: datetime | None, start_iso: str | None) -> float | None:
     if trade_ts is None or start_iso is None:
         return None
-    return (trade_ts - datetime.fromisoformat(start_iso)).total_seconds()
+    delta = (trade_ts - datetime.fromisoformat(start_iso)).total_seconds()
+    return delta if delta >= 0 else None
 
 
 def _funding_ratio(notional: Decimal | None, last_deposit_usdc: str | None) -> float | None:
@@ -203,6 +445,30 @@ def _funding_map(inputs: WalletFundingCoreInputs) -> dict[str, Any] | None:
     if is_stub_funding_payload(inputs.funding_payload):
         return None
     return inputs.funding_payload if isinstance(inputs.funding_payload, dict) else None
+
+
+def _funder_skill_map(inputs: WalletFundingCoreInputs) -> dict[str, Any] | None:
+    if is_stub_hydrate_payload(inputs.funder_hydrate_payload):
+        return None
+    if not isinstance(inputs.funder_hydrate_payload, dict):
+        return None
+    return inputs.funder_hydrate_payload
+
+
+def _skill_int(payload: dict[str, Any] | None, key: str) -> int | None:
+    if payload is None:
+        return None
+    value = payload.get(key)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _skill_float(payload: dict[str, Any] | None, key: str) -> float | None:
+    if payload is None:
+        return None
+    value = payload.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 def _stub_success(inputs: WalletFundingCoreInputs) -> bool:

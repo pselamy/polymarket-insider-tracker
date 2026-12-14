@@ -37,7 +37,7 @@ ARCHIVE_FEATURING_ENABLED=false
 
 ```bash
 ARCHIVE_FEATURING_ENABLED=true
-# cutoff default 5000 unless overridden; hot backfill uses ARCHIVE_HOT_WINDOW_DAYS
+# cutoff default 3000 unless overridden; hot backfill uses ARCHIVE_HOT_WINDOW_DAYS
 ```
 
 **Expect:** Eligible fills (`private_edge_possible` + notional) enqueue enrichment asynchronously; inserts continue under enrichment backlog; `unknown` / `no_private_edge` skip priority enrichment (except classifier-control sample).

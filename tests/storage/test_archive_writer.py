@@ -9,6 +9,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from polymarket_insider_tracker.archive_defaults import DEFAULT_FINGERPRINT_VERSION
+from polymarket_insider_tracker.ingestor.archive.fingerprint import compute_fill_fingerprint
 from polymarket_insider_tracker.ingestor.archive.writer import ArchiveWriter, ArchiveWriteStatus
 from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation, parse_trade_row
 from polymarket_insider_tracker.storage.models import Base, RiskAssessmentModel, TradeModel
@@ -83,3 +85,36 @@ async def test_raw_off_stores_null_raw_column(archive_session: AsyncSession) -> 
     await archive_session.commit()
     row = (await archive_session.execute(select(TradeModel))).scalar_one()
     assert row.raw_row_json is None
+
+
+@pytest.mark.asyncio
+async def test_ingest_persists_provisional_weak_fingerprint(
+    archive_session: AsyncSession,
+) -> None:
+    writer = ArchiveWriter(archive_session, source_id=SOURCE, raw_retention=True)
+    buy_raw = trade_row(
+        timestamp=NOW - 5, transaction=42, wallet=7, price="0.55", size="10", side="BUY"
+    )
+    sell_raw = trade_row(
+        timestamp=NOW - 5, transaction=42, wallet=8, price="0.55", size="10", side="SELL"
+    )
+    buy = parse_trade_row(buy_raw, now=NOW)
+    sell = parse_trade_row(sell_raw, now=NOW)
+    assert isinstance(buy, TradeObservation) and isinstance(sell, TradeObservation)
+    await writer.write(buy)
+    await writer.write(sell)
+    await archive_session.commit()
+    rows = (await archive_session.execute(select(TradeModel))).scalars().all()
+    assert len(rows) == 2
+    expected = compute_fill_fingerprint(
+        transaction_hash=buy.event.trade_id,
+        token_id=buy.event.asset_id,
+        fingerprint_version=DEFAULT_FINGERPRINT_VERSION,
+        log_index=None,
+        price=buy.event.price,
+        size_shares=buy.event.size,
+    )
+    assert rows[0].fill_fingerprint == expected.fill_fingerprint
+    assert rows[1].fill_fingerprint == expected.fill_fingerprint
+    assert rows[0].fingerprint_version == DEFAULT_FINGERPRINT_VERSION
+    assert rows[1].fingerprint_version == DEFAULT_FINGERPRINT_VERSION

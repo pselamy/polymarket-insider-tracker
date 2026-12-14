@@ -293,13 +293,19 @@ def bind_archive_write(
     market_warm: MarketWarmCoordinator | None = None,
 ) -> Callable[[TradeObservation], Awaitable[bool]]:
     raw_retention = settings.archive.raw_retention
+    fingerprint_version = settings.archive.fingerprint_version
     metrics = PrometheusArchiveMetrics()
 
     async def archive_write(observation: TradeObservation) -> bool:
         now = time.time()
         health.mark_owed(observation.identity, now)
         ok = await persist_archive_observation(
-            db_manager, source, raw_retention, metrics, observation
+            db_manager,
+            source,
+            raw_retention,
+            metrics,
+            observation,
+            fingerprint_version=fingerprint_version,
         )
         health.mark_attempt(now, failed=not ok)
         if ok:
@@ -354,10 +360,22 @@ async def persist_archive_observation(
     raw_retention: bool,
     metrics: ArchiveMetrics,
     observation: TradeObservation,
+    *,
+    fingerprint_version: str | None = None,
 ) -> bool:
     async with db_manager.get_async_session() as session:
-        writer = ArchiveWriter(
-            session, source_id=source, raw_retention=raw_retention, metrics=metrics
+        writer = (
+            ArchiveWriter(
+                session,
+                source_id=source,
+                raw_retention=raw_retention,
+                metrics=metrics,
+                fingerprint_version=fingerprint_version,
+            )
+            if fingerprint_version is not None
+            else ArchiveWriter(
+                session, source_id=source, raw_retention=raw_retention, metrics=metrics
+            )
         )
         result = await writer.write(observation)
         if result.status in {ArchiveWriteStatus.INSERTED, ArchiveWriteStatus.DUPLICATE}:

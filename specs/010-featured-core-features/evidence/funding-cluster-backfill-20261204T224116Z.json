@@ -1,0 +1,39 @@
+{
+  "checked_at": "2026-12-04T22:41:16.396885+00:00",
+  "mode": "live",
+  "min_notional_usdc": 5000.0,
+  "candidate_count": 57,
+  "requeued": 57,
+  "processed": 40,
+  "summary": {
+    "cluster_populated_before": 0,
+    "cluster_populated_after": 0,
+    "cluster_populated_delta": 0,
+    "cluster_populated_rate_before": 0.0,
+    "cluster_populated_rate_after": 0.0,
+    "fanout_populated_before": 0,
+    "fanout_populated_after": 0,
+    "fanout_populated_delta": 0,
+    "new_cluster_conversions": 0
+  },
+  "funding_lookup_status_counts_before": {
+    "miss": 57
+  },
+  "funding_lookup_status_counts_after": {
+    "not_attempted": 57
+  },
+  "cluster_field_status_counts_before": {
+    "funding_lookup_incomplete": 54,
+    "null": 3
+  },
+  "cluster_field_status_counts_after": {
+    "funding_lookup_incomplete": 54,
+    "null": 3
+  },
+  "sample_cluster_changes": [],
+  "notes": [
+    "Candidates selected from featured rows where funding arm is non-hit.",
+    "Cluster conversion measured from stored core fields on preferred fully_enriched/live_as_of.",
+    "Use with disposable scratch DB only."
+  ]
+}

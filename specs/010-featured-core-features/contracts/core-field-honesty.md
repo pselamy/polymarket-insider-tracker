@@ -26,7 +26,7 @@ Null alone is not an explanation (Data.md Partial rule).
 ```
 
 - `field_status` MUST list every key present in `fields`.
-- `ok` = definitionally complete (including honest sparse nulls such as “no prior print”).
+- `ok` = definitionally complete (value present, or an intentional sparse null under a successful producer where the contract still allows `ok` — e.g. §5/§6 tape Core). Absent prior prints are **not** `ok` under `feature_version` ≥ `b.v14` (use `prior_print_absent`).
 - Closed reason codes live in `ingestor.archive.core_bias` (`CORE_FIELD_REASONS`).
 
 ## Reason classes
@@ -34,12 +34,16 @@ Null alone is not an explanation (Data.md Partial rule).
 | Class | Codes (initial) | Top-level `core.status` |
 | --- | --- | --- |
 | Bias (can hide or change a value) | `prior_prints_limit`, `rejected_wash_denominator`, `regime_unmapped` | `degraded` (or hard `rejected_*`) |
-| Explained null (producer contract) | `buy_side_exposure_proxy`, `sibling_prices_missing` | does **not** force `degraded` |
+| Explained null (producer contract) | `buy_side_exposure_proxy`, `sibling_prices_missing`, `prior_print_absent`, `identity_not_produced`, `funding_route_not_produced`, `wallet_hydrate_partial`, `wallet_hydrate_miss`, `wallet_hydrate_failed`, `wallet_hydrate_pending`, `wallet_hydrate_skipped_budget`, `funding_lookup_partial`, `funding_lookup_miss`, `funding_lookup_failed`, `funding_lookup_pending`, `funding_lookup_skipped_budget`, `funding_clock_missing`, `funding_hit_no_evidence`, `exact_funding_required`, `category_key_missing`, `event_key_missing` | does **not** force `degraded` |
 | Complete | `ok` | `ok` when no bias codes fire |
 
 ### `prior_prints_limit`
 
-Prior-print SQL is bounded by `PRIOR_PRINTS_LOOKBACK` (24h) and `PRIOR_PRINTS_LIMIT`. When the cap binds and the oldest loaded print is still newer than a lag cutoff, that lag’s `price_before_*` (and dependent `price_drift_1h` when sourced from a blocked 1h) MUST be null with reason `prior_prints_limit`.
+Prior-print SQL is bounded by `PRIOR_PRINTS_LOOKBACK` (**48h**, must exceed the longest `price_before_*` lag of 24h) and `PRIOR_PRINTS_LIMIT`. When the cap binds and the oldest loaded print is still newer than a lag cutoff, that lag’s `price_before_*` (and dependent `price_drift_1h` when sourced from a blocked 1h) MUST be null with reason `prior_prints_limit`.
+
+### `prior_print_absent`
+
+Under `feature_version` ≥ `b.v14`, when the prior-print window is **not** truncation-blocked and no convertible print exists at/before the lag cutoff, that lag’s `price_before_*` (and dependent `price_drift_1h` when sourced from an absent 1h) MUST be null with reason `prior_print_absent` — never `ok`.
 
 ### `buy_side_exposure_proxy`
 
@@ -60,6 +64,26 @@ Wash-cleaned volume offered as Core `size_vs_volume_24h` denominator → reject 
 ### Sparse §5 / §6 tape Core (`ok` + null)
 
 Under `feature_version` ≥ `b.v6`, wallet-in-market and same-side/burst producers emit `field_status=ok` with null when inventory is flat after the subject fill, no active burst (<3 matching-side wallets in a quiet-bounded 2h span), or a window has no prior matching wallets. No new bias reason codes for those sparse cases.
+
+### Wallet/funding explained nulls (`feature_version` ≥ `b.v9`)
+
+Never stamp `ok` for nulls that mean “arm/producer did not supply this”:
+
+| Code | When |
+| --- | --- |
+| `identity_not_produced` | `owner_address` / `wallet_type` / `wallet_created_at` null (creation/Dune path not written) |
+| `funding_route_not_produced` | `funding_route` null (Transfer path does not classify route yet) |
+| `wallet_hydrate_partial` / `wallet_hydrate_miss` / `wallet_hydrate_failed` / `wallet_hydrate_pending` / `wallet_hydrate_skipped_budget` | lifetime_* / age null because hydrate status is the named non-hit state (also funder hydrate for `funded_by_prior_winner`) |
+| `funding_lookup_partial` / `funding_lookup_miss` / `funding_lookup_failed` / `funding_lookup_pending` / `funding_lookup_skipped_budget` | `funding_source` / funder / deposit / cluster null because funding lookup status is the named non-hit state |
+| `funding_clock_missing` | `first_funded_at` / `last_deposit_at` (and derived `secs_*`) null while funding hit still has block and/or tx evidence |
+| `funding_hit_no_evidence` | funding status is `hit`, but inbound evidence for the field is absent — clocks without block/tx, **and** null `funding_source` / funder / tx hash / deposit fields (never stamp those `ok` on hit+null). `funding_to_notional_ratio` inherits deposit absence; if a deposit exists but the ratio is still null, leave `ok` (incomputable/sparse). |
+| `exact_funding_required` | cluster / fanout / prior-winner null because `first_funding_exact` is not true |
+| `category_key_missing` | `category_concentration` null because subject `series_slug` is absent |
+| `event_key_missing` | `event_concentration` null because subject `event_id` is absent |
+
+`funding_hit_no_evidence` and `event_key_missing` land under `feature_version` `b.v11`. Granular hydrate/funding non-hit reason split lands under `feature_version` `b.v12`. `prior_print_absent` and hit+null funder-detail honesty land under `feature_version` `b.v14`.
+
+Honest sparse nulls under a successful arm (e.g. hydrate `hit` but optional skill key absent; exact funding with high fanout → no cluster id) stay `ok`.
 
 ## Primary analysis gate
 

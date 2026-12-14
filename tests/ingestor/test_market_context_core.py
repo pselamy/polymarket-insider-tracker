@@ -16,10 +16,12 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     BIAS_PRIOR_PRINTS_LIMIT,
     BIAS_REGIME_UNMAPPED,
     BIAS_SIBLING_PRICES_MISSING,
+    EXPLAINED_PRIOR_PRINT_ABSENT,
     FIELD_OK,
     STATUS_DEGRADED,
 )
 from polymarket_insider_tracker.ingestor.archive.market_context_core import (
+    PRIOR_PRINTS_LOOKBACK,
     MarketContextCoreInputs,
     TapePricePrint,
     could_outcome_be_knowable,
@@ -30,6 +32,34 @@ from polymarket_insider_tracker.ingestor.archive.market_context_core import (
     stabilize_prior_prints,
     yes_equivalent_price,
 )
+
+
+def test_prior_prints_lookback_exceeds_24h_lag() -> None:
+    assert timedelta(hours=24) < PRIOR_PRINTS_LOOKBACK
+
+
+def test_price_before_24h_fills_from_print_just_beyond_24h() -> None:
+    ts = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    prints = [
+        TapePricePrint(ts - timedelta(hours=25), "tok", Decimal("0.33"), "fp-old"),
+    ]
+    result = produce_market_context_core(
+        MarketContextCoreInputs(
+            trade_ts=ts,
+            trade_price=Decimal("0.42"),
+            trade_token_id="tok",
+            regime=REGIME_PRIVATE_EDGE,
+            question="Will it rain?",
+            end_date_present=False,
+            raw_market_json=None,
+            token_outcomes={"tok": {"outcome": "Yes"}},
+            volume_notionals_1h_fp_once=[],
+            volume_notionals_24h_fp_once=[],
+            prior_prints_fp_once=prints,
+        )
+    )
+    assert result.values["price_before_24h"] == Decimal("0.330000")
+    assert result.field_status["price_before_24h"] == FIELD_OK
 
 
 def test_could_outcome_be_knowable_by_regime() -> None:
@@ -45,6 +75,9 @@ def test_deadline_and_proposal_helpers() -> None:
     assert is_deadline_contract("Will X happen by Friday?", end_date_present=True) is True
     assert is_deadline_contract("Who wins?", end_date_present=False) is False
     assert proposal_pending({"umaResolutionStatuses": ["proposed"]}) is True
+    assert proposal_pending({"umaResolutionStatuses": '["proposed", "proposed"]'}) is True
+    assert proposal_pending({"umaResolutionStatus": "proposed"}) is True
+    assert proposal_pending({"umaResolutionStatuses": "[]"}) is False
     assert proposal_pending({"umaResolutionStatuses": []}) is False
 
 
@@ -147,6 +180,34 @@ def test_outcome_rank_missing_prices_is_explained_null() -> None:
     assert result.status == "ok"
     assert result.values["outcome_rank_in_event"] is None
     assert result.field_status["outcome_rank_in_event"] == BIAS_SIBLING_PRICES_MISSING
+
+
+def test_absent_prior_print_is_explained_not_ok() -> None:
+    ts = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    result = produce_market_context_core(
+        MarketContextCoreInputs(
+            trade_ts=ts,
+            trade_price=Decimal("0.42"),
+            trade_token_id="tok",
+            regime=REGIME_PRIVATE_EDGE,
+            question="Will it rain?",
+            end_date_present=False,
+            raw_market_json=None,
+            token_outcomes={"tok": {"outcome": "Yes"}},
+            volume_notionals_1h_fp_once=[],
+            volume_notionals_24h_fp_once=[],
+            prior_prints_fp_once=[],
+        )
+    )
+    assert result.status == "ok"
+    assert result.values["price_before_1m"] is None
+    assert result.values["price_before_1h"] is None
+    assert result.values["price_before_24h"] is None
+    assert result.values["price_drift_1h"] is None
+    assert result.field_status["price_before_1m"] == EXPLAINED_PRIOR_PRINT_ABSENT
+    assert result.field_status["price_before_1h"] == EXPLAINED_PRIOR_PRINT_ABSENT
+    assert result.field_status["price_before_24h"] == EXPLAINED_PRIOR_PRINT_ABSENT
+    assert result.field_status["price_drift_1h"] == EXPLAINED_PRIOR_PRINT_ABSENT
 
 
 def test_prior_prints_limit_nulls_blocked_lags() -> None:

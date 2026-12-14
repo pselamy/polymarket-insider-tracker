@@ -56,6 +56,7 @@ from polymarket_insider_tracker.pipeline_components import (
     ping_redis,
 )
 from polymarket_insider_tracker.profiler.funding import FundingTracer
+from polymarket_insider_tracker.profiler.models import FundingChain, WalletProfile
 from polymarket_insider_tracker.redaction import redact_exception_message, redact_text
 from polymarket_insider_tracker.storage.database import DatabaseManager
 from polymarket_insider_tracker.storage.repos import (
@@ -67,8 +68,6 @@ from polymarket_insider_tracker.storage.repos import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-
     from polymarket_insider_tracker.alerter.models import FormattedAlert
     from polymarket_insider_tracker.detector.models import FreshWalletSignal
     from polymarket_insider_tracker.ingestor.models import TradeEvent
@@ -674,36 +673,23 @@ class Pipeline:
         """Persist wallet profile and funding transfers to Postgres.
 
         Called when a fresh wallet signal is detected. Upserts the wallet
-        profile and traces/inserts any funding transfers found on-chain.
-
-        Args:
-            signal: The fresh wallet signal containing the wallet profile.
+        profile, traces funding off-session, then inserts transfers so long
+        Polygon RPC walks do not pin a pool connection.
         """
         if not self._db_manager:
             return
 
         profile = signal.wallet_profile
         address = profile.address
-
         try:
-            async with self._db_manager.get_async_session() as session:
-                wallet_repo = WalletRepository(session)
-                dto = WalletProfileDTO(
-                    address=address,
-                    nonce=profile.nonce,
-                    first_seen_at=profile.first_seen,
-                    is_fresh=profile.is_fresh,
-                    matic_balance=profile.matic_balance,
-                    usdc_balance=profile.usdc_balance,
-                    analyzed_at=profile.analyzed_at,
-                )
-                await wallet_repo.upsert(dto)
-                funding_transfer_count = await self._persist_funding_transfers(session, address)
-                logger.debug(
-                    "Persisted wallet profile and %d funding transfers for %s",
-                    funding_transfer_count,
-                    address[:10] + "...",
-                )
+            await self._upsert_wallet_profile(profile)
+            chain = await self._trace_funding_chain(address)
+            funding_transfer_count = await self._insert_funding_transfers(chain)
+            logger.debug(
+                "Persisted wallet profile and %d funding transfers for %s",
+                funding_transfer_count,
+                address[:10] + "...",
+            )
         except Exception as e:
             logger.warning(
                 "Failed to persist wallet/funding data for %s: %s",
@@ -711,13 +697,30 @@ class Pipeline:
                 redact_exception_message(e),
             )
 
-    async def _persist_funding_transfers(self, session: AsyncSession, address: str) -> int:
+    async def _upsert_wallet_profile(self, profile: WalletProfile) -> None:
+        assert self._db_manager is not None
+        async with self._db_manager.get_async_session() as session:
+            wallet_repo = WalletRepository(session)
+            await wallet_repo.upsert(
+                WalletProfileDTO(
+                    address=profile.address,
+                    nonce=profile.nonce,
+                    first_seen_at=profile.first_seen,
+                    is_fresh=profile.is_fresh,
+                    matic_balance=profile.matic_balance,
+                    usdc_balance=profile.usdc_balance,
+                    analyzed_at=profile.analyzed_at,
+                )
+            )
+
+    async def _trace_funding_chain(self, address: str) -> FundingChain | None:
         if not self._funding_tracer:
+            return None
+        return await self._funding_tracer.trace(address)
+
+    async def _insert_funding_transfers(self, chain: FundingChain | None) -> int:
+        if chain is None or not chain.chain or self._db_manager is None:
             return 0
-        chain = await self._funding_tracer.trace(address)
-        if not chain.chain:
-            return 0
-        funding_repo = FundingRepository(session)
         funding_dtos = [
             FundingTransferDTO(
                 from_address=t.from_address,
@@ -730,8 +733,9 @@ class Pipeline:
             )
             for t in chain.chain
         ]
-        await funding_repo.insert_many(funding_dtos)
-        return len(chain.chain)
+        async with self._db_manager.get_async_session() as session:
+            await FundingRepository(session).insert_many(funding_dtos)
+        return len(funding_dtos)
 
     async def _detect_fresh_wallet(
         self, trade: TradeEvent, evaluated_at: datetime, installed: _InstalledComponents

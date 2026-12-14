@@ -408,6 +408,7 @@ class TestStatusAndMetrics:
             "empty_responses",
             "retries",
             "callback_errors",
+            "monitor_queue_dropped",
         }
         assert status.counts["polls"] == 2
         assert status.counts["recovery_pages"] == 0

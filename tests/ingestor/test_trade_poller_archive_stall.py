@@ -62,6 +62,7 @@ async def test_checkpoint_stalls_until_archive_succeeds(
     start = clock()
     await poller.run_cycle()
     elapsed = clock() - start
+    await poller._drain_monitor_tasks()
     assert archive.attempts == 3
     assert callback.timestamps() == [T0 + 5]
     assert poller.boundary.checkpoint is not None

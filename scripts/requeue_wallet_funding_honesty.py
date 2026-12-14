@@ -23,8 +23,7 @@ from polymarket_insider_tracker.config import ArchiveSettings, get_settings
 from polymarket_insider_tracker.storage.database import create_async_db_engine
 from polymarket_insider_tracker.storage.repos import FeaturingEnrichmentRepository
 
-_SELECT = text(
-    """
+_SELECT = text("""
     SELECT observation_id, trade_ts
     FROM trades
     WHERE featuring_reason = 'eligible'
@@ -34,11 +33,9 @@ _SELECT = text(
       )
     ORDER BY trade_ts DESC
     LIMIT :limit_n
-    """
-)
+    """)
 
-_SELECT_ONE_PER_WALLET = text(
-    """
+_SELECT_ONE_PER_WALLET = text("""
     SELECT DISTINCT ON (proxy_wallet) observation_id, trade_ts
     FROM trades
     WHERE featuring_reason = 'eligible'
@@ -48,12 +45,10 @@ _SELECT_ONE_PER_WALLET = text(
       )
     ORDER BY proxy_wallet, trade_ts DESC
     LIMIT :limit_n
-    """
-)
+    """)
 
 # Latest wallet/funding payload missing frozen schema markers (final 010 refresh).
-_SELECT_STALE_ARMS_ONE_PER_WALLET = text(
-    """
+_SELECT_STALE_ARMS_ONE_PER_WALLET = text("""
     SELECT DISTINCT ON (t.proxy_wallet) t.observation_id, t.trade_ts
     FROM trades t
     LEFT JOIN LATERAL (
@@ -84,22 +79,107 @@ _SELECT_STALE_ARMS_ONE_PER_WALLET = text(
       )
     ORDER BY t.proxy_wallet, t.trade_ts DESC
     LIMIT :limit_n
-    """
-)
+    """)
 
-_RESET = text(
-    """
+# Wallets whose latest dims would be blocked from reuse when runners are available.
+# Priority: hit+null first-trade (S-027), then protocol funders (S-028), then truncated partial.
+_SELECT_UPGRADEABLE_ARMS_ONE_PER_WALLET = text("""
+    SELECT observation_id, trade_ts FROM (
+      SELECT DISTINCT ON (t.proxy_wallet)
+        t.observation_id,
+        t.trade_ts,
+        CASE
+          WHEN w.wallet_hydrate_status = 'hit' AND w.lifetime_is_first_trade IS NULL
+            THEN 0
+          WHEN f.funding_payload IS NOT NULL
+            AND (f.funding_payload ->> 'writer_schema') = 'transfer_logs_v2'
+            AND (
+              lower(coalesce(f.funding_payload ->> 'first_funder', '')) IN (
+                '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
+                '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
+                '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+                '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296',
+                '0xc417fd8e9661c0d2120b64a04bb3278c17e99db1'
+              )
+              OR lower(coalesce(f.funding_payload ->> 'last_funder', '')) IN (
+                '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
+                '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
+                '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+                '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296',
+                '0xc417fd8e9661c0d2120b64a04bb3278c17e99db1'
+              )
+            ) THEN 1
+          ELSE 2
+        END AS upgrade_priority
+      FROM trades t
+      LEFT JOIN LATERAL (
+        SELECT
+          w.wallet_hydrate_status,
+          w.lifetime_is_first_trade,
+          w.payload AS hydrate_payload
+        FROM wallets w
+        WHERE w.proxy_wallet = t.proxy_wallet
+        ORDER BY w.known_at DESC
+        LIMIT 1
+      ) w ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT f.funding_lookup_status, f.payload AS funding_payload
+        FROM proxy_funding f
+        WHERE f.proxy_wallet = t.proxy_wallet
+        ORDER BY f.known_at DESC
+        LIMIT 1
+      ) f ON TRUE
+      WHERE t.featuring_reason = 'eligible'
+        AND (
+          (w.wallet_hydrate_status = 'hit' AND w.lifetime_is_first_trade IS NULL)
+          OR (
+            w.wallet_hydrate_status = 'partial'
+            AND (w.hydrate_payload ->> 'truncated') = 'true'
+          )
+          OR (
+            f.funding_payload IS NOT NULL
+            AND (f.funding_payload ->> 'writer_schema') = 'transfer_logs_v2'
+            AND (
+              lower(coalesce(f.funding_payload ->> 'first_funder', '')) IN (
+                '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
+                '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
+                '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+                '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296',
+                '0xc417fd8e9661c0d2120b64a04bb3278c17e99db1'
+              )
+              OR lower(coalesce(f.funding_payload ->> 'last_funder', '')) IN (
+                '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
+                '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
+                '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+                '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296',
+                '0xc417fd8e9661c0d2120b64a04bb3278c17e99db1'
+              )
+            )
+          )
+          OR (
+            f.funding_lookup_status = 'partial'
+            AND (
+              (f.funding_payload ->> 'truncated') = 'true'
+              OR (f.funding_payload ->> 'pruned') = 'true'
+            )
+          )
+        )
+      ORDER BY t.proxy_wallet, t.trade_ts DESC
+    ) ranked
+    ORDER BY upgrade_priority, trade_ts DESC
+    LIMIT :limit_n
+    """)
+
+_RESET = text("""
     UPDATE trades
     SET funding_lookup_status = 'not_attempted',
         wallet_hydrate_status = 'not_attempted'
     WHERE observation_id = :observation_id
       AND trade_ts = :trade_ts
-    """
-)
+    """)
 
 # Scratch honesty drain: terminal/running retry rows block enqueue_work uniqueness.
-_REOPEN_RETRY = text(
-    """
+_REOPEN_RETRY = text("""
     UPDATE enrichment_work_items
     SET status = 'pending',
         started_at = NULL,
@@ -111,8 +191,7 @@ _REOPEN_RETRY = text(
       AND enrichment_budget_version = :budget
       AND trigger = 'retry'
       AND status IN ('completed', 'abandoned', 'running')
-    """
-)
+    """)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -130,6 +209,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             process_limit=args.process_limit,
             one_per_wallet=args.one_per_wallet,
             refresh_stale_hydrate=args.refresh_stale_hydrate,
+            refresh_upgradeable_arms=args.refresh_upgradeable_arms,
         )
     )
 
@@ -142,12 +222,15 @@ async def _run(
     process_limit: int,
     one_per_wallet: bool,
     refresh_stale_hydrate: bool,
+    refresh_upgradeable_arms: bool,
 ) -> int:
     engine = create_async_db_engine(database_url)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     archive = ArchiveSettings()
     select_sql = _select_sql(
-        one_per_wallet=one_per_wallet, refresh_stale_hydrate=refresh_stale_hydrate
+        one_per_wallet=one_per_wallet,
+        refresh_stale_hydrate=refresh_stale_hydrate,
+        refresh_upgradeable_arms=refresh_upgradeable_arms,
     )
     try:
         async with factory() as session:
@@ -155,7 +238,8 @@ async def _run(
             print(
                 f"candidates={len(rows)} dry_run={dry_run} "
                 f"one_per_wallet={one_per_wallet} "
-                f"refresh_stale_hydrate={refresh_stale_hydrate}"
+                f"refresh_stale_hydrate={refresh_stale_hydrate} "
+                f"refresh_upgradeable_arms={refresh_upgradeable_arms}"
             )
             if dry_run:
                 return 0
@@ -228,11 +312,10 @@ async def _drain_one(
         )
         finished = datetime.now(UTC)
         if result.trade_missing:
-            await repo.abandon_work(
-                work.work_id, finished_at=finished, last_error="trade_missing"
-            )
+            await repo.abandon_work(work.work_id, finished_at=finished, last_error="trade_missing")
         else:
             await repo.complete_work(work.work_id, finished_at=finished)
+            await _sync_sibling_arm_statuses(session, work.observation_id, work.trade_ts)
         await session.commit()
         print(
             f"processed obs={work.observation_id} "
@@ -240,6 +323,43 @@ async def _drain_one(
             f"hydrate={result.statuses.get('hydrate')}"
         )
         return True
+
+
+_SYNC_SIBLING_ARMS = text("""
+    UPDATE trades t
+    SET
+      wallet_hydrate_status = coalesce(w.wallet_hydrate_status, t.wallet_hydrate_status),
+      funding_lookup_status = coalesce(f.funding_lookup_status, t.funding_lookup_status)
+    FROM trades subject
+    LEFT JOIN LATERAL (
+      SELECT wallet_hydrate_status
+      FROM wallets
+      WHERE proxy_wallet = subject.proxy_wallet
+      ORDER BY known_at DESC
+      LIMIT 1
+    ) w ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT funding_lookup_status
+      FROM proxy_funding
+      WHERE proxy_wallet = subject.proxy_wallet
+      ORDER BY known_at DESC
+      LIMIT 1
+    ) f ON TRUE
+    WHERE subject.observation_id = :observation_id
+      AND subject.trade_ts = :trade_ts
+      AND t.proxy_wallet = subject.proxy_wallet
+      AND t.featuring_reason = 'eligible'
+    """)
+
+
+async def _sync_sibling_arm_statuses(
+    session: AsyncSession, observation_id: str, trade_ts: object
+) -> None:
+    """Copy latest dim arm statuses onto all eligible legs for the same proxy."""
+    await session.execute(
+        _SYNC_SIBLING_ARMS,
+        {"observation_id": observation_id, "trade_ts": trade_ts},
+    )
 
 
 async def _requeue(
@@ -281,7 +401,14 @@ async def _requeue(
     return count
 
 
-def _select_sql(*, one_per_wallet: bool, refresh_stale_hydrate: bool):
+def _select_sql(
+    *,
+    one_per_wallet: bool,
+    refresh_stale_hydrate: bool,
+    refresh_upgradeable_arms: bool,
+):
+    if refresh_upgradeable_arms:
+        return _SELECT_UPGRADEABLE_ARMS_ONE_PER_WALLET
     if refresh_stale_hydrate:
         return _SELECT_STALE_ARMS_ONE_PER_WALLET
     if one_per_wallet:
@@ -312,6 +439,14 @@ def _parser() -> argparse.ArgumentParser:
         help=(
             "Final refresh: one trade per wallet with stale hydrate "
             "(missing closed_sort=timestamp_asc keys) or funding (writer_schema!=transfer_logs_v2)"
+        ),
+    )
+    parser.add_argument(
+        "--refresh-upgradeable-arms",
+        action="store_true",
+        help=(
+            "One trade per wallet whose latest dim would block reuse: hit+null first-trade, "
+            "truncated hydrate partial, protocol funders, or truncated/pruned funding partial"
         ),
     )
     return parser

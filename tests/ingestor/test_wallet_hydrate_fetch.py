@@ -127,7 +127,7 @@ async def test_walk_hit_tracks_trades_and_closed_positions() -> None:
         fetch_json=fetch,
     )
     assert result.status == "hit"
-    assert result.lifetime_is_first_trade is None
+    assert result.lifetime_is_first_trade is False
     assert result.payload["trade_count"] == 2
     assert result.payload["market_count"] == 2
     assert result.payload["first_trade_ts"] == 1764547200

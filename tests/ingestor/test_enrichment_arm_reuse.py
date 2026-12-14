@@ -176,12 +176,12 @@ async def test_same_proxy_reuses_funding_and_hydrate_status() -> None:
                 proxy_wallet=arm.trade.proxy_wallet,
                 known_at=datetime.now(UTC),
                 wallet_hydrate_status="hit",
-                lifetime_is_first_trade=None,
+                lifetime_is_first_trade=False,
                 payload={
                     "source": "data_api_v2",
-                    "trade_count": 0,
-                    "market_count": 0,
-                    "first_trade_ts": None,
+                    "trade_count": 3,
+                    "market_count": 1,
+                    "first_trade_ts": int(arm.trade.trade_ts.timestamp()) - 3600,
                     "resolved_bets": 0,
                     "wins": 0,
                     "expected_wins": 0.0,
@@ -223,13 +223,233 @@ async def test_same_proxy_reuses_funding_and_hydrate_status() -> None:
             )
             session.add(work)
             await session.flush()
-            result = await enrich_work_item(
-                session, work, archive=archive, runners=runners
-            )
+            result = await enrich_work_item(session, work, archive=archive, runners=runners)
             assert result.statuses["funding"] == "hit"
             assert result.statuses["hydrate"] == "hit"
         assert calls["funding"] == 1
         assert calls["hydrate"] == 1
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_hit_missing_first_trade_blocks_sibling_hydrate_reuse() -> None:
+    """S-027: sibling hit reuse must not skip upgrade of null lifetime_is_first_trade."""
+    engine, factory, _ = await memory_factory()
+    ts = stamp()
+    later = ts + timedelta(minutes=1)
+    calls = {"hydrate": 0}
+
+    async def hydrate_count(context: object) -> str:
+        from datetime import UTC, datetime
+
+        from polymarket_insider_tracker.storage.models import ArchiveWalletModel
+
+        calls["hydrate"] += 1
+        arm = context
+        first = None if calls["hydrate"] == 1 else False
+        arm.session.add(
+            ArchiveWalletModel(
+                proxy_wallet=arm.trade.proxy_wallet,
+                known_at=datetime.now(UTC),
+                wallet_hydrate_status="hit",
+                lifetime_is_first_trade=first,
+                payload={
+                    "source": "data_api_v2",
+                    "trade_count": 2,
+                    "market_count": 1,
+                    "first_trade_ts": int(arm.trade.trade_ts.timestamp()) - 60,
+                    "resolved_bets": 0,
+                    "wins": 0,
+                    "expected_wins": 0.0,
+                    "closed_sort": "timestamp_asc",
+                    "truncated": False,
+                },
+                event_horizon_at=arm.trade.trade_ts,
+            )
+        )
+        await arm.session.flush()
+        return "hit"
+
+    async with factory() as session:
+        from tests.ingestor.featured_enrichment_harness import market_row
+
+        session.add(market_row(condition_id="cond-1", known_at=ts - timedelta(hours=1)))
+        session.add(trade_row(observation_id="obs-h1", trade_ts=ts, wallet="0xhydrate"))
+        session.add(
+            trade_row(
+                observation_id="obs-h2",
+                trade_ts=later,
+                wallet="0xhydrate",
+                tx="0xhydrate2",
+            )
+        )
+        await session.flush()
+        archive = ArchiveSettings(ARCHIVE_ENABLED=True, ARCHIVE_FEATURING_ENABLED=True)
+        runners = default_arm_runners()
+        runners["hydrate"] = hydrate_count  # type: ignore[assignment]
+        for obs, when in (("obs-h1", ts), ("obs-h2", later)):
+            work = EnrichmentWorkItemModel(
+                observation_id=obs,
+                trade_ts=when,
+                enrichment_budget_version="b.v1",
+                status="claimed",
+                trigger="insert_time",
+                enqueued_at=when,
+            )
+            session.add(work)
+            await session.flush()
+            result = await enrich_work_item(session, work, archive=archive, runners=runners)
+            assert result.statuses["hydrate"] == "hit"
+        assert calls["hydrate"] == 2
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_partial_truncated_blocks_sibling_hydrate_reuse() -> None:
+    """Truncated partial dims must re-walk when a later sibling trades."""
+    engine, factory, _ = await memory_factory()
+    ts = stamp()
+    later = ts + timedelta(minutes=1)
+    calls = {"hydrate": 0}
+
+    async def hydrate_count(context: object) -> str:
+        from datetime import UTC, datetime
+
+        from polymarket_insider_tracker.storage.models import ArchiveWalletModel
+
+        calls["hydrate"] += 1
+        arm = context
+        truncated = calls["hydrate"] == 1
+        arm.session.add(
+            ArchiveWalletModel(
+                proxy_wallet=arm.trade.proxy_wallet,
+                known_at=datetime.now(UTC),
+                wallet_hydrate_status="partial" if truncated else "hit",
+                lifetime_is_first_trade=None,
+                payload={
+                    "source": "data_api_v2",
+                    "trade_count": 40 if truncated else 41,
+                    "market_count": 5,
+                    "first_trade_ts": int(arm.trade.trade_ts.timestamp()) - 3600,
+                    "resolved_bets": 0,
+                    "wins": 0,
+                    "expected_wins": 0.0,
+                    "closed_sort": "timestamp_asc",
+                    "truncated": truncated,
+                },
+                event_horizon_at=arm.trade.trade_ts if not truncated else None,
+            )
+        )
+        await arm.session.flush()
+        return "partial" if truncated else "hit"
+
+    async with factory() as session:
+        from tests.ingestor.featured_enrichment_harness import market_row
+
+        session.add(market_row(condition_id="cond-1", known_at=ts - timedelta(hours=1)))
+        session.add(trade_row(observation_id="obs-t1", trade_ts=ts, wallet="0xtrunc"))
+        session.add(
+            trade_row(
+                observation_id="obs-t2",
+                trade_ts=later,
+                wallet="0xtrunc",
+                tx="0xtrunc2",
+            )
+        )
+        await session.flush()
+        archive = ArchiveSettings(ARCHIVE_ENABLED=True, ARCHIVE_FEATURING_ENABLED=True)
+        runners = default_arm_runners()
+        runners["hydrate"] = hydrate_count  # type: ignore[assignment]
+        for obs, when in (("obs-t1", ts), ("obs-t2", later)):
+            work = EnrichmentWorkItemModel(
+                observation_id=obs,
+                trade_ts=when,
+                enrichment_budget_version="b.v1",
+                status="claimed",
+                trigger="insert_time",
+                enqueued_at=when,
+            )
+            session.add(work)
+            await session.flush()
+            result = await enrich_work_item(session, work, archive=archive, runners=runners)
+            assert result.statuses["hydrate"] in ("partial", "hit")
+        assert calls["hydrate"] == 2
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_protocol_funder_blocks_sibling_funding_reuse() -> None:
+    """S-028: sibling funding reuse must not keep Polymarket protocol funders."""
+    engine, factory, _ = await memory_factory()
+    ts = stamp()
+    later = ts + timedelta(minutes=1)
+    calls = {"funding": 0}
+    protocol = "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1"
+
+    async def funding_count(context: object) -> str:
+        from datetime import UTC, datetime
+
+        from polymarket_insider_tracker.storage.models import ProxyFundingModel
+
+        calls["funding"] += 1
+        arm = context
+        funder = protocol if calls["funding"] == 1 else "0x1184d0edb04ad37fa64fd1db0ef33c2819636db6"
+        arm.session.add(
+            ProxyFundingModel(
+                proxy_wallet=arm.trade.proxy_wallet,
+                known_at=datetime.now(UTC),
+                funding_lookup_status="hit",
+                funding_source="transfer_logs",
+                owner_address=None,
+                wallet_type=None,
+                wallet_created_at=None,
+                first_funding_exact=False,
+                payload={
+                    "writer": "transfer_logs",
+                    "writer_schema": "transfer_logs_v2",
+                    "inbound_count": 1,
+                    "first_funder": funder,
+                    "last_funder": funder,
+                    "truncated": False,
+                    "pruned": False,
+                    "exactness_reason": "missing_wallet_created_at",
+                },
+            )
+        )
+        await arm.session.flush()
+        return "hit"
+
+    async with factory() as session:
+        from tests.ingestor.featured_enrichment_harness import market_row
+
+        session.add(market_row(condition_id="cond-1", known_at=ts - timedelta(hours=1)))
+        session.add(trade_row(observation_id="obs-f1", trade_ts=ts, wallet="0xfund"))
+        session.add(
+            trade_row(
+                observation_id="obs-f2",
+                trade_ts=later,
+                wallet="0xfund",
+                tx="0xfund2",
+            )
+        )
+        await session.flush()
+        archive = ArchiveSettings(ARCHIVE_ENABLED=True, ARCHIVE_FEATURING_ENABLED=True)
+        runners = default_arm_runners()
+        runners["funding"] = funding_count  # type: ignore[assignment]
+        for obs, when in (("obs-f1", ts), ("obs-f2", later)):
+            work = EnrichmentWorkItemModel(
+                observation_id=obs,
+                trade_ts=when,
+                enrichment_budget_version="b.v1",
+                status="claimed",
+                trigger="insert_time",
+                enqueued_at=when,
+            )
+            session.add(work)
+            await session.flush()
+            result = await enrich_work_item(session, work, archive=archive, runners=runners)
+            assert result.statuses["funding"] == "hit"
+        assert calls["funding"] == 2
     await engine.dispose()
 
 

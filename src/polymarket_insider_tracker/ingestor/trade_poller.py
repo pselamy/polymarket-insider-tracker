@@ -2,9 +2,11 @@
 
 ``TradePoller`` runs one acquisition cycle per poll interval: it fetches the newest page with a
 strictly increasing cutoff, parses rows strictly, proves that the page reached the durable
-boundary, delivers new observations oldest-first through the existing trade callback, retains
-each identity after its callback returns, and advances the checkpoint only after the whole proven
-page. Lifecycle states, the status snapshot, and Prometheus metrics follow
+boundary, and delivers new observations oldest-first. With archive writing enabled, each
+observation is inserted then identity-credited before monitor work is scheduled, matching
+``contracts/observation-fanout.md`` so monitor/funding latency cannot stall the tape. Monitor-only
+mode still retains after the callback returns. The checkpoint advances only after the whole proven
+page is archive-credited. Lifecycle states, the status snapshot, and Prometheus metrics follow
 ``contracts/status-and-config.md``; boundary semantics follow ``contracts/observation-boundary.md``.
 """
 
@@ -141,6 +143,20 @@ INGEST_LOSS_EVENTS_TOTAL = Counter(
 INGEST_REQUEST_DURATION = Histogram(
     "polymarket_ingest_request_duration_seconds", "Trade source HTTP request latency"
 )
+INGEST_MONITOR_ENQUEUED_TOTAL = Counter(
+    "polymarket_ingest_monitor_enqueued_total",
+    "Archive-fan-out monitor jobs accepted onto the bounded queue",
+)
+INGEST_MONITOR_DROPPED_TOTAL = Counter(
+    "polymarket_ingest_monitor_dropped_total",
+    "Archive-fan-out monitor jobs dropped because the bounded queue was full",
+)
+INGEST_MONITOR_QUEUE_DEPTH = Gauge(
+    "polymarket_ingest_monitor_queue_depth",
+    "Pending archive-fan-out monitor jobs on the bounded queue",
+)
+DEFAULT_MONITOR_WORKER_COUNT = 2
+DEFAULT_MONITOR_QUEUE_MAX = 256
 
 
 @dataclass(frozen=True)
@@ -169,7 +185,14 @@ class IngestionStatus:
 
 def _zero_counts() -> dict[str, int]:
     counts = {disposition.value: 0 for disposition in zero_disposition_counts()}
-    counts.update(polls=0, recovery_pages=0, empty_responses=0, retries=0, callback_errors=0)
+    counts.update(
+        polls=0,
+        recovery_pages=0,
+        empty_responses=0,
+        retries=0,
+        callback_errors=0,
+        monitor_queue_dropped=0,
+    )
     return counts
 
 
@@ -275,6 +298,8 @@ class TradePoller:
         future_consumer: FutureConsumer | None = None,
         loss_mirror: LossMirrorFn | None = None,
         abandon_write: AbandonFn | None = None,
+        monitor_worker_count: int = DEFAULT_MONITOR_WORKER_COUNT,
+        monitor_queue_max: int = DEFAULT_MONITOR_QUEUE_MAX,
     ) -> None:
         self._on_trade = on_trade
         self._archive_write = archive_write
@@ -322,6 +347,10 @@ class TradePoller:
         self._stop_event = asyncio.Event()
         self._stopped = asyncio.Event()
         self._interruptible: asyncio.Task[object] | None = None
+        self._monitor_worker_count = max(1, monitor_worker_count)
+        self._monitor_queue_max = max(1, monitor_queue_max)
+        self._monitor_queue: asyncio.Queue[TradeObservation] | None = None
+        self._monitor_workers: list[asyncio.Task[None]] = []
 
     @property
     def state(self) -> IngestionState:
@@ -385,6 +414,7 @@ class TradePoller:
             await self._loop()
         finally:
             self._running = False
+            await self._drain_monitor_tasks()
             await self._close_client()
             if self._state is not IngestionState.FAILED:
                 self._set_state(IngestionState.STOPPED)
@@ -842,15 +872,92 @@ class TradePoller:
             sleeper=self._sleeper,
             should_stop=self._stop_event.is_set,
         )
-        await self._invoke_monitor(observation)
+        if archived:
+            self._owed_observations.pop(observation.identity, None)
+            await self._credit_identity(observation)
+        else:
+            self._owed_observations[observation.identity] = observation
+        # Fan-out contract: credit is archive-only; monitor must not HOL-block the tape.
+        self._enqueue_monitor(observation)
         await self._future_consumer.consume(observation)
         self._tallies.processing_lag += max(0.0, self._clock() - started)
-        if not archived:
-            self._owed_observations[observation.identity] = observation
-            return False
-        self._owed_observations.pop(observation.identity, None)
-        await self._credit_identity(observation)
+        return archived
+
+    def _ensure_monitor_workers(self) -> None:
+        if self._monitor_queue is not None:
+            return
+        self._monitor_queue = asyncio.Queue(maxsize=self._monitor_queue_max)
+        self._monitor_workers = [
+            asyncio.create_task(
+                self._monitor_worker_loop(worker_id), name=f"monitor-worker-{worker_id}"
+            )
+            for worker_id in range(self._monitor_worker_count)
+        ]
+
+    def _enqueue_monitor(self, observation: TradeObservation) -> None:
+        self._ensure_monitor_workers()
+        queue = self._monitor_queue
+        assert queue is not None
+        try:
+            queue.put_nowait(observation)
+        except asyncio.QueueFull:
+            self._record_monitor_drop(observation)
+            return
+        INGEST_MONITOR_ENQUEUED_TOTAL.inc()
+        INGEST_MONITOR_QUEUE_DEPTH.set(queue.qsize())
+
+    def _record_monitor_drop(self, observation: TradeObservation) -> None:
+        self._tallies.counts["monitor_queue_dropped"] += 1
+        INGEST_MONITOR_DROPPED_TOTAL.inc()
+        logger.warning(
+            "monitor queue full; dropping callback for %s",
+            observation.identity[:12],
+        )
+
+    async def _monitor_worker_loop(self, worker_id: int) -> None:
+        del worker_id
+        queue = self._monitor_queue
+        assert queue is not None
+        while await self._monitor_worker_step(queue):
+            pass
+
+    async def _monitor_worker_step(self, queue: asyncio.Queue[TradeObservation]) -> bool:
+        observation = await self._take_monitor_job(queue)
+        if observation is None:
+            return not self._stop_event.is_set()
+        try:
+            await self._invoke_monitor(observation)
+        finally:
+            queue.task_done()
+            INGEST_MONITOR_QUEUE_DEPTH.set(queue.qsize())
         return True
+
+    async def _take_monitor_job(
+        self, queue: asyncio.Queue[TradeObservation]
+    ) -> TradeObservation | None:
+        try:
+            return await asyncio.wait_for(queue.get(), timeout=0.25)
+        except TimeoutError:
+            return None
+
+    async def _drain_monitor_tasks(self) -> None:
+        workers = list(self._monitor_workers)
+        queue = self._monitor_queue
+        if queue is not None:
+            await self._join_monitor_queue(queue)
+        for task in workers:
+            task.cancel()
+        if workers:
+            await asyncio.gather(*workers, return_exceptions=True)
+        self._monitor_workers.clear()
+        self._monitor_queue = None
+        INGEST_MONITOR_QUEUE_DEPTH.set(0)
+
+    async def _join_monitor_queue(self, queue: asyncio.Queue[TradeObservation]) -> None:
+        try:
+            await asyncio.wait_for(queue.join(), timeout=5.0)
+        except TimeoutError:
+            logger.warning("monitor queue drain timed out with %d pending", queue.qsize())
 
     async def _invoke_monitor(self, observation: TradeObservation) -> None:
         try:

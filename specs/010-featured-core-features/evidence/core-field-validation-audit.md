@@ -92,6 +92,97 @@ All §4 Core rows + `wallet_history_complete`/`archive_start_at` + §6 `wallets_
 **2026-12-04 genesis Transfer (still gated):** archive funding `transfer_logs_v2` + `TransferScanOutcome.pruned`; `first_funding_exact=true` only when prior `wallet_created_at` yields an in-lookback creation block and the oldest-first walk is unpruned/untruncated; otherwise false with `exactness_reason`. Owner/creation carried forward on Transfer append; v1 payloads non-reusable. Cluster/fanout Core still null unless exact. No matrix ready flip.  
 **2026-12-04 exact fanout/cluster (still gated):** `funding_cluster_core` + `funding_cluster_query` emit `funder_fanout` / `wallets_same_first_funder` / low-fanout (`LOW_FANOUT_MAX=10`) `funding_cluster_id|size` from exact `proxy_funding` edges with `first_funded_at` before `trade_ts`. Inexact → null. Market/counterparty/`funded_by_prior_winner` still null. No matrix ready flip.
 
+**2026-12-04 funded_by_prior_winner (still gated):** exact first funder + funder `wallets` row `known_at` ≤ `trade_ts` with hydrate `hit`; boolean `wins > expected_wins` from closed-position tallies (null when expected missing / zero resolved / non-hit). Not Useful `lifetime_skill_pvalue`. Matrix stays `gated_wallet_funding`.
+
+**2026-12-04 V4 freeze package (still gated):** deferred `funding_route` + Dune creation for this round. Honesty [`wallet-funding-honesty-20261204T050327Z.json`](./wallet-funding-honesty-20261204T050327Z.json) N=500 / 0 (hydrate hit/partial/skipped_budget; funding hit/miss/skipped_budget). Stale `b.v7` recompute showed arm-status drift (50 rows) — bumped pin to `b.v8` for exact market cluster + `funded_by_prior_winner` semantics; rematerialized 500 live + 500 fully_enriched; recompute [`core-field-recompute-20261204T050450Z.json`](./core-field-recompute-20261204T050450Z.json) 500/0. Matrix stays `gated_wallet_funding` (no ready flip).
+
+**2026-12-04 funding block-time attach FIXED (confirm on next live run):** Smell-test found `first_funded_at` / `last_deposit_at` / derived `secs_*` at 0% fill on b.v8 while hit payloads still carried `first_funded_block` + funder/USDC. Root cause: archive Transfer lightweight `AsyncWeb3` lacked Polygon POA `ExtraDataToPOAMiddleware`, so `eth_getBlock` raised `ExtraDataLengthError` and `_attach_block_times` swallowed it (payload clocks never written; Core still emitted `field_status=ok`). Fix: `install_polygon_poa_middleware` on the funding scanner + warning logs on block/head RPC failure + regression tests in `tests/ingestor/test_funding_transfer.py`. Live attach smoke against `polygon-bor.publicnode.com` block `98390267` wrote ISO clocks after the fix. Evidence note: [`funding-block-time-attach-fix-20261204.md`](./funding-block-time-attach-fix-20261204.md). **Next-run confirmation (required):** after featuring-audit enrich produces new `transfer_logs_v2` **hits**, assert `proxy_funding.payload` contains `first_funded_at`/`last_deposit_at` whenever `first_funded_block` is present, and rematerialized Core has non-null clocks / `secs_*` on those rows (not merely ok+null). Stale v1 hits remain non-reusable until re-lookup.
+
+**2026-12-04 deferred follow-up (identity honesty — not this round):** Smell-test `owner_address` / `wallet_type` / `wallet_created_at` at 0% fill with `field_status=ok` is **not** a hydrate mapping bug. Core reads `proxy_funding` columns; Transfer only carries prior identity; Dune/creation remains deferred (V4 freeze). Later: (1) creation/owner writer to populate columns; (2) closed honesty reason instead of `ok`+null while identity was never produced. Backlog note: [`deferred-funding-identity-honesty-followup.md`](./deferred-funding-identity-honesty-followup.md).
+
+**2026-12-04 `b.v9` honesty + lookback:** Wallet/funding Core no longer stamps sparse-`ok` for never-produced / arm-miss / missing-clock nulls (`identity_not_produced`, `funding_route_not_produced`, `wallet_hydrate_incomplete`, `funding_lookup_incomplete`, `funding_clock_missing`, `exact_funding_required`, `category_key_missing`). `PRIOR_PRINTS_LOOKBACK` widened 24h→48h so `price_before_24h` is loadable. Pin bump `b.v8`→`b.v9`. Rematerialize + recompute still required on scratch for stored rows.
+
+**2026-12-04 `b.v10` trade-arm payload bind:** Soak5 critical analysis found trade `funding_lookup_status=miss` while Core still emitted `first_funder` from a later wallet-level `proxy_funding` hit (11/177 ≥$5k). Root cause: `_wallet_funding_result` preferred trade status for the echo but always attached latest dimension payload. Fix: bind funding/hydrate payloads only when the trade arm status admits them (`hit`/`partial` for funding; `hit` for hydrate). Pin bump `b.v9`→`b.v10`. Tests: `tests/ingestor/test_core_funding_arm_bind.py`.
+
+**2026-12-04 `b.v11` follow-up honesty hardening:** two residual honesty gaps closed. (1) Funding `hit` with null clocks and no inbound block/tx evidence no longer stamps `ok`; it now emits `funding_hit_no_evidence`. (2) `event_concentration` now mirrors category behavior and emits `event_key_missing` when the subject event key is absent. Pin bump `b.v10`→`b.v11`. Tests: `tests/ingestor/test_wallet_funding_core.py`, `tests/ingestor/test_archive_wallet_core.py`.
+
+**2026-12-04 analysis-surface fix (fully_enriched-first):** `core_field_recompute_spotcheck.py` now defaults to `--analysis-surface prefer_fully_enriched` (row-wise prefer `fully_enriched`, fallback `live_as_of`) so validation does not rely on stale tip-only rows by default. Live `b.v11` proof: rematerialize 500 `live_as_of` + 500 `fully_enriched`, then recompute receipt [`core-field-recompute-20261204T220948Z.json`](./core-field-recompute-20261204T220948Z.json) with `rows=200 mismatches=0`.
+
+**2026-12-04 `b.v12` granular non-hit honesty reasons:** wallet/funding Core no longer collapses all non-hit arm states into generic `*_incomplete` codes. It now emits status-specific reasons for hydrate (`wallet_hydrate_partial|miss|failed|pending|skipped_budget`) and funding lookup (`funding_lookup_miss|failed|pending|skipped_budget`) so analysis can distinguish true misses from operational failures. Pin bump `b.v11`→`b.v12`. Tests: `tests/ingestor/test_wallet_funding_core.py`, `tests/ingestor/test_core_funding_arm_bind.py`.
+
+**2026-12-04 hydrate page-cap raise + next-run monitor:** increased `ARCHIVE_ENRICHMENT_HYDRATE_PAGES` `10`→`25` in `.env.featuring-audit` to reduce truncation-driven `wallet_hydrate_partial` outcomes for heavy wallets. **Next run monitor target:** compare `wallet_hydrate_status` distribution vs prior soak and confirm partial-rate decreases, with explicit counts of `partial` rows where payload `truncated=true`.
+
+**2026-12-04 funding-cluster miss backfill utility:** added `scripts/requeue_funding_cluster_backfill.py` (disposable DB only) to target featured rows where funding arm is non-hit (`miss|failed|pending|skipped_budget`), requeue retry enrichment, and emit a before/after receipt (`funding-cluster-backfill-*.json`) with cluster field conversion metrics (`funding_cluster_id`, `wallets_same_first_funder`) plus funding/field-status distributions.
+
+**2026-12-05 funding hit-rate miss mix + RPC bump:** measured featured ≥$5k cohort (n=410) in [`funding-hit-rate-miss-mix-20261205T153140Z.json`](./funding-hit-rate-miss-mix-20261205T153140Z.json). Trade statuses: hit 88 / partial 62 / miss 172 / not_attempted 88. Dominant drivers: `inbound_count=0` (304/410) and `exactness_reason=missing_wallet_created_at` (269); operational `truncated=true` (104/410, matches dim partial). Prune almost never fires; `first_funding_exact` never true. Decision: raise `.env.featuring-audit` `ARCHIVE_ENRICHMENT_RPC_CAP` `8`→`24` to attack truncation only.
+
+**2026-12-04 soak/Core smell-test register:** Full disposition of soak + b.v8 findings (fix later / validate later / pass / fixed-confirm) lives in [`soak-core-smell-test-followups-20261204.md`](./soak-core-smell-test-followups-20261204.md). Process rule: do not leave smell-test items only in chat — every item gets a row there.
+
+**2026-12-05 production featuring notional cutoff $5k→$3k:** `DEFAULT_FEATURING_NOTIONAL_CUTOFF_USDC` and env defaults now **3000**; `featuring_config_version` bumped `b.v1`→`b.v2` (cutoff is versioned with that pin). Mirrored in `.env.example` + `.env.featuring-audit`. Burn-in production lens / contracts / README updated. Historical soak receipts labeled ≥$5k remain valid as a deep subset; new featuring volume should rise for the $3k–$5k band.
+
+**2026-12-05 `b.v13` fully_enriched after arms:** soak5 stored Core stayed tip-only `live_as_of` because `fully_enriched` was only attempted on a later strong-FP receipt retry (and even then ran before funding/hydrate). Fix: receipt path freezes immutable `live_as_of` only; `enrich_work_item` inserts idempotent `fully_enriched` after the full arm pass so stored Core includes funding/hydrate outcomes. Pin bump `b.v12`→`b.v13`. Tests: `tests/ingestor/test_enrich_work_item_runners.py`, receipt-path / core snapshot order-as-of tests. **VALIDATE ON NEXT RUN — required before declaring soak healthy** (see §G below; smell-register **S-016**).
+
+**2026-12-05 pre-soak readiness + deferred register:** three gates closed before next run — (1) `.env.featuring-audit` pins verified (`b.v13` / featuring `b.v2` cutoff 3000 / hydrate 25 / RPC 24); (2) next-run monitor checklist in place (§A–§G, S-016 must-pass); (3) soak leftover #2+ explicitly deferred as observe-only in [`pre-soak-deferred-register-20261205.md`](./pre-soak-deferred-register-20261205.md) (D-001 hit-rate lookback, D-002 creation/cluster A-014, D-003 miss-backfill drain, D-004 ratio extremes, D-005 sparse fills, D-006 identity/route population). Do **not** treat deferred unchanged rates as soak failure unless honesty/wiring regresses.
+
+**2026-12-05 soak6 1h start (restarted):** first launch at `2026-12-05T16:39:30Z` ingested **0** trades — missing `trades_20261205` partition → insert failures / `possible-data-loss`. Created daily partitions `trades_20261205`–`trades_20261212`, stopped broken PIDs, cleared Redis ingest checkpoint `polymarket:ingest:06c79a046ffd:*`. Clean restart dry-run `:8088`, pins at process start (`b.v13` / featuring `b.v2` / cutoff 3000 / hydrate 25 / RPC 24). `RUN_MARK=/tmp/soak6_1h_mark.txt` = `2026-12-05T16:57:28Z`; git `9bd25eb`. Shell `ARCHIVE_*` overrides unset before launch. Stopper armed for wall ≈ 1h (target end ≈ `2026-12-05T17:57:28Z`). Post-run must execute §A–§G checklist + deferred observe notes; do not use the aborted 16:39 window as soak evidence.
+
+**2026-12-05 soak6 1h complete:** wall `16:57:28Z`→`17:57:41Z` (stopper). Receipts: [`soak6-1h-20261205.md`](./soak6-1h-20261205.md), [`soak6-1h-post-run-20261205T175741Z.json`](./soak6-1h-post-run-20261205T175741Z.json). **S-016 / §G PASS** (238/238 both `live_as_of`+`fully_enriched`, arm echo 238/238, tip immutable). §A band OK (177 in $3k–$5k). §C truncation down 25.4%→9.5% on unique ≥$5k; inbound_0 still high (deferred). §D leaks 0. §E exact still 0. New smells **S-017** (`price_before_*` ok+null) and **S-018** (hit/`first_funder` ok+null under `funding_hit_no_evidence`).
+
+**2026-12-05 `b.v14` honesty (S-017 / S-018):** (1) Absent prior prints → `prior_print_absent` on `price_before_*` / dependent `price_drift_1h` (never `ok`+null). (2) Funding `hit` with null funder/tx/deposit details → `funding_hit_no_evidence` (ratio inherits deposit absence). Pin bump `b.v13`→`b.v14`. Tests: `tests/ingestor/test_market_context_core.py`, `tests/ingestor/test_wallet_funding_core.py`.
+
+**2026-12-05 soak6 deep critique:** stored FE n=238 — [`soak6-critical-analysis-20261205.md`](./soak6-critical-analysis-20261205.md). Headline: S-016/bind OK; **`price_before_24h` 0%** because prior loader requires `fill_fingerprint` while only **0.16%** of soak tape has FP (featured island); **`lifetime_is_first_trade` never written** yet hit stamps `ok`; **`funding_source` ok+null on miss**. Ratio outliers milder than soak5 (max ~360).
+
+### Next-run monitor checklist (required before declaring soak healthy)
+
+Baseline configs now in `.env.featuring-audit`: `ARCHIVE_FEATURE_VERSION=b.v14`, `ARCHIVE_FEATURING_CONFIG_VERSION=b.v2`, `ARCHIVE_FEATURING_NOTIONAL_CUTOFF_USDC=3000`, `ARCHIVE_ENRICHMENT_HYDRATE_PAGES=25`, `ARCHIVE_ENRICHMENT_RPC_CAP=24`. Compare against prior soak5 + miss-mix receipt above. Do **usual critical reading** *and* these explicit checks:
+
+#### A. Config / pin sanity
+1. Confirm run actually loaded `b.v14` + featuring `b.v2` cutoff **3000** + hydrate pages=25 + RPC cap=24 (env not overridden by shell export).
+2. Prefer `fully_enriched` (or rematerialize + recompute) for field critique; do not judge arm-dependent fields from tip-only `live_as_of`.
+3. Confirm eligible featuring includes the **$3k–$5k** band (new vs prior $5k gate); still report a separate ≥$5k deep subset when comparing to historical soak5.
+
+#### G. `b.v13` fully_enriched-after-arms proof (**must pass**)
+Soak5 failure mode was: featured rows had **only** `live_as_of`, frozen before funding/hydrate. On the next featuring-audit run, record and pass all of:
+
+1. **Coverage:** among featured trades with `receipt_status ∈ {ok,partial}` and `feature_version=b.v13`, count `trade_features` rows by `order_as_of_contract`. Expect both `live_as_of` and `fully_enriched` for completed enrichments (not tip-only like soak5’s 329/329 `live_as_of`).
+2. **Arm echo match:** on `fully_enriched` Core, `fields.funding_lookup_status` / `fields.wallet_hydrate_status` equal the trade’s completed arm statuses (hit/miss/partial/…); must **not** stay tip-frozen `not_attempted` when arms finished.
+3. **Immutability:** `live_as_of` payload unchanged after arms (may still show pre-arm funding/hydrate); never overwritten in place.
+4. **Analysis surface:** field critique / recompute spotcheck uses `prefer_fully_enriched` (or `fully_enriched` only); if critique is done on `live_as_of` alone, treat as invalid for arm-dependent fields.
+5. **Fail the soak** if completed featured receipt-ok legs under `b.v13` still lack `fully_enriched`, or if `fully_enriched` Core funding/hydrate echoes disagree with trade arm columns.
+
+#### B. Hydrate page-cap effect (`10→25`)
+1. `wallet_hydrate_status` distribution vs prior soak (hit / partial / miss / failed / skipped_budget / pending).
+2. Count hydrate `partial` where payload `truncated=true`; expect partial/truncated share **down** if page budget was binding.
+3. On hydrate `hit`, lifetime Core fields (`lifetime_trades` / markets / first_trade_ts / age) non-null with `field_status=ok`.
+4. Confirm granular reasons appear: `wallet_hydrate_partial|miss|failed|pending|skipped_budget` (not generic `wallet_hydrate_incomplete`).
+
+#### C. Funding RPC-cap effect (`8→24`) + hit-rate
+1. Recompute ≥$5k miss mix like [`funding-hit-rate-miss-mix-20261205T153140Z.json`](./funding-hit-rate-miss-mix-20261205T153140Z.json): trade/dim status, `inbound_count` buckets, `truncated`, `pruned`, `exactness_reason`, clocks present.
+2. Expect `truncated=true` / funding `partial` share **down** if RPC headroom was binding.
+3. Expect `miss` + `inbound_count=0` share to stay high until lookback/creation evidence improves — do not treat unchanged miss rate as RPC-cap failure.
+4. Confirm granular funding reasons: `funding_lookup_miss|failed|pending|skipped_budget` (not generic `funding_lookup_incomplete`).
+5. `ExtraDataLengthError` / funding clock RPC fail spam must remain **0**.
+6. New `transfer_logs_v2` **hits** with `first_funded_block` must carry `first_funded_at`/`last_deposit_at`; Core clocks/`secs_*` non-null where inputs allow (`funding_clock_missing` / `funding_hit_no_evidence` only when honest).
+
+#### D. Trade-arm bind honesty (`b.v10+`)
+1. Zero rows where trade `funding_lookup_status=miss` but Core emits non-null `first_funder` / deposit / ratio from a later wallet-level hit.
+2. Zero hydrate miss/partial rows leaking lifetime counts as if hydrate hit.
+
+#### E. Cluster / exactness (still gated — monitor, don’t fake-pass)
+1. Count `first_funding_exact=true` (baseline was **0**).
+2. Cluster fields (`funding_cluster_id`, `wallets_same_first_funder`, market-cluster derivatives) still expected mostly null with `exact_funding_required` or funding non-hit reasons.
+3. If funding-miss backfill is run, record conversion receipt (`funding-cluster-backfill-*.json`) and whether rematerialize actually completed for those observation IDs (not just requeued while higher-priority work drained).
+
+#### F. Usual critical field reading (≥$5k recomputed / fully_enriched)
+1. Field matrix fill rates + value sanity (ranges, signs, enums, contradictions).
+2. `price_before_24h` fill after 48h lookback (was sparse ~6.8% on soak5; confirm non-zero and not wrongly `prior_prints_limit` when untruncated).
+3. BUY exposure proxy / SELL nulls; wash reject path if present.
+4. Same-side window monotonicity; `volume_1h ≤ volume_24h`; wins ≤ resolved.
+5. Identity still null with `identity_not_produced`; `funding_route` null with `funding_route_not_produced` (population still deferred).
+6. `event_concentration` / `category_concentration`: `event_key_missing` / `category_key_missing` when keys absent; no fake-`ok`.
+7. No unexplained `ok`+null on wallet/funding arm-dependent fields.
+8. Log every new smell into [`soak-core-smell-test-followups-20261204.md`](./soak-core-smell-test-followups-20261204.md) (or successor) — do not leave findings only in chat.
+
 ### G. λ / signed overweight — V5 **G**
 
 No §§1–6 Core λ rows today. Keep **G** on `lambda_overweight_ready`. If a Core signed field is added later, add convention-leg **R** (API `side` after match-once).

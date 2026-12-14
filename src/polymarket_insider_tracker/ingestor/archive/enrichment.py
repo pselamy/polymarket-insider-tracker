@@ -164,12 +164,36 @@ async def enrich_work_item(
     statuses = await _execute_arms(context, runners, reuse=reuse)
     await apply_tape_pair_assist(session, trade)
     await _persist_statuses(session, work, statuses)
+    await _materialize_fully_enriched_after_arms(context, statuses)
     honesty = _core_honesty_snapshot(trade, statuses)
     return EnrichmentAttemptResult(
         statuses,
         archive.enrichment_budget_version,
         core_honesty=honesty,
     )
+
+
+async def _materialize_fully_enriched_after_arms(
+    context: ArmContext, statuses: dict[str, str]
+) -> None:
+    """Write fully_enriched only after the full arm pass (funding/hydrate included)."""
+    from polymarket_insider_tracker.ingestor.archive.enrichment_arms import (
+        materialize_fully_enriched_after_arms,
+    )
+
+    _stamp_trade_arm_statuses(context.trade, statuses)
+    await materialize_fully_enriched_after_arms(context)
+
+
+def _stamp_trade_arm_statuses(trade: TradeModel, statuses: Mapping[str, str]) -> None:
+    if "markets" in statuses:
+        trade.gamma_enrichment_status = statuses["markets"]
+    if "receipt" in statuses:
+        trade.receipt_status = statuses["receipt"]
+    if "funding" in statuses:
+        trade.funding_lookup_status = statuses["funding"]
+    if "hydrate" in statuses:
+        trade.wallet_hydrate_status = statuses["hydrate"]
 
 
 async def _execute_arms(

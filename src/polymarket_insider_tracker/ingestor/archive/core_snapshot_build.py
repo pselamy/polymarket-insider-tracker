@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -21,6 +21,9 @@ from polymarket_insider_tracker.ingestor.archive.funding_cluster_core import Clu
 from polymarket_insider_tracker.ingestor.archive.funding_cluster_query import (
     exact_funder_cohort_async,
     payload_first_funder,
+)
+from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
+    funding_payload_has_protocol_funder,
 )
 from polymarket_insider_tracker.ingestor.archive.market_context_core import (
     PRIOR_PRINTS_LIMIT,
@@ -127,34 +130,119 @@ async def build_core_producer_result(session: AsyncSession, trade: TradeModel) -
 
 
 async def _wallet_funding_result(session: AsyncSession, trade: TradeModel) -> ProducerResult:
+    """Bind wallet/funding Core to this trade's arm statuses (no cross-arm leaks)."""
     wallet = await _latest_wallet(session, str(trade.proxy_wallet))
     funding = await _latest_funding(session, str(trade.proxy_wallet))
-    cohort = await _exact_cohort_for_funding(session, trade=trade, funding=funding)
-    market_fills = await _cluster_market_fills(session, trade=trade, cohort=cohort, funding=funding)
+    hyd_status = _trade_arm_status(
+        trade.wallet_hydrate_status, None if wallet is None else wallet.wallet_hydrate_status
+    )
+    fund_status = _trade_arm_status(
+        trade.funding_lookup_status, None if funding is None else funding.funding_lookup_status
+    )
+    # Trade arm is authoritative for miss/pending (no later-hit leak). Payload attach
+    # still requires the latest dim to match the success class (S-027 trade/dim skew).
+    funding_bound, fund_status = _bound_funding_dim(funding, fund_status)
+    wallet_bound, hyd_status = _bound_hydrate_dim(wallet, hyd_status)
+    cohort = await _exact_cohort_for_funding(session, trade=trade, funding=funding_bound)
+    market_fills = await _cluster_market_fills(
+        session, trade=trade, cohort=cohort, funding=funding_bound
+    )
+    funder_wallet = await _funder_wallet_as_of(session, trade=trade, funding=funding_bound)
     return produce_wallet_funding_core(
         WalletFundingCoreInputs(
-            wallet_hydrate_status=trade.wallet_hydrate_status
-            or (None if wallet is None else wallet.wallet_hydrate_status),
-            funding_lookup_status=trade.funding_lookup_status
-            or (None if funding is None else funding.funding_lookup_status),
+            wallet_hydrate_status=hyd_status,
+            funding_lookup_status=fund_status,
             archive_start_at=trade.archive_start_at,
             trade_ts=trade.trade_ts,
             trade_notional_usdc=trade.notional_usdc,
-            hydrate_payload=None if wallet is None else wallet.payload,
-            funding_payload=None if funding is None else funding.payload,
-            funding_source=None if funding is None else funding.funding_source,
-            first_funding_exact=None if funding is None else funding.first_funding_exact,
-            owner_address=None if funding is None else funding.owner_address,
-            wallet_type=None if funding is None else funding.wallet_type,
-            wallet_created_at=None if funding is None else funding.wallet_created_at,
-            lifetime_is_first_trade=(None if wallet is None else wallet.lifetime_is_first_trade),
+            hydrate_payload=None if wallet_bound is None else wallet_bound.payload,
+            funding_payload=None if funding_bound is None else funding_bound.payload,
+            funding_source=None if funding_bound is None else funding_bound.funding_source,
+            first_funding_exact=(
+                None if funding_bound is None else funding_bound.first_funding_exact
+            ),
+            owner_address=None if funding_bound is None else funding_bound.owner_address,
+            wallet_type=None if funding_bound is None else funding_bound.wallet_type,
+            wallet_created_at=None if funding_bound is None else funding_bound.wallet_created_at,
+            lifetime_is_first_trade=(
+                None if wallet_bound is None else wallet_bound.lifetime_is_first_trade
+            ),
             subject_wallet=str(trade.proxy_wallet),
             subject_token_id=str(trade.token_id) if trade.token_id is not None else None,
             subject_fingerprint=(str(trade.fill_fingerprint) if trade.fill_fingerprint else None),
             exact_funder_cohort=cohort,
             cluster_market_fills=market_fills,
+            funder_hydrate_status=(
+                None if funder_wallet is None else funder_wallet.wallet_hydrate_status
+            ),
+            funder_hydrate_payload=None if funder_wallet is None else funder_wallet.payload,
         )
     )
+
+
+def _trade_arm_status(trade_status: str | None, dimension_status: str | None) -> str | None:
+    """Prefer the trade row arm; fall back to dimension only when trade status is unset."""
+    return trade_status or dimension_status
+
+
+def _funding_arm_binds_payload(status: str | None) -> bool:
+    """Only hit/partial arms may attach proxy_funding payload into Core."""
+    return status in {"hit", "partial"}
+
+
+def _hydrate_arm_binds_payload(status: str | None) -> bool:
+    """Only hydrate hit may attach wallet lifetime payload into Core."""
+    return status == "hit"
+
+
+def _bound_hydrate_dim(
+    wallet: ArchiveWalletModel | None, hyd_status: str | None
+) -> tuple[ArchiveWalletModel | None, str | None]:
+    """Attach wallet payload only when trade allows hit and latest dim is a full hit."""
+    if not _hydrate_arm_binds_payload(hyd_status) or wallet is None:
+        return None, hyd_status
+    if wallet.wallet_hydrate_status != "hit":
+        return None, wallet.wallet_hydrate_status
+    if wallet.lifetime_is_first_trade is None:
+        # Trade stamped hit while dim is hit+null first-trade (S-027) — do not emit ok_null.
+        return None, "partial"
+    return wallet, hyd_status
+
+
+def _bound_funding_dim(
+    funding: ProxyFundingModel | None, fund_status: str | None
+) -> tuple[ProxyFundingModel | None, str | None]:
+    """Attach funding payload only when trade allows and protocol funders are absent."""
+    if not _funding_arm_binds_payload(fund_status) or funding is None:
+        return None, fund_status
+    if funding_payload_has_protocol_funder(funding.payload):
+        # Keep arm status; omit payload so Core stamps funding_hit_no_evidence (S-028).
+        return None, fund_status
+    return funding, fund_status
+
+
+async def _funder_wallet_as_of(
+    session: AsyncSession, *, trade: TradeModel, funding: ProxyFundingModel | None
+) -> ArchiveWalletModel | None:
+    if funding is None or funding.first_funding_exact is not True or trade.trade_ts is None:
+        return None
+    funder = payload_first_funder(funding.payload)
+    if funder is None:
+        return None
+    return await _wallet_known_at_or_before(session, funder, trade.trade_ts)
+
+
+async def _wallet_known_at_or_before(
+    session: AsyncSession, proxy_wallet: str, known_at: datetime
+) -> ArchiveWalletModel | None:
+    result = await session.execute(
+        select(ArchiveWalletModel)
+        .where(ArchiveWalletModel.proxy_wallet == proxy_wallet)
+        .where(ArchiveWalletModel.known_at <= known_at)
+        .order_by(ArchiveWalletModel.known_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
 
 
 async def _cluster_market_fills(

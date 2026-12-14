@@ -124,7 +124,7 @@ def _completed_walk(
     truncated = walk.truncated or closed.truncated
     status = "partial" if truncated else "hit"
     empty = walk.trade_count == 0 and not truncated
-    first = True if (status == "hit" and empty) else None
+    first = empty if status == "hit" else None
     return _result(
         status,
         first,
@@ -158,11 +158,12 @@ async def _walk_trades(
     markets: set[str] = set()
     first_ts: int | None = None
     pages = pages_used
+    prior_end = max(1, end_epoch - 1)
     while pages < page_budget:
         request = V2PageRequest(
             taker_only=False,
             start=1,
-            end=end_epoch,
+            end=prior_end,
             cursor=cursor,
         )
         params = {"user": proxy_wallet, **request.params()}

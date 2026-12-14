@@ -149,6 +149,17 @@
 - [x] T041 Run `uv run python scripts/verify.py --profile static` and `uv run --locked --group dev python -m quality.verify`; fix without suppressions — **partial**: mypy + complexipy + 010-src pyright green; full-tree pyright/`quality.verify` still blocked by pre-existing debt (see [`evidence/quickstart-fixtures-20261201.md`](./evidence/quickstart-fixtures-20261201.md))
 - [ ] T042 Human validation gate: requirements checklist [checklists/b1-core-features.md](./checklists/b1-core-features.md) already approved 2026-11-30 — before converge/G-052 close, re-confirm no regressions and that matrix close criteria (ready-or-two-gates) are met
 
+### Field coverage (post–soak7)
+
+- [x] T043 Refuse hydrate/funding reuse for truncated partial dims (`hydrate_dim_blocks_reuse` / `funding_dim_blocks_reuse`) + regression tests — evidence [field-coverage-improvement-plan.md](./evidence/field-coverage-improvement-plan.md) CV-003/CV-004; **live confirm pending**
+- [x] T044 Add `requeue_wallet_funding_honesty.py --refresh-upgradeable-arms` + quickstart pointer — CV-005; **live confirm pending**
+- [x] T045 Land `scripts/core_field_fill_spotcheck.py`; store before/after JSON receipts on featuring-audit scratch — CV-005; **live receipt pending**
+- [x] T046 Audit FE `markets.series_slug` vs Gamma `seriesSlug`; nested `events[0]` extract + backfill — CV-023; evidence [`evidence/series-slug-audit-20261213.md`](./evidence/series-slug-audit-20261213.md) (pass-1 top-level miss corrected; warm + `backfill_series_slug_from_raw.py`)
+- [x] T047 Versioned enrichment budget bump on featuring-audit — CV-011; pin `b.v2` pages **50** / **45s** / wall **120** ([`evidence/enrichment-budget-b.v2-20261213.md`](./evidence/enrichment-budget-b.v2-20261213.md)); **soak proof pending next run**
+- [ ] T048 Implement D-001 external funding lookback/RPC slice per [pre-soak-deferred-register-20261205.md](./evidence/pre-soak-deferred-register-20261205.md) — CV-013
+- [ ] T049 Implement D-002 / A-014 wallet creation writer — CV-020/CV-022
+- [ ] T050 Implement `funding_route` classifier from `first_funded_tx_hash` — CV-021
+
 ---
 
 ## Dependencies & Execution Order

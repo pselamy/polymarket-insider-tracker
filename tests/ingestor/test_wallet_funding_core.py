@@ -5,6 +5,19 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_EXACT_FUNDING_REQUIRED,
+    EXPLAINED_FUNDING_CLOCK_MISSING,
+    EXPLAINED_FUNDING_HIT_NO_EVIDENCE,
+    EXPLAINED_FUNDING_LOOKUP_MISS,
+    EXPLAINED_FUNDING_LOOKUP_PARTIAL,
+    EXPLAINED_FUNDING_LOOKUP_PENDING,
+    EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED,
+    EXPLAINED_IDENTITY_NOT_PRODUCED,
+    EXPLAINED_WALLET_HYDRATE_PARTIAL,
+    EXPLAINED_WALLET_HYDRATE_PENDING,
+    FIELD_OK,
+)
 from polymarket_insider_tracker.ingestor.archive.wallet_funding_core import (
     WalletFundingCoreInputs,
     produce_wallet_funding_core,
@@ -66,6 +79,34 @@ def test_hit_hydrate_emits_lifetime_fields() -> None:
     assert result.values["funding_route"] is None
     assert result.values["funding_cluster_id"] is None
     assert result.values["wallets_same_first_funder"] is None
+    assert result.field_status["owner_address"] == EXPLAINED_IDENTITY_NOT_PRODUCED
+    assert result.field_status["funding_route"] == EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED
+    assert result.field_status["funding_cluster_id"] == EXPLAINED_EXACT_FUNDING_REQUIRED
+    assert result.field_status["first_funded_at"] == FIELD_OK
+
+
+def test_hit_hydrate_with_null_first_trade_is_not_ok() -> None:
+    """S-027: hit + null lifetime_is_first_trade must not stamp field_status ok."""
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="hit",
+            funding_lookup_status="miss",
+            archive_start_at=None,
+            lifetime_is_first_trade=None,
+            hydrate_payload={
+                "source": "data_api_v2",
+                "trade_count": 2,
+                "market_count": 1,
+                "truncated": False,
+            },
+            funding_payload={"writer": "transfer_logs", "inbound_count": 0},
+            funding_source="transfer_logs",
+        )
+    )
+    assert result.values["lifetime_is_first_trade"] is None
+    assert result.values["lifetime_trades"] == 2
+    assert result.field_status["lifetime_is_first_trade"] == EXPLAINED_WALLET_HYDRATE_PARTIAL
+    assert result.field_status["lifetime_trades"] == FIELD_OK
 
 
 def test_partial_hydrate_nulls_lifetime_counts() -> None:
@@ -89,6 +130,64 @@ def test_partial_hydrate_nulls_lifetime_counts() -> None:
     assert result.values["lifetime_trades"] is None
     assert result.values["lifetime_markets"] is None
     assert result.values["lifetime_first_trade_ts"] is None
+    assert result.field_status["lifetime_trades"] == EXPLAINED_WALLET_HYDRATE_PARTIAL
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_LOOKUP_MISS
+    assert result.field_status["funding_cluster_id"] == EXPLAINED_FUNDING_LOOKUP_MISS
+
+
+def test_hit_with_block_but_no_clock_is_explained() -> None:
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v2",
+                "first_funder": "0xabc",
+                "first_funded_tx_hash": "0xdead",
+                "first_funded_block": 98390267,
+                "last_funded_block": 98390267,
+                "last_funder": "0xabc",
+                "last_deposit_usdc": "10",
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["first_funded_at"] is None
+    assert result.field_status["first_funded_at"] == EXPLAINED_FUNDING_CLOCK_MISSING
+    assert result.field_status["last_deposit_at"] == EXPLAINED_FUNDING_CLOCK_MISSING
+    assert result.field_status["secs_funding_to_first_bet"] == EXPLAINED_FUNDING_CLOCK_MISSING
+
+
+def test_hit_without_block_or_tx_is_not_ok() -> None:
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v2",
+                "inbound_count": 0,
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["first_funded_at"] is None
+    assert result.values["last_deposit_at"] is None
+    assert result.values["first_funder"] is None
+    assert result.field_status["first_funded_at"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["last_deposit_at"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["secs_funding_to_first_bet"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["last_funder"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["first_funded_tx_hash"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["last_deposit_usdc"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["funding_to_notional_ratio"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+    assert result.field_status["first_funding_exact"] == FIELD_OK
 
 
 def test_stub_success_stays_draft() -> None:
@@ -116,3 +215,58 @@ def test_pending_arms_still_ok_status() -> None:
     )
     assert result.status == "ok"
     assert result.values["wallet_hydrate_status"] == "pending"
+    assert result.field_status["lifetime_trades"] == EXPLAINED_WALLET_HYDRATE_PENDING
+    assert result.field_status["funding_source"] == EXPLAINED_FUNDING_LOOKUP_PENDING
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_LOOKUP_PENDING
+
+
+def test_hit_funding_with_null_source_is_hit_no_evidence() -> None:
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            funding_payload={"writer": "transfer_logs", "inbound_count": 0},
+            funding_source=None,
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["funding_source"] is None
+    assert result.field_status["funding_source"] == EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+
+
+def test_partial_funding_maps_to_funding_lookup_partial() -> None:
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="partial",
+            archive_start_at=None,
+            funding_payload=None,
+            funding_source=None,
+            first_funding_exact=None,
+        )
+    )
+    assert result.field_status["funding_source"] == EXPLAINED_FUNDING_LOOKUP_PARTIAL
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_LOOKUP_PARTIAL
+    assert result.field_status["first_funded_at"] == EXPLAINED_FUNDING_LOOKUP_PARTIAL
+    assert result.field_status["funding_cluster_id"] == EXPLAINED_FUNDING_LOOKUP_PARTIAL
+
+
+def test_post_trade_last_deposit_does_not_emit_negative_secs() -> None:
+    trade_ts = datetime(2026, 12, 5, 17, 0, 0, tzinfo=UTC)
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            trade_ts=trade_ts,
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v2",
+                "last_deposit_at": "2026-12-05T17:13:00+00:00",
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["last_deposit_to_trade_secs"] is None

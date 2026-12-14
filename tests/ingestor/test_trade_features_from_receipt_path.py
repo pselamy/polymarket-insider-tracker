@@ -12,6 +12,7 @@ from polymarket_insider_tracker.ingestor.archive.enrichment import ArmContext, B
 from polymarket_insider_tracker.ingestor.archive.enrichment_arms import (
     _run_receipt_and_fingerprint,
     apply_observation_fingerprint,
+    materialize_fully_enriched_after_arms,
 )
 from polymarket_insider_tracker.storage.models import TradeFeaturesModel
 from tests.ingestor.featured_enrichment_harness import memory_factory, stamp, trade_row
@@ -81,6 +82,7 @@ async def test_ok_receipt_live_as_of_immutable() -> None:
         assert "core" in first_payload
         trade.log_index = 1
         await apply_observation_fingerprint(context, receipt_status="ok")
+        await materialize_fully_enriched_after_arms(context)
         rows = (
             (
                 await session.execute(
@@ -114,10 +116,12 @@ async def test_post_locator_retry_fully_enriched_idempotent() -> None:
             archive=archive,
             ledger=BudgetLedger.from_settings(archive),
         )
+        trade.receipt_status = "ok"
         await apply_observation_fingerprint(context, receipt_status="ok")
         trade.log_index = 9
         await apply_observation_fingerprint(context, receipt_status="ok")
-        await apply_observation_fingerprint(context, receipt_status="ok")
+        await materialize_fully_enriched_after_arms(context)
+        await materialize_fully_enriched_after_arms(context)
         rows = (
             (
                 await session.execute(

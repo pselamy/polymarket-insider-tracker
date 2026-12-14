@@ -1,0 +1,58 @@
+{
+  "checked_at": "2026-12-05T15:31:40.468636+00:00",
+  "cohort": "featured_notional_ge_5000",
+  "row_count": 410,
+  "trade_funding_status": {
+    "hit": 88,
+    "not_attempted": 88,
+    "partial": 62,
+    "miss": 172
+  },
+  "dim_funding_status": {
+    "hit": 106,
+    "partial": 104,
+    "miss": 200
+  },
+  "first_funding_exact": {
+    "False": 210,
+    "None": 200
+  },
+  "exactness_reason": {
+    "missing_wallet_created_at": 269,
+    "truncated": 104,
+    "None": 37
+  },
+  "truncated": {
+    "False": 306,
+    "True": 104
+  },
+  "pruned": {
+    "False": 373,
+    "None": 37
+  },
+  "inbound_count_bucket": {
+    "2+": 36,
+    "0": 304,
+    "1": 70
+  },
+  "has_clock": {
+    "True": 85,
+    "False": 325
+  },
+  "decision": {
+    "raise_rpc_cap": true,
+    "from": 8,
+    "to": 24,
+    "rationale": [
+      "104/410 rows have truncated=True (exact match to dim partial=104) \u2014 operational budget truncation.",
+      "304/410 have inbound_count=0 \u2014 true empty lookback/miss dominant; RPC bump alone will not fix those.",
+      "pruned almost never fires in this cohort; deeper public lookback is not the current bottleneck.",
+      "first_funding_exact never true; creation writer still required for cluster unlock."
+    ],
+    "next_run_monitor": [
+      "Compare trade/dim funding status mix vs this receipt.",
+      "Expect truncated/partial share to fall if RPC headroom was binding.",
+      "Expect miss/inbound_count=0 share to stay high unless lookback/creation evidence improves."
+    ]
+  }
+}

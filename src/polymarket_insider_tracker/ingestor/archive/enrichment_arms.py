@@ -27,6 +27,7 @@ from polymarket_insider_tracker.storage.repos import MarketsRepository
 __all__ = [
     "apply_observation_fingerprint",
     "default_arm_runners",
+    "materialize_fully_enriched_after_arms",
     "run_markets_arm",
     "run_receipt_arm",
 ]
@@ -88,7 +89,7 @@ def _receipt_cache_miss(fetcher: object, tx_hash: str) -> bool:
 
 
 async def apply_observation_fingerprint(context: ArmContext, *, receipt_status: str) -> None:
-    """Per-observation fingerprint; order-as-of snapshots after receipt ok/partial."""
+    """Per-observation fingerprint; freeze immutable live_as_of after receipt ok/partial."""
     result = compute_fill_fingerprint(
         transaction_hash=context.trade.transaction_hash,
         token_id=context.trade.token_id,
@@ -101,23 +102,21 @@ async def apply_observation_fingerprint(context: ArmContext, *, receipt_status: 
     context.trade.fingerprint_version = result.fingerprint_version
     if receipt_status not in RECEIPT_VALUE_OK:
         return
-    await _materialize_order_as_of(context, result)
+    await _materialize_live_as_of(context, result)
 
 
-async def _materialize_order_as_of(context: ArmContext, result: FingerprintResult) -> None:
-    """Freeze live_as_of once; rematerialize fully_enriched when locators arrive later."""
-    payload = await _core_snapshot_payload(context, result)
-    live = await materialize_live_as_of(
-        context.session,
-        observation_id=context.trade.observation_id,
-        trade_ts=context.trade.trade_ts,
-        feature_version=context.archive.feature_version,
-        enrichment_budget_version=context.archive.enrichment_budget_version,
-        fingerprint_version=result.fingerprint_version,
-        payload=payload,
-    )
-    if live is not None or result.strength != "strong":
+async def materialize_fully_enriched_after_arms(context: ArmContext) -> None:
+    """Insert fully_enriched after funding/hydrate so stored Core matches completed arms.
+
+    ``live_as_of`` stays the immutable tip freeze from receipt. ``fully_enriched`` is a
+    separate insert (idempotent; never overwrites). Call only after ARM_ORDER finishes.
+    """
+    if context.trade.receipt_status not in RECEIPT_VALUE_OK:
         return
+    if not context.trade.fill_fingerprint:
+        return
+    result = _fingerprint_from_trade(context)
+    payload = await _core_snapshot_payload(context, result)
     await materialize_fully_enriched(
         context.session,
         observation_id=context.trade.observation_id,
@@ -126,6 +125,31 @@ async def _materialize_order_as_of(context: ArmContext, result: FingerprintResul
         enrichment_budget_version=context.archive.enrichment_budget_version,
         fingerprint_version=result.fingerprint_version,
         payload=payload,
+    )
+
+
+async def _materialize_live_as_of(context: ArmContext, result: FingerprintResult) -> None:
+    """Freeze live_as_of once at receipt ok/partial; never write fully_enriched here."""
+    payload = await _core_snapshot_payload(context, result)
+    await materialize_live_as_of(
+        context.session,
+        observation_id=context.trade.observation_id,
+        trade_ts=context.trade.trade_ts,
+        feature_version=context.archive.feature_version,
+        enrichment_budget_version=context.archive.enrichment_budget_version,
+        fingerprint_version=result.fingerprint_version,
+        payload=payload,
+    )
+
+
+def _fingerprint_from_trade(context: ArmContext) -> FingerprintResult:
+    return compute_fill_fingerprint(
+        transaction_hash=context.trade.transaction_hash,
+        token_id=context.trade.token_id,
+        fingerprint_version=context.archive.fingerprint_version,
+        log_index=context.trade.log_index,
+        price=context.trade.price,
+        size_shares=context.trade.size_shares,
     )
 
 

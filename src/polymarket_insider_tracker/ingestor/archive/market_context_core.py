@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -17,6 +18,7 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     BIAS_PRIOR_PRINTS_LIMIT,
     BIAS_REGIME_UNMAPPED,
     BIAS_SIBLING_PRICES_MISSING,
+    EXPLAINED_PRIOR_PRINT_ABSENT,
     FIELD_OK,
     core_status_from_fields,
 )
@@ -44,8 +46,9 @@ __all__ = [
 # Shared rematerialize/recompute contract: newest-first, then FP/obs tie-breaks.
 PRIOR_PRINTS_ORDER_SQL = "trade_ts DESC, fill_fingerprint ASC, observation_id ASC"
 PRIOR_PRINTS_LIMIT = 5000
-# Longest Core price_before lag; query must cover this window.
-PRIOR_PRINTS_LOOKBACK = timedelta(hours=24)
+# Must exceed the longest price_before lag (24h) so lag-equality does not
+# make price_before_24h definitionally empty.
+PRIOR_PRINTS_LOOKBACK = timedelta(hours=48)
 
 _PRICE_LAGS: tuple[tuple[str, timedelta], ...] = (
     ("price_before_1m", timedelta(minutes=1)),
@@ -143,15 +146,26 @@ def is_deadline_contract(question: str | None, *, end_date_present: bool) -> boo
 def proposal_pending(raw_market_json: object | None) -> bool:
     if not isinstance(raw_market_json, Mapping):
         return False
-    statuses = raw_market_json.get("umaResolutionStatuses")
-    if not isinstance(statuses, Sequence) or isinstance(statuses, (str, bytes)):
-        return False
+    singular = raw_market_json.get("umaResolutionStatus")
+    if isinstance(singular, str) and singular.lower() == "proposed":
+        return True
+    statuses = _parse_uma_statuses(raw_market_json.get("umaResolutionStatuses"))
     return any(str(item).lower() == "proposed" for item in statuses)
 
 
-def outcome_rank_in_event(
-    trade_token_id: str, sibling_prices: Mapping[str, Decimal]
-) -> int | None:
+def _parse_uma_statuses(raw: object) -> Sequence[object]:
+    if isinstance(raw, str):
+        try:
+            decoded = json.loads(raw)
+        except ValueError:
+            return ()
+        return decoded if isinstance(decoded, list) else ()
+    if isinstance(raw, Sequence) and not isinstance(raw, bytes):
+        return raw
+    return ()
+
+
+def outcome_rank_in_event(trade_token_id: str, sibling_prices: Mapping[str, Decimal]) -> int | None:
     """1 = favourite (highest price); ties broken by token_id ascending."""
     if trade_token_id not in sibling_prices:
         return None
@@ -261,8 +275,12 @@ def _price_before_field(
     if blocked:
         field_status[field_id] = BIAS_PRIOR_PRINTS_LIMIT
         return None
+    value = price_before_at_lag(inputs, lag=lag)
+    if value is None:
+        field_status[field_id] = EXPLAINED_PRIOR_PRINT_ABSENT
+        return None
     field_status[field_id] = FIELD_OK
-    return price_before_at_lag(inputs, lag=lag)
+    return value
 
 
 def _sum_volume(notionals: Sequence[Decimal]) -> Decimal | None:
