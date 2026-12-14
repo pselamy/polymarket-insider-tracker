@@ -41,15 +41,20 @@
      migration path under Constitution Principle V.
   3. `FR-061` — CLI command shape (single pipeline command vs one command with sub-commands for
      configuration check, service/migration verification, and live-safe smoke check).
+  Additionally, `FR-021` (README/code disagreement on custom HTTP(S) proxy envelope handling)
+  remains `OPEN` rather than a `[NEEDS CLARIFICATION]` marker; `FR-001`, `FR-021`, `FR-046`, and
+  `FR-061` must be resolved into concrete testable acceptance criteria before planning.
 - **Exact requirement row counts per verification marker** (audited against revision `4380f24`):
-  - **Total requirement rows**: **76** (61 Functional Requirements + 15 Non-Functional Requirements)
-    - Functional Requirements Part I (README Promises, `FR-001`–`FR-054`): **54**
+  - **Total requirement rows**: **81** (65 Functional Requirements + 16 Non-Functional Requirements)
+    - Functional Requirements Part I (README Promises, `FR-001`–`FR-054`, including `FR-026a`,
+      `FR-033a`, `FR-033b`, `FR-052a`): **58**
     - Functional Requirements Part II (Proposed Feature 005 Additions, `FR-055`–`FR-061`): **7**
     - Non-Functional Requirements Part I (README Promises, `NFR-001`–`NFR-009`): **9**
     - Non-Functional Requirements Part II (Proposed Additions & Constitutional Boundaries,
-      `NFR-010`–`NFR-015`): **6**
-  - **`*verified*`**: **76** (61 FR + 15 NFR) — every cited `path:line` was opened and read at
-    `4380f24` and confirms the stated behavior or gap.
+      `NFR-010`–`NFR-016`): **7**
+  - **`*verified*`**: **81** (65 FR + 16 NFR) — every cited `path:line` range (including relevant
+    defaults, conditions, and alternative branches) was opened and read in full at `4380f24` and
+    confirms the stated behavior or gap.
   - **`*located*`**: **0**
   - **`*unchecked*`**: **0**
 - **Source-verification policy** (kept here rather than in Success Criteria so Success Criteria
