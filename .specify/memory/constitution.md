@@ -1,18 +1,40 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.1 -> 2.0.0
-- Modified principles: Development Workflow rule 9 aligned with merged autonomous-merge policy
-  (PR138): independently reviewed, required-checks-green authorized merges proceed without
-  separate human merge approval; branch protection preserved; resulting commit/tree plus
-  main CI verified before completion. Requested directly by the owner to align PR138.
+- Version change: 2.0.0 -> 2.1.0
+- Bump rationale: MINOR — codifies three standing owner-approved engineering constraints
+  (PIT-DEC-013) without removing or incompatibly redefining existing principles or governance.
+- Modified sections:
+  - Product and Operational Boundaries: codified that the command-line interface is built on
+    absl-py (PIT-DEC-004, PIT-DEC-006, PIT-DEC-007).
+  - Development Workflow and Quality Gates: added rule 10 prohibiting bespoke ratchet or checker
+    scripts in favor of standard tool configuration set at the target value or review backed by
+    mutation testing (PIT-DEC-003, PIT-DEC-015); added rule 11 codifying the issue #240 test
+    standard (arrange-act-assert, one assertion per test case, property-based tests where an
+    invariant fits, mutation testing, and never weakening or deleting tests to make a change
+    pass). Rules 1-9 remain unchanged.
 - Added sections: none
 - Removed sections: none
-- Affected normative docs: .specify/memory/constitution.md,
-  specs/001-supported-trade-ingestion/tasks.md,
-  specs/002-reproducible-runtime/contracts/agent-guidance.md,
-  specs/002-reproducible-runtime/plan.md, specs/002-reproducible-runtime/tasks.md
-- Application/API/storage behavior change: none; required checks, independent review,
-  and branch protection remain.
+- Historical proposal reconciled: specs/audit/constitution-amendment-proposal.md verified as the
+  already-applied v1.0.1 Spec Kit artifact-ownership amendment (commit 9942e84); all five items
+  remain intact.
+- Checked templates under .specify/templates/ (none made stale by v2.1.0; left unchanged):
+  - .specify/templates/checklist-template.md (no stale statements)
+  - .specify/templates/constitution-template.md (no stale statements)
+  - .specify/templates/plan-template.md (no stale statements; reads constitution dynamically)
+  - .specify/templates/spec-template.md (no stale statements)
+  - .specify/templates/tasks-template.md (no stale statements)
+- Checked agent guidance files:
+  - AGENTS.md: updated to reflect the v2.1.0 absl-py CLI requirement, prohibition on bespoke
+    ratchet/checker scripts, and issue #240 test standard.
+  - specs/002-reproducible-runtime/contracts/agent-guidance.md: checked, no stale statements.
+- Migration and compatibility notes:
+  - Runtime migration of the CLI from argparse to absl-py proceeds through Feature 005
+    (specs/005-readme-promised-cli, draft PR #262) under owner-approved Principle V migration
+    notes (PIT-DEC-006, PIT-DEC-007); this amendment changes no runtime code.
+  - Existing repository scripts such as scripts/mutation_gate.py are governed by PIT-DEC-003 and
+    PIT-DEC-015 (replace with standard tool configuration and delete if supported; otherwise leave
+    untouched without extending).
+  - Issue #240 test-standard retrofit proceeds per module without weakening or deleting tests.
 - Follow-up TODOs: none
 -->
 # Polymarket Insider Tracker Constitution
@@ -73,6 +95,9 @@ slices and reviewable commits; unrelated refactors are out of scope.
   stale or degraded state, and avoid logging secrets or full credential-bearing URLs.
 - Database migrations MUST include a downgrade path and MUST be exercised against the supported
   database driver before release.
+- The command-line interface MUST be built on `absl-py` (`PIT-DEC-004`, `PIT-DEC-006`,
+  `PIT-DEC-007`). Migration from the pre-existing `argparse` implementation proceeds through
+  Feature 005 under the owner-approved Principle V compatibility and migration notes.
 
 ## Development Workflow and Quality Gates
 
@@ -102,6 +127,17 @@ slices and reviewable commits; unrelated refactors are out of scope.
    and required checks pass, merge changes within the authorized task without requesting
    separate human merge approval. After merging, verify the resulting commit/tree and
    main CI before reporting completion.
+10. Bespoke ratchet or checker scripts are prohibited (`PIT-DEC-003`, `PIT-DEC-015`). Standards
+    MUST be enforced by a standard tool's own configuration set at the target value rather than by
+    scripts that count, baseline, compare against a stored threshold, or police another check.
+    Where no standard tool can enforce a standard, it MUST be enforced by review backed by
+    mutation testing. Existing repository scripts MUST NOT be extended with new bespoke ratchet
+    logic and MUST be replaced by standard tool configuration or removed where the pinned tool
+    supports the requirement.
+11. Tests MUST follow the test standard tracked in issue `#240`: structure each test with
+    arrange-act-assert, make one assertion per test case, write property-based tests where an
+    invariant fits, and verify effectiveness with mutation testing. Existing tests MUST NEVER be
+    weakened or deleted to make a change pass.
 
 ## Governance
 
@@ -113,4 +149,4 @@ principles, and PATCH for non-semantic clarification. Every specification, pull 
 convergence review MUST record compliance or an explicit approved exception. Unapproved exceptions
 are defects and block completion.
 
-**Version**: 2.0.0 | **Ratified**: 2026-09-06 | **Last Amended**: 2026-10-17
+**Version**: 2.1.0 | **Ratified**: 2026-09-06 | **Last Amended**: 2026-12-14

@@ -11,7 +11,10 @@ is an entry point to those authorities, not a replacement for them.
 - This is read-only research and monitoring, not trading execution or advice.
   Detection signals are evidence for investigation, not proof of wrongdoing.
 - Preserve public APIs, CLI/configuration, schemas, thresholds, and behavior unless
-  an approved specification explicitly authorizes a change and migration path.
+  an approved specification explicitly authorizes a change and migration path. Per
+  Constitution v2.1.0 (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`), the command-line
+  interface is built on `absl-py` (migrating from `argparse` in Feature 005 under the
+  owner-approved Principle V migration notes).
 - Supported ingestion is near-real-time polling of the documented anonymous public trades
   query with all-participant coverage by default, a 5-second cadence (about 1% of the
   published limit), a durable complete-through boundary in Redis, and a visible
@@ -96,7 +99,10 @@ functional HTTP transport remains a fake despite an upstream “Mock” name.
 
 Preserve applicable ingest → enrich → detect/score → persist → deliver/suppress
 coverage, including failure, retry, deduplication, restart, and degraded dependencies.
-Test counts and line coverage alone are not completion evidence. Redis fakes do not
+Test counts and line coverage alone are not completion evidence. Follow the
+constitutional `#240` test standard: arrange-act-assert structure, one assertion per
+test case, property-based tests where an invariant fits, and mutation testing; never
+weaken or delete tests to make a change pass. Redis fakes do not
 replace real Redis parity, and SQLite does not establish PostgreSQL driver/migration
 correctness. These are acceptance requirements, not claims that every existing test
 already meets them; consult the active slice's tasks and evidence.
@@ -133,7 +139,12 @@ Fix underlying issues. Do not introduce baselines, grandfathering, allowlists,
 exclusions, suppressions, reduced confidence, raised thresholds, non-blocking status,
 or weaker types to make checks green. Do not replace full-tree enforcement with
 diff/staged checks or use snapshots, report-only success, or cwd configuration to
-evade the launcher. Low scores do not by themselves prove low cognitive load.
+evade the launcher. Low scores do not by themselves prove low cognitive load. Per
+Constitution v2.1.0 (`PIT-DEC-003`, `PIT-DEC-015`), do not add bespoke ratchet or
+checker scripts and do not extend existing scripts with new bespoke ratchet logic:
+enforce standards through a standard tool's own configuration set at the target value,
+or through review backed by mutation testing where no standard tool can enforce the
+standard.
 
 The static profile separately enforces per-function cyclomatic complexity **10** with native Ruff
 C901 and missing-path E902 across the source scope `src tests scripts alembic conftest.py`. Its
