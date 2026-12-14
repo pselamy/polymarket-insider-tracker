@@ -564,7 +564,43 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--he', '--help']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
   ['--help', '--he']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
   ```
-- **Reproducible Probe 6B (Chosen `absl-py==2.5.1` Stage 1–4 behavior with `#1` abbreviations removed and `#2` eager help/version preserved)**:
+- **Reproducible Probe 6B (Baseline `argparse` behavior at `4380f24` for `--` directly after a value-taking flag)**:
+  ```bash
+  uv run python -c "
+  import io, contextlib
+  from polymarket_insider_tracker.__main__ import create_parser
+  cases = [
+      ['--log-level', '--'],
+      ['--health-port', '--'],
+      ['--log-level', '--', '--help'],
+      ['--log-level', '--', 'INFO'],
+      ['--log-level=--'],
+      ['--health-port=--'],
+  ]
+  for argv in cases:
+      p = create_parser()
+      out, err = io.StringIO(), io.StringIO()
+      with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+          try:
+              ns = p.parse_args(argv)
+              res = f'OK {vars(ns)}'
+          except SystemExit as e:
+              err_last = (err.getvalue().splitlines() or [''])[-1]
+              res = f'EXIT({e.code}) out={out.getvalue()!r} err_last={err_last!r}'
+      print(f'{argv!r:35} -> {res}')
+  "
+  ```
+  Captured output:
+  ```text
+  ['--log-level', '--']               -> EXIT(2) out='' err_last='polymarket-insider-tracker: error: argument --log-level: expected one argument'
+  ['--health-port', '--']             -> EXIT(2) out='' err_last='polymarket-insider-tracker: error: argument --health-port: expected one argument'
+  ['--log-level', '--', '--help']     -> EXIT(2) out='' err_last='polymarket-insider-tracker: error: argument --log-level: expected one argument'
+  ['--log-level', '--', 'INFO']       -> EXIT(2) out='' err_last='polymarket-insider-tracker: error: argument --log-level: expected one argument'
+  ['--log-level=--']                  -> EXIT(2) out='' err_last="polymarket-insider-tracker: error: argument --log-level: invalid choice: '--' (choose from 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL')"
+  ['--health-port=--']                -> EXIT(2) out='' err_last="polymarket-insider-tracker: error: argument --health-port: invalid int value: '--'"
+  ```
+  *(In `argparse` at `4380f24`, a standalone `--` immediately after `--log-level` or `--health-port` is treated as the option terminator rather than a flag value, leaving a missing-value error [`expected one argument`, exit `2`, `stderr`, empty `stdout`] for all four space-separated invocations — including `--log-level -- --help` [does not fire eager `--help`] and `--log-level -- INFO` [does not bind `INFO`]. Only inline `--log-level=--` / `--health-port=--` binds `'--'` as the value and fails choice/int validation. Additionally verified that `['--help', '--log-level', '--']` exits `0` printing help on `stdout`.)*
+- **Reproducible Probe 6C (Chosen `absl-py==2.5.1` Stage 1–4 behavior with `#1` abbreviations removed, `#2` eager help/version preserved, and Stage 2 splitting at the first `--` before value-token skipping)**:
   ```bash
   uv run --isolated --with absl-py==2.5.1 --python 3.11 python -c "
   import copy
@@ -596,15 +632,15 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   def parse_chosen(argv):
       for tok in argv:
           if tok in {'--flagfile', '-flagfile'} or tok.startswith(('--flagfile=', '-flagfile=')):
-              return 'CLASS1_FLAGFILE'
+              return 'CLASS1_FLAGFILE(2)'
           if tok in {'--undefok', '-undefok'} or tok.startswith(('--undefok=', '-undefok=')):
-              return 'CLASS2_UNDEFOK'
+              return 'CLASS2_UNDEFOK(2)'
       normalized, saw_dd, skip_next = [], False, False
       for tok in argv:
-          if skip_next:
-              normalized.append(tok); skip_next = False; continue
           if tok == '--':
               saw_dd = True; break
+          if skip_next:
+              normalized.append(tok); skip_next = False; continue
           if tok in {'--log-level', '--health-port'}:
               normalized.append(tok); skip_next = True; continue
           if tok == '-h':
@@ -628,8 +664,19 @@ Every `absl-py` finding below was verified directly against the installed `absl-
           return 'VERSION(0)'
       except flags.UnrecognizedFlagError:
           return 'CLASS3_UNKNOWN(2)'
-      except (flags.Error, ValueError) as e:
+      except flags.IllegalFlagValueError as e:
+          msg = str(e)
+          if msg.startswith('flag --log-level'):
+              return 'CLASS5_LOG_LEVEL(2)'
+          if msg.startswith('flag --health-port'):
+              return 'CLASS6_HEALTH_PORT(2)'
+          return 'ERR(IllegalFlagValueError, 2)'
+      except flags.Error as e:
+          if str(e).startswith('Missing value for flag '):
+              return f'CLASS4_MISSING_VALUE({str(e)!r}, 2)'
           return f'ERR({type(e).__name__}, 2)'
+      except ValueError:
+          return 'CLASS8_NEGATED_BOOL_EQ(2)'
       if saw_dd:
           return 'CLASS10_DOUBLE_DASH(2)'
       if rem[1:]:
@@ -644,6 +691,10 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       ['--version', 'extra'], ['extra', '--version'],
       ['--help', '--log-level', 'INVALID'], ['--log-level', 'INVALID', '--help'],
       ['--log-level', '--help'], ['--health-port', '--version'],
+      ['--log-level', '--'], ['--health-port', '--'],
+      ['--log-level', '--', '--help'], ['--log-level', '--', 'INFO'],
+      ['--log-level=--'], ['--health-port=--'],
+      ['--help', '--log-level', '--'],
       ['--help', '--'], ['--version', '--'], ['--', '--help'], ['--', '--version'],
       ['-dry-run', '--help'], ['--help', '-dry-run'],
       ['--he', '--help'], ['--help', '--he'],
@@ -674,9 +725,16 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--version', 'extra']                   -> VERSION(0)
   ['extra', '--version']                   -> VERSION(0)
   ['--help', '--log-level', 'INVALID']     -> HELP(0)
-  ['--log-level', 'INVALID', '--help']     -> ERR(IllegalFlagValueError, 2)
-  ['--log-level', '--help']                -> ERR(IllegalFlagValueError, 2)
-  ['--health-port', '--version']           -> ERR(IllegalFlagValueError, 2)
+  ['--log-level', 'INVALID', '--help']     -> CLASS5_LOG_LEVEL(2)
+  ['--log-level', '--help']                -> CLASS5_LOG_LEVEL(2)
+  ['--health-port', '--version']           -> CLASS6_HEALTH_PORT(2)
+  ['--log-level', '--']                    -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
+  ['--health-port', '--']                  -> CLASS4_MISSING_VALUE('Missing value for flag --health-port', 2)
+  ['--log-level', '--', '--help']          -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
+  ['--log-level', '--', 'INFO']            -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
+  ['--log-level=--']                       -> CLASS5_LOG_LEVEL(2)
+  ['--health-port=--']                     -> CLASS6_HEALTH_PORT(2)
+  ['--help', '--log-level', '--']          -> HELP(0)
   ['--help', '--']                         -> HELP(0)
   ['--version', '--']                      -> VERSION(0)
   ['--', '--help']                         -> CLASS10_DOUBLE_DASH(2)
@@ -697,12 +755,12 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--nohelp', '--unknown']                -> CLASS3_UNKNOWN(2)
   ['--help=false', '--he']                 -> CLASS3_UNKNOWN(2)
   ['--nohelp', '--he']                     -> CLASS3_UNKNOWN(2)
-  ['--nodry-run=true', '--help']           -> ERR(ValueError, 2)
+  ['--nodry-run=true', '--help']           -> CLASS8_NEGATED_BOOL_EQ(2)
   ['--help', '--nodry-run=true']           -> HELP(0)
-  ['--flagfile=x', '--help']               -> CLASS1_FLAGFILE
-  ['--help', '--flagfile=x']               -> CLASS1_FLAGFILE
-  ['--undefok=x', '--help']                -> CLASS2_UNDEFOK
-  ['--help', '--undefok=x']                -> CLASS2_UNDEFOK
+  ['--flagfile=x', '--help']               -> CLASS1_FLAGFILE(2)
+  ['--help', '--flagfile=x']               -> CLASS1_FLAGFILE(2)
+  ['--undefok=x', '--help']                -> CLASS2_UNDEFOK(2)
+  ['--help', '--undefok=x']                -> CLASS2_UNDEFOK(2)
   ['--dry']                                -> CLASS3_UNKNOWN(2)
   ['--conf']                               -> CLASS3_UNKNOWN(2)
   ['--ver']                                -> CLASS3_UNKNOWN(2)
@@ -712,8 +770,9 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--he']                                 -> CLASS3_UNKNOWN(2)
   ['--h']                                  -> CLASS3_UNKNOWN(2)
   ```
+- **Why `--` directly after `--log-level` or `--health-port` produces Class 4 (missing value), matching `argparse`**: In Stage 2, checking `if tok == '--':` **before** `if skip_next:` means the token position immediately after a value-taking flag is **not** exempt from the `--` split. Splitting at the first `--` truncates `normalized` to `['--log-level']` (or `['--health-port']`), so Stage 3 raises `flags.Error('Missing value for flag --log-level')` (Class 4, exit `2`, `stderr`, empty `stdout`) on all four invocations (`--log-level --`, `--health-port --`, `--log-level -- --help`, `--log-level -- INFO`), matching `argparse`'s `expected one argument` outcome from Probe 6B while keeping `--log-level=--` (Class 5), `--health-port=--` (Class 6), `--health-port -1` (`-1 != '--'`, still skipped by `skip_next`), and `--help --log-level --` (eager help, exit `0`) aligned with `argparse` as well.
 - **Why `--he --help` and `--help --he` exit `0` now that `#1` removed abbreviations**: In `absl/flags/_flagvalues.py:803-913`, `_parse_args` iterates left-to-right; when `flag is not None` (`:888`), it calls `flag.parse(value)` immediately (`:890`), so `_EagerBoolParser` raises `_EarlyHelp` / `_EarlyVersion` on the first true `-h`/`--help` or `--version` token. When `flag is None` (any unknown flag, including `--he`, `--dry`, `--hel`, and Stage-2 sentinel-mapped `--h` / `-dry-run`), `_parse_args` **defers** the token into `unparsed_names_and_args` (`:894`) and raises `UnrecognizedFlagError` only after the loop returns to `FlagValues.__call__` (`:737-741`). Thus in `--he --help`, `--he` is deferred at `:894` and `--help` fires `_EarlyHelp` at `:890` (exit `0`); in `--help --he`, `--help` fires `_EarlyHelp` at `:890` before reaching `--he` (exit `0`). By contrast, `--he` alone (or `--help=false --he`) finishes the loop without triggering `_EarlyHelp` and raises `UnrecognizedFlagError` at `:739` (Class 3, exit `2`).
-- **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering) recorded on 2026-12-14 (decisions ledger row 191, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion (verified in Probes 1B, 3B, and 6B). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
+- **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering) recorded on 2026-12-14 (decisions ledger row 191, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion and split unconditionally at the first `--` in Stage 2 (before `skip_next`; verified in Probes 1B, 3B, 6B, and 6C). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
 
 ---
 
