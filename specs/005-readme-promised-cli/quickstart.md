@@ -37,7 +37,7 @@ uv run --env-file .env polymarket-insider-tracker --config-check
 ```
 
 **Expected outcome** (`stdout`, exit code `0`, zero external network calls):
-- Prints the startup banner and offline-only notice (`Configuration is valid! Offline syntax and structure checks passed.`).
+- Prints the 664-byte startup banner and offline-only notice (`Configuration is valid! Offline syntax and structure checks passed.`).
 - Prints the redacted `Configuration:` summary including:
   ```text
   Alert Path: unreachable (threshold 0.800, best-case score 0.450, wallet group unqualified_pre_T027)
@@ -60,17 +60,26 @@ DETECTOR_ALERT_THRESHOLD=0.40 uv run --env-file .env polymarket-insider-tracker 
 - `Dry Run: True`
 - `Alert Path: reachable (threshold 0.400, best-case score 0.450, wallet group unqualified_pre_T027)`
 
-### 3.2 Verify End-to-End Dry-Run Assessment & Sample Alert Deterministically
+### 3.2 Verify the Complete Deterministic Walkthrough End to End (`0.80` Disclosure + `0.40` Dry-Run Sample Receipt)
 
-Run the deterministic dry-run and sample-alert verification suites (no external network contacts):
+Run the dedicated deterministic newcomer walkthrough test (planned in feature 005 — zero external network contacts):
+
+```bash
+uv run pytest tests/integration/test_newcomer_walkthrough.py::test_newcomer_walkthrough_default_disclosure_and_040_dry_run -v -s
+```
+
+**Named deterministic fixture & observable receipt**:
+- **Fixture**: `README_WALKTHROUGH_TRADE` and `README_WALKTHROUGH_MARKET` (shared with `tests/test_readme_sample.py::_fixture_assessment`: wallet `0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d`, market `"Will X announce Y by March 2026?"`, category `"science"`, fresh stamped 24h volume `$10,000`, `BUY Yes`, `5000` shares @ `$0.65` = `$3,250.00`).
+- **Assertions verified together in one test**:
+  1. Default `main(["--config-check"])` (`DETECTOR_ALERT_THRESHOLD=0.80`) exits `0` and prints `Alert Path: unreachable (threshold 0.800, best-case score 0.450, wallet group unqualified_pre_T027)`.
+  2. `main(["--config-check", "--dry-run"])` (`DETECTOR_ALERT_THRESHOLD=0.40`) exits `0` and prints `Dry Run: True` and `Alert Path: reachable (threshold 0.400, best-case score 0.450, wallet group unqualified_pre_T027)`.
+  3. The deterministic v2-default dry-run pipeline (`DETECTOR_ALERT_THRESHOLD=0.40`, `dry_run=True`, `DETECTOR_PERSIST_ASSESSMENTS=true`) persists a `004.1` `risk_assessments` row with `weighted_score == Decimal("0.450")`, `signals_triggered == 1`, `should_alert is True`, and `delivery_disposition == "dry_run"`, performs `0` Discord/Telegram sends, writes `0` Redis `alert:dedup:*` or `alert:ambiguous:*` keys, and emits/displays the exact `AlertFormatter(verbosity="detailed")` plain-text alert matching `README.md`'s `<!-- sample-alert:start -->`...`<!-- sample-alert:end -->` block byte-for-byte (including the `FR-060` research-only disclaimer; see [contracts/alert-formatting.md §1–§2](contracts/alert-formatting.md#1-canonical-research-only-disclaimer-fr-060)).
+
+Additionally run the full formatter and README sample suites:
 
 ```bash
 uv run pytest tests/integration/test_end_to_end.py tests/test_readme_sample.py tests/alerter/test_formatter.py -v
 ```
-
-**Expected outcome**:
-- Qualifying niche-market size-anomaly fixture trade at threshold `0.40` persists a `004.1` risk assessment with `delivery_disposition="dry_run"`, performs zero Discord/Telegram sends, and writes zero Redis deduplication keys.
-- Formatted alert output across plain text, Discord embed, and Telegram MarkdownV2 includes the canonical `FR-060` research-only disclaimer and matches the pinned `README.md` sample alert block verbatim ([contracts/alert-formatting.md §1–§2](contracts/alert-formatting.md#1-canonical-research-only-disclaimer-fr-060)).
 
 ### 3.3 Optional Live Dry Run Against Public Polymarket Data
 
@@ -96,9 +105,9 @@ uv run python -m polymarket_insider_tracker --version
 ```
 
 **Expected outcome**:
-- Both `--help` invocations emit the exact literal help block in [contracts/cli.md §3.1](contracts/cli.md#31-literal---help---h-output-stdout-exit-0) to `stdout` and exit `0`, even with no `.env` or `DATABASE_URL` set.
-- Both `--version` invocations emit `polymarket-insider-tracker 0.1.0` to `stdout` and exit `0`.
-- Unknown flags (`--unknown`, `--verbosity`, `--pdb`), invalid values (`--log-level INVALID`, `--health-port 99999`), or unexpected positional arguments (`extra`) write to `stderr` with nothing on `stdout` and exit `2`.
+- Both `--help` invocations emit the exact 2,136-byte literal help block in [contracts/cli.md §3.1](contracts/cli.md#31-literal---help---h-output-stdout-exit-0) to `stdout` and exit `0`, even with no `.env` or `DATABASE_URL` set.
+- Both `--version` invocations emit the exact 33-byte `b"polymarket-insider-tracker 0.1.0\n"` to `stdout` and exit `0`.
+- Banned Abseil directives (`--flagfile`, `-flagfile`, `--undefok`, `-undefok`, with or without `=value`), unknown or single-dash flags (`--unknown`, `--verbosity`, `--pdb`, `-dry-run`), invalid values (`--log-level INVALID`, `--health-port 0x1f90`, `--health-port 99999`), bare `--`, separated boolean values (`--dry-run false`), or unexpected positional arguments (`extra`) write value-free errors to `stderr` with `0` bytes on `stdout` and exit `2`.
 
 ### 4.2 Automated Drift & Property Tests (Ordinary Pytest — Zero Homemade Scripts)
 
@@ -107,10 +116,11 @@ uv run pytest tests/test_main.py tests/test_main_edges.py tests/test_cli_contrac
 ```
 
 **Expected outcome**:
-- Byte-for-byte parity between `--help`, `README.md`, and `contracts/cli.md`.
+- Exact UTF-8 `bytes` parity for `--help`, `--version`, and `print_banner()` across `contracts/cli.md`, `README.md`, `polymarket-insider-tracker`, and `python -m polymarket_insider_tracker`.
+- All five documented operational exit codes (`0`, `1`, `2`, `130`, `143`) agree across `--help`, `README.md`, and `contracts/cli.md`.
 - 100% of `config.py` `BaseSettings` aliases documented in `README.md` and `.env.example`.
 - All five default local ports pairwise distinct (`5432`, `6379`, `8080`, `8081`, `5540`).
-- Hypothesis properties hold across flag/env precedence, invalid flag values, unknown flags, and unexpected positional arguments.
+- Hypothesis properties hold across unconditional CLI-over-env precedence (including invalid env/`.env` values), value-free secret non-echo on all CLI error paths, banned Abseil directives, unknown flags, and unexpected positional arguments.
 
 ### 4.3 Custom Proxy v2-Envelope Verification (`FR-021`)
 

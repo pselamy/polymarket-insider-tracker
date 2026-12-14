@@ -3,24 +3,113 @@
 **Feature**: `specs/005-readme-promised-cli`
 **Date**: 2026-12-14
 **Baseline Repository Revision**: `4380f24` (clarified spec at `3660b1b`)
-**Proposed `absl-py` Version**: `absl-py 2.5.1` (PyPI published wheel `absl_py-2.5.1-py3-none-any.whl`; `Requires-Python: >=3.10`; `License-Expression: Apache-2.0`; zero transitive dependencies; ships `absl/py.typed`, `absl/app.pyi`, `absl/logging/__init__.pyi`).
+**Proposed `absl-py` Version**: `absl-py==2.5.1` (PyPI published wheel `absl_py-2.5.1-py3-none-any.whl`; `Requires-Python: >=3.10`; `License-Expression: Apache-2.0`; zero transitive dependencies; ships `absl/py.typed`, `absl/app.pyi`, `absl/logging/__init__.pyi`).
 
-Every `absl-py` finding below was verified directly against the installed `absl-py==2.5.1` wheel source files and by running isolated Python 3.11 probes against `absl-py==2.5.1`. File paths under `absl/` cite the exact modules and line numbers inside `absl-py 2.5.1`.
+Every `absl-py` finding below was verified directly against the installed `absl-py==2.5.1` wheel source files and by running isolated CPython 3.11 probes via `uv run --isolated --with absl-py==2.5.1`. File paths under `absl/` cite the exact modules and line numbers inside `absl-py 2.5.1`. Reproducible probe commands and their captured outputs are recorded below so any reviewer with `absl-py==2.5.1` can re-run them. Unbuilt Feature 005 application behavior is explicitly marked as a **design target** (to be verified during the implement step), never as already verified.
 
 ---
 
-## 1. Proposed `absl-py` Dependency & Metadata
+## 1. Proposed `absl-py` Dependency, Exact Pinning & Strict Typing
 
-- **Question**: Which `absl-py` version should be pinned, and is it compatible with this repository's Python 3.11–3.13 matrix, license, and strict type gates (`mypy --strict` and `pyright` strict with `enableTypeIgnoreComments = false`)?
+- **Question**: Which `absl-py` version and specifier should be declared, and is it compatible with this repository's Python 3.11–3.13 matrix, license, and strict type gates (`mypy --strict` and `pyright 1.1.411` strict with `enableTypeIgnoreComments = false`)?
 - **Checked**:
   - `absl_py-2.5.1.dist-info/METADATA` (PyPI wheel for `absl-py 2.5.1`)
-  - `absl/py.typed`, `absl/app.pyi`, `absl/logging/__init__.pyi`, `absl/flags/_flagvalues.py:111,450,756-759,1415-1505`, `absl/flags/_defines.py:457-799`
-  - Ran the repository's pinned `mypy --strict --python-version 3.11` and `pyright 1.1.411` (strict mode) against isolated probe modules importing `absl.flags` from `absl-py 2.5.1`.
-- **Result**:
-  - `absl-py 2.5.1` declares `Requires-Python: >=3.10`, classifiers for CPython 3.10–3.14, `License-Expression: Apache-2.0`, and zero transitive dependencies. We propose declaring `"absl-py>=2.5.1,<3.0"` in `pyproject.toml` `[project].dependencies` and pinning `absl-py==2.5.1` in `uv.lock` (matching how existing runtime dependencies are declared in `pyproject.toml:7-20`).
-  - **Strict typing finding**: `pyright 1.1.411` strict mode reports `0 errors` on `flags.FlagValues()`, `flags.DEFINE_boolean`, `flags.DEFINE_enum`, `flags.DEFINE_integer`, `flags.FlagHolder[T]`, and `FlagValues.__call__`. However, `mypy --strict` (which enables `disallow_untyped_calls`) rejects calling `flags.FlagValues()` directly with `[no-untyped-call]` because `absl/flags/_flagvalues.py:111` defines `def __init__(self):` without a `-> None` return annotation.
-  - **Verified clean workaround without stubs or ignores**: `copy.deepcopy(flags.FLAGS)` followed by `fv.remove_flag_values(list(fv))` produces a clean, empty, isolated `flags.FlagValues` instance whose `FlagHolder[T]` handles (`DEFINE_boolean`, `DEFINE_enum`, `DEFINE_integer`) pass **both** `mypy --strict` (`Success: no issues found`) and `pyright 1.1.411` strict (`0 errors, 0 warnings`) with zero `typings/` stubs and zero `# type: ignore` comments. Note that indexing `fv[name].value` directly triggers Pyright `reportUnknownMemberType` because `FlagValues.__getitem__` returns unparameterized `Flag` (`absl/flags/_flagvalues.py:525`); reading via typed `FlagHolder[T].value` avoids this completely.
-  - **Risk / Unverified item**: Only CPython 3.11 was executed locally for `absl-py 2.5.1` probes; CPython 3.12 and 3.13 compatibility is attested by `absl-py 2.5.1`'s `METADATA` classifiers and must be confirmed by the `compatibility` matrix in CI during the implement step.
+  - `absl/py.typed`, `absl/app.pyi`, `absl/logging/__init__.pyi`, `absl/flags/_flagvalues.py:111,450,525,756-759,1415-1505`, `absl/flags/_defines.py:457-799`, `absl/flags/_flag.py:186-230`
+  - Live metadata and strict type-checker probes on CPython 3.11.
+- **Reproducible Probe 1A (Package metadata & typing files)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import importlib.metadata as md, pathlib, absl
+  dist = md.distribution('absl-py')
+  for k in ('Name', 'Version', 'Requires-Python', 'License-Expression'):
+      print(f'{k}: {dist.metadata[k]}')
+  print('Requires-Dist:', dist.requires)
+  print('Classifiers (Python):', [c for c in dist.metadata.get_all('Classifier', []) if 'Python :: 3' in c])
+  root = pathlib.Path(absl.__file__).parent
+  print('Typing files:', sorted(str(p.relative_to(root)) for p in root.rglob('*.pyi')) + [str(p.relative_to(root)) for p in root.rglob('py.typed')])
+  "
+  ```
+  Captured output:
+  ```text
+  Name: absl-py
+  Version: 2.5.1
+  Requires-Python: >=3.10
+  License-Expression: Apache-2.0
+  Requires-Dist: None
+  Classifiers (Python): ['Programming Language :: Python :: 3', 'Programming Language :: Python :: 3.10', 'Programming Language :: Python :: 3.11', 'Programming Language :: Python :: 3.12', 'Programming Language :: Python :: 3.13', 'Programming Language :: Python :: 3.14']
+  Typing files: ['app.pyi', 'logging/__init__.pyi', 'py.typed']
+  ```
+- **Reproducible Probe 1B (`mypy --strict` and `pyright 1.1.411` on direct `FlagValues()` vs isolated `deepcopy` + `_EagerBoolParser` + `_Base10IntParser`)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import subprocess, tempfile
+  from pathlib import Path
+
+  bad = 'from absl import flags\nfv = flags.FlagValues()\n'
+  good = '''from __future__ import annotations
+  import copy, re
+  from absl import flags
+
+  class _EarlyHelp(Exception): pass
+  class _EarlyVersion(Exception): pass
+
+  class _EagerBoolParser(flags.BooleanParser):
+      def __init__(self, signal_cls: type[Exception]) -> None:
+          super().__init__()
+          self._signal_cls = signal_cls
+      def parse(self, argument: str | int) -> bool:
+          value = super().parse(argument)
+          if value:
+              raise self._signal_cls()
+          return value
+
+  class _Base10IntParser(flags.ArgumentParser[int]):
+      def parse(self, argument: int | str) -> int:
+          if isinstance(argument, int) and not isinstance(argument, bool):
+              return argument
+          if isinstance(argument, str) and re.fullmatch(r\"[+-]?[0-9]+\", argument):
+              return int(argument, 10)
+          raise ValueError(\"not a base-10 integer\")
+      def flag_type(self) -> str:
+          return \"int\"
+
+  def build() -> tuple[flags.FlagValues, flags.FlagHolder[bool], flags.FlagHolder[str | None], flags.FlagHolder[bool | None], flags.FlagHolder[int | None]]:
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      flags.DEFINE_flag(
+          flags.Flag(_EagerBoolParser(_EarlyHelp), flags.ArgumentSerializer(), \"help\", False, \"\", short_name=\"h\", boolean=True),
+          flag_values=fv,
+      )
+      flags.DEFINE_flag(
+          flags.Flag(_EagerBoolParser(_EarlyVersion), flags.ArgumentSerializer(), \"version\", False, \"\", boolean=True),
+          flag_values=fv,
+      )
+      cc = flags.DEFINE_boolean(\"config-check\", False, \"\", flag_values=fv)
+      ll = flags.DEFINE_enum(\"log-level\", None, [\"DEBUG\", \"INFO\", \"WARNING\", \"ERROR\", \"CRITICAL\"], \"\", flag_values=fv)
+      dr = flags.DEFINE_boolean(\"dry-run\", None, \"\", flag_values=fv)
+      hp = flags.DEFINE(_Base10IntParser(), \"health-port\", None, \"\", flag_values=fv)
+      return fv, cc, ll, dr, hp
+  '''
+  with tempfile.TemporaryDirectory() as d:
+      for label, src in [('DIRECT', bad), ('ISOLATED', good)]:
+          p = Path(d) / f'{label}.py'
+          p.write_text(src)
+          for tool in (['mypy', '--strict', '--python-version', '3.11', str(p)], ['pyright', str(p)]):
+              r = subprocess.run(tool, capture_output=True, text=True)
+              print(label, tool[0], f'rc={r.returncode}', r.stdout.strip().splitlines()[-1])
+  "
+  ```
+  Captured output:
+  ```text
+  DIRECT mypy rc=1 Found 1 error in 1 file (checked 1 source file)
+  DIRECT pyright rc=0 0 errors, 0 warnings, 0 informations
+  ISOLATED mypy rc=0 Success: no issues found in 1 source file
+  ISOLATED pyright rc=0 0 errors, 0 warnings, 0 informations
+  ```
+  *(Full `DIRECT mypy` diagnostic: `error: Call to untyped function "FlagValues" in typed context [no-untyped-call]`, caused by `def __init__(self):` missing `-> None` at `absl/flags/_flagvalues.py:111`. Subclassing `flags.BooleanFlag` directly also triggers Pyright `reportUnknownMemberType` because `BooleanFlag.__init__` accepts untyped `**args`; passing `_EagerBoolParser(flags.BooleanParser)` into `flags.Flag(..., boolean=True)` avoids that completely.)*
+- **Result & Pinning Decision**:
+  - Pin **`"absl-py==2.5.1"`** in `pyproject.toml` `[project].dependencies` **and** lock `absl-py==2.5.1` in `uv.lock`. Because this design verifies and relies on exact `absl-py 2.5.1` internal parsing mechanics (`_flagvalues.py` special-directive routes, `_parse_args` ordering, and `FlagValues.__deepcopy__`), pinning `==2.5.1` prevents a downstream resolver from silently pulling an unverified `2.x` minor version that could introduce new built-in directives or alter exception semantics. Upgrading `absl-py` later is a deliberate, reviewed PR that re-runs these probes and `tests/test_cli_properties.py`.
+  - **Risk / Unverified item**: Only CPython 3.11 was executed locally for `absl-py==2.5.1` probes; CPython 3.12 and 3.13 compatibility is attested by `absl-py 2.5.1`'s `METADATA` classifiers and must be confirmed by `scripts/verify.py --profile compatibility` across 3.11, 3.12, and 3.13 in CI during the implement step.
 
 ---
 
@@ -33,167 +122,540 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   - `absl/flags/_flagvalues.py:851` (`flag_dict.get(name)`)
   - `absl/flags/_flagvalues.py:1090-1105` (`get_flag_value`)
   - `absl/flags/_flagvalues.py:1415-1518` (`FlagHolder`)
-  - Live probe against `absl-py 2.5.1`.
+- **Reproducible Probe 2**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy
+  from absl import flags
+  fv = copy.deepcopy(flags.FLAGS)
+  fv.remove_flag_values(list(fv))
+  h = flags.DEFINE_boolean('config-check', False, 'check', flag_values=fv)
+  fv(['prog', '--config-check'])
+  print('hyphen_ok:', h.value, fv['config-check'].value, getattr(fv, 'config-check'))
+  fv2 = copy.deepcopy(flags.FLAGS)
+  fv2.remove_flag_values(list(fv2))
+  flags.DEFINE_boolean('config-check', False, 'check', flag_values=fv2)
+  try:
+      fv2(['prog', '--config_check'])
+  except flags.Error as e:
+      print('underscore_err:', type(e).__name__, repr(str(e)))
+  "
+  ```
+  Captured output:
+  ```text
+  hyphen_ok: True True True
+  underscore_err: UnrecognizedFlagError "Unknown command line flag 'config_check'. Did you mean: config-check ?"
+  ```
 - **Result**:
-  - **Hyphens are allowed**: `FlagValues.__setitem__` (`absl/flags/_flagvalues.py:470-476`) rejects only non-strings, empty names, names containing `' '`, and names colliding with `dir(FlagValues)`. Hyphens (`-`) are accepted verbatim.
-  - **No automatic underscore/hyphen equivalence**: `FlagValues._parse_args` looks up `flag_dict.get(name)` verbatim (`absl/flags/_flagvalues.py:851`). Defining `"config-check"` accepts `--config-check` and rejects `--config_check` with `UnrecognizedFlagError: Unknown command line flag 'config_check'. Did you mean: config-check ?`.
-  - **Reading hyphenated flags**: Python attribute syntax `FLAGS.config-check` is invalid syntax. Hyphenated flags are read via:
-    1. **`FlagHolder.value`** (chosen; `absl/flags/_flagvalues.py:1488-1504`): calls `getattr(self._flagvalues, self._name)` internally, works with hyphens, and preserves exact generic type `FlagHolder[T]`.
-    2. `fv["config-check"].value` (`__getitem__`, `_flagvalues.py:525-527`).
-    3. `getattr(fv, "config-check")` (`__getattr__`, `_flagvalues.py:533-546`).
-    4. `fv.get_flag_value("config-check", default)` (`_flagvalues.py:1090-1105`).
+  - `FlagValues.__setitem__` (`_flagvalues.py:470-476`) rejects only non-strings, empty names, names containing `' '`, and collisions with `dir(FlagValues)`. Hyphens are accepted verbatim.
+  - `FlagValues._parse_args` looks up `flag_dict.get(name)` verbatim (`_flagvalues.py:851`): `--config_check` is rejected with `UnrecognizedFlagError`.
+  - Reading via typed `FlagHolder[T].value` (`_flagvalues.py:1488-1504`) works with hyphens and avoids Pyright's `reportUnknownMemberType` on unparameterized `fv[name].value` (`_flagvalues.py:525`).
 - **Decision**: Define all CLI flags with their exact hyphenated names (`config-check`, `log-level`, `dry-run`, `health-port`, `version`, `help` with `short_name="h"`) and read them strictly through typed `FlagHolder[T].value`.
 
 ---
 
-## 3. Flag Value Parsing (`--flag value`, `--flag=value`, Booleans, Integers, Enums, Repeated Flags)
+## 3. Flag Value Parsing, Edge Cases & Custom Base-10 Integer Parser
 
-- **Question**: How do `--flag value`, `--flag=value`, boolean `--flag`/`--noflag`, integer flags, enum flags, repeated flags, and `--` parse in `absl-py 2.5.1`?
+- **Question**: How do `--flag value`, `--flag=value`, boolean `--flag`/`--noflag`, separated boolean values (`--dry-run false`), `-h` variants, bare `--`, missing value followed by another flag, integer flags (`-1`, `0x...`, `0o...`, `8_080`), enum flags, repeated flags, and multiple simultaneous errors behave in `absl-py 2.5.1`?
 - **Checked**:
-  - `absl/flags/_flagvalues.py:803-895` (`FlagValues._parse_args`)
-  - `absl/flags/_flag.py:103,186-198,348-395` (`Flag`, `BooleanFlag`, `EnumFlag`)
-  - `absl/flags/_argument_parser.py:242-382` (`IntegerParser`, `BooleanParser`, `EnumParser`)
-  - Live probe against `absl-py 2.5.1` covering 30 syntax variations.
-- **Result**:
-  - **Non-boolean flags (`--log-level`, `--health-port`)**:
-    - Both `--flag value` and `--flag=value` parse identically (`absl/flags/_flagvalues.py:831-834,853-856`).
-    - Single-dash long form (`-log-level DEBUG`, `-log-level=DEBUG`) is also accepted by `_parse_args` (`absl/flags/_flagvalues.py:826-829` strips either `--` or `-`). Our CLI contract marks double-dash `--flag` as canonical and single-dash long names (other than `-h`) as an unsupported `absl.flags` artifact.
-  - **Boolean flags (`--dry-run`, `--config-check`, `--version`, `--help`)**:
-    - `--dry-run` (no value) sets `value = 'true'` → `True` (`_flagvalues.py:853-854`).
-    - `--nodry-run` (prefix `no` directly before flag name, no hyphen between `no` and `dry-run`) sets `value = 'false'` → `False` (`_flagvalues.py:857-864`).
-    - `--no-dry-run` (with hyphen after `no`) is **rejected** as `UnrecognizedFlagError: Unknown command line flag 'no-dry-run'. Did you mean: dry-run ?`.
-    - `--dry-run=<val>` accepts case-insensitive `'true'`, `'t'`, `'1'` (`True`) and `'false'`, `'f'`, `'0'` (`False`); any other value raises `IllegalFlagValueError` (`_argument_parser.py:301-310`, `_flag.py:212-216`).
-    - **Critical exception edge case**: `--nodry-run=<anything>` (for example `--nodry-run=true`) raises a raw **`ValueError`** (`"--nodry-run=true does not take an argument"`), **not** `flags.Error` (`absl/flags/_flagvalues.py:861-862`). The CLI parser MUST catch `(flags.Error, ValueError)` so this exits cleanly with `EXIT_CONFIG_ERROR` (`2`) on `stderr` rather than an unhandled traceback.
-    - Defining `--dry-run` with `default=None` (`FlagHolder[bool | None]`) cleanly represents three states: omitted (`None` → defer to `DRY_RUN` env var / default `false`), `--dry-run` (`True`), and `--nodry-run` / `--dry-run=false` (`False`, overriding `DRY_RUN=true`).
-  - **Integer flags (`--health-port`)**:
-    - `IntegerParser.convert` (`_argument_parser.py:275-287`) parses base-10 decimal strings and also accepts `0x...` hexadecimal and `0o...` octal strings (unlike `argparse`'s `type=int` which is base-10 only). Non-numeric strings raise `IllegalFlagValueError`.
-    - **Critical compatibility finding**: `tests/stories/test_cli_lifecycle.py:243-251` (`CLI-06.AC-1`) and `tests/test_main.py:337-349` require out-of-range integers (such as `--health-port 70000` or `99999`) to exit `2` with `health_port` and `"Port must be between 1 and 65535, got 70000"` on `stderr`. Passing `lower_bound=1, upper_bound=65535` to `DEFINE_integer` would cause `absl.flags` to emit `"70000 is not an integer in the range [1, 65535]"` before `validate_config(health_port=...)` runs, breaking `CLI-06.AC-1`. Therefore we register `DEFINE_integer("health-port", None, ...)` without absl bounds and preserve `validate_config(health_port=...)` (`src/polymarket_insider_tracker/__main__.py:265-286`) as the single range validator for `1–65535`.
-  - **Enum flags (`--log-level`)**:
-    - `DEFINE_enum("log-level", None, ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], ...)` defaults to `case_sensitive=True` (`_flag.py:385`, `_argument_parser.py:331`). Lowercase `"debug"` or `"INVALID"` raises `IllegalFlagValueError: flag --log-level=<val>: value should be one of <DEBUG|INFO|WARNING|ERROR|CRITICAL>`.
-    - Note that `argparse` previously emitted `"invalid choice: 'INVALID'"` (asserted in `tests/test_main.py:657`); under `absl-py` the exact diagnostic changes to `absl.flags`'s message while preserving exit code `2` and `stderr`.
-  - **Repeated flags**: `Flag.__init__` defaults to `allow_overwrite=True` (`_flag.py:103,192-197`), so repeating any flag (for example `--health-port 8080 --health-port 70000`, used by `tests/stories/test_cli_lifecycle.py:85,247`) lets the last occurrence win, matching `argparse`.
-  - **End-of-flags delimiter (`--`)**: `_parse_args` stops scanning flags at `--` and returns every subsequent token as an unparsed positional argument (`_flagvalues.py:820-823,912`).
+  - `absl/flags/_flagvalues.py:733-745,803-913` (`FlagValues.__call__`, `_parse_args`)
+  - `absl/flags/_flag.py:103,186-216,348-395` (`Flag`, `BooleanFlag`, `EnumFlag`)
+  - `absl/flags/_argument_parser.py:242-360` (`IntegerParser`, `BooleanParser`, `EnumParser`)
+- **Reproducible Probe 3A (Stock `absl.flags` parsing matrix)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy
+  from absl import flags
+
+  def make_fv():
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      h_help = flags.DEFINE_boolean('help', False, 'help', short_name='h', flag_values=fv)
+      h_ver = flags.DEFINE_boolean('version', False, 'ver', flag_values=fv)
+      h_cc = flags.DEFINE_boolean('config-check', False, 'cc', flag_values=fv)
+      h_ll = flags.DEFINE_enum('log-level', None, ['DEBUG','INFO','WARNING','ERROR','CRITICAL'], 'll', flag_values=fv)
+      h_dr = flags.DEFINE_boolean('dry-run', None, 'dr', flag_values=fv)
+      h_hp = flags.DEFINE_integer('health-port', None, 'hp', flag_values=fv)
+      return fv, (h_help, h_ver, h_cc, h_ll, h_dr, h_hp)
+
+  cases = [
+      ['--dry-run', 'false'],
+      ['--dry-run', 'true'],
+      ['--help', 'false'],
+      ['-h'], ['-h=true'], ['-h=false'], ['-h=invalid'], ['-noh'], ['--noh'], ['--h'], ['-hh'],
+      ['--'], ['--config-check', '--'], ['--config-check', '--', 'extra'],
+      ['--log-level', '--dry-run'], ['--health-port', '--config-check'],
+      ['--health-port', '-1'], ['--health-port=-1'],
+      ['--health-port', '0x1f90'], ['--health-port', '0o17620'], ['--health-port', '0b1010'],
+      ['--health-port', '+8080'], ['--health-port', '8_080'], ['--health-port', ' 8080 '],
+      ['-'], ['---dry-run'],
+      ['--unknown1', '--unknown2'],
+      ['--log-level', 'INVALID', '--unknown'],
+      ['--unknown', '--log-level', 'INVALID'],
+      ['--unknown', 'posarg'], ['posarg', '--unknown'],
+      ['--nohelp=true'], ['--nodry-run=false'],
+  ]
+  for argv in cases:
+      fv, holders = make_fv()
+      try:
+          rem = fv(['prog', *argv])
+          vals = {n: h.value for n, h in zip(['help','ver','cc','ll','dr','hp'], holders)}
+          print(f'{argv!r:42} -> OK rem={rem[1:]!r} vals={vals}')
+      except Exception as e:
+          print(f'{argv!r:42} -> {type(e).__name__}: {e!r}')
+  "
+  ```
+  Captured output (abridged only on identical default dict keys; exact return types and exceptions verbatim):
+  ```text
+  ['--dry-run', 'false']                     -> OK rem=['false'] vals={'help': False, 'ver': False, 'cc': False, 'll': None, 'dr': True, 'hp': None}
+  ['--dry-run', 'true']                      -> OK rem=['true'] vals={'help': False, 'ver': False, 'cc': False, 'll': None, 'dr': True, 'hp': None}
+  ['--help', 'false']                        -> OK rem=['false'] vals={'help': True, 'ver': False, 'cc': False, 'll': None, 'dr': None, 'hp': None}
+  ['-h']                                     -> OK rem=[] vals={'help': True, ...}
+  ['-h=true']                                -> OK rem=[] vals={'help': True, ...}
+  ['-h=false']                               -> OK rem=[] vals={'help': False, ...}
+  ['-h=invalid']                             -> IllegalFlagValueError: IllegalFlagValueError("flag --help=invalid: ('Non-boolean argument to boolean flag', 'invalid')")
+  ['-noh']                                   -> OK rem=[] vals={'help': False, ...}
+  ['--noh']                                  -> OK rem=[] vals={'help': False, ...}
+  ['--h']                                    -> OK rem=[] vals={'help': True, ...}
+  ['-hh']                                    -> UnrecognizedFlagError: UnrecognizedFlagError("Unknown command line flag 'hh'")
+  ['--']                                     -> OK rem=[] vals={...all defaults...}
+  ['--config-check', '--']                   -> OK rem=[] vals={..., 'cc': True, ...}
+  ['--config-check', '--', 'extra']          -> OK rem=['extra'] vals={..., 'cc': True, ...}
+  ['--log-level', '--dry-run']               -> IllegalFlagValueError: IllegalFlagValueError('flag --log-level=--dry-run: value should be one of <DEBUG|INFO|WARNING|ERROR|CRITICAL>')
+  ['--health-port', '--config-check']        -> IllegalFlagValueError: IllegalFlagValueError("flag --health-port=--config-check: invalid literal for int() with base 10: '--config-check'")
+  ['--health-port', '-1']                    -> OK rem=[] vals={..., 'hp': -1}
+  ['--health-port=-1']                       -> OK rem=[] vals={..., 'hp': -1}
+  ['--health-port', '0x1f90']                -> OK rem=[] vals={..., 'hp': 8080}
+  ['--health-port', '0o17620']               -> OK rem=[] vals={..., 'hp': 8080}
+  ['--health-port', '0b1010']                -> IllegalFlagValueError: IllegalFlagValueError("flag --health-port=0b1010: invalid literal for int() with base 10: '0b1010'")
+  ['--health-port', '+8080']                 -> OK rem=[] vals={..., 'hp': 8080}
+  ['--health-port', '8_080']                 -> OK rem=[] vals={..., 'hp': 8080}
+  ['--health-port', ' 8080 ']                -> OK rem=[] vals={..., 'hp': 8080}
+  ['-']                                      -> OK rem=['-'] vals={...all defaults...}
+  ['---dry-run']                             -> UnrecognizedFlagError: UnrecognizedFlagError("Unknown command line flag '-dry-run'. Did you mean: dry-run ?")
+  ['--unknown1', '--unknown2']               -> UnrecognizedFlagError: UnrecognizedFlagError("Unknown command line flag 'unknown1'")
+  ['--log-level', 'INVALID', '--unknown']    -> IllegalFlagValueError: IllegalFlagValueError('flag --log-level=INVALID: value should be one of <DEBUG|INFO|WARNING|ERROR|CRITICAL>')
+  ['--unknown', '--log-level', 'INVALID']    -> IllegalFlagValueError: IllegalFlagValueError('flag --log-level=INVALID: value should be one of <DEBUG|INFO|WARNING|ERROR|CRITICAL>')
+  ['--unknown', 'posarg']                    -> UnrecognizedFlagError: UnrecognizedFlagError("Unknown command line flag 'unknown'")
+  ['posarg', '--unknown']                    -> UnrecognizedFlagError: UnrecognizedFlagError("Unknown command line flag 'unknown'")
+  ['--nohelp=true']                          -> ValueError: ValueError('--nohelp=true does not take an argument')
+  ['--nodry-run=false']                      -> ValueError: ValueError('--nodry-run=false does not take an argument')
+  ```
+- **Key Findings from Probe 3A**:
+  1. **Boolean flags never consume a separate space-separated value** (`_flagvalues.py:853-854`): `--dry-run false` sets `dry-run=True` and leaves `'false'` as an unparsed positional argument (rejected by our CLI with exit `2`).
+  2. **`--no<bool>=<value>` raises raw `ValueError`** (`_flagvalues.py:861-862`), NOT `flags.Error`. `parse_cli_flags` MUST catch `(flags.Error, ValueError)`.
+  3. **Stock `absl.flags` accepts undesired forms** unless explicitly rejected: single-dash long names (`-dry-run`, `-log-level`, `_flagvalues.py:826-829`), `-h=true`/`-h=false`/`-noh`/`--noh`/`--h`, bare `--` (whereas `argparse` at `4380f24` exits `2` on bare `--`), and `IntegerParser`'s `0x...`/`0o...`/`8_080`/` 8080 ` literals (`_argument_parser.py:275-287`).
+  4. **Missing value followed by another flag**: `_parse_args` (`_flagvalues.py:806-810,855-856`) unconditionally consumes the next token as the flag's value (`--log-level --dry-run` fails enum validation; `--health-port --config-check` fails int validation; `--health-port -1` parses `-1`, which `validate_config` rejects as out of `1–65535`).
+  5. **Range check compatibility (`CLI-06.AC-1`)**: `tests/stories/test_cli_lifecycle.py:243-251` and `tests/test_main.py:337-349` assert `"Port must be between 1 and 65535, got 70000"` on `stderr` with exit `2`. Registering `--health-port` with `_Base10IntParser` (no absl lower/upper bounds) rejects `0x`/`0o`/`8_080`/whitespace/non-numeric strings as parser errors (value-free, exit `2`) while routing valid base-10 integers outside `1..65535` (e.g. `0`, `-1`, `70000`, `99999`) to `validate_config(health_port=...)` (`__main__.py:265-286`).
+  6. **Multiple simultaneous errors inside `_parse_args`**: Known-flag parse errors (first left-to-right) raise immediately during the loop, before unknown flags (`_flagvalues.py:737-741`, first left-to-right), which precede post-parse positional rejection.
+- **Reproducible Probe 3B (`_Base10IntParser` & `_EagerBoolParser` behavior)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy, re
+  from absl import flags
+
+  class _EarlyHelp(Exception): pass
+  class _EarlyVersion(Exception): pass
+
+  class _EagerBoolParser(flags.BooleanParser):
+      def __init__(self, sig):
+          super().__init__()
+          self._sig = sig
+      def parse(self, argument):
+          val = super().parse(argument)
+          if val:
+              raise self._sig()
+          return val
+
+  class _Base10IntParser(flags.ArgumentParser[int]):
+      def parse(self, argument):
+          if isinstance(argument, int) and not isinstance(argument, bool):
+              return argument
+          if isinstance(argument, str) and re.fullmatch(r'[+-]?[0-9]+', argument):
+              return int(argument, 10)
+          raise ValueError('not a base-10 integer')
+      def flag_type(self):
+          return 'int'
+
+  def run(argv):
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      flags.DEFINE_flag(flags.Flag(_EagerBoolParser(_EarlyHelp), flags.ArgumentSerializer(), 'help', False, '', short_name='h', boolean=True), flag_values=fv)
+      flags.DEFINE_flag(flags.Flag(_EagerBoolParser(_EarlyVersion), flags.ArgumentSerializer(), 'version', False, '', boolean=True), flag_values=fv)
+      flags.DEFINE_enum('log-level', None, ['DEBUG','INFO','WARNING','ERROR','CRITICAL'], '', flag_values=fv)
+      h_hp = flags.DEFINE(_Base10IntParser(), 'health-port', None, '', flag_values=fv)
+      try:
+          rem = fv(['prog', *argv])
+          return ('OK', rem[1:], h_hp.value)
+      except _EarlyHelp:
+          return ('HELP',)
+      except _EarlyVersion:
+          return ('VERSION',)
+      except Exception as e:
+          return (type(e).__name__,)
+
+  for argv in [
+      ['--version', '--help'], ['--help', '--version'],
+      ['--help', '--unknown'], ['--unknown', '--help'],
+      ['--log-level', 'INVALID', '--help'], ['--help', '--log-level', 'INVALID'],
+      ['--help=false', '--unknown'], ['--nohelp', '--unknown'],
+      ['--health-port', '8080'], ['--health-port', '-1'],
+      ['--health-port', '0x1f90'], ['--health-port', '0o17620'],
+      ['--health-port', '8_080'], ['--health-port', ' 8080 '],
+  ]:
+      print(f'{argv!r:38} -> {run(argv)}')
+  "
+  ```
+  Captured output:
+  ```text
+  ['--version', '--help']                -> ('VERSION',)
+  ['--help', '--version']                -> ('HELP',)
+  ['--help', '--unknown']                -> ('HELP',)
+  ['--unknown', '--help']                -> ('HELP',)
+  ['--log-level', 'INVALID', '--help']   -> ('IllegalFlagValueError',)
+  ['--help', '--log-level', 'INVALID']   -> ('HELP',)
+  ['--help=false', '--unknown']          -> ('UnrecognizedFlagError',)
+  ['--nohelp', '--unknown']              -> ('UnrecognizedFlagError',)
+  ['--health-port', '8080']              -> ('OK', [], 8080)
+  ['--health-port', '-1']                -> ('OK', [], -1)
+  ['--health-port', '0x1f90']            -> ('IllegalFlagValueError',)
+  ['--health-port', '0o17620']           -> ('IllegalFlagValueError',)
+  ['--health-port', '8_080']             -> ('IllegalFlagValueError',)
+  ['--health-port', ' 8080 ']            -> ('IllegalFlagValueError',)
+  ```
 
 ---
 
-## 4. Unknown Flags, Missing Values, and Extra Positional Arguments (Streams & Exit Codes)
+## 4. Closing Every Route to `--flagfile` and `--undefok` (Plus Unknown Flags & Positionals)
 
-- **Question**: What does `absl-py` do with unknown flags, missing flag values, and extra positional arguments, and which exit code and stream does it use?
-- **Checked**:
-  - `absl/flags/_flagvalues.py:733-745,806-824,896-913`
-  - `absl/flags/_exceptions.py:33-112`
-  - `absl/app.py:145-158,241-263,411-412,490-539`
-  - Live probes in subprocesses against `absl-py 2.5.1`.
-- **Result**:
-  - **At the `absl.flags.FlagValues.__call__` layer**:
-    - **Unknown flag** (e.g., `--foo`): raises `flags.UnrecognizedFlagError` (subclass of `flags.Error`, `_flagvalues.py:737-741`), optionally appending `. Did you mean: <names> ?` via Damerau-Levenshtein suggestions (`_helpers.py:167-197`).
-    - **Missing value** (e.g., `--health-port` or `--log-level` at end of argv): raises `flags.Error("Missing value for flag --<name>")` (`_flagvalues.py:806-810`).
-    - **Extra positional arguments** (e.g., `foo` or `-- --dry-run`): **not rejected** by `FlagValues.__call__`; GNU-getopt scanning (`__use_gnu_getopt = True`, `_flagvalues.py:148,812-818`) collects non-flag tokens anywhere in `argv` and returns `[program_name, *positional_args]` (`_flagvalues.py:745`). The application must inspect `remaining[1:]` and reject any unexpected positional arguments (`FR-061` AC-3).
-    - **Special built-in flags**: `--flagfile` (`_flagvalues.py:730,1107-1120,1216-1303`) and `--undefok` (`_flagvalues.py:845-849,902-904`) are handled directly inside `FlagValues.__call__` even on an empty `FlagValues` instance. A missing flagfile raises `flags.CantOpenFlagFileError` (subclass of `flags.Error`); `--flagfile` with no argument raises `flags.IllegalFlagValueError`.
-  - **At the stock `absl.app.run` layer**:
-    - `parse_flags_with_usage` (`absl/app.py:241-263`) catches `flags.Error`, writes `FATAL Flags parsing error: ...` plus `Pass --helpshort or --helpfull to see help on flags.` to `sys.stderr`, and exits with code **`1`** (not `2`!).
-    - `app.UsageError` (`absl/app.py:155,411-412`) writes `usage(shorthelp=True, writeto_stdout=False, detailed_error=error, exitcode=error.exitcode)` to `sys.stderr` and defaults to exit code **`1`** (customizable via `exitcode=2`).
-- **Decision**: Because `FR-056`, `FR-058`, and `FR-061` require exit code **`2`** (`EXIT_CONFIG_ERROR`) on `stderr` for usage, unknown-flag, missing-value, invalid-value, and unexpected-positional-argument errors (matching `argparse` at `4380f24`), the CLI parses with an isolated `absl.flags.FlagValues` instance, catches `(flags.Error, ValueError)`, rejects non-empty `remaining[1:]`, writes an actionable message to `sys.stderr` (never `stdout`), and calls `sys.exit(EXIT_CONFIG_ERROR)` (`2`).
+- **Question**: What are **all** code paths inside `absl-py 2.5.1` that handle `--flagfile` or `--undefok`, and does rejecting `--flagfile`, `-flagfile`, `--undefok`, `-undefok` (with or without `=value`) before `FlagValues.__call__` close 100% of them?
+- **Checked**: Full scan of every `.py` module under `absl/flags/` in `absl-py 2.5.1` (`__init__.py`, `_argument_parser.py`, `_defines.py`, `_exceptions.py`, `_flag.py`, `_flagvalues.py`, `_helpers.py`, `_validators.py`, `argparse_flags.py`).
+- **Reproducible Probe 4A (Exhaustive scan of `absl/flags/*.py` for `flagfile`/`undefok`/`retired`)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import pathlib, absl.flags
+  root = pathlib.Path(absl.flags.__file__).parent
+  for p in sorted(root.glob('*.py')):
+      for idx, line in enumerate(p.read_text().splitlines(), 1):
+          low = line.lower()
+          if any(k in low for k in ('flagfile', 'undefok')):
+              print(f'{p.name}:{idx}: {line.strip()}')
+  "
+  ```
+  Verified routes inside `FlagValues.__call__`:
+  1. **`flagfile` route**: `FlagValues.__call__` calls `self.read_flags_from_files(argv[1:], force_gnu=False)` (`_flagvalues.py:730,1216-1303`), which calls `self._is_flag_file_directive(current_arg)` (`_flagvalues.py:1107-1120`). `_is_flag_file_directive` matches **only** the four exact patterns:
+     - `flag_string == '--flagfile'` (`:1112`)
+     - `flag_string.startswith('--flagfile=')` (`:1110`)
+     - `flag_string == '-flagfile'` (`:1116`)
+     - `flag_string.startswith('-flagfile=')` (`:1114`)
+     Nested `--flagfile` directives inside a file (`_get_flag_file_lines`, `:1158-1208`) are reachable **only** after `read_flags_from_files` matches one of those four patterns on `argv`.
+     - **Critical subtlety discovered at `_flagvalues.py:1286-1299`**: `read_flags_from_files` skips a space-separated value token ONLY when `not rest_of_args[0].startswith('-')`. Therefore, in stock `absl.flags`, passing `['--log-level', '--flagfile=/path']` STILL triggers `read_flags_from_files` and opens `/path`!
+  2. **`undefok` route**: `FlagValues._parse_args` (`_flagvalues.py:826-849`) strips `--` if `arg.startswith('--')` else strips `-`, splits once on `=`, and tests `if name == 'undefok':` (`:845`). Thus `undefok` is triggered **only** by the four exact patterns:
+     - `token == '--undefok'`
+     - `token.startswith('--undefok=')`
+     - `token == '-undefok'`
+     - `token.startswith('-undefok=')`
+  3. **Other references in `absl/flags/`**: `_helpers.SPECIAL_FLAGS` (`__init__.py:207-223`, `_defines.py:321-372`, `_flagvalues.py:972-1050`) is used only for help rendering and `adopt_module_key_flags`, never for parsing. `argparse_flags.py` is never imported or used. `_set_is_retired_flag_func` (`_flagvalues.py:155,761,866`) defaults to `None` and is never set.
+- **Reproducible Probe 4B (Confirming `--log-level --flagfile=<file>` opens the file in stock `absl.flags`)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy, tempfile
+  from pathlib import Path
+  from absl import flags
+  with tempfile.TemporaryDirectory() as d:
+      ff = Path(d) / 'injected.flags'
+      ff.write_text('--dry-run\n')
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      flags.DEFINE_enum('log-level', None, ['DEBUG','INFO','WARNING','ERROR','CRITICAL'], '', flag_values=fv)
+      flags.DEFINE_boolean('dry-run', None, '', flag_values=fv)
+      print(fv.read_flags_from_files(['--log-level', f'--flagfile={ff}'], force_gnu=False))
+  "
+  ```
+  Captured output:
+  ```text
+  ['--log-level', '--dry-run']
+  ```
+- **Conclusion**: Checking **every** token `tok` in `argv` (unconditionally across all of `argv`, before `FlagValues.__call__`) against:
+  - `tok in {"--flagfile", "-flagfile"} or tok.startswith(("--flagfile=", "-flagfile="))`
+  - `tok in {"--undefok", "-undefok"} or tok.startswith(("--undefok=", "-undefok="))`
+  mathematically closes **100% of routes** to `--flagfile` and `--undefok` in `absl-py 2.5.1`, including nested flagfiles and `--log-level --flagfile=...`.
+- **Error stream & exit code comparison (`absl.app` vs isolated `absl.flags`)**:
+  - Stock `absl.app.parse_flags_with_usage` (`absl/app.py:241-263`) catches `flags.Error`, prints `FATAL Flags parsing error: ...` to `stderr`, and exits **`1`** (not `2`).
+  - `FlagValues.__call__` returns `[program_name, *positional_args]` without rejecting positional arguments (`_flagvalues.py:745`).
+  - Our `cli_flags.py` rejects banned directives, forbidden syntax, `flags.Error`, `ValueError`, and non-empty `remaining[1:]` with **value-free** diagnostics on `stderr` (empty `stdout`) and exit code **`2`** (`EXIT_CONFIG_ERROR`).
 
 ---
 
-## 5. `--help`, `--helpshort`, `--helpfull`, and Abseil's Own Flags
+## 5. `--help`, `--helpshort`, `--helpfull`, Abseil's Own Flags & Console-Script Help Bug
 
-- **Question**: What do `--help`, `--helpshort`, and `--helpfull` print in `absl-py 2.5.1`, which exit code do they use, and do absl's own flags (`--verbosity`, `--logtostderr`, `--pdb`, etc.) appear or can they be hidden?
+- **Question**: What do `--help`, `--helpshort`, and `--helpfull` print in `absl-py 2.5.1`, which exit code do they use, how many flags do `absl.app` and `absl.logging` register, and how does `[project.scripts]` behave under `absl.app.run`?
 - **Checked**:
-  - `absl/app.py:48-89,160-239,269-280,490-539`
+  - `absl/app.py:48-89,160-239,269-280,324-355,490-539`
   - `absl/logging/__init__.py:297-366`
-  - `absl/flags/__init__.py:207-224` (`SPECIAL_FLAGS`: `--flagfile`, `--undefok`)
-  - `absl/flags/_flagvalues.py:287-330,946-1089` (`get_help`, `main_module_help`, `_render_flag_list`)
-  - `absl/flags/_helpers.py:27-30,161-165,230-291` (`get_help_width`, `text_wrap`)
-  - Live subprocess probes against `absl-py 2.5.1`.
+  - `absl/flags/__init__.py:207-224`
+  - `absl/flags/_flagvalues.py:287-330,946-1089`
+  - `absl/flags/_helpers.py:161-165`
+- **Reproducible Probe 5 (Flag counts, exit code `1`, and console-script empty-help bug)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import subprocess, sys, tempfile
+  from pathlib import Path
+
+  r1 = subprocess.run([sys.executable, '-c', 'from absl import flags; print(len(list(flags.FLAGS)), list(flags.FLAGS))'], capture_output=True, text=True)
+  print('ONLY absl.flags:', r1.stdout.strip())
+  r2 = subprocess.run([sys.executable, '-c', 'from absl import app, flags, logging; from absl.flags import _helpers; print(len(list(flags.FLAGS)), sorted(flags.FLAGS), sorted(_helpers.SPECIAL_FLAGS))'], capture_output=True, text=True)
+  print('ON IMPORT app+logging:', r2.stdout.strip())
+  with tempfile.TemporaryDirectory() as d:
+      (Path(d) / 'pkg_mod.py').write_text(
+          'from absl import app, flags\n'
+          'flags.DEFINE_boolean(\"dry-run\", False, \"dry run\")\n'
+          'def entry(): app.run(lambda argv: None)\n'
+      )
+      (Path(d) / 'shim.py').write_text('import sys; from pkg_mod import entry; sys.exit(entry())\n')
+      r3 = subprocess.run([sys.executable, str(Path(d) / 'shim.py'), '--help'], cwd=d, capture_output=True, text=True)
+      print('SHIM --help rc:', r3.returncode, 'has_dry_run:', '--dry-run' in r3.stdout, 'stdout:', repr(r3.stdout))
+      r4 = subprocess.run([sys.executable, str(Path(d) / 'shim.py'), '--unknown'], cwd=d, capture_output=True, text=True)
+      print('SHIM --unknown rc:', r4.returncode, 'stderr_first:', repr(r4.stderr.splitlines()[0]))
+  "
+  ```
+  Captured output:
+  ```text
+  ONLY absl.flags: 0 []
+  ON IMPORT app+logging: 15 ['alsologtostderr', 'log_dir', 'logger_levels', 'logtostderr', 'only_check_args', 'pdb', 'pdb_post_mortem', 'profile_file', 'run_with_pdb', 'run_with_profiling', 'showprefixforinfo', 'stderrthreshold', 'use_cprofile_for_profiling', 'v', 'verbosity'] ['flagfile', 'undefok']
+  SHIM --help rc: 1 has_dry_run: False stdout: '\n       USAGE: <tmpdir>/shim.py [flags]\n\nTry --helpfull to get a list of all flags.\n'
+  SHIM --unknown rc: 1 stderr_first: "FATAL Flags parsing error: Unknown command line flag 'unknown'"
+  ```
 - **Result**:
-  - **Importing `absl.app` + `absl.logging` registers 19 flags on global `flags.FLAGS`** (plus 2 special flags in `SPECIAL_FLAGS` = 21 total):
-    - From `absl.app` (12): `--run_with_pdb`, `--pdb_post_mortem`, `--pdb`, `--run_with_profiling`, `--profile_file`, `--use_cprofile_for_profiling`, `--only_check_args`, `--help` (`-?`), `--helpshort`, `--helpfull`, `--helpxml`, `--only_check_flags`.
-    - From `absl.logging` (7): `--logtostderr`, `--alsologtostderr`, `--log_dir`, `--verbosity` (`-v`), `--logger_levels`, `--stderrthreshold`, `--showprefixforinfo`.
-    - From `absl.flags` `SPECIAL_FLAGS` (2): `--flagfile`, `--undefok`.
-  - **Cannot hide them cleanly under stock `app.run`**:
-    - `--help` and `--helpshort` print `sys.modules['__main__'].__doc__`, `FLAGS.main_module_help()`, and `Try --helpfull to get a list of all flags.` to `sys.stdout` — and exit with code **`1`** (`absl/app.py:175-182`), NOT `0`!
-    - `--helpfull` prints ALL 21 absl flags across `absl.app`, `absl.logging`, and `absl.flags` alongside application flags to `sys.stdout`, and also exits with code **`1`** (`absl/app.py:197-200`).
-    - `-h` is **not registered** by stock `absl.app` (`HelpFlag.SHORT_NAME = '?'`, `absl/app.py:164`), so `main(["-h"])` fails with `Unknown command line flag 'h'` and exit code `1` (breaking `tests/test_main.py:629-640`).
-    - Deleting absl's own flags from global `FLAGS` breaks `absl.app._register_and_parse_flags_with_usage` (`absl/app.py:324` indexes `FLAGS['verbosity']`) and `_run_main` (`absl/app.py:336-355` reads `RUN_WITH_PDB.value`, `RUN_WITH_PROFILING.value`, `PROFILE_FILE.value`).
-  - **Console-script (`[project.scripts]`) failure in stock `app.run`**:
-    - `app.usage()` reads `sys.modules['__main__'].__doc__` (`absl/app.py:509`) and `FLAGS.main_module_help()` looks up flags registered under `sys.argv[0]` (`absl/flags/_flagvalues.py:301,1045`).
-    - Verified empirically in a subprocess probe: when flags are defined in a package module imported by a setuptools console-script shim (as with `polymarket-insider-tracker = "polymarket_insider_tracker.__main__:main"`), `FLAGS.main_module_help()` returns an **empty string**, so `polymarket-insider-tracker --help` prints zero application flags!
-  - **Terminal-width wrapping**: `FlagValues.get_help()` wraps descriptions using `shutil.get_terminal_size(fallback=(80, 1)).columns` (`absl/flags/_helpers.py:161-164`), making output width-dependent across TTYs vs pipes unless rendered at a fixed width.
-  - **When only `absl.flags` is imported** (without `absl.app` or `absl.logging`), `list(flags.FLAGS)` is **`[]`** (0 flags). Using an isolated `FlagValues` copy cleared via `remove_flag_values(list(fv))` guarantees that none of the 19 `absl.app`/`absl.logging` flags exist or are reachable, even if another library or test later imports `absl.app` or `absl.logging`. Only the 2 hardcoded `FlagValues.__call__` special directives (`--flagfile`, `--undefok`) remain reachable, and `contracts/cli.md` classifies both explicitly as **absl-provided, unsupported**.
-- **Decision**: Do **not** use `absl.app.run`. Use `absl.flags` directly on an isolated `FlagValues` instance registering only the 6 supported flags (`-h`/`--help`, `--version`, `--config-check`, `--log-level`, `--dry-run`, `--health-port`). Render deterministic, fixed-format `--help` output to `sys.stdout` and exit `0` (verified byte-for-byte identical regardless of terminal width or console-script vs `python -m` invocation).
+  - Importing `absl.flags` alone registers **0** flags on global `flags.FLAGS`.
+  - Importing `absl.app` + `absl.logging` registers **15** flag names immediately (`14` long flags + `-v` short name), and `app._register_and_parse_flags_with_usage` (`absl/app.py:269-280`) lazily adds 5 more (`--help`/`-?`, `--helpshort`, `--helpfull`, `--helpxml`, `--only_check_flags`) = **19** unique long flags (plus short names `-v`, `-?`, plus 2 `SPECIAL_FLAGS` `--flagfile`/`--undefok` = 21 total).
+  - Under stock `app.run`: `--help` and `--helpfull` exit **`1`** (`absl/app.py:181,200`), `-h` is not defined (`HelpFlag.SHORT_NAME = '?'`, `:164`), `--unknown` exits **`1`** (`:263`), `FlagValues.get_help()` depends on terminal width (`_helpers.py:161-164`), and when invoked through a setuptools `[project.scripts]` shim (`shim.py` importing `pkg_mod.py`), `FLAGS.main_module_help()` returns `""` so `--help` prints **zero** application flags.
+- **Decision (Design Target)**: Do **not** use `absl.app.run`. Use `absl.flags` directly on an isolated `FlagValues` instance registering only the 6 supported flags (`-h`/`--help`, `--version`, `--config-check`, `--log-level`, `--dry-run`, `--health-port`). Render the fixed-width literal `--help` text (`contracts/cli.md` §3.1) to `sys.stdout` and exit `0`. *Design target (to be verified during the implement step by `tests/test_cli_contract_drift.py`): byte-for-byte identical output regardless of terminal width or console-script vs `python -m` invocation.*
 
 ---
 
-## 6. Providing `--version`
+## 6. Providing `--version` & Baseline `argparse` Eager Ordering (`4380f24`)
 
-- **Question**: How can `--version` be provided in `absl-py 2.5.1`?
+- **Question**: How can `--version` be provided in `absl-py 2.5.1`, and how does baseline `argparse` at `4380f24` order `--help`, `--version`, abbreviations, bare `--`, and invalid arguments?
 - **Checked**:
-  - Searched all modules under `absl/` in `absl-py 2.5.1` (`absl/app.py`, `absl/flags/__init__.py`).
-  - Verified behavior of `DEFINE_boolean("version", False, ...)` vs a `BooleanFlag` subclass.
-- **Result**:
-  - `absl-py 2.5.1` has **no built-in `--version` flag**.
-  - Two clean approaches exist in `absl.flags`:
-    1. **Plain `flags.DEFINE_boolean("version", False, ...)` checked immediately after `FlagValues.__call__`** (before `validate_config`): keeps flag parsing pure (no `sys.exit` side effect inside `parse()`), prints `f"{PROG_NAME} {APP_VERSION}"` (`polymarket-insider-tracker 0.1.0`) to `sys.stdout`, and exits `0`. Works without `DATABASE_URL` or any `.env` file (`tests/test_main.py:641-648`, `tests/test_main_edges.py:160-169`).
-    2. Custom `flags.BooleanFlag` subclass overriding `parse()` to print and call `sys.exit(0)` (the pattern `absl.app.HelpFlag` uses at `absl/app.py:160-182`): triggers eagerly during `FlagValues.__call__` even if later tokens are unknown flags, but couples parsing to I/O and process exit.
-- **Decision**: Register both `--help` (with `short_name="h"`) and `--version` as `flags.DEFINE_boolean(..., False, ...)` flags on the isolated `FlagValues` instance, and handle them in `main()` right after parsing and before `validate_config()`:
-  - If `--help` (or `-h`) is true: print the exact help text to `sys.stdout` and `sys.exit(EXIT_SUCCESS)` (`0`).
-  - Else if `--version` is true: print `polymarket-insider-tracker 0.1.0` to `sys.stdout` and `sys.exit(EXIT_SUCCESS)` (`0`).
-  - Both run before `validate_config()`, so missing/invalid `.env` never blocks `--help` or `--version`.
-  - If an unknown flag or invalid flag value is passed alongside `--help` or `--version`, parsing fails closed with `EXIT_CONFIG_ERROR` (`2`) on `stderr` (explicitly documented in `contracts/cli.md` compatibility table).
+  - Searched all modules under `absl/` in `absl-py 2.5.1`: no built-in `--version` flag exists.
+  - Live probe against baseline `create_parser()` (`src/polymarket_insider_tracker/__main__.py:53-104`).
+- **Reproducible Probe 6 (Baseline `argparse` behavior at `4380f24`)**:
+  ```bash
+  uv run python -c "
+  import io, contextlib
+  from polymarket_insider_tracker.__main__ import create_parser
+  cases = [
+      ['--version', '--help'], ['--help', '--version'],
+      ['--help', '--unknown'], ['--unknown', '--help'],
+      ['--version', '--unknown'], ['--unknown', '--version'],
+      ['--help', 'extra'], ['extra', '--help'],
+      ['--log-level', 'INVALID', '--help'], ['--help', '--log-level', 'INVALID'],
+      ['--log-level', '--help'], ['--health-port', '--version'],
+      ['--dry'], ['--conf'], ['--h'], ['--he'], ['--hel'],
+      ['--'], ['--config-check', '--'], ['--help', '--'], ['--', '--help'],
+      ['-dry-run', '--help'], ['--help', '-dry-run'], ['--he', '--help'], ['--help', '--he'],
+  ]
+  for argv in cases:
+      p = create_parser()
+      out, err = io.StringIO(), io.StringIO()
+      with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+          try:
+              ns = p.parse_args(argv)
+              res = f'OK {vars(ns)}'
+          except SystemExit as e:
+              o = (out.getvalue().splitlines() or [''])[0][:40]
+              r = (err.getvalue().splitlines() or [''])[-1][:55]
+              res = f'EXIT({e.code}) out={o!r} err={r!r}'
+      print(f'{argv!r:38} -> {res}')
+  "
+  ```
+  Captured output:
+  ```text
+  ['--version', '--help']                -> EXIT(0) out='polymarket-insider-tracker 0.1.0' err=''
+  ['--help', '--version']                -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--help', '--unknown']                -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--unknown', '--help']                -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--version', '--unknown']             -> EXIT(0) out='polymarket-insider-tracker 0.1.0' err=''
+  ['--unknown', '--version']             -> EXIT(0) out='polymarket-insider-tracker 0.1.0' err=''
+  ['--help', 'extra']                    -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['extra', '--help']                    -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--log-level', 'INVALID', '--help']   -> EXIT(2) out='' err='polymarket-insider-tracker: error: argument --log-level'
+  ['--help', '--log-level', 'INVALID']   -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--log-level', '--help']              -> EXIT(2) out='' err='polymarket-insider-tracker: error: argument --log-level'
+  ['--health-port', '--version']         -> EXIT(2) out='' err='polymarket-insider-tracker: error: argument --health-po'
+  ['--dry']                              -> OK {'config_check': False, 'log_level': None, 'dry_run': True, 'health_port': None}
+  ['--conf']                             -> OK {'config_check': True, 'log_level': None, 'dry_run': False, 'health_port': None}
+  ['--h']                                -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
+  ['--he']                               -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
+  ['--hel']                              -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--']                                 -> EXIT(2) out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['--config-check', '--']               -> EXIT(2) out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['--help', '--']                       -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--', '--help']                       -> EXIT(2) out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['-dry-run', '--help']                 -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--help', '-dry-run']                 -> EXIT(0) out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--he', '--help']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
+  ['--help', '--he']                     -> EXIT(2) out='' err='polymarket-insider-tracker: error: ambiguous option: --'
+  ```
+- **Decision**: Because `spec.md:43` did not explicitly authorize breaking `argparse` eager `--help`/`--version` ordering or prefix abbreviations, **Option A (Preserve)** uses `_EagerBoolParser` on `flags.Flag(..., boolean=True)` (verified in Probe 1B and Probe 3B) to preserve exact baseline left-to-right eager behavior while keeping `parse_cli_flags` pure (no I/O or `sys.exit` inside `parse()`). See `plan.md` section **Behavior Changes That Need the Owner's Approval** for Option A vs Option B.
 
 ---
 
-## 7. Interaction Between `absl.logging` and Application Logging / Redaction
+## 7. Interaction Between `absl.logging`, Application Logging / Redaction & Signals
 
-- **Question**: How does `absl-py`'s logging setup interact with `configure_logging()` (`src/polymarket_insider_tracker/__main__.py:107-157`) and `_RedactingLogFilter` (`__main__.py:392-414`)?
-- **Checked**:
-  - `absl/app.py:471` (`logging.use_absl_handler()`)
-  - `absl/logging/__init__.py:166-233,974-1018,1237-1253,1316-1360` (`ABSLHandler`, `PythonHandler`, `ABSLLogger`, `use_absl_handler`, `_initialize`)
-  - Live subprocess probe running `app.run` followed by `logging.config.dictConfig(...)`.
-- **Result**:
-  - Merely importing `absl.logging` calls `_initialize()` (`absl/logging/__init__.py:1360`), which creates the `'absl'` `ABSLLogger` and `_absl_handler` (`ABSLHandler`) and registers 7 flags on global `flags.FLAGS`, though it does not attach `_absl_handler` to `logging.root` until `use_absl_handler()` is called.
-  - Calling `absl.app.run()` invokes `absl.logging.use_absl_handler()` (`absl/app.py:471`), which removes existing stderr `StreamHandler`s and adds `ABSLHandler` (writing unredacted logs to `sys.stderr`) to `logging.root.handlers` **before** application `main()` executes.
-  - When `configure_logging(level)` subsequently executes `logging.config.dictConfig(config)` (`__main__.py:156`), `dictConfig` replaces `logging.root.handlers` with the application's single redacted `StreamHandler` (`ext://sys.stdout` + `_RedactingLogFilter`), removing `ABSLHandler` from `logging.root.handlers`.
-  - **Two hazards if `absl.app.run` were used**: (1) an unredacted `ABSLHandler` window exists on `logging.root` between `_run_init` and `configure_logging`, threatening `NFR-001`; (2) all 7 `absl.logging` CLI flags (`--verbosity`, `--logtostderr`, `--alsologtostderr`, `--log_dir`, `--stderrthreshold`, `--showprefixforinfo`, `--logger_levels`) would be accepted on the CLI and then silently ignored after `dictConfig` replaces root handlers, violating Constitution Principle II.
-- **Decision**: Because the CLI imports only `absl.flags` (never `absl.app` or `absl.logging`), `use_absl_handler()` is never called, `ABSLHandler` is never attached to `logging.root`, and `configure_logging(settings.log_level)` + `_RedactingLogFilter` remain the sole, uninterrupted logging and redaction boundary (`NFR-001`, `tests/console_capture.py`, `tests/test_redaction.py`).
-
----
-
-## 8. Signal Handling and Exit Codes Under `absl.app.run`
-
-- **Question**: Does `absl.app.run` change OS signal handling (`SIGINT`, `SIGTERM`) or process exit codes?
+- **Question**: How do `absl.logging` and `absl.app.run` interact with `configure_logging()` (`__main__.py:107-157`), `_RedactingLogFilter` (`__main__.py:392-414`), and `GracefulShutdown` (`shutdown.py:184-283`)?
 - **Checked**:
   - `absl/app.py:334-356,374-433,462-485`
-  - `src/polymarket_insider_tracker/shutdown.py:184-283` (`GracefulShutdown`)
-  - Live subprocess probe checking `signal.getsignal(signal.SIGINT)` and `signal.getsignal(signal.SIGTERM)` before and inside `app.run`.
+  - `absl/logging/__init__.py:166-233,974-1018,1237-1253,1316-1360`
+  - `src/polymarket_insider_tracker/shutdown.py:184-283`
+- **Reproducible Probe 7 (`absl.logging` handler attachment, `dictConfig` replacement, and `SIGINT`/`SIGTERM` handlers)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import subprocess, sys
+  code = '''
+  import logging, logging.config, signal
+  from absl import app
+  def main(argv):
+      before = [type(h).__name__ for h in logging.root.handlers]
+      sigint = signal.getsignal(signal.SIGINT) is signal.default_int_handler
+      sigterm = signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+      logging.config.dictConfig({\"version\": 1, \"handlers\": {\"c\": {\"class\": \"logging.StreamHandler\", \"stream\": \"ext://sys.stdout\"}}, \"root\": {\"level\": \"INFO\", \"handlers\": [\"c\"]}})
+      after = [type(h).__name__ for h in logging.root.handlers]
+      print(\"handlers_before:\", before, \"handlers_after:\", after, \"sigint_default:\", sigint, \"sigterm_dfl:\", sigterm)
+  app.run(main, argv=[\"prog\"])
+  '''
+  print(subprocess.run([sys.executable, '-c', code], capture_output=True, text=True).stdout.strip())
+  "
+  ```
+  Captured output:
+  ```text
+  handlers_before: ['ABSLHandler'] handlers_after: ['StreamHandler'] sigint_default: True sigterm_dfl: True
+  ```
 - **Result**:
-  - `absl.app.run` does **not** modify `SIGINT` or `SIGTERM` signal handlers (`SIGINT` remains `default_int_handler`; `SIGTERM` remains `SIG_DFL`).
-  - `absl.app._run_init` **does** call `faulthandler.enable()` (`absl/app.py:476-482`), which installs low-level C fault handlers for `SIGSEGV`, `SIGFPE`, `SIGABRT`, `SIGBUS`, and `SIGILL`, and calls `command_name.make_process_name_useful()` (`absl/app.py:469`).
-  - `absl.app._run_main` passes `main(argv)`'s return value to `sys.exit(...)` (`absl/app.py:355`), while `HelpFlag` (`:181`), `HelpfullFlag` (`:200`), `parse_flags_with_usage` (`:263`), and `UsageError` (`:155`) all default to exit code **`1`** (in conflict with `0` for `--help` and `2` for flag/usage errors required by `FR-056` and `FR-058`).
-  - `absl.app.run` intercepts non-zero exceptions if `--pdb_post_mortem` / `--pdb` is set and `sys.stdout.isatty()` (`absl/app.py:423-428`).
-- **Decision**: Keeping `main(argv: Sequence[str] | None = None) -> NoReturn` calling `absl.flags` directly without `absl.app.run` preserves `GracefulShutdown` (`shutdown.py:184-283`), exact exit codes (`0`, `1`, `2`, `130`, and second-signal `128 + sig`), and deterministic non-interactive failure behavior.
+  - `absl.app.run` calls `absl.logging.use_absl_handler()` (`absl/app.py:471`), attaching an unredacted `ABSLHandler` (writing to `stderr`) to `logging.root` before `main()` runs; `app._run_init` also enables `faulthandler` (`:476-482`) and post-mortem `pdb` when `--pdb`/`--pdb_post_mortem` is set (`:423-428`).
+  - `absl.app.run` does **not** alter `SIGINT` or `SIGTERM` handlers.
+  - Because our CLI imports only `absl.flags` (never `absl.app` or `absl.logging`), `ABSLHandler` is never attached, `configure_logging(settings.log_level)` + `_RedactingLogFilter` remain uninterrupted (`NFR-001`), and `GracefulShutdown` (`shutdown.py:184-283`) retains sole control of `SIGINT`/`SIGTERM` after loop entry.
 
 ---
 
-## 9. Resetting Flags Between Tests
+## 8. Resetting Flags Between Tests (`unparse_flags` vs Isolated `deepcopy`)
 
-- **Question**: How are `absl.flags` values reset between tests, and what pitfalls exist with `runpy.run_module`?
+- **Question**: How are `absl.flags` values reset between tests, and what pitfalls exist with `unparse_flags()` and `runpy.run_module`?
 - **Checked**:
   - `absl/flags/_flagvalues.py:477-489,756-759,928-936` (`DuplicateFlagError`, `__deepcopy__`, `unparse_flags`)
-  - `absl/testing/flagsaver.py:230-269,322-418` (`save_flag_values`, `restore_flag_values`, `flagsaver`, `as_parsed`)
+  - `absl/testing/flagsaver.py:230-269`
   - `tests/test_main_edges.py:159-169` (`runpy.run_module("polymarket_insider_tracker.__main__", run_name="__main__")`)
-  - Live probes in Python 3.11 against `absl-py 2.5.1`.
-- **Result**:
-  - **Pitfall 1 (`unparse_flags()` log pollution)**: `FlagValues.unparse_flags()` (`absl/flags/_flagvalues.py:928-936`) resets all flags to defaults and marks `is_parsed() = False`, **but line 934 calls `logging.info('unparse_flags() called; flags access will now raise errors.')`**. If an earlier test ran `configure_logging("INFO")` (which directs root `INFO` logs to `sys.stdout`), calling `unparse_flags()` emits an unexpected log line onto `stdout`, contaminating captured CLI output.
-  - **Pitfall 2 (`DuplicateFlagError` under `runpy.run_module`)**: Defining flags on global `flags.FLAGS` at top level in `__main__.py` causes `DuplicateFlagError` when `tests/test_main_edges.py:166` executes `runpy.run_module("polymarket_insider_tracker.__main__", run_name="__main__")` after `__main__` was already imported.
-  - **Standard Abseil test utility (`absl.testing.flagsaver`)**: `flagsaver.save_flag_values()` / `restore_flag_values()` (`absl/testing/flagsaver.py:230-269`) saves and restores shallow copies of every `Flag.__dict__` without emitting any log line.
-  - **Per-invocation isolated `FlagValues` (chosen)**: Defining the flag template once in a dedicated submodule `src/polymarket_insider_tracker/cli_flags.py` on a private deep-copied `FlagValues` (never mutating global `flags.FLAGS`) and deep-copying that template (`copy.deepcopy(_TEMPLATE)`) inside `parse_cli_flags(argv)` gives every CLI invocation and every test its own fresh, unparsed `FlagValues` instance automatically:
-    - Zero shared mutable flag state between tests (no manual reset fixture required).
-    - Zero `unparse_flags()` log noise on `stdout`.
-    - Zero `DuplicateFlagError` under `runpy.run_module("polymarket_insider_tracker.__main__", run_name="__main__")`.
-    - Safe for Hypothesis property-based tests running hundreds of flag combinations in a single test function.
+- **Reproducible Probe 8 (`unparse_flags()` stdout pollution & isolated `_FlagBundle` `deepcopy`)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy, subprocess, sys
+  from dataclasses import dataclass
+  from absl import flags
+
+  code_unparse = '''
+  import copy, logging, sys
+  from absl import flags
+  logging.basicConfig(level=logging.INFO, stream=sys.stdout, format=\"%(levelname)s:%(message)s\", force=True)
+  fv = copy.deepcopy(flags.FLAGS)
+  fv.remove_flag_values(list(fv))
+  flags.DEFINE_boolean(\"dry-run\", False, \"\", flag_values=fv)
+  fv([\"prog\", \"--dry-run\"])
+  fv.unparse_flags()
+  '''
+  print('unparse_stdout:', repr(subprocess.run([sys.executable, '-c', code_unparse], capture_output=True, text=True).stdout))
+
+  @dataclass(frozen=True)
+  class Bundle:
+      fv: flags.FlagValues
+      dr: flags.FlagHolder[bool | None]
+
+  fv = copy.deepcopy(flags.FLAGS)
+  fv.remove_flag_values(list(fv))
+  b0 = Bundle(fv=fv, dr=flags.DEFINE_boolean('dry-run', None, '', flag_values=fv))
+  b1 = copy.deepcopy(b0)
+  b1.fv(['prog', '--dry-run'])
+  b2 = copy.deepcopy(b0)
+  b2.fv(['prog'])
+  print('isolated_bundle:', b1.dr.value, b2.dr.value, b0.fv.is_parsed(), b1.dr._flagvalues is b1.fv)
+  "
+  ```
+  Captured output:
+  ```text
+  unparse_stdout: 'INFO:unparse_flags() called; flags access will now raise errors.\n'
+  isolated_bundle: True None False True
+  ```
+- **Decision**: Define `_TEMPLATE: _FlagBundle` once in `src/polymarket_insider_tracker/cli_flags.py` on an isolated `FlagValues` copy (never touching global `flags.FLAGS`) and `copy.deepcopy(_TEMPLATE)` inside `parse_cli_flags(argv)` on every call. This guarantees zero cross-test state, zero `unparse_flags()` log noise on `stdout`, zero `DuplicateFlagError` under `runpy.run_module`, and safe Hypothesis execution.
+
+---
+
+## 9. Precedence (`pydantic-settings`), Banner Exact Bytes, `stdin` & `BrokenPipeError`
+
+### 9.1 Unconditional CLI-Over-Environment Precedence (Finding 1)
+
+- **Baseline behavior at `4380f24`**: `validate_config(health_port=args.health_port)` (`src/polymarket_insider_tracker/__main__.py:271-296`) constructs and validates `Settings()` via `get_settings()` (`:290`, `config.py:521-534`) **before** assigning `settings.health_port = health_port` (`:291-292`) and **before** `apply_cli_overrides(settings, args)` (`:759-770, 786`). Therefore, today (`4380f24`) does **not** allow a valid CLI flag to override an invalid `LOG_LEVEL`, `DRY_RUN`, or `HEALTH_PORT` in the process environment or `.env`.
+- **Reproducible Probe 9A (`pydantic-settings` `init_settings` precedence over invalid `os.environ` and invalid `.env`, plus strict `mypy`/`pyright`)**:
+  ```bash
+  uv run python -c "
+  import os, tempfile
+  from pathlib import Path
+  from polymarket_insider_tracker.config import Settings
+
+  with tempfile.TemporaryDirectory() as d:
+      (Path(d) / '.env').write_text(
+          'DATABASE_URL=postgresql+psycopg://localhost/test\n'
+          'LOG_LEVEL=BAD_DOTENV\nDRY_RUN=bad_dotenv\nHEALTH_PORT=bad_dotenv\n'
+      )
+      old_cwd = os.getcwd()
+      os.chdir(d)
+      os.environ['DATABASE_URL'] = 'postgresql+psycopg://localhost/test'
+      os.environ['LOG_LEVEL'] = 'BAD_ENV'
+      os.environ['DRY_RUN'] = 'bad_env'
+      os.environ['HEALTH_PORT'] = '999999'
+      s1 = Settings(LOG_LEVEL='DEBUG', DRY_RUN=True, HEALTH_PORT=9090)
+      s2 = Settings(LOG_LEVEL='WARNING', DRY_RUN=False, HEALTH_PORT=8081)
+      os.environ['LOG_LEVEL'] = 'ERROR'
+      os.environ['DRY_RUN'] = 'true'
+      os.environ['HEALTH_PORT'] = '8085'
+      s3 = Settings()
+      print('CLI_OVER_BAD_ENV:', s1.log_level, s1.dry_run, s1.health_port)
+      print('CLI_FALSE_OVER_BAD_ENV:', s2.log_level, s2.dry_run, s2.health_port)
+      print('ENV_OVER_BAD_DOTENV:', s3.log_level, s3.dry_run, s3.health_port)
+      os.chdir(old_cwd)
+  "
+  ```
+  Captured output:
+  ```text
+  CLI_OVER_BAD_ENV: DEBUG True 9090
+  CLI_FALSE_OVER_BAD_ENV: WARNING False 8081
+  ENV_OVER_BAD_DOTENV: ERROR True 8085
+  ```
+  *(Verified also that unpacking a `_SettingsOverrides(TypedDict, total=False)` dict with keys `LOG_LEVEL`, `DRY_RUN`, `HEALTH_PORT` into `Settings(**overrides)` passes `mypy --strict` and `pyright 1.1.411` with `0 errors, 0 warnings`. Note: field aliases must be used because `Settings` does not set `populate_by_name=True`; `Settings(log_level=...)` fails validation.)*
+
+### 9.2 Exact `print_banner()` Bytes (Finding 5)
+
+- **Reproducible Probe 9B**:
+  ```bash
+  uv run python -c "
+  import io, contextlib
+  from polymarket_insider_tracker.__main__ import print_banner
+  buf = io.StringIO()
+  with contextlib.redirect_stdout(buf):
+      print_banner()
+  s = buf.getvalue()
+  print('bytes:', len(s.encode('utf-8')), 'lines:', len(s.splitlines(True)), 'trailing_lfs:', len(s) - len(s.rstrip('\n')), 'leading_lfs:', len(s) - len(s.lstrip('\n')))
+  "
+  ```
+  Captured output:
+  ```text
+  bytes: 664 lines: 8 trailing_lfs: 2 leading_lfs: 1
+  ```
+  (`src/polymarket_insider_tracker/__main__.py:159-170`: the triple-quoted string begins with `\n` and ends with `\n`, and `print(banner)` appends a second `\n`, producing 8 LF-terminated lines and 664 UTF-8 bytes at `APP_VERSION == "0.1.0"`.)
+
+### 9.3 `stdin` Usage & `BrokenPipeError` Flush Hygiene (Finding 7)
+
+- Verified zero references to `stdin` or `input(` across the entire `src/polymarket_insider_tracker/` tree (`grep -rn "stdin\|\binput(" src/polymarket_insider_tracker/` returns zero matches at `4380f24`).
+- Per CPython's documented `SIGPIPE` / `BrokenPipeError` guidance, catching `BrokenPipeError` only around `write()` is insufficient because Python flushes buffered `sys.stdout` again at interpreter shutdown, emitting `Exception ignored in: ... BrokenPipeError` to `stderr`. Calling `sys.stdout.flush()` inside the `try` block and, on `BrokenPipeError`, redirecting fd `1` to `os.devnull` (when `sys.stdout` has an OS file descriptor) before calling `sys.exit(141)` (`128 + signal.SIGPIPE.value`) guarantees zero shutdown-flush warnings and deterministic exit status `141`.
 
 ---
 
@@ -213,6 +675,8 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   - `HealthMonitor.start_http_server` binds `"0.0.0.0"` (`health.py:746`), which container probes and `tests/stories/test_cli_lifecycle.py:234` rely on. Adding optional `HEALTH_HOST` (default `"0.0.0.0"`) wired into `start_http_server(port=..., host=...)` plus explicit security documentation in `README.md` (unauthenticated server; binds `0.0.0.0` by default; set `HEALTH_HOST=127.0.0.1` for loopback-only operation) satisfies `NFR-012` with zero breaking change.
   - Keeping `HEALTH_PORT=8080` and changing optional Compose `ADMINER_PORT` default from `8080` to `8081` (`docker-compose.yml:42`, `.env.example:17`, `README.md:294`) resolves `NFR-014` without breaking `HEALTH_PORT=8080` expectations.
 
-### 10.4 `NFR-015` Automated Help / README / Contract Drift Check
-- **Checked**: `tests/test_readme_sample.py:14,25-163`, `pyproject.toml:37,51` (`hypothesis==6.170.1`, `markdown-it-py==4.2.0`), `scripts/_verify_policy.py:122,160`.
-- **Result**: Both `markdown-it-py` and `hypothesis` are already locked dependencies. Implementing drift checks as ordinary pytest tests (`tests/test_cli_contract_drift.py` and `tests/test_cli_properties.py`) requires zero new homemade gate scripts, automatically runs under `scripts/verify.py --profile compatibility` and CI, and reuses the exact marker pattern (`<!-- cli-help:start -->` / `<!-- cli-help:end -->`) established by `tests/test_readme_sample.py`.
+### 10.4 `NFR-015` Automated Help / README / Contract Drift Check & `FR-046` Walkthrough Test
+- **Checked**: `tests/test_readme_sample.py:14,25-163`, `tests/integration/test_end_to_end.py:67-239,331-510`, `tests/integration/_journey_harness.py:63-115`, `tests/integration/test_v2_default_journey.py:30-62`, `pyproject.toml:37,51` (`hypothesis==6.170.1`, `markdown-it-py==4.2.0`), `scripts/_verify_policy.py:122,160`.
+- **Result**:
+  - Both `markdown-it-py` and `hypothesis` are already locked dependencies. Implementing drift checks as ordinary pytest tests (`tests/test_cli_contract_drift.py` and `tests/test_cli_properties.py`) requires zero new homemade gate scripts, automatically runs under `scripts/verify.py --profile compatibility` and CI, and compares exact UTF-8 `bytes` extracted from inside the fenced code blocks in `contracts/cli.md` and `README.md`.
+  - Existing `tests/integration/test_end_to_end.py` uses `"Test Market"` / wallet `0xbb..` rather than the `README.md` sample fixture (`"Will X announce Y by March 2026?"` / wallet `0x7a3c...f91d` in `tests/test_readme_sample.py:34-92`) and does not combine the `0.80` default disclosure with the `0.40` dry-run sample-alert receipt in one walkthrough test. Therefore Feature 005 adds `tests/integration/test_newcomer_walkthrough.py::test_newcomer_walkthrough_default_disclosure_and_040_dry_run` sharing the pinned README fixture (`README_WALKTHROUGH_TRADE` / `README_WALKTHROUGH_MARKET`).
