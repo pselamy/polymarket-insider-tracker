@@ -135,13 +135,13 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-013 — Amend `.specify/memory/constitution.md` to v2.1.0
 
-- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); pending constitutional amendment PR
+- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); v2.1.0 amendment authored in draft [PR #266](https://github.com/pselamy/polymarket-insider-tracker/pull/266)
 - **Decision:** Decided by adopting the recommendation (owner word: `"recommendations"`): amend `.specify/memory/constitution.md` from v2.0.0 to v2.1.0 (with a Sync Impact Report) to codify `absl-py` for the CLI (`PIT-DEC-004`, `PIT-FR-126`), the standing ban on bespoke ratchet/checker scripts (`PIT-DEC-003`), and the 2026-11-10 test standard tracked in [#240](https://github.com/pselamy/polymarket-insider-tracker/issues/240) (arrange-act-assert, one assertion per test case, property-based testing where invariants fit, and mutation testing).
 - **Reason:** All three rules are standing repository-wide engineering constraints that govern every future Spec Kit slice and therefore belong in the constitution rather than scattered notes.
 - **Boundary:** Scoped to amending `.specify/memory/constitution.md` to v2.1.0 and synchronizing dependent Spec Kit templates/guidance; does not alter product scope or Principle I read-only boundaries.
-- **Deferred:** Authoring and merging the v2.1.0 constitution amendment and Sync Impact Report.
+- **Deferred:** Reviewing and merging draft [PR #266](https://github.com/pselamy/polymarket-insider-tracker/pull/266) for the v2.1.0 constitution amendment and Sync Impact Report.
 - **Revisit trigger:** Any future constitutional principle addition, modification, or removal requiring owner approval under the constitution's governance section.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); concerns [#240](https://github.com/pselamy/polymarket-insider-tracker/issues/240), `.specify/memory/constitution.md`, and `specs/audit/constitution-amendment-proposal.md`.
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); concerns [#240](https://github.com/pselamy/polymarket-insider-tracker/issues/240), `.specify/memory/constitution.md`, `specs/audit/constitution-amendment-proposal.md`, and draft [PR #266](https://github.com/pselamy/polymarket-insider-tracker/pull/266).
 
 ## PIT-DEC-014 — Schedule removal of unused `RiskScorer` Redis parameters and legacy `TradesSourceClient` after v2-envelope change
 
