@@ -47,7 +47,7 @@ Every `absl-py` finding below was verified directly against the installed `absl-
 
   bad = 'from absl import flags\nfv = flags.FlagValues()\n'
   good = '''from __future__ import annotations
-  import copy, re
+  import copy
   from absl import flags
 
   class _EarlyHelp(Exception): pass
@@ -67,8 +67,8 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       def parse(self, argument: int | str) -> int:
           if isinstance(argument, int) and not isinstance(argument, bool):
               return argument
-          if isinstance(argument, str) and re.fullmatch(r\"[+-]?[0-9]+\", argument):
-              return int(argument, 10)
+          if isinstance(argument, str):
+              return int(argument)
           raise ValueError(\"not a base-10 integer\")
       def flag_type(self) -> str:
           return \"int\"
@@ -244,14 +244,14 @@ Every `absl-py` finding below was verified directly against the installed `absl-
 - **Key Findings from Probe 3A**:
   1. **Boolean flags never consume a separate space-separated value** (`_flagvalues.py:853-854`): `--dry-run false` sets `dry-run=True` and leaves `'false'` as an unparsed positional argument (rejected by our CLI with exit `2`).
   2. **`--no<bool>=<value>` raises raw `ValueError`** (`_flagvalues.py:861-862`), NOT `flags.Error`. `parse_cli_flags` MUST catch `(flags.Error, ValueError)`.
-  3. **Stock `absl.flags` accepts undesired forms** unless explicitly rejected: single-dash long names (`-dry-run`, `-log-level`, `_flagvalues.py:826-829`), `-h=true`/`-h=false`/`-noh`/`--noh`/`--h`, bare `--` (whereas `argparse` at `4380f24` exits `2` on bare `--`), and `IntegerParser`'s `0x...`/`0o...`/`8_080`/` 8080 ` literals (`_argument_parser.py:275-287`).
+  3. **Stock `absl.flags` accepts undesired forms** unless explicitly rejected: single-dash long names (`-dry-run`, `-log-level`, `_flagvalues.py:826-829`), `-h=true`/`-h=false`/`-noh`/`--noh`/`--h`, bare `--` (whereas `argparse` at `4380f24` exits `2` on bare `--`), and `IntegerParser`'s hex `0x...` / octal `0o...` prefixes (`_argument_parser.py:275-287`). By contrast, `argparse` at `4380f24` registers `--health-port` with `type=int` (`src/polymarket_insider_tracker/__main__.py:97-102`, specifically `type=int` at line `99`), so Python `int(text)` base-10 rules apply — accepting `8080`, `+8080`, `-1`, `8_080`, `' 8080 '`, and `08080`, and rejecting `0x1f90`, `0o17620`, `0b1010`, `''`, and `8080.0`.
   4. **Missing value followed by another flag**: `_parse_args` (`_flagvalues.py:806-810,855-856`) unconditionally consumes the next token as the flag's value (`--log-level --dry-run` fails enum validation; `--health-port --config-check` fails int validation; `--health-port -1` parses `-1`, which `validate_config` rejects as out of `1–65535`).
-  5. **Range check compatibility (`CLI-06.AC-1`)**: `tests/stories/test_cli_lifecycle.py:243-251` and `tests/test_main.py:337-349` assert `"Port must be between 1 and 65535, got 70000"` on `stderr` with exit `2`. Registering `--health-port` with `_Base10IntParser` (no absl lower/upper bounds) rejects `0x`/`0o`/`8_080`/whitespace/non-numeric strings as parser errors (value-free, exit `2`) while routing valid base-10 integers outside `1..65535` (e.g. `0`, `-1`, `70000`, `99999`) to `validate_config(health_port=...)` (`__main__.py:265-286`).
+  5. **Exact Python `int()` preservation & range check compatibility (`CLI-06.AC-1`)**: Registering `--health-port` with `_Base10IntParser` calling Python `int(argument)` directly (with no absl lower/upper bounds and no stricter regex) preserves every form accepted by `argparse` `type=int` (`__main__.py:99`), rejects `0x1f90`, `0o17620`, `0b1010`, `""`, `8080.0`, and non-integer tokens as value-free parser errors (Class 7, exit `2`), and routes valid base-10 integers outside `1..65535` (e.g. `0`, `-1`, `70000`, `99999`) to `validate_config(health_port=...)` (`__main__.py:265-268,280-286`), preserving `tests/stories/test_cli_lifecycle.py:243-251` (`CLI-06.AC-1`: `"Port must be between 1 and 65535, got 70000"`) and `tests/test_main.py:337-349` (`"health_port"` on `99999`).
   6. **Multiple simultaneous errors inside `_parse_args`**: Known-flag parse errors (first left-to-right) raise immediately during the loop, before unknown flags (`_flagvalues.py:737-741`, first left-to-right), which precede post-parse positional rejection.
-- **Reproducible Probe 3B (`_Base10IntParser` & `_EagerBoolParser` behavior)**:
+- **Reproducible Probe 3B (`_Base10IntParser` using `int(argument)` & `_EagerBoolParser` behavior)**:
   ```bash
   uv run --isolated --with absl-py==2.5.1 python -c "
-  import copy, re
+  import copy
   from absl import flags
 
   class _EarlyHelp(Exception): pass
@@ -271,8 +271,8 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       def parse(self, argument):
           if isinstance(argument, int) and not isinstance(argument, bool):
               return argument
-          if isinstance(argument, str) and re.fullmatch(r'[+-]?[0-9]+', argument):
-              return int(argument, 10)
+          if isinstance(argument, str):
+              return int(argument)
           raise ValueError('not a base-10 integer')
       def flag_type(self):
           return 'int'
@@ -299,9 +299,10 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       ['--help', '--unknown'], ['--unknown', '--help'],
       ['--log-level', 'INVALID', '--help'], ['--help', '--log-level', 'INVALID'],
       ['--help=false', '--unknown'], ['--nohelp', '--unknown'],
-      ['--health-port', '8080'], ['--health-port', '-1'],
-      ['--health-port', '0x1f90'], ['--health-port', '0o17620'],
-      ['--health-port', '8_080'], ['--health-port', ' 8080 '],
+      ['--health-port', '8080'], ['--health-port', '+8080'], ['--health-port', '-1'],
+      ['--health-port', '8_080'], ['--health-port', ' 8080 '], ['--health-port', '08080'],
+      ['--health-port', '0x1f90'], ['--health-port', '0o17620'], ['--health-port', '0b1010'],
+      ['--health-port', ''], ['--health-port', '8080.0'],
   ]:
       print(f'{argv!r:38} -> {run(argv)}')
   "
@@ -317,12 +318,76 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--help=false', '--unknown']          -> ('UnrecognizedFlagError',)
   ['--nohelp', '--unknown']              -> ('UnrecognizedFlagError',)
   ['--health-port', '8080']              -> ('OK', [], 8080)
+  ['--health-port', '+8080']             -> ('OK', [], 8080)
   ['--health-port', '-1']                -> ('OK', [], -1)
+  ['--health-port', '8_080']             -> ('OK', [], 8080)
+  ['--health-port', ' 8080 ']            -> ('OK', [], 8080)
+  ['--health-port', '08080']             -> ('OK', [], 8080)
   ['--health-port', '0x1f90']            -> ('IllegalFlagValueError',)
   ['--health-port', '0o17620']           -> ('IllegalFlagValueError',)
-  ['--health-port', '8_080']             -> ('IllegalFlagValueError',)
-  ['--health-port', ' 8080 ']            -> ('IllegalFlagValueError',)
+  ['--health-port', '0b1010']            -> ('IllegalFlagValueError',)
+  ['--health-port', '']                  -> ('IllegalFlagValueError',)
+  ['--health-port', '8080.0']            -> ('IllegalFlagValueError',)
   ```
+- **Reproducible Probe 3C (Exact 1-to-1 parity between Python `int(text)`, baseline `argparse` `type=int` at `src/polymarket_insider_tracker/__main__.py:99`, and `_Base10IntParser`)**:
+  ```bash
+  uv run --isolated --with absl-py==2.5.1 python -c "
+  import copy, io, contextlib
+  from absl import flags
+  from polymarket_insider_tracker.__main__ import create_parser
+
+  class _Base10IntParser(flags.ArgumentParser[int]):
+      def parse(self, argument: int | str) -> int:
+          if isinstance(argument, int) and not isinstance(argument, bool):
+              return argument
+          if isinstance(argument, str):
+              return int(argument)
+          raise ValueError('not a base-10 integer')
+      def flag_type(self) -> str:
+          return 'int'
+
+  samples = ['8080', '+8080', '-1', '8_080', ' 8080 ', '0x1f90', '0o17620', '0b1010', '08080', '', '8080.0']
+  for s in samples:
+      try:
+          py_res = f'OK({int(s)})'
+      except ValueError:
+          py_res = 'ERR(ValueError)'
+
+      p = create_parser()
+      out, err = io.StringIO(), io.StringIO()
+      with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+          try:
+              ap_res = f'OK({p.parse_args([\"--health-port\", s]).health_port})'
+          except SystemExit as e:
+              ap_res = f'ERR(exit={e.code})'
+
+      fv = copy.deepcopy(flags.FLAGS)
+      fv.remove_flag_values(list(fv))
+      hp = flags.DEFINE(_Base10IntParser(), 'health-port', None, '', flag_values=fv)
+      try:
+          fv(['prog', '--health-port', s])
+          ab_res = f'OK({hp.value})'
+      except flags.Error as e:
+          ab_res = f'ERR({type(e).__name__})'
+
+      print(f'{s!r:10} | int(): {py_res:16} | argparse: {ap_res:14} | _Base10IntParser: {ab_res}')
+  "
+  ```
+  Captured output:
+  ```text
+  '8080'     | int(): OK(8080)         | argparse: OK(8080)       | _Base10IntParser: OK(8080)
+  '+8080'    | int(): OK(8080)         | argparse: OK(8080)       | _Base10IntParser: OK(8080)
+  '-1'       | int(): OK(-1)           | argparse: OK(-1)         | _Base10IntParser: OK(-1)
+  '8_080'    | int(): OK(8080)         | argparse: OK(8080)       | _Base10IntParser: OK(8080)
+  ' 8080 '   | int(): OK(8080)         | argparse: OK(8080)       | _Base10IntParser: OK(8080)
+  '0x1f90'   | int(): ERR(ValueError)  | argparse: ERR(exit=2)    | _Base10IntParser: ERR(IllegalFlagValueError)
+  '0o17620'  | int(): ERR(ValueError)  | argparse: ERR(exit=2)    | _Base10IntParser: ERR(IllegalFlagValueError)
+  '0b1010'   | int(): ERR(ValueError)  | argparse: ERR(exit=2)    | _Base10IntParser: ERR(IllegalFlagValueError)
+  '08080'    | int(): OK(8080)         | argparse: OK(8080)       | _Base10IntParser: OK(8080)
+  ''         | int(): ERR(ValueError)  | argparse: ERR(exit=2)    | _Base10IntParser: ERR(IllegalFlagValueError)
+  '8080.0'   | int(): ERR(ValueError)  | argparse: ERR(exit=2)    | _Base10IntParser: ERR(IllegalFlagValueError)
+  ```
+  *(Also verified identical outcomes for `--health-port=<val>` syntax on all 11 inputs.)*
 
 ---
 

@@ -4,7 +4,7 @@
 **Date**: 2026-12-14
 **Spec**: [spec.md](spec.md)
 
-This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli`. *(Break #1–#3 Option A [Preserve] structures are shown as the active default; Option B simplifications are noted per [plan.md](plan.md#behavior-changes-that-need-the-owners-approval).)*
+This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli`. *(Break #1–#5 Option A [Preserve / Keep today's behavior] structures are shown as the active default; Option B alternatives are noted per [plan.md](plan.md#behavior-changes-that-need-the-owners-approval).)*
 
 **Storage schema impact**: **None.** Feature 005 adds no Alembic migrations, alters no PostgreSQL tables (`risk_assessments`, `funding_transfers`, etc.), and alters no Redis key patterns (`alert:dedup:*`, `alert:ambiguous:*`, observation boundary keys).
 
@@ -24,7 +24,7 @@ Holds an isolated `absl.flags.FlagValues` instance (cloned from `flags.FLAGS` an
 | `config_check` | `flags.FlagHolder[bool]` | `config-check` | `None` | `False` | `BooleanParser` |
 | `log_level` | `flags.FlagHolder[str \| None]` | `log-level` | `None` | `None` | `EnumParser(["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], case_sensitive=True)` |
 | `dry_run` | `flags.FlagHolder[bool \| None]` | `dry-run` | `None` | `None` | `BooleanParser` |
-| `health_port` | `flags.FlagHolder[int \| None]` | `health-port` | `None` | `None` | `_Base10IntParser` (`[+-]?[0-9]+` only; `1`–`65535` range validated in `validate_config`) |
+| `health_port` | `flags.FlagHolder[int \| None]` | `health-port` | `None` | `None` | `_Base10IntParser` (Python `int(argument)` base-10 rules, matching `argparse` `type=int` at `__main__.py:99`; `1`–`65535` range validated in `validate_config`) |
 
 ### 1.2 `ParsedCliFlags` (Typed Public Boundary Output)
 
@@ -39,12 +39,14 @@ Frozen dataclass produced by `parse_cli_flags(argv: Sequence[str]) -> ParsedCliF
 | `dry_run` | `bool \| None` | `None` if omitted (defer to `DRY_RUN` / `False`); `True` on `--dry-run` / `--dry-run=true`; `False` on `--nodry-run` / `--dry-run=false`. |
 | `health_port` | `int \| None` | `None` if omitted (defer to `HEALTH_PORT` / `8080`); otherwise the parsed base-10 integer (range `1`–`65535` validated by `validate_config`). |
 
-### 1.3 `CliParser` Compatibility Adapter *(Break #3 Option A — omitted if owner chooses Option B)*
+### 1.3 `_CompatArgumentParser` Compatibility Shim *(Break #3 Option A + Break #4 Option A — active default)*
 
-Lightweight `absl.flags`-backed adapter returned by `create_parser()` in `__main__.py`:
-- `parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace`: calls `parse_cli_flags(...)`, prints help/version and raises `SystemExit(0)` (or `141` on `BrokenPipeError`), prints value-free 2-line error to `stderr` and raises `SystemExit(2)` on `CliUsageError`, or returns `argparse.Namespace(config_check=parsed.config_check, log_level=parsed.log_level, dry_run=bool(parsed.dry_run), dry_run_override=parsed.dry_run, health_port=parsed.health_port)` — preserving `args.dry_run is False` on `[]` (`tests/test_main.py:76-84`).
+Real `argparse.ArgumentParser` subclass returned by `create_parser() -> argparse.ArgumentParser` in `__main__.py` solely for Python importers while `main()` parses exclusively via `absl-py` (`cli_flags.parse_cli_flags()`):
+- Preserves `isinstance(create_parser(), argparse.ArgumentParser)` and `.add_argument(...)` mutability (`Break #4 Option A`).
+- Registers matching option strings (`-h`/`--help`, `--version`, `--config-check`, `--log-level`, `--dry-run`, `--nodry-run`, `--health-port` with `type=int`) so `_actions` naturally exposes `.option_strings` (`tests/detector/test_capability_consistency.py:746-768`).
+- `parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace`: while un-mutated via `.add_argument(...)`, delegates to `parse_cli_flags(...)`, prints help/version and raises `SystemExit(0)` (or `141` on `BrokenPipeError`), prints value-free 2-line error to `stderr` and raises `SystemExit(2)` on `CliUsageError`, or returns `argparse.Namespace(config_check=parsed.config_check, log_level=parsed.log_level, dry_run=bool(parsed.dry_run), dry_run_override=parsed.dry_run, health_port=parsed.health_port)` — preserving `args.dry_run is False` on `[]` (`tests/test_main.py:76-84`). If mutated by `.add_argument(...)`, falls back to `argparse.ArgumentParser.parse_args(...)`.
 - `format_help() -> str`: returns `render_help_text()`.
-- `_actions: tuple[_OptionMetadata, ...]`: read-only tuple exposing `.option_strings` for every registered flag (preserving `tests/detector/test_capability_consistency.py:746-768`).
+- *(If owner approves Break #4 Option B instead, `create_parser()` returns the non-`ArgumentParser` `absl.flags`-backed `CliParser` adapter; if owner approves Break #3 Option B, `create_parser()` is removed.)*
 
 ### 1.4 `CliUsageError` (Value-Free Diagnostic Error)
 
@@ -161,7 +163,7 @@ argv (from polymarket-insider-tracker OR python -m polymarket_insider_tracker)
                 │
                 ▼
         validate_config(health_port=parsed.health_port, log_level=parsed.log_level, dry_run=parsed.dry_run)
-                ├── health_port outside 1..65535 -> exact CLI-06.AC-1 stderr ──► exit 2
+                ├── health_port outside 1..65535 -> exact CLI-06.AC-1 stderr (echoes <N>, Break #5 Option A default) ──► exit 2
                 ├── Settings(**overrides) raises ValidationError -> value-free redacted stderr ──► exit 2
                 └── valid Settings (CLI overrides already won over invalid env / .env)
                         │

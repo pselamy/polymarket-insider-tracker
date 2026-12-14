@@ -107,7 +107,7 @@ uv run python -m polymarket_insider_tracker --version
 **Expected outcome**:
 - Both `--help` invocations emit the exact 2,136-byte literal help block in [contracts/cli.md §3.1](contracts/cli.md#31-literal---help---h-output-stdout-exit-0) to `stdout` and exit `0`, even with no `.env` or `DATABASE_URL` set.
 - Both `--version` invocations emit the exact 33-byte `b"polymarket-insider-tracker 0.1.0\n"` to `stdout` and exit `0`.
-- Banned Abseil directives (`--flagfile`, `-flagfile`, `--undefok`, `-undefok`, with or without `=value`), unknown or single-dash flags (`--unknown`, `--verbosity`, `--pdb`, `-dry-run`), invalid values (`--log-level INVALID`, `--health-port 0x1f90`, `--health-port 99999`), bare `--`, separated boolean values (`--dry-run false`), or unexpected positional arguments (`extra`) write value-free errors to `stderr` with `0` bytes on `stdout` and exit `2`.
+- Banned Abseil directives (`--flagfile`, `-flagfile`, `--undefok`, `-undefok`, with or without `=value`), unknown or single-dash flags (`--unknown`, `--verbosity`, `--pdb`, `-dry-run`), invalid CLI values (`--log-level INVALID`, `--health-port 0x1f90`, `--health-port 8080.0`), bare `--`, separated boolean values (`--dry-run false`), or unexpected positional arguments (`extra`) write value-free usage errors to `stderr` with `0` bytes on `stdout` and exit `2`. Valid Python `int()` `--health-port` integers outside `1`–`65535` (such as `--health-port 99999` or `--health-port -1`) emit `health_port: Port must be between 1 and 65535, got <N>` to `stderr` with `0` bytes on `stdout` and exit `2` (unchanged from today under Break #5 Option A).
 
 ### 4.2 Automated Drift & Property Tests (Ordinary Pytest — Zero Homemade Scripts)
 
