@@ -37,15 +37,19 @@
   acceptance criteria:
   1. `FR-046` — Default `DETECTOR_ALERT_THRESHOLD=0.80` and unreachable-default-path disclosure kept
      unchanged (slice 004 `FR-002` and `D2 = R0` stand unchanged); newcomer story demonstrates the
-     default disclosure and a dry run at `0.40`. Transitions from `OPEN` to `delivered`.
+     default disclosure and a dry run at `0.40`. Split state: delivered for the unchanged `0.80`
+     default and the three disclosure surfaces; remains `OPEN` for the newcomer walkthrough in
+     `README.md`.
   2. `FR-001` — `README.md` line 3 headline reworded to exactly `"Monitor public Polymarket trades
      for size anomalies, niche-market context, and wallet observations."`, with matching short
      descriptions (package metadata and CLI `--help`) stating only verified capabilities. Clarified;
      remains `OPEN` for implementation.
   3. `FR-061` — One flat installed command (`polymarket-insider-tracker`) running the same entry
-     point as `python -m polymarket_insider_tracker`, preserving all five hyphenated flags and
-     keeping `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` as
-     repository scripts with no sub-commands. Clarified; remains `OPEN` for implementation.
+     point as `python -m polymarket_insider_tracker`, moving from `argparse` to `absl-py` (owner
+     decision, 2026-12-13; `absl-py` mechanics left to the plan to verify against documentation),
+     preserving all five hyphenated flags and keeping `scripts/runtime_services.py`,
+     `scripts/trades_smoke.py`, and `scripts/verify.py` as repository scripts with no sub-commands.
+     Clarified; remains `OPEN` for implementation.
   4. `FR-021` — Every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope, the
      retired official v1 URL remains rejected at configuration load, a private proxy serving the old
      v1 format fails closed with terminal `incompatible-schema` without advancing the boundary, and
@@ -66,16 +70,17 @@
   - **`*located*`**: **0**
   - **`*unchecked*`**: **0**
 - **Implementation state breakdown at revision `4380f24`** (all 81 rows):
-  - **`OPEN`**: **21** (16 FR + 5 NFR) — ready for `$speckit-plan` and implementation:
-    - FR Part I (9): `FR-001`, `FR-014` *(delivered for default `DETECTOR_PERSIST_ASSESSMENTS=true`;
+  - **`OPEN`**: **22** (17 FR + 5 NFR) — ready for `$speckit-plan` and implementation:
+    - FR Part I (10): `FR-001`, `FR-014` *(delivered for default `DETECTOR_PERSIST_ASSESSMENTS=true`;
       OPEN documentation nuance)*, `FR-021`, `FR-030`, `FR-033`, `FR-033a`, `FR-033b`, `FR-034`
       *(delivered for core ordering/dedup; OPEN for callback-failure `at-most-once` wording)*,
-      `FR-043`
+      `FR-043`, `FR-046` *(delivered for unchanged `0.80` default and three disclosure surfaces;
+      OPEN for newcomer walkthrough demonstrating the default disclosure and a `0.40` dry run)*
     - FR Part II (7): `FR-055`, `FR-056`, `FR-057`, `FR-058`, `FR-059`, `FR-060`, `FR-061`
     - NFR Part I (1): `NFR-004`
     - NFR Part II (4): `NFR-012`, `NFR-013`, `NFR-014`, `NFR-015`
   - **Deferred**: **2** (`FR-026a`, `FR-044`)
-  - **Delivered**: **58** (47 FR + 11 NFR, including `FR-046` affirmed unchanged on 2026-12-13)
+  - **Delivered**: **57** (46 FR + 11 NFR)
 - **Source-verification policy** (kept here rather than in Success Criteria so Success Criteria
   remain user-facing and technology-agnostic): every requirement row must remain `*verified*`
   against the target revision before `$speckit-plan` begins.
@@ -87,5 +92,5 @@
   technology-agnostic.
 - **Readiness status** (`12/16` items checked, up from `9/16`): the 4 unchecked items are the 3
   deliberate source-citation items above plus `Feature meets measurable outcomes defined in Success
-  Criteria` (which stays unchecked until implementation closes the 21 `OPEN` rows). Specification
+  Criteria` (which stays unchecked until implementation closes the 22 `OPEN` rows). Specification
   clarification is complete and ready for `$speckit-plan`.

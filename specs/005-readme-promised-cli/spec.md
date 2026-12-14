@@ -40,7 +40,7 @@ interface looks like."
 
 - Q: Should the default alert threshold remain `0.80` with the unreachable-default-path disclosure (slice 004 `FR-002` / `D2 = R0`), or be lowered so defaults alert? (`FR-046`) → A: Keep the default `DETECTOR_ALERT_THRESHOLD=0.80` and the unreachable-default-path disclosure. Slice 004 `FR-002` and owner decision `D2 = R0` stand unchanged; the newcomer story shows the default disclosure and a dry run with the threshold lowered to `0.40`.
 - Q: Should the README headline `"Detect informed money before the market moves."` be backed by a new lead-time measurement or reworded to match verified capabilities? (`FR-001`) → A: Reword the README headline to exactly `"Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."` The headline and matching short descriptions (package metadata and command-line description) must state only verified capabilities.
-- Q: Should the CLI stay one flat command or add sub-commands for configuration check, service verification, and live-safe smoke checks? (`FR-061`) → A: Keep one flat installed command, `polymarket-insider-tracker`, running the same entry point as `python -m polymarket_insider_tracker`. The five current flags keep their exact hyphenated spellings and meanings; `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` stay repository scripts, with no sub-commands.
+- Q: Should the CLI stay one flat command or add sub-commands for configuration check, service verification, and live-safe smoke checks, and which command-line library should it use? (`FR-061`) → A: Keep one flat installed command, `polymarket-insider-tracker`, running the same entry point as `python -m polymarket_insider_tracker`, and move the command line from `argparse` to `absl-py` (owner decision, 2026-12-13). The five current flags keep their exact hyphenated spellings and meanings; `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` stay repository scripts, with no sub-commands. How `absl-py` registers flags, renders help, or reports errors is not stated in this specification and is left to the plan, which must verify `absl-py`'s behavior against its documentation.
 - Q: How should custom HTTP(S) `POLYMARKET_TRADES_URL` proxies be reconciled between the README (v2 envelope for any custom proxy) and code (v2 only on exact `/v2/trades` path)? (`FR-021`) → A: Change the code so every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope while keeping the retired official v1 URL rejected at configuration load. A private proxy still serving the old v1 format fails closed with a terminal `incompatible-schema` error without advancing the checkpoint, and the migration note documents this change per Constitution Principle V.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -516,10 +516,15 @@ default, accepted range, and behavior:
   `src/polymarket_insider_tracker/ingestor/acquisition.py:76,85-87,349-378` and
   `src/polymarket_insider_tracker/ingestor/v2_smoke.py:94-135` still gate v2 selection on
   `uses_v2_envelope` (`path.rstrip("/") == "/v2/trades"`) and route other custom paths to legacy v1
-  `TradesSourceClient`; v2 envelope errors already map to terminal `incompatible-schema` at
-  `src/polymarket_insider_tracker/ingestor/acquisition.py:278-285` and transition the poller to
-  `failed` without advancing the boundary at
-  `src/polymarket_insider_tracker/ingestor/trade_poller.py:427-435`), *verified*.
+  `TradesSourceClient`; v2 envelope errors already map to terminal `incompatible-schema` during
+  primary acquisition (`src/polymarket_insider_tracker/ingestor/acquisition.py:227-239,278-285`),
+  and in `TradePoller`
+  (`src/polymarket_insider_tracker/ingestor/trade_poller.py:398-399,427-435,448-458,460-471,519-531,662-668,701-707,734-739,850-854`),
+  `_acquire_and_process` runs `_fetch_primary` (`452`) before `_process` (`456`), where all three
+  `self.boundary.advance` calls occur (`662-668`, `701-707`, `734-739`), so `TradesTerminalError`
+  aborts before any boundary write, is caught at `434-435` into `_fail` (`850-854`) which sets
+  `IngestionState.FAILED` without touching `self.boundary`, and lines `429-430` and `398-399`
+  prevent further cycles from running), *verified*.
 
 - **FR-022** *(`POLYMARKET_TRADES_COVERAGE`)*: Optional, default `all`. Accepts `all` (all public
   participant observations, `takerOnly=false` in README wording) or `taker-only` (the provider's
@@ -866,16 +871,27 @@ default, accepted range, and behavior:
     3. Slice 004 `FR-002`, owner decision `D2 = R0`, default weights, and the `0.80` default remain
        unmodified (no breaking change and no migration path required under Constitution Principle V).
   Source: `README:L9, L135, L193`; `specs/004-truthful-detection-contract/spec.md:L110-L111, L349`;
-  owner clarification (2026-12-13). INV: FR-16. State: delivered (confirmed unchanged by owner on
-  2026-12-13); default threshold `0.80` defined at
-  `src/polymarket_insider_tracker/config.py:393-399` and
-  `src/polymarket_insider_tracker/detector/scorer.py:38`, default weights (`0.40`, `0.35`, `0.25`)
-  defined at `src/polymarket_insider_tracker/detector/scorer.py:47-53`, saturated size confidences
-  (`MAX_VOLUME_CONFIDENCE=0.5`, `MAX_NICHE_CONFIDENCE=0.75`) defined at
-  `src/polymarket_insider_tracker/detector/size_anomaly.py:41-45`, and ceiling `0.450` vs `0.80`
-  and `unreachable`/`reachable` reporting computed at
-  `src/polymarket_insider_tracker/detector/scorer.py:79-94` and
-  `src/polymarket_insider_tracker/detector/alert_path.py:37,61-84,87-127`, *verified*.
+  owner clarification (2026-12-13). INV: FR-16. State: delivered for the unchanged `0.80` default
+  and the three disclosure surfaces (confirmed unchanged by owner on 2026-12-13: default threshold
+  `0.80` at `src/polymarket_insider_tracker/config.py:393-399` and
+  `src/polymarket_insider_tracker/detector/scorer.py:38`, default weights `0.40`/`0.35`/`0.25` at
+  `src/polymarket_insider_tracker/detector/scorer.py:47-53`, saturated size confidences
+  `MAX_VOLUME_CONFIDENCE=0.5` / `MAX_NICHE_CONFIDENCE=0.75` at
+  `src/polymarket_insider_tracker/detector/size_anomaly.py:41-45`, ceiling `0.450` vs `0.80` and
+  `unreachable`/`reachable` reporting at `src/polymarket_insider_tracker/detector/scorer.py:79-94`
+  and `src/polymarket_insider_tracker/detector/alert_path.py:37,61-84,87-127`, and the three
+  disclosure surfaces — `--config-check` at
+  `src/polymarket_insider_tracker/config_summary.py:47` and
+  `src/polymarket_insider_tracker/__main__.py:314,797`, startup log at
+  `src/polymarket_insider_tracker/pipeline.py:404` and
+  `src/polymarket_insider_tracker/ingestor/alert_path_health.py:48-52`, and `/health` at
+  `src/polymarket_insider_tracker/ingestor/alert_path_health.py:54-62`); **OPEN** for the newcomer
+  walkthrough demonstrating the default unreachable disclosure and a dry run at
+  `DETECTOR_ALERT_THRESHOLD=0.40` (not present in `README.md` today: `README.md:29-89` covers
+  install, `.env` copy, Compose up, `runtime_services.py --phase all`, `alembic upgrade head`,
+  `--config-check`, and live start without showing the default disclosure or a `0.40` `--dry-run`
+  walkthrough; `README.md:135,193` mention `0.80`, `0.450`, and `0.40` only in reference prose),
+  *verified*.
 
 - **FR-047** *(Runtime alert-path reachability disclosure on three surfaces)*: The runtime MUST
   disclose `default alert path unreachable` on the startup log, `--config-check` (`Alert Path:`),
@@ -1050,13 +1066,17 @@ are NOT promises currently made by `README.md`.*
   research-only / non-advice disclaimer in any alert format, and `README.md:199-213` /
   `tests/test_readme_sample.py:95-131` pin the disclaimer-free sample, *verified*.
 
-- **FR-061** *(Flat CLI command shape and repository-script boundary)*: The CLI MUST be exposed as
-  one flat installed command, `polymarket-insider-tracker`, that runs the exact same entry point as
-  `python -m polymarket_insider_tracker`, with **no sub-commands**. The five current flags MUST keep
-  their exact hyphenated spellings and meanings (`--version`, `--config-check`, `--log-level`,
-  `--dry-run`, `--health-port`), alongside `--help`. The operational repository utilities
-  `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` MUST remain
-  separate repository scripts rather than sub-commands of `polymarket-insider-tracker`.
+- **FR-061** *(Flat CLI command shape, library decision, and repository-script boundary)*: The CLI
+  MUST be exposed as one flat installed command, `polymarket-insider-tracker`, that runs the exact
+  same entry point as `python -m polymarket_insider_tracker`, with **no sub-commands**. Per the
+  2026-12-13 owner decision (see Clarifications and Assumptions), the command-line library moves
+  from `argparse` to `absl-py`; how `absl-py` registers flags, renders help, or reports errors is
+  not stated in this specification and is left to the plan, which must verify `absl-py`'s behavior
+  against its documentation. The five current flags MUST keep their exact hyphenated spellings and
+  meanings (`--version`, `--config-check`, `--log-level`, `--dry-run`, `--health-port`), alongside
+  `--help`. The operational repository utilities `scripts/runtime_services.py`,
+  `scripts/trades_smoke.py`, and `scripts/verify.py` MUST remain separate repository scripts rather
+  than sub-commands of `polymarket-insider-tracker`.
   - **Acceptance criteria**:
     1. A locked installation exposes the console command `polymarket-insider-tracker`, and invoking
        `polymarket-insider-tracker` or `python -m polymarket_insider_tracker` with identical
@@ -1071,12 +1091,16 @@ are NOT promises currently made by `README.md`.*
     4. `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
        separate repository scripts invoked as documented in `README.md` (`README:L70, L178,
        L243-L246`).
+    5. The CLI uses `absl-py` instead of `argparse` (owner decision, 2026-12-13), with library
+       flag-registration, help-rendering, and error-reporting mechanics deferred to the plan and
+       verified against `absl-py`'s documentation.
   Source: New in feature 005; owner clarification (2026-12-13); context at `README:L70, L83-L99,
-  L178, L243-L246`. State: OPEN (clarified; at `4380f24`, `pyproject.toml:1-20` defines no
-  `[project.scripts]` console entry point for `polymarket-insider-tracker`, while
-  `src/polymarket_insider_tracker/__main__.py:53-104,772-805` already implements the flat five-flag
-  entry point and `scripts/runtime_services.py:337-389`, `scripts/trades_smoke.py:371-434`, and
-  `scripts/verify.py:347-387` exist as standalone repository scripts), *verified*.
+  L178, L243-L246`. State: OPEN (clarified; at `4380f24`, `pyproject.toml:1-20` neither defines a
+  `[project.scripts]` console entry point for `polymarket-insider-tracker` nor declares `absl-py`,
+  while `src/polymarket_insider_tracker/__main__.py:12,53-104,772-805` implements the flat five-flag
+  entry point with `argparse` and `scripts/runtime_services.py:337-389`,
+  `scripts/trades_smoke.py:371-434`, and `scripts/verify.py:347-387` exist as standalone repository
+  scripts), *verified*.
 
 ---
 
@@ -1283,8 +1307,10 @@ as promises in `README.md`.*
   (`specs/004-truthful-detection-contract/spec.md:L110-L111, L349`) keeping
   `DETECTOR_ALERT_THRESHOLD=0.80` and the unreachable-default-path disclosure stand unchanged
   (affirmed by the owner on 2026-12-13 during clarification of `FR-046`).
-- Any choice of command-line parsing library is an implementation/plan decision and belongs in the
-  plan and constitution compliance record, not in this specification.
+- The command-line library moves from `argparse` to `absl-py` (owner decision, 2026-12-13;
+  referenced by `FR-061`). How `absl-py` registers flags, renders help, or reports errors is not
+  stated in this specification and is left to the plan, which must verify `absl-py`'s behavior
+  against its documentation.
 - Slices 001 through 004 retain their own requirement IDs; feature 005 cross-references them without
   renumbering existing slices.
 - No web UI, no trading execution, no financial advice, and no account creation are in scope.
