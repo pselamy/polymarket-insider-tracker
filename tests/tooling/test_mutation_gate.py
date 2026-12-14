@@ -30,9 +30,9 @@ STEP_3_MODULES = (
     f"{PACKAGE}.alerter.channels.pacing",
     f"{PACKAGE}.alerter._history_records",
 )
-# The step-4 enrollment: the codec, the evaluation clock, volume state/observation, alert path.
+# The step-4 enrollment: the evaluation clock, volume state/observation, alert path (its
+# Redis Streams publisher codec was deleted with the unwired publisher).
 STEP_4_MODULES = (
-    f"{PACKAGE}.ingestor._publisher_codec",
     f"{PACKAGE}.detector.evaluation_clock",
     f"{PACKAGE}.detector.volume_state",
     f"{PACKAGE}.ingestor.volume_observation",

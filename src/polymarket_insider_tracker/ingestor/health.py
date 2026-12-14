@@ -584,6 +584,14 @@ class HealthMonitor:
 
     @classmethod
     def first_failure_reason(cls, components: dict[str, ComponentStatus]) -> str:
+        """The `/ready` reason; a down ingestion worker outranks any down dependency.
+
+        pipeline-lifecycle §3.3: a terminal worker failure answers
+        ``ingestion_worker_failed`` even when a dependency probe fails in the same snapshot.
+        """
+        ingestion = components.get("ingestion")
+        if ingestion is not None and ingestion.is_down:
+            return cls._reason_for_component("ingestion")
         for name, comp in components.items():
             if comp.is_down:
                 return cls._reason_for_component(name)

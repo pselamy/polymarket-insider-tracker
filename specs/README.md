@@ -24,6 +24,9 @@ Proposed execution order:
 
 Numeric prefixes record creation order, not dependency order.
 
+Cross-slice user stories and their executable acceptance clauses live in
+[`story-matrix.json`](story-matrix.json); see [the story gate](../docs/testing/story-matrix.md).
+
 ## Checklist Ownership
 
 - `checklists/requirements.md` is the built-in author-owned specification-quality checklist created by

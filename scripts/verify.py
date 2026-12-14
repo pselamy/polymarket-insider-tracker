@@ -56,6 +56,8 @@ PREREQUISITE_EXIT_CODE = 2
 TEST_CONFIGURATION_KEYS = frozenset(
     {"DATABASE_URL", "REDIS_URL", "LOG_LEVEL", "DRY_RUN", "HEALTH_PORT", "RUN_SERVICE_TESTS"}
 )
+# Deterministic gates that must never see application or service configuration.
+SCRUBBED_GATE_IDS = frozenset({"tests", "stories"})
 TEST_CONFIGURATION_PREFIXES = (
     "POSTGRES_",
     "REDIS_",
@@ -102,11 +104,11 @@ def _scrubbed_test_environment() -> dict[str, str]:
 def _environment_for_gate(gate: Gate) -> dict[str, str] | None:
     """Return the environment a gate runs in.
 
-    The deterministic ``tests`` gate is isolated from every application setting; a gate that
+    The deterministic ``tests`` and ``stories`` gates are isolated from every application setting; a gate that
     declares ``environment`` overrides inherits the caller's environment plus those overrides; every
     other gate inherits the caller's environment unchanged.
     """
-    if gate.id == "tests":
+    if gate.id in SCRUBBED_GATE_IDS:
         return _scrubbed_test_environment()
     if gate.environment:
         return {**os.environ, **dict(gate.environment)}

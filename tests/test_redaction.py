@@ -17,7 +17,6 @@ from __future__ import annotations
 import logging
 from collections import ChainMap, UserDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from datetime import UTC, datetime
 from decimal import Decimal
 from types import MappingProxyType
 from typing import TYPE_CHECKING
@@ -26,8 +25,6 @@ import aiohttp
 import pytest
 from eth_typing import ChecksumAddress
 from fakeredis import FakeAsyncRedis
-from redis.typing import EncodableT, FieldT
-from websockets.asyncio.client import ClientConnection
 
 from polymarket_insider_tracker import terminal_errors as terminal
 from polymarket_insider_tracker.alerter.models import FormattedAlert
@@ -46,7 +43,6 @@ from polymarket_insider_tracker.ingestor.trade_poller import (
 from polymarket_insider_tracker.ingestor.trade_rows import (
     OutcomeResolution,
 )
-from polymarket_insider_tracker.ingestor.websocket import TradeStreamHandler
 from polymarket_insider_tracker.redaction import (
     redact_exception_message,
     redact_text,
@@ -82,10 +78,8 @@ TRADE_QUERY_SECRET = "trades-query-secret-r12"
 METADATA_CACHE_SECRET = "metadata-cache-secret-r12"
 METADATA_FETCH_SECRET = "metadata-fetch-secret-r12"
 METADATA_STARTUP_SECRET = "metadata-startup-secret-r12"
-PUBLISHER_CANARY = "publisher-deserialize-secret-r12"
 CLOB_SECRET = "clob-retry-secret-r12"
 DISPATCHER_SECRET = "dispatcher-claim-secret-r12"
-WEBSOCKET_SECRET = "websocket-connect-secret-r12"
 MAIN_SECRET = "main-startup-secret-r12"
 POLLER_CALLBACK_SECRET = "poller-callback-secret-r12"
 POLLER_REPAIR_SECRET = "poller-repair-secret-r12"
@@ -1662,42 +1656,6 @@ class TestAdjacentSinkRedaction:
         assert "cond123" in caplog.text
         assert "Failed to fetch market" in caplog.text
 
-    @pytest.mark.asyncio
-    async def test_publisher_deserialize_failure_is_redacted(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        from polymarket_insider_tracker.ingestor.publisher import EventPublisher
-
-        secret = f"https://x.internal?k={PUBLISHER_CANARY}"
-        bad_payload: dict[FieldT, EncodableT] = {
-            "market_id": "mkt-publisher-probe",
-            "trade_id": "trade-publisher-probe",
-            "wallet_address": "0x" + "a" * 40,
-            "side": "BUY",
-            "outcome": "Yes",
-            # The outcome index echoes its raw value into the int() error text,
-            # so the credential-bearing URL reaches the real production log sink.
-            "outcome_index": secret,
-            "price": "0.5",
-            "size": "1",
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-        redis = FakeAsyncRedis()
-        publisher = EventPublisher(redis)
-        await publisher.create_consumer_group("redaction-group", start_id="0")
-        await redis.xadd(publisher.stream_name, bad_payload, id="1-1")
-        with caplog.at_level(logging.WARNING):
-            caplog.clear()
-            entries = await publisher.read_events("redaction-group", "consumer", block_ms=1)
-            pending = await publisher.read_pending("redaction-group", "consumer")
-
-        assert entries == []
-        assert pending == []
-        assert PUBLISHER_CANARY not in caplog.text
-        assert "***" in caplog.text
-        assert "Failed to deserialize entry 1-1" in caplog.text
-        assert "Failed to deserialize pending entry 1-1" in caplog.text
-
     def test_clob_retry_warning_is_redacted_and_raises_retry_error(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1797,38 +1755,6 @@ class TestAdjacentSinkRedaction:
         assert DISPATCHER_SECRET not in caplog.text
         assert "***" in caplog.text
         assert "Failed to release delivery claim" in caplog.text
-
-    @pytest.mark.asyncio
-    async def test_websocket_connect_failure_is_redacted(
-        self, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import warnings
-
-        import polymarket_insider_tracker.ingestor.websocket as websocket_module
-
-        async def on_trade(event: TradeEvent) -> None:
-            _ = event
-
-        async def exploding_connect(
-            host: str, ping_interval: int, ping_timeout: int
-        ) -> ClientConnection:
-            _ = (host, ping_interval, ping_timeout)
-            raise RuntimeError(f"dial blew up for https://meta.internal?k={WEBSOCKET_SECRET}")
-
-        monkeypatch.setattr(websocket_module, "ws_connect", exploding_connect)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-            handler = TradeStreamHandler(on_trade)
-        with caplog.at_level(logging.ERROR):
-            caplog.clear()
-            with pytest.raises(websocket_module.ConnectionError, match="Failed to connect"):
-                await handler.start()
-
-        assert WEBSOCKET_SECRET not in caplog.text
-        assert "***" in caplog.text
-        assert "Failed to connect" in caplog.text
-        assert WEBSOCKET_SECRET not in (handler.stats.last_error or "")
-        assert "***" in (handler.stats.last_error or "")
 
     @pytest.mark.asyncio
     async def test_run_pipeline_startup_failure_is_redacted(

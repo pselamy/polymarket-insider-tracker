@@ -27,12 +27,6 @@ from polymarket_insider_tracker.ingestor.models import (
     TradeEvent,
     derive_category,
 )
-from polymarket_insider_tracker.ingestor.publisher import (
-    ConsumerGroupExistsError,
-    EventPublisher,
-    PublisherError,
-    StreamEntry,
-)
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     IngestionStatus,
@@ -43,14 +37,6 @@ from polymarket_insider_tracker.ingestor.trades_source import (
     TradesSourceError,
     TradesTerminalError,
     TradesTransientError,
-)
-from polymarket_insider_tracker.ingestor.websocket import (
-    ConnectionState,
-    TradeStreamError,
-    TradeStreamHandler,
-)
-from polymarket_insider_tracker.ingestor.websocket import (
-    StreamStats as WebSocketStreamStats,
 )
 
 __all__ = [
@@ -77,11 +63,6 @@ __all__ = [
     "Token",
     "TradeEvent",
     "derive_category",
-    # Publisher
-    "ConsumerGroupExistsError",
-    "EventPublisher",
-    "PublisherError",
-    "StreamEntry",
     # Trade acquisition
     "IngestionState",
     "IngestionStatus",
@@ -90,9 +71,4 @@ __all__ = [
     "TradesSourceError",
     "TradesTerminalError",
     "TradesTransientError",
-    # WebSocket (deprecated; retained for the deprecation window)
-    "ConnectionState",
-    "WebSocketStreamStats",
-    "TradeStreamError",
-    "TradeStreamHandler",
 ]

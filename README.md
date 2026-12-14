@@ -188,7 +188,6 @@ uv run --env-file .env python scripts/trades_smoke.py --live --window-seconds 5 
 | **Niche Market Context** | Operational (Size Modifier) | `1.5x` multiplier on size confidence (or `0.20` base confidence) when usable 24-hour volume is `< $50,000`, or from a real niche-prone category (`science`, `tech`, `finance`, `other`) only when no volume value was observed (`unavailable` or `missing`). Modifies the size group; never counted as a separate detector group (`FR-001`, `FR-005a`). |
 | **Low-Activity Proxy Wallets** | Operational Observation (Non-Scoring Pre-T027) | Proxy-wallet (`proxyWallet`) Polygon transaction count `< 5` (`DETECTOR_FRESH_TRANSACTION_BOUNDARY`, exclusive `< B`) on trades `>= $1,000`. Live wallet age has no operational source (`age_state = unknown`); before T027 qualification (`wallet.group_status = unqualified_pre_T027`), observations are recorded in the `004.1` evidence envelope with `confidence = null`, contribution `0`, and `signals_triggered` excluding the wallet group (`FR-007a–c`, `FR-008`). |
 | **Funding Chains** | Enrichment Only | Best-effort Polygon USDC/MATIC transfer tracing (`profiler/funding.py`) persisted as research context for candidate wallets; never affects risk score, signal count, or alert wording (`FR-013`). |
-| **Sniper Clusters** | Experimental / Non-Operational | Standalone DBSCAN clustering library (`detector/sniper.py`); not wired into the live pipeline or scorer (`FR-012`). |
 | **Backtesting & Calibration** | Deferred | Persisted `risk_assessments` rows provide future-compatible research records; no executable backtest or statistical calibration workflow exists in this release (`FR-014`). |
 
 Risk scoring combines signals with the algorithm's immutable default weights (`fresh_wallet: 0.40`, `size_anomaly: 0.35`, `niche_market: 0.25`). The two-group `1.2x` multi-signal bonus is applicable only post-T027 when both signal groups score; the unreachable `3+` signal bonus branch is removed while `multi_signal_bonus_3` stays in `scoring_config` as a neutral compatibility key (`FR-011`). In the default pre-T027 posture only the size group scores, so the maximum attainable score is **0.450** (`0.75 * (0.35 + 0.25)`), below the default `0.80` alert threshold (`DETECTOR_ALERT_THRESHOLD`). The runtime discloses `default alert path unreachable` on the startup log, `--config-check` (`Alert Path:`), and `/health` (`alert_path`). Every persisted assessment records `scoring_algorithm_version = "004.1"` and its complete `004.1` evidence envelope; rows created before versioning existed are labeled `legacy-unversioned`. Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice (`FR-017`).
@@ -228,9 +227,9 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 | Module | Purpose |
 |--------|---------|
-| `ingestor/` | Near-real-time trade poller (strict rows, durable Redis boundary, loss detection) + CLOB REST client with rate limiting; deprecated WebSocket handler retained |
+| `ingestor/` | Near-real-time trade poller (strict rows, durable Redis boundary, loss detection) + CLOB REST client with rate limiting |
 | `profiler/` | On-chain Polygon wallet analysis, entity data, and best-effort funding-chain enrichment (research context only; does not affect live risk scores) |
-| `detector/` | Size anomaly detection and risk scoring (operational), pre-T027 low-activity proxy-wallet observation (`FreshWalletDetector`), and standalone sniper cluster library (`SniperDetector`, experimental/non-operational) |
+| `detector/` | Size anomaly detection and risk scoring (operational) and pre-T027 low-activity proxy-wallet observation (`FreshWalletDetector`) |
 | `alerter/` | Multi-channel dispatch (Discord webhooks, Telegram bot) with dedup |
 | `storage/` | SQLAlchemy ORM + Alembic migrations (PostgreSQL) |
 | `pipeline.py` | Orchestrator wiring all components together |
@@ -259,7 +258,7 @@ uv run --isolated --locked --all-extras --python 3.11 pyright
 ```
 
 `pyproject.toml` keeps that scope in strict mode with no exclusions or baseline. The local stubs under
-`typings/` describe only the external `py-clob-client` and scikit-learn APIs consumed by the package.
+`typings/` describe only the external `py-clob-client` APIs consumed by the package.
 Vulture runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`, and
 `conftest.py`, which together hold every tracked repository Python file. It runs at its default confidence
 with no baseline, allowlist, ignore list, decorator exemption, or path exclusion:
@@ -291,7 +290,7 @@ visible in verifier output and `--help`.
 | Service | Port | Description |
 |---------|------|-------------|
 | PostgreSQL 15 | 5432 | Primary database |
-| Redis 7 | 6379 | Caching and pub/sub |
+| Redis 7 | 6379 | Caching, ingestion boundary and alert deduplication state |
 | Adminer | 8080 | Database admin UI (optional, `--profile tools`) |
 | RedisInsight | 5540 | Redis admin UI (optional, `--profile tools`) |
 

@@ -1,24 +1,24 @@
-"""Issue #93 host validation and connection-failure chain, property-based (PR #238 fix).
+"""Issue #93 validation of the deprecated `POLYMARKET_WS_URL` setting, property-based.
 
-Each test asserts one property over a generated space of URL variants: scheme and host case
-mixing, nested-scheme depth and position, fragments, and embedded credentials. Simulation only:
-the connector is replaced by a local fake that raises, so no network is contacted.
+The setting is accepted with a `ws://`/`wss://` scheme, warned about, and never used. Each test
+asserts one property over a generated space of URL variants (scheme case mixing, nested-scheme
+depth and position, fragments) through the real `PolymarketSettings` validation boundary.
 """
 
 from __future__ import annotations
 
-import asyncio
 import string
-import traceback
+import warnings
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from websockets.exceptions import InvalidURI
+from pydantic import ValidationError
 
-from polymarket_insider_tracker.config import validate_websocket_url
-from polymarket_insider_tracker.ingestor import websocket as ws_module
-from polymarket_insider_tracker.ingestor.websocket import StreamConnection, TradeStreamHandler
+from polymarket_insider_tracker.config import (
+    PolymarketSettings,
+    WebSocketSettingDeprecationWarning,
+)
 
 settings.register_profile(
     "repo",
@@ -31,19 +31,22 @@ settings.load_profile("repo")
 
 NESTED_SCHEME_NAMES = ("http:", "https:", "ws:", "wss:")
 FRAGMENT_ALPHABET = string.ascii_letters + string.digits + "-._~!$&'()*+,;=:@/?"
+HOST_LABEL = st.from_regex(r"[a-z][a-z0-9]{0,11}", fullmatch=True)
 
 
 def _rejection(url: str) -> str:
-    """The validator's rejection message for ``url``, or ``""`` when it is accepted."""
-    try:
-        validate_websocket_url(url)
-    except ValueError as exc:
-        return str(exc)
+    """The settings rejection text for `POLYMARKET_WS_URL=url`, or `""` when it is accepted."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", WebSocketSettingDeprecationWarning)
+        try:
+            PolymarketSettings.model_validate({"POLYMARKET_WS_URL": url})
+        except ValidationError as exc:
+            return str(exc)
     return ""
 
 
 def _case_variant(token: str) -> st.SearchStrategy[str]:
-    """Every case mixing of ``token``: each character independently upper or lower."""
+    """Every case mixing of `token`: each character independently upper or lower."""
     flags = st.lists(st.booleans(), min_size=len(token), max_size=len(token))
     return flags.map(
         lambda upper: "".join(c.upper() if up else c for c, up in zip(token, upper, strict=True))
@@ -51,7 +54,7 @@ def _case_variant(token: str) -> st.SearchStrategy[str]:
 
 
 def _nested_chain(tokens: list[str]) -> str:
-    """``tokens`` as a chain of nested scheme prefixes, e.g. ``HTTPS://WS://``."""
+    """`tokens` as a chain of nested scheme prefixes, e.g. `HTTPS://WS://`."""
     return "".join(f"{token}//" for token in tokens)
 
 
@@ -96,7 +99,7 @@ def test_the_issue_93_shape_is_rejected_in_every_case_variant(url: str) -> None:
 
 
 @given(fragment=st.text(alphabet=FRAGMENT_ALPHABET, min_size=0, max_size=20))
-def test_a_fragment_is_rejected_at_initialization(fragment: str) -> None:
+def test_a_fragment_is_rejected(fragment: str) -> None:
     # Arrange
     url = f"wss://data-api.polymarket.com/ws#{fragment}"
 
@@ -105,9 +108,6 @@ def test_a_fragment_is_rejected_at_initialization(fragment: str) -> None:
 
     # Assert
     assert "fragment" in message
-
-
-HOST_LABEL = st.from_regex(r"[a-z][a-z0-9]{0,11}", fullmatch=True)
 
 
 @given(
@@ -127,45 +127,3 @@ def test_a_websocket_host_without_a_nested_scheme_is_accepted(
 
     # Assert
     assert message == ""
-
-
-SECRET = st.from_regex(r"PW[A-Za-z0-9]{8,20}", fullmatch=True)
-
-
-@given(secret=SECRET)
-def test_the_connection_failure_chain_never_contains_the_credential(secret: str) -> None:
-    # Arrange
-    host = f"wss://user:{secret}@ws.example.com/feed"
-
-    async def refused_with_raw_uri(
-        uri: str, ping_interval: int = 30, ping_timeout: int = 60
-    ) -> StreamConnection:
-        _ = (ping_interval, ping_timeout)
-        raise InvalidURI(uri, "simulated rejection")
-
-    async def _on_trade(_trade: object) -> None:
-        return None
-
-    handler = TradeStreamHandler(on_trade=_on_trade, host=host)
-    module_namespace = ws_module.__dict__
-    original = module_namespace["ws_connect"]
-    module_namespace["ws_connect"] = refused_with_raw_uri
-    try:
-        # Act
-        error = _start_and_capture(handler)
-    finally:
-        module_namespace["ws_connect"] = original
-
-    # Assert
-    assert secret not in "".join(traceback.format_exception(error))
-
-
-def _start_and_capture(handler: TradeStreamHandler) -> BaseException:
-    async def _run() -> BaseException:
-        try:
-            await handler.start()
-        except BaseException as exc:
-            return exc
-        raise AssertionError("start() unexpectedly succeeded")
-
-    return asyncio.run(_run())

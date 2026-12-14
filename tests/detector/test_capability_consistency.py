@@ -1,8 +1,8 @@
 """Capability-consistency tests covering T013 obligations.
 
 Contract: FR-001, FR-006, FR-012–014, FR-018, SC-004, SC-007.
-Asserts operational core only, book-depth non-operational, sniper module experimental and
-non-operational in live pipeline, funding tracing best-effort enrichment only, and research-only
+Asserts operational core only, book-depth non-operational, no sniper signal anywhere in the
+live pipeline, funding tracing best-effort enrichment only, and research-only
 alert wording with no executable backtest CLI options.
 """
 
@@ -17,7 +17,7 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -37,7 +37,6 @@ from polymarket_insider_tracker.detector.evidence_document import compose_docume
 from polymarket_insider_tracker.detector.models import (
     RiskAssessment,
     SizeAnomalySignal,
-    SniperClusterSignal,
 )
 from polymarket_insider_tracker.detector.scorer import DEFAULT_WEIGHTS, RiskScorer, SignalBundle
 from polymarket_insider_tracker.detector.scoring_config import (
@@ -45,7 +44,6 @@ from polymarket_insider_tracker.detector.scoring_config import (
     WalletGroupStatus,
 )
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
-from polymarket_insider_tracker.detector.sniper import SniperDetector
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
 from polymarket_insider_tracker.pipeline import Pipeline
@@ -389,15 +387,6 @@ async def _built_pipeline_components() -> PipelineComponents:
     )
 
 
-def _sniper_clustering_signals() -> list[SniperClusterSignal]:
-    detector = SniperDetector(min_cluster_size=2, min_entries_per_wallet=1, eps=60.0)
-    now = datetime.now(UTC)
-    for wallet in ["0x" + "1" * 40, "0x" + "2" * 40]:
-        trade = create_trade_event(wallet_address=wallet, market_id="mkt1")
-        detector.record_entry(trade, now - timedelta(seconds=10))
-    return detector.run_clustering()
-
-
 def test_sniper_is_not_a_pipeline_component_field() -> None:
     """Guard, not evidence: T013: no sniper field on the pipeline components (FR-012, SC-004)."""
     # Arrange
@@ -424,18 +413,6 @@ async def test_built_pipeline_has_no_sniper_attribute() -> None:
 
     # Assert
     assert not {"sniper_detector", "sniper"} & attributes
-
-
-def test_sniper_clustering_signals_each_wallet_once() -> None:
-    """The experimental sniper library still clusters the two wallets it is given."""
-    # Arrange
-    wallets = sorted(["0x" + "1" * 40, "0x" + "2" * 40])
-
-    # Act
-    signals = _sniper_clustering_signals()
-
-    # Assert
-    assert sorted(signal.wallet_address for signal in signals) == wallets
 
 
 def test_risk_scorer_signature_has_no_sniper_parameter() -> None:

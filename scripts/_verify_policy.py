@@ -120,6 +120,7 @@ GATES: Mapping[str, Gate] = {
         ),
     ),
     "tests": Gate("tests", (sys.executable, "-m", "pytest")),
+    "stories": Gate("stories", (sys.executable, "scripts/story_gate.py", "--config", "hermetic")),
     "services": Gate(
         "services",
         (sys.executable, "scripts/runtime_services.py", "--phase", "probe"),
@@ -136,6 +137,12 @@ GATES: Mapping[str, Gate] = {
         (sys.executable, "scripts/runtime_services.py", "--phase", "migrations"),
         needs_services=True,
     ),
+    "services-stories": Gate(
+        "services-stories",
+        (sys.executable, "scripts/story_gate.py", "--config", "services"),
+        needs_services=True,
+        environment=(("RUN_SERVICE_TESTS", "1"),),
+    ),
 }
 
 
@@ -150,8 +157,8 @@ BASE_PROFILES: Mapping[str, tuple[str, ...]] = {
         "complexipy",
         "cyclomatic",
     ),
-    "compatibility": ("lock", "imports", "tests"),
-    "services": ("services", "redis-contract", "migrations"),
+    "compatibility": ("lock", "imports", "tests", "stories"),
+    "services": ("services", "redis-contract", "migrations", "services-stories"),
 }
 
 
@@ -192,6 +199,7 @@ DIRECT_GATE_COMMANDS: tuple[tuple[str, str], ...] = (
         'from sqlalchemy.ext.asyncio import create_async_engine"',
     ),
     ("tests", "uv run pytest"),
+    ("stories", "uv run python scripts/story_gate.py --config hermetic"),
     ("services", "uv run --env-file .env python scripts/runtime_services.py --phase probe"),
     (
         "redis-contract",
@@ -200,6 +208,10 @@ DIRECT_GATE_COMMANDS: tuple[tuple[str, str], ...] = (
     (
         "migrations",
         "uv run --env-file .env python scripts/runtime_services.py --phase migrations",
+    ),
+    (
+        "services-stories",
+        "RUN_SERVICE_TESTS=1 uv run --env-file .env python scripts/story_gate.py --config services",
     ),
 )
 
