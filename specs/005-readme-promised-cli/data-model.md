@@ -4,7 +4,7 @@
 **Date**: 2026-12-14
 **Spec**: [spec.md](spec.md)
 
-This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli` under the owner's 2026-12-14 decisions (decisions ledger row 191; [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics)).
+This document defines the typed boundary entities, configuration deltas, alert payload structures, and CLI execution state transitions introduced or updated by feature `005-readme-promised-cli` under the owner's 2026-12-14 decisions (`PIT-DEC-007`; [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics)).
 
 **Storage schema impact**: **None.** Feature 005 adds no Alembic migrations, alters no PostgreSQL tables (`risk_assessments`, `funding_transfers`, etc.), and alters no Redis key patterns (`alert:dedup:*`, `alert:ambiguous:*`, observation boundary keys).
 
@@ -53,7 +53,7 @@ Frozen dataclass produced by `parse_cli_flags(argv: Sequence[str]) -> ParsedCliF
 
 ### 1.4 `CliUsageError` (Value-Free Diagnostic Error)
 
-Typed `Exception` raised by `parse_cli_flags()` whenever Stage 1 (banned `--flagfile`/`--undefok`), Stage 2/3 (`flags.Error` / `ValueError` from `FlagValues.__call__`, including abbreviated prefixes and Stage 2 sentinel-mapped `--h`/`--noh`/single-dash forms), or Stage 4 (reached only after Stage 3 succeeds without eager help/version: bare `--` first [Class 10], else unexpected positional arguments in standalone argument position [Class 9]) fails.
+Typed `Exception` raised by `parse_cli_flags()` whenever Stage 2 (`flags.Error` / `ValueError` from `FlagValues.__call__`, covering known-flag Classes 4–8 in step 1 and deferred neutralized `--flagfile`/`--undefok` [Classes 1–2], unknown flags, abbreviated prefixes, and Stage 1 sentinel-mapped `--h`/`--noh`/single-dash forms [Class 3] in step 2) or Stage 3 (reached only after Stage 2 succeeds without eager help/version: bare `--` first [Class 10], else unexpected positional arguments in standalone argument position [Class 9]) fails. Stage 1 strips everything at/after `--` and neutralizes all pre-`--` `--flagfile`/`--undefok` directives before `FlagValues.__call__` runs so zero files are ever opened and eager `--help`/`-h`/`--version` (`#2`) still exits `0`.
 
 Carries strictly one fixed value-free message from [contracts/cli.md §5.1](contracts/cli.md#51-exact-value-free-cli-usage-error-messages-stderr-exit-2--new-in-005) (Classes 1–11) — **never** interpolating raw user input, unknown flag tokens, positional arguments, or raw `str(exc)` from `absl.flags`. Mapped by `main()` to the exact 2-line LF format on `stderr`, `0` bytes on `stdout`, and `EXIT_CONFIG_ERROR` (`2`).
 
@@ -155,12 +155,12 @@ POLYMARKET_TRADES_URL
 argv (from polymarket-insider-tracker OR python -m polymarket_insider_tracker)
         │
         ▼
-  parse_cli_flags(argv)   [Stage 1 banned-directive guard -> Stage 2 syntax & -- guard (no prefix expansion) ->
-                           Stage 3 isolated FlagValues + _EagerBoolParser + _Base10IntParser ->
-                           Stage 4 separator/positional check]
-        ├── CliUsageError (value-free §5.1 Class 1..11)
+  parse_cli_flags(argv)   [Stage 1 pre-parse -- split, banned-directive neutralization & token normalization ->
+                           Stage 2 isolated FlagValues + _EagerBoolParser + _Base10IntParser (eager help/version, Classes 4-8, Classes 1-3) ->
+                           Stage 3 post-parse -- separator (Class 10) & positional (Class 9) check]
+        ├── CliUsageError (value-free §5.1 Class 1..11; 0 files opened)
         │       └──► exact 2-line LF stderr, 0 stdout bytes ──► exit 2
-        ├── parsed.help == True    ──► stdout exact 2,136 bytes (§3.1) + flush ──► exit 0 (or 141 on EPIPE)
+        ├── parsed.help == True    ──► stdout exact 2,404 bytes (§3.1) + flush ──► exit 0 (or 141 on EPIPE)
         ├── parsed.version == True ──► stdout exact 33 bytes (§3.2) + flush    ──► exit 0 (or 141 on EPIPE)
         └── valid operational flags
                 │

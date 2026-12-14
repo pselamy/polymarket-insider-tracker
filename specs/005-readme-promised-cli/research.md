@@ -441,14 +441,14 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ```text
   ['--log-level', '--dry-run']
   ```
-- **Conclusion**: Checking **every** token `tok` in `argv` (unconditionally across all of `argv`, before `FlagValues.__call__`) against:
+- **Conclusion**: In Stage 1 (before `FlagValues.__call__` ever runs), splitting unconditionally at the first standalone `--` (so no post-`--` token ever enters `FlagValues.__call__`) and replacing **every** pre-`--` token `tok` matching:
   - `tok in {"--flagfile", "-flagfile"} or tok.startswith(("--flagfile=", "-flagfile="))`
   - `tok in {"--undefok", "-undefok"} or tok.startswith(("--undefok=", "-undefok="))`
-  mathematically closes **100% of routes** to `--flagfile` and `--undefok` in `absl-py 2.5.1`, including nested flagfiles and `--log-level --flagfile=...`.
+  with an internal sentinel — an unparseable value sentinel (`--__banned_value_sentinel__`) when immediately following exact `--log-level` or exact `--health-port`, and an unmatchable unknown-flag sentinel (`--__banned_flagfile_sentinel__` / `--__banned_undefok_sentinel__`, while recording `first_banned_directive`) in standalone pre-`--` flag position — mathematically closes **100% of routes** to `--flagfile` and `--undefok` in `absl-py 2.5.1` (including nested flagfiles, `--log-level --flagfile=...`, and post-`--` tokens) with **zero files ever opened or read under any invocation**, while preserving `argparse`'s eager `--help`/`-h` and `--version` exit-`0` behavior when paired with `--flagfile`/`--undefok` (`PIT-DEC-007` `#2`, verified in Probe 6C & 6D below).
 - **Error stream & exit code comparison (`absl.app` vs isolated `absl.flags`)**:
   - Stock `absl.app.parse_flags_with_usage` (`absl/app.py:241-263`) catches `flags.Error`, prints `FATAL Flags parsing error: ...` to `stderr`, and exits **`1`** (not `2`).
   - `FlagValues.__call__` returns `[program_name, *positional_args]` without rejecting positional arguments (`_flagvalues.py:745`).
-  - Our `cli_flags.py` rejects banned directives, forbidden syntax, `flags.Error`, `ValueError`, and non-empty `remaining[1:]` with **value-free** diagnostics on `stderr` (empty `stdout`) and exit code **`2`** (`EXIT_CONFIG_ERROR`).
+  - Our `cli_flags.py` preserves eager `--help`/`-h`/`--version` (exit `0`, zero files opened) and rejects non-eager banned directives, forbidden syntax, `flags.Error`, `ValueError`, bare `--`, and non-empty `remaining[1:]` with **value-free** diagnostics on `stderr` (empty `stdout`) and exit code **`2`** (`EXIT_CONFIG_ERROR`).
 
 ---
 
@@ -600,10 +600,89 @@ Every `absl-py` finding below was verified directly against the installed `absl-
   ['--health-port=--']                -> EXIT(2) out='' err_last="polymarket-insider-tracker: error: argument --health-port: invalid int value: '--'"
   ```
   *(In `argparse` at `4380f24`, a standalone `--` immediately after `--log-level` or `--health-port` is treated as the option terminator rather than a flag value, leaving a missing-value error [`expected one argument`, exit `2`, `stderr`, empty `stdout`] for all four space-separated invocations — including `--log-level -- --help` [does not fire eager `--help`] and `--log-level -- INFO` [does not bind `INFO`]. Only inline `--log-level=--` / `--health-port=--` binds `'--'` as the value and fails choice/int validation. Additionally verified that `['--help', '--log-level', '--']` exits `0` printing help on `stdout`.)*
-- **Reproducible Probe 6C (Chosen `absl-py==2.5.1` Stage 1–4 behavior with `#1` abbreviations removed, `#2` eager help/version preserved, and Stage 2 splitting at the first `--` before value-token skipping)**:
+- **Reproducible Probe 6C (Observed baseline `argparse` behavior via `python -m polymarket_insider_tracker` for `--help`/`-h`/`--version` paired with `--flagfile`/`--undefok`)**:
+  ```bash
+  uv run python -c "
+  import subprocess, sys
+
+  cases = [
+      ['--help', '--flagfile=x'],
+      ['--flagfile=x', '--help'],
+      ['-h', '--flagfile=x'],
+      ['--flagfile=x', '-h'],
+      ['--help', '--flagfile', 'x'],
+      ['--flagfile', 'x', '--help'],
+      ['--flagfile', '--help'],
+      ['--version', '--flagfile=x'],
+      ['--flagfile=x', '--version'],
+      ['--version', '--flagfile', 'x'],
+      ['--flagfile', 'x', '--version'],
+      ['--flagfile', '--version'],
+      ['--help', '--undefok=foo'],
+      ['--undefok=foo', '--help'],
+      ['--version', '--undefok=foo'],
+      ['--undefok=foo', '--version'],
+      ['--help', '--', '--flagfile=x'],
+      ['--version', '--', '--flagfile=x'],
+      ['--help', '--log-level', '--flagfile=x'],
+      ['--version', '--health-port', '--flagfile=x'],
+      ['--flagfile=x', '--version', '--help'],
+      ['--flagfile=x', '--help', '--version'],
+      ['--flagfile=x', '--', '--help'],
+      ['--', '--flagfile=x', '--help'],
+      ['--flagfile=x', '--log-level', 'INVALID', '--help'],
+      ['--log-level', 'INVALID', '--flagfile=x', '--help'],
+      ['--log-level', '--flagfile=x', '--help'],
+      ['--health-port', '--flagfile=x', '--help'],
+      ['--flagfile=x'],
+      ['--undefok=foo'],
+  ]
+  for argv in cases:
+      p = subprocess.run([sys.executable, '-m', 'polymarket_insider_tracker', *argv], capture_output=True, text=True)
+      o = (p.stdout.splitlines() or [''])[0][:40]
+      e = (p.stderr.splitlines() or [''])[-1][:55]
+      print(f'{argv!r:52} -> rc={p.returncode} out={o!r} err={e!r}')
+  "
+  ```
+  Captured output:
+  ```text
+  ['--help', '--flagfile=x']                           -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--flagfile=x', '--help']                           -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['-h', '--flagfile=x']                               -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--flagfile=x', '-h']                               -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--help', '--flagfile', 'x']                        -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--flagfile', 'x', '--help']                        -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--flagfile', '--help']                             -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--version', '--flagfile=x']                        -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--flagfile=x', '--version']                        -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--version', '--flagfile', 'x']                     -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--flagfile', 'x', '--version']                     -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--flagfile', '--version']                          -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--help', '--undefok=foo']                          -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--undefok=foo', '--help']                          -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--version', '--undefok=foo']                       -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--undefok=foo', '--version']                       -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--help', '--', '--flagfile=x']                     -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--version', '--', '--flagfile=x']                  -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--help', '--log-level', '--flagfile=x']            -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--version', '--health-port', '--flagfile=x']       -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--flagfile=x', '--version', '--help']              -> rc=0 out='polymarket-insider-tracker 0.1.0' err=''
+  ['--flagfile=x', '--help', '--version']              -> rc=0 out='usage: polymarket-insider-tracker [-h] [' err=''
+  ['--flagfile=x', '--', '--help']                     -> rc=2 out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['--', '--flagfile=x', '--help']                     -> rc=2 out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['--flagfile=x', '--log-level', 'INVALID', '--help'] -> rc=2 out='' err='polymarket-insider-tracker: error: argument --log-level'
+  ['--log-level', 'INVALID', '--flagfile=x', '--help'] -> rc=2 out='' err='polymarket-insider-tracker: error: argument --log-level'
+  ['--log-level', '--flagfile=x', '--help']            -> rc=2 out='' err='polymarket-insider-tracker: error: argument --log-level'
+  ['--health-port', '--flagfile=x', '--help']          -> rc=2 out='' err='polymarket-insider-tracker: error: argument --health-po'
+  ['--flagfile=x']                                     -> rc=2 out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ['--undefok=foo']                                    -> rc=2 out='' err='polymarket-insider-tracker: error: unrecognized argumen'
+  ```
+  *(Also verified identical exit-`0` help/version outcomes for `-flagfile=x` and `-undefok=foo` paired with `--help`/`--version`, and exit `2` for `--log-level=--flagfile=x --help` and `--health-port=--flagfile=x --help`. Under `argparse`, `--flagfile` and `--undefok` are unknown flags deferred past eager `--help`/`-h` and `--version`, so every pre-`--` eager combination prints help/version and exits `0` without opening any file.)*
+- **Reproducible Probe 6D (Chosen `absl-py==2.5.1` Stage 1–3 neutralized-sentinel behavior with `#1` abbreviations removed, `#2` eager help/version preserved including alongside `--flagfile`/`--undefok`, Stage 1 splitting at `--` before value-token skipping, and a `builtins.open` spy verifying `opens=0` against a real temporary flagfile)**:
   ```bash
   uv run --isolated --with absl-py==2.5.1 --python 3.11 python -c "
-  import copy
+  import builtins, copy, tempfile
+  from pathlib import Path
   from absl import flags
 
   class _EarlyHelp(Exception): pass
@@ -629,18 +708,26 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       def flag_type(self):
           return 'int'
 
+  def _banned_kind(tok):
+      if tok in {'--flagfile', '-flagfile'} or tok.startswith(('--flagfile=', '-flagfile=')):
+          return 'flagfile'
+      if tok in {'--undefok', '-undefok'} or tok.startswith(('--undefok=', '-undefok=')):
+          return 'undefok'
+      return None
+
   def parse_chosen(argv):
-      for tok in argv:
-          if tok in {'--flagfile', '-flagfile'} or tok.startswith(('--flagfile=', '-flagfile=')):
-              return 'CLASS1_FLAGFILE(2)'
-          if tok in {'--undefok', '-undefok'} or tok.startswith(('--undefok=', '-undefok=')):
-              return 'CLASS2_UNDEFOK(2)'
-      normalized, saw_dd, skip_next = [], False, False
+      normalized, saw_dd, skip_next, first_banned = [], False, False, None
       for tok in argv:
           if tok == '--':
               saw_dd = True; break
+          banned = _banned_kind(tok)
           if skip_next:
-              normalized.append(tok); skip_next = False; continue
+              normalized.append('--__banned_value_sentinel__' if banned else tok)
+              skip_next = False; continue
+          if banned:
+              if first_banned is None:
+                  first_banned = banned
+              normalized.append(f'--__banned_{banned}_sentinel__'); continue
           if tok in {'--log-level', '--health-port'}:
               normalized.append(tok); skip_next = True; continue
           if tok == '-h':
@@ -656,133 +743,139 @@ Every `absl-py` finding below was verified directly against the installed `absl-
       flags.DEFINE_enum('log-level', None, ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'], '', flag_values=fv)
       flags.DEFINE_boolean('dry-run', None, '', flag_values=fv)
       flags.DEFINE(_Base10IntParser(), 'health-port', None, '', flag_values=fv)
+      orig_open, opened = builtins.open, []
+      def spy_open(*a, **kw):
+          opened.append(a[0])
+          return orig_open(*a, **kw)
+      builtins.open = spy_open
       try:
-          rem = fv(['prog', *normalized])
-      except _EarlyHelp:
-          return 'HELP(0)'
-      except _EarlyVersion:
-          return 'VERSION(0)'
-      except flags.UnrecognizedFlagError:
-          return 'CLASS3_UNKNOWN(2)'
-      except flags.IllegalFlagValueError as e:
-          msg = str(e)
-          if msg.startswith('flag --log-level'):
-              return 'CLASS5_LOG_LEVEL(2)'
-          if msg.startswith('flag --health-port'):
-              return 'CLASS6_HEALTH_PORT(2)'
-          return 'ERR(IllegalFlagValueError, 2)'
-      except flags.Error as e:
-          if str(e).startswith('Missing value for flag '):
-              return f'CLASS4_MISSING_VALUE({str(e)!r}, 2)'
-          return f'ERR({type(e).__name__}, 2)'
-      except ValueError:
-          return 'CLASS8_NEGATED_BOOL_EQ(2)'
+          try:
+              rem = fv(['prog', *normalized])
+          except _EarlyHelp:
+              return ('HELP(0)', len(opened))
+          except _EarlyVersion:
+              return ('VERSION(0)', len(opened))
+          except flags.UnrecognizedFlagError:
+              if first_banned == 'flagfile':
+                  return ('CLASS1_FLAGFILE(2)', len(opened))
+              if first_banned == 'undefok':
+                  return ('CLASS2_UNDEFOK(2)', len(opened))
+              return ('CLASS3_UNKNOWN(2)', len(opened))
+          except flags.IllegalFlagValueError as e:
+              msg = str(e)
+              if msg.startswith('flag --log-level'):
+                  return ('CLASS5_LOG_LEVEL(2)', len(opened))
+              if msg.startswith('flag --health-port'):
+                  return ('CLASS6_HEALTH_PORT(2)', len(opened))
+              return ('CLASS7_BOOL(2)', len(opened))
+          except flags.Error as e:
+              if str(e).startswith('Missing value for flag '):
+                  return (f'CLASS4_MISSING_VALUE({str(e)!r}, 2)', len(opened))
+              return (f'ERR({type(e).__name__}, 2)', len(opened))
+          except ValueError:
+              return ('CLASS8_NEGATED_BOOL_EQ(2)', len(opened))
+      finally:
+          builtins.open = orig_open
       if saw_dd:
-          return 'CLASS10_DOUBLE_DASH(2)'
+          return ('CLASS10_DOUBLE_DASH(2)', len(opened))
       if rem[1:]:
-          return 'CLASS9_POSITIONAL(2)'
-      return 'OK(0)'
+          return ('CLASS9_POSITIONAL(2)', len(opened))
+      return ('OK(0)', len(opened))
 
-  for argv in [
-      ['--version', '--help'], ['--help', '--version'],
-      ['--help', '--unknown'], ['--unknown', '--help'],
-      ['--version', '--unknown'], ['--unknown', '--version'],
-      ['--help', 'extra'], ['extra', '--help'],
-      ['--version', 'extra'], ['extra', '--version'],
-      ['--help', '--log-level', 'INVALID'], ['--log-level', 'INVALID', '--help'],
-      ['--log-level', '--help'], ['--health-port', '--version'],
-      ['--log-level', '--'], ['--health-port', '--'],
-      ['--log-level', '--', '--help'], ['--log-level', '--', 'INFO'],
-      ['--log-level=--'], ['--health-port=--'],
-      ['--help', '--log-level', '--'],
-      ['--help', '--'], ['--version', '--'], ['--', '--help'], ['--', '--version'],
-      ['--unknown', '--'], ['--he', '--'], ['-dry-run', '--'], ['--unknown', '--', '--help'],
-      ['--unknown', '--help', '--'], ['extra', '--'], ['--dry-run', 'false', '--'], ['--', '--flagfile=x'],
-      ['-dry-run', '--help'], ['--help', '-dry-run'],
-      ['--he', '--help'], ['--help', '--he'],
-      ['--he', '--version'], ['--version', '--he'],
-      ['--h', '--help'], ['--help', '--h'],
-      ['--dry', '--help'], ['--help', '--dry'],
-      ['--help', 'false'], ['-h', 'false'],
-      ['--help=false', '--unknown'], ['--nohelp', '--unknown'],
-      ['--help=false', '--he'], ['--nohelp', '--he'],
-      ['--nodry-run=true', '--help'], ['--help', '--nodry-run=true'],
-      ['--flagfile=x', '--help'], ['--help', '--flagfile=x'],
-      ['--undefok=x', '--help'], ['--help', '--undefok=x'],
-      ['--dry'], ['--conf'], ['--ver'], ['--log', 'DEBUG'], ['--hea', '8080'], ['--hel'], ['--he'], ['--h'],
-  ]:
-      print(f'{argv!r:40} -> {parse_chosen(argv)}')
+  with tempfile.TemporaryDirectory() as d:
+      ff = Path(d) / 'real.flags'
+      ff.write_text('--dry-run\n')
+      f = str(ff)
+      for argv in [
+          ['--version', '--help'], ['--help', '--version'],
+          ['--help', '--unknown'], ['--unknown', '--help'],
+          ['--help', f'--flagfile={f}'], [f'--flagfile={f}', '--help'],
+          ['-h', f'--flagfile={f}'], [f'--flagfile={f}', '-h'],
+          ['--help', '--flagfile', f], ['--flagfile', f, '--help'],
+          ['--flagfile', '--help'],
+          ['--version', f'--flagfile={f}'], [f'--flagfile={f}', '--version'],
+          ['--help', '--undefok=foo'], ['--undefok=foo', '--help'],
+          ['--version', '--undefok=foo'], ['--undefok=foo', '--version'],
+          [f'--flagfile={f}', '--version', '--help'],
+          ['--help', '--', f'--flagfile={f}'], ['--version', '--', f'--flagfile={f}'],
+          ['--help', '--log-level', f'--flagfile={f}'],
+          [f'--flagfile={f}', '--', '--help'],
+          ['--', f'--flagfile={f}'], ['--', f'--flagfile={f}', '--help'],
+          [f'--flagfile={f}'], [f'-flagfile={f}'], ['--undefok=foo'], ['-undefok=foo'],
+          ['--help=false', f'--flagfile={f}'], ['--undefok=unknown', '--unknown'],
+          ['--unknown', f'--flagfile={f}'], [f'--flagfile={f}', '--unknown'],
+          [f'--flagfile={f}', '--log-level', 'INVALID', '--help'],
+          ['--log-level', f'--flagfile={f}', '--help'],
+          ['--health-port', f'--flagfile={f}', '--help'],
+          ['--log-level', '--'], ['--health-port', '--'],
+          ['--log-level', '--', '--help'], ['--log-level', '--', 'INFO'],
+          ['--log-level=--'], ['--health-port=--'],
+          ['--help', '--log-level', '--'], ['--help', '--'], ['--', '--help'],
+          ['--unknown', '--'], ['--he', '--'], ['extra', '--'],
+          ['--he', '--help'], ['--help', '--he'], ['--h', '--help'], ['--dry'],
+      ]:
+          res, opens = parse_chosen(argv)
+          shown = [a.replace(f, '<file>') for a in argv]
+          print(f'{shown!r:50} -> {res} opens={opens}')
   "
   ```
   Captured output:
   ```text
-  ['--version', '--help']                  -> VERSION(0)
-  ['--help', '--version']                  -> HELP(0)
-  ['--help', '--unknown']                  -> HELP(0)
-  ['--unknown', '--help']                  -> HELP(0)
-  ['--version', '--unknown']               -> VERSION(0)
-  ['--unknown', '--version']               -> VERSION(0)
-  ['--help', 'extra']                      -> HELP(0)
-  ['extra', '--help']                      -> HELP(0)
-  ['--version', 'extra']                   -> VERSION(0)
-  ['extra', '--version']                   -> VERSION(0)
-  ['--help', '--log-level', 'INVALID']     -> HELP(0)
-  ['--log-level', 'INVALID', '--help']     -> CLASS5_LOG_LEVEL(2)
-  ['--log-level', '--help']                -> CLASS5_LOG_LEVEL(2)
-  ['--health-port', '--version']           -> CLASS6_HEALTH_PORT(2)
-  ['--log-level', '--']                    -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
-  ['--health-port', '--']                  -> CLASS4_MISSING_VALUE('Missing value for flag --health-port', 2)
-  ['--log-level', '--', '--help']          -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
-  ['--log-level', '--', 'INFO']            -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2)
-  ['--log-level=--']                       -> CLASS5_LOG_LEVEL(2)
-  ['--health-port=--']                     -> CLASS6_HEALTH_PORT(2)
-  ['--help', '--log-level', '--']          -> HELP(0)
-  ['--help', '--']                         -> HELP(0)
-  ['--version', '--']                      -> VERSION(0)
-  ['--', '--help']                         -> CLASS10_DOUBLE_DASH(2)
-  ['--', '--version']                      -> CLASS10_DOUBLE_DASH(2)
-  ['--unknown', '--']                      -> CLASS3_UNKNOWN(2)
-  ['--he', '--']                           -> CLASS3_UNKNOWN(2)
-  ['-dry-run', '--']                       -> CLASS3_UNKNOWN(2)
-  ['--unknown', '--', '--help']            -> CLASS3_UNKNOWN(2)
-  ['--unknown', '--help', '--']            -> HELP(0)
-  ['extra', '--']                          -> CLASS10_DOUBLE_DASH(2)
-  ['--dry-run', 'false', '--']             -> CLASS10_DOUBLE_DASH(2)
-  ['--', '--flagfile=x']                   -> CLASS1_FLAGFILE(2)
-  ['-dry-run', '--help']                   -> HELP(0)
-  ['--help', '-dry-run']                   -> HELP(0)
-  ['--he', '--help']                       -> HELP(0)
-  ['--help', '--he']                       -> HELP(0)
-  ['--he', '--version']                    -> VERSION(0)
-  ['--version', '--he']                    -> VERSION(0)
-  ['--h', '--help']                        -> HELP(0)
-  ['--help', '--h']                        -> HELP(0)
-  ['--dry', '--help']                      -> HELP(0)
-  ['--help', '--dry']                      -> HELP(0)
-  ['--help', 'false']                      -> HELP(0)
-  ['-h', 'false']                          -> HELP(0)
-  ['--help=false', '--unknown']            -> CLASS3_UNKNOWN(2)
-  ['--nohelp', '--unknown']                -> CLASS3_UNKNOWN(2)
-  ['--help=false', '--he']                 -> CLASS3_UNKNOWN(2)
-  ['--nohelp', '--he']                     -> CLASS3_UNKNOWN(2)
-  ['--nodry-run=true', '--help']           -> CLASS8_NEGATED_BOOL_EQ(2)
-  ['--help', '--nodry-run=true']           -> HELP(0)
-  ['--flagfile=x', '--help']               -> CLASS1_FLAGFILE(2)
-  ['--help', '--flagfile=x']               -> CLASS1_FLAGFILE(2)
-  ['--undefok=x', '--help']                -> CLASS2_UNDEFOK(2)
-  ['--help', '--undefok=x']                -> CLASS2_UNDEFOK(2)
-  ['--dry']                                -> CLASS3_UNKNOWN(2)
-  ['--conf']                               -> CLASS3_UNKNOWN(2)
-  ['--ver']                                -> CLASS3_UNKNOWN(2)
-  ['--log', 'DEBUG']                       -> CLASS3_UNKNOWN(2)
-  ['--hea', '8080']                        -> CLASS3_UNKNOWN(2)
-  ['--hel']                                -> CLASS3_UNKNOWN(2)
-  ['--he']                                 -> CLASS3_UNKNOWN(2)
-  ['--h']                                  -> CLASS3_UNKNOWN(2)
+  ['--version', '--help']                            -> VERSION(0) opens=0
+  ['--help', '--version']                            -> HELP(0) opens=0
+  ['--help', '--unknown']                            -> HELP(0) opens=0
+  ['--unknown', '--help']                            -> HELP(0) opens=0
+  ['--help', '--flagfile=<file>']                    -> HELP(0) opens=0
+  ['--flagfile=<file>', '--help']                    -> HELP(0) opens=0
+  ['-h', '--flagfile=<file>']                        -> HELP(0) opens=0
+  ['--flagfile=<file>', '-h']                        -> HELP(0) opens=0
+  ['--help', '--flagfile', '<file>']                 -> HELP(0) opens=0
+  ['--flagfile', '<file>', '--help']                 -> HELP(0) opens=0
+  ['--flagfile', '--help']                           -> HELP(0) opens=0
+  ['--version', '--flagfile=<file>']                 -> VERSION(0) opens=0
+  ['--flagfile=<file>', '--version']                 -> VERSION(0) opens=0
+  ['--help', '--undefok=foo']                        -> HELP(0) opens=0
+  ['--undefok=foo', '--help']                        -> HELP(0) opens=0
+  ['--version', '--undefok=foo']                     -> VERSION(0) opens=0
+  ['--undefok=foo', '--version']                     -> VERSION(0) opens=0
+  ['--flagfile=<file>', '--version', '--help']       -> VERSION(0) opens=0
+  ['--help', '--', '--flagfile=<file>']              -> HELP(0) opens=0
+  ['--version', '--', '--flagfile=<file>']           -> VERSION(0) opens=0
+  ['--help', '--log-level', '--flagfile=<file>']     -> HELP(0) opens=0
+  ['--flagfile=<file>', '--', '--help']              -> CLASS1_FLAGFILE(2) opens=0
+  ['--', '--flagfile=<file>']                        -> CLASS10_DOUBLE_DASH(2) opens=0
+  ['--', '--flagfile=<file>', '--help']              -> CLASS10_DOUBLE_DASH(2) opens=0
+  ['--flagfile=<file>']                              -> CLASS1_FLAGFILE(2) opens=0
+  ['-flagfile=<file>']                               -> CLASS1_FLAGFILE(2) opens=0
+  ['--undefok=foo']                                  -> CLASS2_UNDEFOK(2) opens=0
+  ['-undefok=foo']                                   -> CLASS2_UNDEFOK(2) opens=0
+  ['--help=false', '--flagfile=<file>']              -> CLASS1_FLAGFILE(2) opens=0
+  ['--undefok=unknown', '--unknown']                 -> CLASS2_UNDEFOK(2) opens=0
+  ['--unknown', '--flagfile=<file>']                 -> CLASS1_FLAGFILE(2) opens=0
+  ['--flagfile=<file>', '--unknown']                 -> CLASS1_FLAGFILE(2) opens=0
+  ['--flagfile=<file>', '--log-level', 'INVALID', '--help'] -> CLASS5_LOG_LEVEL(2) opens=0
+  ['--log-level', '--flagfile=<file>', '--help']     -> CLASS5_LOG_LEVEL(2) opens=0
+  ['--health-port', '--flagfile=<file>', '--help']   -> CLASS6_HEALTH_PORT(2) opens=0
+  ['--log-level', '--']                              -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2) opens=0
+  ['--health-port', '--']                            -> CLASS4_MISSING_VALUE('Missing value for flag --health-port', 2) opens=0
+  ['--log-level', '--', '--help']                    -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2) opens=0
+  ['--log-level', '--', 'INFO']                      -> CLASS4_MISSING_VALUE('Missing value for flag --log-level', 2) opens=0
+  ['--log-level=--']                                 -> CLASS5_LOG_LEVEL(2) opens=0
+  ['--health-port=--']                               -> CLASS6_HEALTH_PORT(2) opens=0
+  ['--help', '--log-level', '--']                    -> HELP(0) opens=0
+  ['--help', '--']                                   -> HELP(0) opens=0
+  ['--', '--help']                                   -> CLASS10_DOUBLE_DASH(2) opens=0
+  ['--unknown', '--']                                -> CLASS3_UNKNOWN(2) opens=0
+  ['--he', '--']                                     -> CLASS3_UNKNOWN(2) opens=0
+  ['extra', '--']                                    -> CLASS10_DOUBLE_DASH(2) opens=0
+  ['--he', '--help']                                 -> HELP(0) opens=0
+  ['--help', '--he']                                 -> HELP(0) opens=0
+  ['--h', '--help']                                  -> HELP(0) opens=0
+  ['--dry']                                          -> CLASS3_UNKNOWN(2) opens=0
   ```
-- **Why `--` directly after `--log-level` or `--health-port` produces Class 4 (missing value), matching `argparse`, and why `--unknown --` produces Class 3**: In Stage 2, checking `if tok == '--':` **before** `if skip_next:` means the token position immediately after a value-taking flag is **not** exempt from the `--` split. Splitting at the first `--` truncates `normalized` to `['--log-level']` (or `['--health-port']`), so Stage 3 raises `flags.Error('Missing value for flag --log-level')` (Class 4, exit `2`, `stderr`, empty `stdout`) on all four invocations (`--log-level --`, `--health-port --`, `--log-level -- --help`, `--log-level -- INFO`), matching `argparse`'s `expected one argument` outcome from Probe 6B while keeping `--log-level=--` (Class 5), `--health-port=--` (Class 6), `--health-port -1` (`-1 != '--'`, still skipped by `skip_next`), and `--help --log-level --` (eager help, exit `0`) aligned with `argparse` as well. Furthermore, Stage 4 (`if saw_dd: return CLASS10`) runs **only after Stage 3 succeeds without firing eager help/version**: for `--unknown --` (and `--he --`, `-dry-run --`, `--unknown -- --help`), Stage 3 raises `UnrecognizedFlagError` (`CLASS3_UNKNOWN(2)`) before Stage 4 is reached, whereas `extra --` and `--dry-run false --` succeed in Stage 3 (positionals do not fail Stage 3) and hit `CLASS10_DOUBLE_DASH(2)` in Stage 4, and `-- --flagfile=x` fails in Stage 1 (`CLASS1_FLAGFILE(2)`).
-- **Why `--he --help` and `--help --he` exit `0` now that `#1` removed abbreviations**: In `absl/flags/_flagvalues.py:803-913`, `_parse_args` iterates left-to-right; when `flag is not None` (`:888`), it calls `flag.parse(value)` immediately (`:890`), so `_EagerBoolParser` raises `_EarlyHelp` / `_EarlyVersion` on the first true `-h`/`--help` or `--version` token. When `flag is None` (any unknown flag, including `--he`, `--dry`, `--hel`, and Stage-2 sentinel-mapped `--h` / `-dry-run`), `_parse_args` **defers** the token into `unparsed_names_and_args` (`:894`) and raises `UnrecognizedFlagError` only after the loop returns to `FlagValues.__call__` (`:737-741`). Thus in `--he --help`, `--he` is deferred at `:894` and `--help` fires `_EarlyHelp` at `:890` (exit `0`); in `--help --he`, `--help` fires `_EarlyHelp` at `:890` before reaching `--he` (exit `0`). By contrast, `--he` alone (or `--help=false --he`) finishes the loop without triggering `_EarlyHelp` and raises `UnrecognizedFlagError` at `:739` (Class 3, exit `2`).
-- **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering) recorded on 2026-12-14 (decisions ledger row 191, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion and split unconditionally at the first `--` in Stage 2 (before `skip_next`; verified in Probes 1B, 3B, 6B, and 6C). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
+- **Why `--` directly after `--log-level` or `--health-port` produces Class 4 (missing value), why `--flagfile` never opens a file even with eager `--help`/`--version`, and why `--unknown --` produces Class 3**: In Stage 1, checking `if tok == '--':` **before** `if skip_next:` means the token position immediately after a value-taking flag is **not** exempt from the `--` split: splitting at the first `--` truncates `normalized` to `['--log-level']` (or `['--health-port']`), so Stage 2 raises `flags.Error('Missing value for flag --log-level')` (Class 4, exit `2`, `stderr`, empty `stdout`) on all four space-separated invocations (`--log-level --`, `--health-port --`, `--log-level -- --help`, `--log-level -- INFO`), matching `argparse`'s `expected one argument` outcome from Probe 6B. Neutralizing every pre-`--` `--flagfile`/`-flagfile`/`--undefok`/`-undefok` token in Stage 1 (to `--__banned_value_sentinel__` when `skip_next` is `True`, and to `--__banned_flagfile_sentinel__`/`--__banned_undefok_sentinel__` while recording `first_banned_directive` in standalone flag position) ensures `normalized` never contains a flagfile or undefok directive, so `FlagValues.read_flags_from_files` opens `0` files on every invocation (`opens=0`) and `FlagValues._parse_args` defers standalone banned directives identically to unknown flags so eager `--help`/`-h`/`--version` exits `0` identically to Probe 6C while every non-eager invocation exits `2` (Class 1/2 for standalone, Class 5/6 for value position, Class 10 after `--`). Stage 3 (`if saw_dd: return CLASS10`) runs **only after Stage 2 succeeds without firing eager help/version**: for `--flagfile=x --` (Class 1) and `--unknown --` / `--he --` / `-dry-run --` (Class 3), Stage 2 raises `UnrecognizedFlagError` before Stage 3 is reached, whereas `extra --`, `--dry-run false --`, and `-- --flagfile=x` succeed in Stage 2 and hit `CLASS10_DOUBLE_DASH(2)` in Stage 3.
+- **Why `--he --help` and `--help --he` exit `0` now that `#1` removed abbreviations**: In `absl/flags/_flagvalues.py:803-913`, `_parse_args` iterates left-to-right; when `flag is not None` (`:888`), it calls `flag.parse(value)` immediately (`:890`), so `_EagerBoolParser` raises `_EarlyHelp` / `_EarlyVersion` on the first true `-h`/`--help` or `--version` token. When `flag is None` (any unknown flag, including neutralized banned directives, `--he`, `--dry`, `--hel`, and Stage 1 sentinel-mapped `--h` / `-dry-run`), `_parse_args` **defers** the token into `unparsed_names_and_args` (`:894`) and raises `UnrecognizedFlagError` only after the loop returns to `FlagValues.__call__` (`:737-741`). Thus in `--he --help`, `--he` is deferred at `:894` and `--help` fires `_EarlyHelp` at `:890` (exit `0`); in `--help --he`, `--help` fires `_EarlyHelp` at `:890` before reaching `--he` (exit `0`). By contrast, `--he` alone (or `--help=false --he`) finishes the loop without triggering `_EarlyHelp` and raises `UnrecognizedFlagError` at `:739` (Class 3, exit `2`).
+- **Decision**: Per owner decisions `#1` (break approved: reject abbreviations as unknown flags) and `#2` (preserve eager left-to-right `--help`/`--version` ordering, including alongside `--flagfile`/`--undefok` with zero file opens) recorded on 2026-12-14 (`PIT-DEC-007`, `spec.md` `FR-058` & `FR-061`), use `_EagerBoolParser` on `flags.Flag(..., boolean=True)` with zero prefix expansion, split unconditionally at the first `--` in Stage 1 (before `skip_next`), and neutralize every pre-`--` `--flagfile`/`-flagfile`/`--undefok`/`-undefok` token in Stage 1 before calling `FlagValues.__call__` (verified in Probes 1B, 3B, 6B, 6C, and 6D). See [plan.md](plan.md#owner-decision-record--cli-compatibility--diagnostics).
 
 ---
 

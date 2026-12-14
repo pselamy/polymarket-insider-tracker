@@ -6,7 +6,7 @@
 
 **Updated**: 2026-12-14
 
-**Status**: Clarified & Principle V CLI compatibility choices approved (owner answers recorded 2026-12-13, `PIT-DEC-004`, `PIT-DEC-005`, `PIT-DEC-006`; CLI compatibility decisions recorded 2026-12-14, `PIT-DEC-007`, decisions ledger row 191)
+**Status**: Clarified & Principle V CLI compatibility choices approved (owner answers recorded 2026-12-13, `PIT-DEC-004`, `PIT-DEC-005`, `PIT-DEC-006`; CLI compatibility decisions recorded 2026-12-14, `PIT-DEC-007`)
 
 **Input**: User description: "It's a CLI. It should do what we promised in the README. Lots of people
 are starring our project. That's why we need to deliver on the labeled capabilities. Before we do
@@ -43,12 +43,12 @@ interface looks like."
 - Q: Should the CLI stay one flat command or add sub-commands for configuration check, service verification, and live-safe smoke checks, and which command-line library should it use? (`FR-061`) → A: Keep one flat installed command, `polymarket-insider-tracker`, running the same entry point as `python -m polymarket_insider_tracker`, and move the command line from `argparse` to `absl-py` (owner decision, 2026-12-13, `PIT-DEC-004`, `PIT-DEC-006`). The five current flags keep their exact hyphenated spellings and meanings; `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` stay repository scripts, with no sub-commands. How `absl-py` registers flags, renders help, or reports errors is not stated in this specification and is left to the plan, which must verify `absl-py`'s behavior against its documentation.
 - Q: How should custom HTTP(S) `POLYMARKET_TRADES_URL` proxies be reconciled between the README (v2 envelope for any custom proxy) and code (v2 only on exact `/v2/trades` path)? (`FR-021`) → A: Change the code so every accepted custom HTTP(S) `POLYMARKET_TRADES_URL` uses the v2 envelope (`PIT-DEC-006`) while keeping the retired official v1 URL rejected at configuration load. A private proxy still serving the old v1 format fails closed with a terminal `incompatible-schema` error without advancing the checkpoint, and the migration note documents this change per Constitution Principle V.
 
-### Session 2026-12-14 (Owner Principle V CLI Compatibility Decisions — `PIT-DEC-007`, Decisions Ledger Row 191)
+### Session 2026-12-14 (Owner Principle V CLI Compatibility Decisions — `PIT-DEC-007`)
 
-Under Constitution Principle V (`.specify/memory/constitution.md:L54-L56`), the owner recorded explicit decisions (`PIT-DEC-007`) on all five CLI compatibility and diagnostic items raised during planning (`FR-058`, `FR-061`):
+Under Constitution Principle V (`.specify/memory/constitution.md:L76-L78`), the owner recorded explicit decisions (`PIT-DEC-007`) on all five CLI compatibility and diagnostic items raised during planning (`FR-058`, `FR-061`):
 
-- **#1 `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)**: **BREAK APPROVED.** Undocumented `argparse` long-flag prefix abbreviations are treated as unknown flags (no separate ambiguous-prefix error class) per `contracts/cli.md §2.3`: in standalone pre-`--` flag position, when Stage 1 passes (no banned `--flagfile`/`--undefok` directive), no eager `--help`/`-h` or `--version` fires (`#2`), and no Stage 3 known-flag parse error (Classes 4–8, earlier or later in the pre-`--` slice, e.g. `--he --log-level INVALID` or `--log-level INVALID --he`) takes precedence, they fail with exit `2` and the fixed value-free Class 3 unknown-flag diagnostic on `stderr` (a higher-precedence Stage 1 or Stage 3 known-flag error reports its own exit-`2` diagnostic first); when an eager `--help`/`-h` or `--version` fires (for example `--he --help` or `--help --he`), they are deferred as unknown flags and the eager action prints help/version and exits `0`. **Migration path**: scripts and operators relying on abbreviated prefixes must switch to full canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`, or `-h`).
-- **#2 `--help` / `--version` eager left-to-right ordering and interaction with invalid arguments**: **PRESERVED (keep today's behavior).** `--help`/`-h` and `--version` execute eagerly in left-to-right token order while unknown flags and positional arguments are deferred (`--version --help` prints version, `--help --version` prints help; banned directives, earlier invalid known-flag values, and `--` before `--help`/`--version` still fail with exit `2`). Because `#1` removes prefix abbreviations, former abbreviated prefixes (`--he`, `--h`, `--dry`, etc.) are ordinary unknown flags deferred by `absl.flags` when an eager `--help`/`-h` or `--version` fires (so `--he --help` and `--help --he` print help and exit `0`).
+- **#1 `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`)**: **BREAK APPROVED.** Undocumented `argparse` long-flag prefix abbreviations are treated as unknown flags (no separate ambiguous-prefix error class) per `contracts/cli.md §2.3`: in standalone pre-`--` flag position, when no eager `--help`/`-h` or `--version` fires (`#2`), no Stage 2 step 1 known-flag parse error (Classes 4–8, earlier or later in the pre-`--` slice, e.g. `--he --log-level INVALID` or `--log-level INVALID --he`) takes precedence, and no standalone pre-`--` banned directive (`--flagfile`/`--undefok`, Classes 1–2) is present, they fail with exit `2` and the fixed value-free Class 3 unknown-flag diagnostic on `stderr` (a higher-precedence Stage 2 known-flag or banned-directive error reports its own exit-`2` diagnostic first); when an eager `--help`/`-h` or `--version` fires (for example `--he --help` or `--help --he`), they are deferred as unknown flags and the eager action prints help/version and exits `0`. **Migration path**: scripts and operators relying on abbreviated prefixes must switch to full canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`, or `-h`).
+- **#2 `--help` / `--version` eager left-to-right ordering and interaction with invalid arguments**: **PRESERVED (keep today's behavior).** `--help`/`-h` and `--version` execute eagerly in left-to-right token order while unknown flags, neutralized standalone `--flagfile`/`--undefok` directives (zero files ever opened or read), and positional arguments are deferred (`--version --help` prints version, `--help --version` prints help, and `--help`/`-h`/`--version` paired with `--flagfile`/`--undefok` before or after print help/version and exit `0` without opening any file; earlier invalid known-flag values, `--log-level -- --help`, and `--` before `--help`/`--version` still fail with exit `2`). Because `#1` removes prefix abbreviations, former abbreviated prefixes (`--he`, `--h`, `--dry`, etc.) are ordinary unknown flags deferred by `absl.flags` when an eager `--help`/`-h` or `--version` fires (so `--he --help` and `--help --he` print help and exit `0`).
 - **#3 Python helpers `create_parser()` / `apply_cli_overrides()` and parser defaults**: **BREAK APPROVED.** Remove `create_parser()` and replace `apply_cli_overrides(settings, args: argparse.Namespace)` with the typed `cli_flags` API (`parse_cli_flags`, `ParsedCliFlags` with tri-state `dry_run: bool | None = None`, `registered_flag_names`, and `apply_cli_overrides(settings, parsed: ParsedCliFlags)`). **Migration path**: callers invoking `polymarket_insider_tracker.__main__.main(argv)` require no changes; callers of `create_parser().parse_args(argv)` migrate to `parse_cli_flags(argv)` (handling tri-state `dry_run: bool | None`), callers inspecting `parser._actions` migrate to `registered_flag_names()`, and callers of `apply_cli_overrides(settings, namespace)` pass `ParsedCliFlags`.
 - **#4 `create_parser()` concrete return type (`argparse.ArgumentParser`)**: **BREAK APPROVED and moot** because `#3` removes `create_parser()` completely. No `argparse` compatibility shim, no `CliParser` adapter, no second parser, and no `import argparse` in `__main__.py`.
 - **#5 Out-of-range `--health-port` diagnostic message**: **PRESERVED (keep today's message).** When no CLI usage error or eager `--help`/`-h` or `--version` fires, keep `health_port: Port must be between 1 and 65535, got <N>` unchanged on `stderr` (exit `2`), which echoes the supplied integer `<N>` and is pinned by existing tests (`tests/stories/test_cli_lifecycle.py:243-251`, `tests/test_main.py:337-349`).
@@ -241,7 +241,7 @@ break and supplies a migration path.
     3. Automated documentation/capability consistency tests verify the headline and short
        descriptions match verified capabilities.
   Source: `README:L3`; owner clarification (2026-12-13, `PIT-DEC-006`); Constitution Principles I and II
-  (`.specify/memory/constitution.md:L22-L36`). INV: FR-32. State: OPEN (clarified; at `4380f24`,
+  (`.specify/memory/constitution.md:L44-L58`). INV: FR-32. State: OPEN (clarified; at `4380f24`,
   `README.md:3` states `"Detect informed money before the market moves."`, `pyproject.toml:4` states
   `"Detect insider activity on Polymarket"`, and
   `src/polymarket_insider_tracker/__main__.py:61` states
@@ -530,7 +530,7 @@ default, accepted range, and behavior:
        prior revision until the proxy is upgraded). Release/migration documentation MUST state this
        explicitly.
   Source: `README:L126`; `.env.example:L29`; owner clarification (2026-12-13, `PIT-DEC-006`); Constitution
-  Principle V (`.specify/memory/constitution.md:L54-L56`). INV: FR-07. State: OPEN (clarified; at
+  Principle V (`.specify/memory/constitution.md:L76-L78`). INV: FR-07. State: OPEN (clarified; at
   `4380f24`, `src/polymarket_insider_tracker/endpoints.py:15-18,60-68` rejects the official v1
   route and `tests/test_trades_v2_config.py:99-118` accepts custom HTTP(S) paths, while
   `src/polymarket_insider_tracker/ingestor/acquisition.py:76,85-87,349-378` and
@@ -1018,12 +1018,15 @@ default, accepted range, and behavior:
   the tool does not constitute financial advice, (4) insider trading is illegal in regulated markets
   and the tool is for transparency and research, and (5) users are responsible for compliance with
   applicable laws.
-  Source: `README:L193, L333-L340`; Constitution Principle I (`.specify/memory/constitution.md:L22-L28`).
+  Source: `README:L193, L333-L340`; Constitution Principle I (`.specify/memory/constitution.md:L44-L50`).
   INV: NFR-21. State: delivered in `README.md:193,333-340`, *verified*.
 
-- **FR-054** *(MIT License)*: The repository MUST ship under the MIT License in `LICENSE`.
-  Source: `README:L7, L342-L344`. INV: NFR-15. State: delivered in `LICENSE:1-21` (note:
-  `pyproject.toml:1-6` omits a `license` metadata field), *verified*.
+- **FR-054** *(MIT License & Package Metadata)*: The repository MUST ship under the MIT License in
+  `LICENSE` and declare the MIT license in `pyproject.toml` `[project]` package metadata
+  (`PIT-NFR-024`, scheduled alongside the console script in `#285`).
+  Source: `README:L7, L342-L344`; `docs/requirements/REGISTER.md` (`PIT-NFR-024`). INV: NFR-15.
+  State: OPEN (split state: delivered in `LICENSE:1-21`; OPEN for `pyproject.toml:1-6`, which omits
+  a `[project]` `license` metadata field), *verified*.
 
 ---
 
@@ -1041,12 +1044,16 @@ are NOT promises currently made by `README.md`.*
   *verified*.
 
 - **FR-056** *(Documented CLI exit codes)*: The CLI MUST exit with stable codes for success (`0`),
-  runtime/pipeline error (`1`), configuration error (`2`), and user interruption (`130`), and both
-  `README.md` and the CLI interface contract MUST document every exit code and its meaning.
+  runtime/pipeline error (`1`), configuration or CLI usage error (`2`), user interruption (`130`),
+  broken output pipe (`141`), `SIGTERM` termination (`143`), and the standard POSIX `128 + N` rule
+  for other unhandled OS signals, and CLI `--help`, `README.md`, and the CLI interface contract MUST
+  all document every defined exit code and its meaning identically.
   Source: New in feature 005 (codes implemented in code, undocumented in `README.md`). INV: FR-24.
-  State: OPEN; exit codes are defined and returned at
-  `src/polymarket_insider_tracker/__main__.py:47-50,331,349-354,748-756,783-784,800-801`, but
-  `README.md` does not list them (`README:L90-L99`), *verified*.
+  State: OPEN; exit codes `0`, `1`, `2`, `130` (and `128 + SIGINT` / `128 + SIGTERM` on second
+  signal) are defined and returned at
+  `src/polymarket_insider_tracker/__main__.py:47-50,331,349-354,748-756,783-784,800-801` and
+  `src/polymarket_insider_tracker/shutdown.py:263-267`, `141` (`EPIPE`) is new in feature 005, and
+  `README.md` does not list exit codes (`README:L90-L99`), *verified*.
 
 - **FR-057** *(Complete option defaults, environment fallbacks, and precedence in help)*: The CLI's
   `--help` output MUST state every option's default value, corresponding environment-variable
@@ -1061,19 +1068,19 @@ are NOT promises currently made by `README.md`.*
   invocations, flags, environment variables, and programmatic helpers that work at revision
   `4380f24` MUST remain compatible unless this approved specification explicitly authorizes a
   breaking change AND supplies a documented migration path. Under the 2026-12-14 owner decision
-  (`PIT-DEC-007`, decisions ledger row 191), this specification explicitly authorizes **three breaks with migration
+  (`PIT-DEC-007`), this specification explicitly authorizes **three breaks with migration
   paths** and explicitly **preserves two behaviors**:
   - **Authorized Break #1 — `argparse` prefix abbreviations**: Abbreviated long flags (`--dry`,
     `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) MUST be treated as unknown flags
     (no ambiguous-prefix error class) per `contracts/cli.md §2.3`: in standalone pre-`--` flag
-    position, when Stage 1 passes (no banned `--flagfile`/`--undefok` directive), no eager
-    `--help`/`-h` or `--version` fires (`#2`), and no Stage 3 known-flag parse error (Classes 4–8,
-    earlier or later in the pre-`--` slice, e.g. `--he --log-level INVALID` or
-    `--log-level INVALID --he`) takes precedence, they fail with exit `2` and the fixed value-free
-    Class 3 unknown-flag diagnostic on `stderr` (a higher-precedence Stage 1 or Stage 3 known-flag
-    error reports its own exit-`2` diagnostic first); when an eager `--help`/`-h` or `--version`
-    fires (for example `--he --help` or `--help --he`), they are deferred as unknown flags and the
-    eager action prints help/version and exits `0`. **Migration path**: pass full
+    position, when no eager `--help`/`-h` or `--version` fires (`#2`), no Stage 2 step 1 known-flag
+    parse error (Classes 4–8, earlier or later in the pre-`--` slice, e.g. `--he --log-level INVALID`
+    or `--log-level INVALID --he`) takes precedence, and no standalone pre-`--` banned directive
+    (`--flagfile`/`--undefok`, Classes 1–2) is present, they fail with exit `2` and the fixed
+    value-free Class 3 unknown-flag diagnostic on `stderr` (a higher-precedence Stage 2 known-flag
+    or banned-directive error reports its own exit-`2` diagnostic first); when an eager `--help`/`-h`
+    or `--version` fires (for example `--he --help` or `--help --he`), they are deferred as unknown
+    flags and the eager action prints help/version and exits `0`. **Migration path**: pass full
     canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`,
     `--health-port`, `--help`, or `-h`), documented in `README.md`, `CHANGELOG.md`, and
     `contracts/cli.md`.
@@ -1093,11 +1100,13 @@ are NOT promises currently made by `README.md`.*
     `tests/detector/test_capability_consistency.py`) migrate without weakening assertions, and the
     migration note is published in `README.md`, `CHANGELOG.md`, and `contracts/cli.md`.
   - **Preserved Behavior #2 — Eager `--help` / `--version` ordering**: Left-to-right eager execution
-    of `--help`/`-h` and `--version` with deferred unknown flags (including former abbreviated
-    prefixes such as `--he --help`, which prints help and exits `0`) and deferred positionals MUST
-    be preserved (`--version --help` prints version, `--help --version` prints help; banned
-    directives, earlier invalid known-flag values, and `--` before `--help`/`--version` still fail
-    with exit `2`).
+    of `--help`/`-h` and `--version` with deferred unknown flags (including neutralized standalone
+    `--flagfile`/`--undefok` directives — with zero files ever opened or read — and former
+    abbreviated prefixes such as `--he --help`, which prints help and exits `0`) and deferred
+    positionals MUST be preserved (`--version --help` prints version, `--help --version` prints
+    help, and `--help`/`-h`/`--version` paired with `--flagfile`/`--undefok` before or after print
+    help/version and exit `0` without opening any file; earlier invalid known-flag values,
+    `--log-level -- --help`, and `--` before `--help`/`--version` still fail with exit `2`).
   - **Preserved Behavior #5 — Out-of-range `--health-port` diagnostic**: When no CLI usage error or
     eager `--help`/`-h` or `--version` fires, valid base-10 integer `--health-port` values outside
     `1–65535` MUST preserve today's exact `stderr` message
@@ -1107,24 +1116,26 @@ are NOT promises currently made by `README.md`.*
     1. Every canonical CLI flag invocation, environment variable, and `main(argv)` call working at
        `4380f24` continues to work identically (with authorized text updates for `--help` and
        value-free CLI usage errors).
-    2. In standalone pre-`--` flag position, when Stage 1 passes (no banned `--flagfile`/`--undefok`
-       directive), no eager `--help`/`-h` or `--version` fires (`#2`), and no Stage 3 known-flag
-       parse error (Classes 4–8, earlier or later in the pre-`--` slice, e.g.
-       `--he --log-level INVALID` or `--log-level INVALID --he`) takes precedence (per
-       `contracts/cli.md §2.3`), abbreviated long flags (`--dry`, `--conf`, `--ver`, `--log`, `--hea`,
-       `--hel`, `--he`, `--h`) fail with exit `2` and the fixed value-free Class 3 unknown-flag
-       message (higher-precedence Stage 1 or Stage 3 known-flag errors report their own exit-`2`
-       diagnostic first, while invocations where eager help/version fires, such as `--he --help` and
-       `--help --he`, defer them as unknown flags, print help/version, and exit `0`), and
-       `README.md`, `CHANGELOG.md`, and `contracts/cli.md` document the migration to full flag names.
+    2. In standalone pre-`--` flag position, when no eager `--help`/`-h` or `--version` fires
+       (`#2`), no Stage 2 step 1 known-flag parse error (Classes 4–8, earlier or later in the
+       pre-`--` slice, e.g. `--he --log-level INVALID` or `--log-level INVALID --he`) takes
+       precedence, and no standalone pre-`--` banned directive (`--flagfile`/`--undefok`, Classes
+       1–2) is present (per `contracts/cli.md §2.3`), abbreviated long flags (`--dry`, `--conf`,
+       `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) fail with exit `2` and the fixed
+       value-free Class 3 unknown-flag message (higher-precedence Stage 2 known-flag or
+       banned-directive errors report their own exit-`2` diagnostic first, while invocations where
+       eager help/version fires, such as `--he --help` and `--help --he`, defer them as unknown
+       flags, print help/version, and exit `0`), and `README.md`, `CHANGELOG.md`, and
+       `contracts/cli.md` document the migration to full flag names.
     3. `create_parser()` and `import argparse` do not exist in `__main__.py`; `cli_flags` exposes
        `parse_cli_flags`, `ParsedCliFlags` (`dry_run: bool | None = None`), and
        `registered_flag_names`; `apply_cli_overrides(settings, parsed)` accepts `ParsedCliFlags`;
        in-repo tests migrate without weakening assertions; and migration notes are published.
-    4. Eager left-to-right `--help`/`-h` and `--version` ordering (`#2`) and the integer-echoing
-       out-of-range `--health-port` diagnostic (`#5`) remain preserved and tested.
-  Source: Constitution Principle V (`.specify/memory/constitution.md:L54-L56`); owner decisions
-  (2026-12-14, `PIT-DEC-007`, decisions ledger row 191). State: OPEN (clarified & approved; baseline parser,
+    4. Eager left-to-right `--help`/`-h` and `--version` ordering (`#2`, including paired with
+       `--flagfile`/`--undefok` with zero file opens) and the integer-echoing out-of-range
+       `--health-port` diagnostic (`#5`) remain preserved and tested.
+  Source: Constitution Principle V (`.specify/memory/constitution.md:L76-L78`); owner decisions
+  (2026-12-14, `PIT-DEC-007`). State: OPEN (clarified & approved; baseline parser,
   helpers, out-of-range diagnostic, and test callers at
   `src/polymarket_insider_tracker/__main__.py:53-104,265-268,280-286,759-801`,
   `tests/test_main.py:42-84,337-349`, `tests/detector/test_capability_consistency.py:29,746-768`,
@@ -1133,7 +1144,7 @@ are NOT promises currently made by `README.md`.*
 - **FR-059** *(Every runtime configuration key documented)*: Every environment variable read by
   runtime configuration MUST be documented in `README.md` and `.env.example` with its default,
   accepted range, and behavior.
-  Source: New in feature 005; Constitution Principle II (`.specify/memory/constitution.md:L30-L32`).
+  Source: New in feature 005; Constitution Principle II (`.specify/memory/constitution.md:L52-L54`).
   INV: FR-20. State: OPEN; `DETECTOR_DEDUP_WINDOW_SECONDS` (default `3600`, `ge=0`) is read at
   `src/polymarket_insider_tracker/config.py:400-405` and wired at
   `src/polymarket_insider_tracker/pipeline_components.py:217-218`, but is absent from
@@ -1146,7 +1157,7 @@ are NOT promises currently made by `README.md`.*
   alert block (`README:L199-L213`) and its pinned fixture/test (`tests/test_readme_sample.py`)
   together in the same change so `FR-049` and `FR-060` remain simultaneously satisfied.
   Source: Slice 004 FR-017 (`specs/004-truthful-detection-contract/spec.md:L187`) and Constitution
-  Principle I (`.specify/memory/constitution.md:L24-L28`). *(Note: `README:L193, L333-L340` state
+  Principle I (`.specify/memory/constitution.md:L46-L50`). *(Note: `README:L193, L333-L340` state
   the disclaimer in documentation, not as a promise on alert payloads.)* INV: FR-22. State: OPEN;
   `src/polymarket_insider_tracker/alerter/formatter.py:213-269,285-325,361-393` emits no
   research-only / non-advice disclaimer in any alert format, and `README.md:199-213` /
@@ -1156,7 +1167,7 @@ are NOT promises currently made by `README.md`.*
   MUST be exposed as one flat installed command, `polymarket-insider-tracker`, that runs the exact
   same entry point as `python -m polymarket_insider_tracker`, with **no sub-commands**. Per the
   2026-12-13 and 2026-12-14 owner decisions (see Clarifications and Assumptions; `PIT-DEC-004`,
-  `PIT-DEC-006`, `PIT-DEC-007`, decisions ledger row 191), the command-line library moves from `argparse` to `absl-py` with **no `argparse`
+  `PIT-DEC-006`, `PIT-DEC-007`), the command-line library moves from `argparse` to `absl-py` with **no `argparse`
   compatibility shim or second parser** (`create_parser()` and `import argparse` are removed from
   `__main__.py` and replaced by the `cli_flags` API: `parse_cli_flags`, `ParsedCliFlags`,
   `registered_flag_names`, and `apply_cli_overrides(settings, parsed)`). The five current flags
@@ -1180,12 +1191,13 @@ are NOT promises currently made by `README.md`.*
        keys; `--health-port <port>` overrides `HEALTH_PORT`. Abbreviated prefixes (`--dry`,
        `--conf`, `--he`, etc.) are treated as unknown flags (`FR-058` Break #1, `PIT-DEC-007`): per
        `contracts/cli.md §2.3`, in standalone pre-`--` flag position they fail with exit `2` and the
-       value-free Class 3 unknown-flag diagnostic when Stage 1 passes (no banned
-       `--flagfile`/`--undefok` directive), no eager `--help`/`-h` or `--version` fires (`#2`), and
-       no Stage 3 known-flag parse error (Classes 4–8, earlier or later in the pre-`--` slice, e.g.
-       `--he --log-level INVALID` or `--log-level INVALID --he`) takes precedence (higher-precedence
-       Stage 1 or Stage 3 known-flag errors report their own exit-`2` diagnostic first), and are
-       deferred when eager help/version fires (`#2`, so `--he --help` prints help and exits `0`).
+       value-free Class 3 unknown-flag diagnostic when no eager `--help`/`-h` or `--version` fires
+       (`#2`), no Stage 2 step 1 known-flag parse error (Classes 4–8, earlier or later in the
+       pre-`--` slice, e.g. `--he --log-level INVALID` or `--log-level INVALID --he`) takes
+       precedence, and no standalone pre-`--` banned directive (`--flagfile`/`--undefok`, Classes
+       1–2) is present (higher-precedence Stage 2 known-flag or banned-directive errors report their
+       own exit-`2` diagnostic first), and are deferred when eager help/version fires (`#2`, so
+       `--he --help` prints help and exits `0`).
     3. No sub-commands are defined; whenever no eager `--help`/`-h` or `--version` fires (`#2`),
        unexpected positional arguments in standalone argument position (not consumed as the value of
        `--log-level` or `--health-port`) fail with a configuration/usage error (`FR-056`, exit `2`).
@@ -1200,7 +1212,7 @@ are NOT promises currently made by `README.md`.*
        `--help`/`--version` ordering (`#2`) and the out-of-range `--health-port` message (`#5`),
        and verified against `absl-py` documentation and probes in the plan.
   Source: New in feature 005; owner clarifications (2026-12-13 `PIT-DEC-004`/`PIT-DEC-006`,
-  2026-12-14 `PIT-DEC-007`, decisions ledger row 191);
+  2026-12-14 `PIT-DEC-007`);
   context at `README:L70, L83-L99, L178, L243-L246`. State: OPEN (clarified & approved; at
   `4380f24`, `pyproject.toml:1-20` neither defines a `[project.scripts]` console entry point for
   `polymarket-insider-tracker` nor declares `absl-py`, while
@@ -1306,7 +1318,7 @@ as promises in `README.md`.*
 - **NFR-010** *(Scope — read-only monitoring, no order placement)*: The software MUST remain a
   read-only research and monitoring tool with zero order-placement, trade-execution, or account-
   creation functionality.
-  Source: Constitution Principle I (`.specify/memory/constitution.md:L22-L28`). *(Note:
+  Source: Constitution Principle I (`.specify/memory/constitution.md:L44-L50`). *(Note:
   `README:L333-L340` states the research/non-advice disclaimer but does not itself assert absence of
   order placement.)* INV: NFR-21. State: delivered; no order-placement code exists in `src/`
   (`src/polymarket_insider_tracker/ingestor/clob_client.py:162-391` performs read-only
@@ -1316,7 +1328,7 @@ as promises in `README.md`.*
 - **NFR-011** *(Test isolation — deterministic test suite)*: Automated tests MUST NOT contact
   Polymarket, Polygon, Discord, or Telegram, and MUST be isolated from any contributor `.env` file
   or application environment variables.
-  Source: Constitution Principle IV (`.specify/memory/constitution.md:L46-L48`). *(Note:
+  Source: Constitution Principle IV (`.specify/memory/constitution.md:L68-L70`). *(Note:
   `README:L31-L33` covers the foundation path and `README:L175` covers the live smoke check; neither
   alone states the full test-suite guarantee.)* INV: NFR-16. State: delivered for deterministic
   gates; `tests/conftest.py:24-36` isolates working directory from `.env`,
@@ -1357,7 +1369,7 @@ as promises in `README.md`.*
 - **NFR-016** *(Reliability — non-blocking assessment persistence)*: Assessment persistence failures
   MUST be recorded and surfaced in `/health` `last_error` without blocking the monitoring pipeline
   or an otherwise authorized alert attempt.
-  Source: Constitution Principle IV (`.specify/memory/constitution.md:L51-L52`). *(Note:
+  Source: Constitution Principle IV (`.specify/memory/constitution.md:L73-L74`). *(Note:
   `README:L138` describes `DETECTOR_PERSIST_ASSESSMENTS` and `README:L107` describes `/health`
   `last_error`, without promising non-blocking persistence on write failure.)* INV: NFR-06. State:
   delivered; `src/polymarket_insider_tracker/pipeline.py:750-762,800-822`, *verified*.
@@ -1419,7 +1431,7 @@ as promises in `README.md`.*
   (affirmed by the owner on 2026-12-13 during clarification of `FR-046`, `PIT-DEC-006`).
 - The command-line library moves from `argparse` to `absl-py` (owner decision, 2026-12-13,
   `PIT-DEC-004`, `PIT-DEC-006`;
-  referenced by `FR-061`), and under the 2026-12-14 owner decisions (`PIT-DEC-007`, decisions ledger row 191,
+  referenced by `FR-061`), and under the 2026-12-14 owner decisions (`PIT-DEC-007`,
   `FR-058` and `FR-061`) breaks `#1` (treating abbreviated long-flag prefixes as unknown flags —
   exiting `2` whenever no eager `--help`/`-h` or `--version` fires, and deferred when eager
   help/version fires per `#2`),
