@@ -1,5 +1,7 @@
 # Requirements
 
+> **Register of record:** [REGISTER.md](REGISTER.md) is now the single reconciled requirement register of record; this file remains as the 54-row legacy inventory reconciled by `specs/story-matrix.json` and `tests/stories/test_story_index.py`.
+
 Functional (FR) and non-functional (NFR) requirements of `polymarket-insider-tracker`, derived from
 the [README promises](README-PROMISES.md) (RP) and the [exposed API](EXPOSED-API.md) (EA).
 Rows marked *(proposed)* are not README promises: they come from a gap the RP/EA audit exposed
@@ -32,7 +34,7 @@ Status values:
 | FR-11 | Apply the niche-market modifier (1.5× size confidence, or 0.20 base) when 24-hour volume is below $50,000, or by category only when no volume was observed. | RP-04, RP-43 | DELIVERED |
 | FR-12 | Record low-activity proxy-wallet observations (Polygon nonce below `DETECTOR_FRESH_TRANSACTION_BOUNDARY`, default 5, on trades ≥ $1,000) in the evidence envelope with null confidence and zero score contribution. | RP-05, RP-44, EA-32 | DELIVERED |
 | FR-13 | Trace funding transfers for wallets with a fresh-wallet signal and persist them as research context that never changes score, signal count or alert text. | RP-06, RP-45, EA-58, EA-62 | DELIVERED |
-| FR-14 | Compute a risk score from the documented weights (size 0.35, niche 0.25, fresh wallet 0.40 when qualified, 1.2× two-group bonus), quantized to 0.001, and decide alerts with inclusive `>=` against `DETECTOR_ALERT_THRESHOLD`. | RP-07, RP-40, RP-59, EA-30 | DELIVERED |
+| FR-14 | Compute a risk score from the documented immutable weights (size 0.35, niche 0.25, pre-T027 ceiling 0.450; fresh wallet 0.40 and 1.2× two-group bonus apply only post-T027 once qualified), quantized to 0.001, and decide alerts with inclusive `>=` against `DETECTOR_ALERT_THRESHOLD`. | RP-07, RP-40, RP-59, EA-30 | DELIVERED (pre-T027 single-group scoring; post-T027 two-group 1.2× scoring gated on T027 qualification — see `REGISTER.md` `PIT-FR-025`, `PIT-FR-029`, `PIT-FR-101`) |
 | FR-15 | Report whether the configured threshold is reachable (`reachable`/`unreachable`, threshold, ceiling) in the startup log, `--config-check` and `/health`. | RP-38, RP-39, EA-43, EA-48, EA-52 | DELIVERED |
 | FR-16 | With default configuration, a qualifying trade must be able to produce an alert. Today the default threshold 0.80 is above the attainable ceiling 0.450, so no alert is ever sent on defaults. Meeting this needs an owner decision: lower the default threshold, or qualify the wallet group (T027). | RP-01, RP-08, RP-38, EA-U1, EA-U2, EA-U3 | OPEN |
 | FR-17 | Persist every signal-bearing and detector-failure assessment (when `DETECTOR_PERSIST_ASSESSMENTS=true`, the default) with `scoring_algorithm_version = "004.1"` and its evidence document; label older rows `legacy-unversioned`. | RP-48, RP-62, EA-34, EA-61 | DELIVERED |

@@ -1,5 +1,7 @@
 # Exposed API
 
+> **Register of record:** [REGISTER.md](REGISTER.md) is now the single reconciled requirement register of record; this file remains as the surface inventory of exposed CLI, configuration, HTTP, storage, and Python APIs.
+
 Every surface the repository already exposes to a user, an operator, or other code. Audited against
 `origin/main` at `49f8770` on 2026-12-10. Paths are relative to `src/polymarket_insider_tracker/`
 unless they start with another top-level directory.
@@ -98,7 +100,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 | EA-57 | Outbound: CLOB REST via `py-clob-client` with a token-bucket rate limiter | client | `ingestor/clob_client.py:ClobClient`, `RateLimiter` | `tests/ingestor/test_clob_client.py` | RP-75 |
 | EA-58 | Outbound: Polygon JSON-RPC (nonce, balances, transfer logs) with fallback | client | `profiler/chain.py:PolygonClient`, `profiler/_funding_rpc.py` | `tests/profiler/test_chain.py`, `tests/profiler/test_chain_failover.py` | RP-52 |
 | EA-59 | Outbound: Discord webhook and Telegram Bot API (see EA-45, EA-46) | client | `alerter/channels/` | `tests/alerter/test_dispatcher.py` | RP-08 |
-| EA-60 | WebSocket client `TradeStreamHandler` (deprecated, not used by the pipeline) | client, unwired | `ingestor/websocket.py` | `tests/ingestor/test_websocket*.py` | RP-75 |
+| EA-60 | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Legacy WebSocket client | removed; no WebSocket client remains in `src/` | removed (PR #255) | none | RP-75 (removed) |
 
 The tracker exposes no inbound webhook and no WebSocket server.
 
@@ -129,10 +131,10 @@ them, and the package is not published to PyPI, but they are importable and ther
 |---|---|---|---|---|
 | EA-71 | `polymarket_insider_tracker` | `__version__` | yes | `tests/test_main.py` |
 | EA-72 | `polymarket_insider_tracker.ingestor` | `ClobClient`, `ClobClientError`, `RetryError`, `HealthMonitor`, `HealthReport`, `HealthStatus`, `StreamHealth`, `StreamStatus`, `MarketMetadataSync`, `MetadataSyncError`, `SyncState`, `SyncStats`, `Market`, `MarketMetadata`, `Orderbook`, `OrderbookLevel`, `Token`, `TradeEvent`, `derive_category`, `IngestionState`, `IngestionStatus`, `TradePoller`, `TradeObservation`, `TradesSourceError`, `TradesTerminalError`, `TradesTransientError` | yes | `tests/ingestor/` |
-| EA-73 | `polymarket_insider_tracker.ingestor` (unwired names) | `ConsumerGroupExistsError`, `EventPublisher`, `PublisherError`, `StreamEntry` (Redis Streams publisher); `ConnectionState`, `WebSocketStreamStats`, `TradeStreamError`, `TradeStreamHandler` (WebSocket) | **no** | `tests/ingestor/test_publisher*.py`, `tests/ingestor/test_websocket*.py` |
+| EA-73 | `polymarket_insider_tracker.ingestor` (former unwired names) | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Redis Streams publisher and WebSocket exports removed from `ingestor/__init__.py` and modules deleted | removed (PR #255) | none |
 | EA-74 | `polymarket_insider_tracker.profiler` | `WalletAnalyzer`, `EntityRegistry`, `EntityType`, `FundingChain`, `FundingTracer`, `FundingTransfer`, `PolygonClient`, `PolygonClientError`, `RateLimitError`, `RPCError`, `Transaction`, `WalletInfo`, `WalletProfile` | yes (`EntityRegistry` through `WalletAnalyzer`/`FundingTracer`) | `tests/profiler/` |
 | EA-75 | `polymarket_insider_tracker.detector` | `FreshWalletDetector`, `FreshWalletSignal`, `RiskAssessment`, `RiskScorer`, `SignalBundle`, `SizeAnomalyDetector`, `SizeAnomalySignal` | yes | `tests/detector/` |
-| EA-76 | `polymarket_insider_tracker.detector` (unwired names) | `SniperDetector`, `SniperClusterSignal` | **no** | `tests/detector/test_sniper*.py` |
+| EA-76 | `polymarket_insider_tracker.detector` (former unwired names) | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Sniper clustering exports removed from `detector/__init__.py` and `detector/models.py` and module deleted | removed (PR #255) | none |
 | EA-77 | `polymarket_insider_tracker.alerter` | `AlertChannel`, `AlertDispatcher`, `AlertFormatter`, `AlertHistory`, `AlertRecord`, `CircuitBreakerState`, `DiscordChannel`, `DispatchResult`, `FormattedAlert`, `TelegramChannel` | yes | `tests/alerter/` |
 | EA-78 | `polymarket_insider_tracker.storage` | `Base`, `DatabaseManager`, `FundingRepository`, `FundingTransferDTO`, `FundingTransferModel`, `PipelineTerminalErrorModel`, `RelationshipRepository`, `WalletProfileDTO`, `WalletProfileModel`, `WalletRelationshipDTO`, `WalletRelationshipModel`, `WalletRepository`, `create_async_db_engine`, `create_async_session_factory`, `create_sync_engine`, `create_sync_session_factory`, `init_async_db`, `init_db` | yes (except `RelationshipRepository`) | `tests/storage/` |
 | EA-79 | Top-level modules without `__all__` that other code imports: `config` (`Settings`, `get_settings`), `pipeline` (`Pipeline`, `PipelineState`), `shutdown` (`GracefulShutdown`), `redaction`, `endpoints`, `deprecated_api_key` | as named | yes | `tests/test_config.py`, `tests/test_pipeline.py`, `tests/test_shutdown.py`, `tests/test_redaction.py`, `tests/test_endpoints.py`, `tests/test_api_key_deprecation.py` |
@@ -145,6 +147,6 @@ them, and the package is not published to PyPI, but they are importable and ther
 | EA-U2 | `DEFAULT_WEIGHTS["fresh_wallet"] = 0.40` | Unreachable on every configuration: `calculate_weighted_score` reads only the size signal while `wallet_group_status = unqualified_pre_T027`, a code constant, not a setting. | `detector/scorer.py:calculate_weighted_score`, `detector/alert_path.py:LIVE_CAPABILITY` |
 | EA-U3 | `MULTI_SIGNAL_BONUS_2 = 1.2` | Unreachable for the same reason (needs two scoring groups). | `detector/scorer.py:apply_multi_signal_bonus` |
 | EA-U4 | `POLYMARKET_TRADES_URL` default `/v2/trades` | The 10,000-row page and `offset=10000` recovery client (EA-55) is unreachable on the default URL. | `ingestor/acquisition.py:make_trades_source` |
-| EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is never read for acquisition, so `TradeStreamHandler` never runs. | `config.py`, `pipeline_components.py` |
+| EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is validated with a deprecation warning on load and never read for acquisition (legacy WebSocket handler deleted in PR #255). | `config.py`, `pipeline_components.py` |
 | EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8080` | With `docker compose --profile tools up`, Adminer holds host port 8080 and the tracker's health server cannot bind on the same default. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
 | EA-U7 | `DETECTOR_SIZE_VOLUME_THRESHOLD` accepts values `> 1.0` | Not a default, and allowed on purpose (spec 004 research R03: no invented maximum of 1). A value above 1.0 requires a trade larger than the whole 24h volume. Listed because the README claims the range is `(0.0, 1.0]`. | `config.py:DetectorSettings.size_volume_threshold`, `tests/test_config.py:test_detector_settings_size_volume_threshold_ratio_above_one_allowed` |
