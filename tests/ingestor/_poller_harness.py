@@ -15,7 +15,8 @@ from fakeredis import FakeAsyncRedis, FakeServer
 from polymarket_insider_tracker.config import PolymarketSettings
 from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
-from tests.fakes import FakeClock, FakeTradesServer
+from tests.fakes import FakeClock
+from tests.fakes.trades import ProviderFake
 
 
 class RecordingTradeCallback:
@@ -59,7 +60,7 @@ def build_poller(
 class RedisDropsOnRequest:
     """A provider whose first served request cuts the Redis server, after the boundary loaded."""
 
-    def __init__(self, server: FakeTradesServer, redis_server: FakeServer) -> None:
+    def __init__(self, server: ProviderFake, redis_server: FakeServer) -> None:
         self._server = server
         self._redis_server = redis_server
         self._dropped = False

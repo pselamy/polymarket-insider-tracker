@@ -36,7 +36,7 @@ from tests.fakes import (
     FakeAlertChannel,
     FakeClock,
     FakeEth,
-    FakeTradesServer,
+    FakeV2TradesServer,
     Substitutes,
     WiredPipeline,
     ingestion_component,
@@ -45,6 +45,7 @@ from tests.fakes import (
     run_until,
     stubbed_pipeline,
     trade_row,
+    v2_row,
     wire_pipeline,
 )
 from tests.integration._journey_harness import (
@@ -541,7 +542,7 @@ class TestIngestionWiring:
 
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
             assert pipeline.metadata_sync.state in {SyncState.STARTING, SyncState.SYNCING}
@@ -581,7 +582,7 @@ class TestIngestionWiring:
         )
 
         async with running_pipeline(pipeline):
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
@@ -601,7 +602,7 @@ class TestIngestionWiring:
         fake_redis: FakeAsyncRedis,
     ) -> None:
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             test_settings, redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
@@ -646,7 +647,7 @@ class TestIngestionRestart:
         )
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
@@ -660,9 +661,9 @@ class TestIngestionRestart:
         ]
         for index, row in enumerate(missed):
             row["transactionHash"] = "0x" + f"{100 + index:064x}"
-        server.publish(missed[2])
-        server.publish(missed[0])
-        server.publish(missed[1])
+        server.publish(v2_row(missed[2]))
+        server.publish(v2_row(missed[0]))
+        server.publish(v2_row(missed[1]))
         second_channel = FakeAlertChannel("discord")
         second = await wire_pipeline(
             make_test_settings(alert_threshold=0.4, health_port=unused_tcp_port),
@@ -709,7 +710,7 @@ class TestWorkerSupervision:
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         server.fail_next(terminal(401))
 
         settings = make_test_settings(health_port=unused_tcp_port)
@@ -820,7 +821,7 @@ class TestIngestionComponentTruthfulness:
     ) -> None:
         """A quiet market's empty page proves reachability; the source is up."""
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port),
             redis=fake_redis,
@@ -848,7 +849,7 @@ class TestIngestionComponentTruthfulness:
         from tests.fakes import server_error
 
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
         pipeline = await wire_pipeline(
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock

@@ -9,17 +9,13 @@ import httpx
 import pytest
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL
-from polymarket_insider_tracker.ingestor.trades_source import (
-    PAGE_LIMIT,
-    TradesSourceClient,
-    TradesTerminalError,
-)
+from polymarket_insider_tracker.ingestor.trades_source import TradesTerminalError
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource, make_smoke_source
 from tests.fakes import FakeClock, trade_row, v2_row
 
 NOW = 1_700_000_000.0
-V1_URL = "https://data-api.example.com/trades"
+CUSTOM_NON_V2_PATH_URL = "https://data-api.example.com/trades"
 
 
 def _client(body: object, requests: list[dict[str, str]]) -> httpx.AsyncClient:
@@ -46,12 +42,12 @@ async def test_v2_route_selects_the_v2_source_and_page_limit() -> None:
     assert limit == V2_PAGE_LIMIT
 
 
-async def test_other_urls_keep_the_v1_client_and_page_limit() -> None:
-    async with _client([], []) as client:
-        source, limit = make_smoke_source(client, url=V1_URL, coverage="taker-only")
+async def test_custom_non_v2_path_selects_the_v2_source_and_page_limit() -> None:
+    async with _client({}, []) as client:
+        source, limit = make_smoke_source(client, url=CUSTOM_NON_V2_PATH_URL, coverage="taker-only")
 
-    assert type(source) is TradesSourceClient
-    assert limit == PAGE_LIMIT
+    assert type(source) is V2SmokeSource
+    assert limit == V2_PAGE_LIMIT
 
 
 async def test_first_page_translates_envelope_rows_with_v2_parameters() -> None:

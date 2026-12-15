@@ -1,22 +1,14 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 16,
+    "revision": 17,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "record-decisions-dec15",
+    "command": "update-backlog-r17-289",
     "changed": [
       "meta",
-      "project",
-      "coverage",
-      "evidence",
-      "intent",
-      "claims",
-      "inventory",
-      "epics",
       "stories",
       "tasks",
-      "decisions",
       "story_review"
     ]
   },
@@ -4821,7 +4813,7 @@
       "id": "S3.1",
       "parent": "E3",
       "title": "Enforce Data API v2 envelope across every accepted custom POLYMARKET_TRADES_URL (FR-021)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Closes FR-021 code-vs-README defect clarified by PIT-DEC-006, sequenced after design PR #262 (S2.1).",
       "size": "M",
@@ -4849,7 +4841,8 @@
         "C09",
         "C32"
       ],
-      "existing_id": "#289"
+      "existing_id": "#289",
+      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): routed every accepted HTTP(S) POLYMARKET_TRADES_URL through V2TradesSource and (V2SmokeSource, V2_PAGE_LIMIT) regardless of path, proved fail-closed incompatible-schema without boundary advancement or trade delivery via single-assertion and Hypothesis property tests in tests/ingestor/test_custom_trades_url_v2.py, published Principle V custom-proxy migration notes in README.md and CHANGELOG.md, and closed PIT-FR-006 and PIT-FR-067 in docs/requirements/REGISTER.md."
     },
     {
       "id": "S3.2",
@@ -6403,7 +6396,7 @@
       "id": "T3.1.1",
       "parent": "S3.1",
       "title": "Route all accepted HTTP(S) POLYMARKET_TRADES_URL values to V2TradesSource and V2SmokeSource",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Removes /v2/trades path gate in acquisition.py and v2_smoke.py per FR-021.",
       "size": "S",
@@ -6413,13 +6406,14 @@
       "verification": "make_trades_source and make_smoke_source select v2 clients for custom non-/v2/trades paths while reject_v1_trades_url still blocks official v1 URL.",
       "evidence": [
         "C09"
-      ]
+      ],
+      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): removed /v2/trades path gate (V2_TRADES_PATH and uses_v2_envelope) in src/polymarket_insider_tracker/ingestor/acquisition.py and src/polymarket_insider_tracker/ingestor/v2_smoke.py so make_trades_source and make_smoke_source always construct V2TradesSource and (V2SmokeSource, V2_PAGE_LIMIT) while reject_v1_trades_url still blocks the retired official v1 route."
     },
     {
       "id": "T3.1.2",
       "parent": "S3.1",
       "title": "Add custom-proxy v1-array fail-closed tests and publish FR-021 Principle V migration note",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Proves fail-closed incompatible-schema behavior without boundary advancement and documents custom proxy migration.",
       "size": "S",
@@ -6433,7 +6427,8 @@
       "verification": "tests/ingestor/test_v2_acquisition.py and test_v2_smoke.py pass; README.md and CHANGELOG.md document custom v1 proxy migration; Vulture passes.",
       "evidence": [
         "C09"
-      ]
+      ],
+      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): added 20 single-assertion and Hypothesis property tests in tests/ingestor/test_custom_trades_url_v2.py proving v2 routing and fail-closed incompatible-schema with untouched whole Redis state and zero trade deliveries, updated existing custom-path test fakes off v1 arrays with full assertion parity, published the Principle V migration note in README.md and CHANGELOG.md, and updated REGISTER.md (PIT-FR-006, PIT-FR-067)."
     },
     {
       "id": "T3.2.1",
@@ -7988,7 +7983,7 @@
       "S5.4",
       "S1.11"
     ],
-    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false.",
+    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests.",
     "follow_up_questions": [
       "IQ2",
       "IQ15",
