@@ -6,6 +6,29 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Isolated `absl-py` CLI parser (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`)**: replaced
+  `argparse` in `src/polymarket_insider_tracker/__main__.py` with an isolated
+  `absl.flags.FlagValues` parser in `src/polymarket_insider_tracker/cli_flags.py` (never importing
+  `absl.app` or `absl.logging`, neutralizing `--flagfile`/`--undefok` before parsing with zero file
+  opens, emitting value-free CLI usage diagnostics on `stderr` with exit `2`, preserving eager
+  left-to-right `--help`/`-h`/`--version` ordering per `PIT-DEC-007` `#2`, preserving Python
+  `int()` base-10 parsing and the out-of-range `--health-port` configuration message per
+  `PIT-DEC-007` `#5`, and adding `--nodry-run`/`--dry-run=false` boolean negation).
+  - **Migration note — prefix abbreviations rejected (`PIT-DEC-007` `#1`)**: undocumented
+    `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`,
+    `--h`) now fail closed as unknown flags (exit `2`). Switch scripts and operators to full
+    canonical flag names (`--dry-run`, `--nodry-run`, `--config-check`, `--version`, `--log-level`,
+    `--health-port`, `--help`) or `-h`.
+  - **Migration note — `cli_flags` Python API (`PIT-DEC-007` `#3`)**: `main(argv)` is unchanged;
+    callers previously using `create_parser().parse_args(argv)`, `parser._actions`,
+    `parser.format_help()`, or `apply_cli_overrides(settings, argparse.Namespace)` must migrate to
+    `polymarket_insider_tracker.cli_flags` (`parse_cli_flags(argv) -> ParsedCliFlags` with
+    tri-state `dry_run: bool | None`, `registered_flag_names()`, `render_help_text()`,
+    `CliUsageError`) and `apply_cli_overrides(settings, parsed: ParsedCliFlags)`.
+  - **Migration note — no `argparse.ArgumentParser` shim (`PIT-DEC-007` `#4`)**: `create_parser()`
+    and `import argparse` are removed completely from `__main__.py`; callers previously checking
+    `isinstance(create_parser(), argparse.ArgumentParser)` or calling `.add_argument(...)` must
+    construct their own `argparse.ArgumentParser` or wrap `main(argv)` / `parse_cli_flags(argv)`.
 - **Truthful detection contract (slice 004)**: establishes calibrated, source-backed
   detection boundaries, reproducible scoring contracts, and truthful capability claims.
   - Versioned `004.1` assessment evidence envelope (`detector_config` + `evaluation_evidence`)

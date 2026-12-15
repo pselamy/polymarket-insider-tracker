@@ -26,10 +26,14 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from polymarket_insider_tracker.__main__ import create_parser
 from polymarket_insider_tracker.alerter.formatter import AlertFormatter, get_triggered_signals
 from polymarket_insider_tracker.alerter.models import FormattedAlert
 from polymarket_insider_tracker.assessment_row import assessment_dto
+from polymarket_insider_tracker.cli_flags import (
+    CliUsageError,
+    parse_cli_flags,
+    registered_flag_names,
+)
 from polymarket_insider_tracker.detector.detector_config import default_detector_config
 from polymarket_insider_tracker.detector.evaluation import SizeEvaluation, TradeEvidence
 from polymarket_insider_tracker.detector.evaluation_clock import Clock
@@ -746,25 +750,45 @@ async def test_only_the_successful_tracing_run_persists_a_transfer(
 def test_backtest_flag_is_not_a_cli_option() -> None:
     """Guard, not evidence (T013, FR-014): no executable backtest CLI option."""
     # Arrange
-    parser = create_parser()
+    flag_name = "--backtest"
 
     # Act
-    action_flags = {opt for action in parser._actions for opt in action.option_strings}
+    action_flags = registered_flag_names()
 
     # Assert
-    assert "--backtest" not in action_flags
+    assert flag_name not in action_flags
+
+
+def test_backtest_flag_is_rejected_by_cli_parser() -> None:
+    """Guard, not evidence (T013, FR-014): --backtest fails closed in parse_cli_flags."""
+    # Arrange
+    argv = ["--backtest"]
+
+    # Act & Assert
+    with pytest.raises(CliUsageError):
+        parse_cli_flags(argv)
 
 
 def test_calibrate_flag_is_not_a_cli_option() -> None:
     """Guard, not evidence (T013, FR-014): no executable calibration CLI option."""
     # Arrange
-    parser = create_parser()
+    flag_name = "--calibrate"
 
     # Act
-    action_flags = {opt for action in parser._actions for opt in action.option_strings}
+    action_flags = registered_flag_names()
 
     # Assert
-    assert "--calibrate" not in action_flags
+    assert flag_name not in action_flags
+
+
+def test_calibrate_flag_is_rejected_by_cli_parser() -> None:
+    """Guard, not evidence (T013, FR-014): --calibrate fails closed in parse_cli_flags."""
+    # Arrange
+    argv = ["--calibrate"]
+
+    # Act & Assert
+    with pytest.raises(CliUsageError):
+        parse_cli_flags(argv)
 
 
 def _research_alert() -> FormattedAlert:

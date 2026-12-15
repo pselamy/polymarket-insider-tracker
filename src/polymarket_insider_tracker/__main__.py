@@ -9,20 +9,26 @@ Usage:
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import contextlib
 import logging
 import logging.config
 import re
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from types import TracebackType
 from typing import NoReturn, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
 from polymarket_insider_tracker import __version__
+from polymarket_insider_tracker.cli_flags import (
+    PROG_NAME,
+    CliUsageError,
+    ParsedCliFlags,
+    parse_cli_flags,
+    render_help_text,
+)
 from polymarket_insider_tracker.config import (
     Settings,
     clear_settings_cache,
@@ -48,60 +54,6 @@ EXIT_SUCCESS = 0
 EXIT_ERROR = 1
 EXIT_CONFIG_ERROR = 2
 EXIT_INTERRUPTED = 130
-
-
-def create_parser() -> argparse.ArgumentParser:
-    """Create the argument parser for the CLI.
-
-    Returns:
-        Configured ArgumentParser instance.
-    """
-    parser = argparse.ArgumentParser(
-        prog="polymarket-insider-tracker",
-        description="Detect insider trading activity on Polymarket prediction markets.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  python -m polymarket_insider_tracker           Run full pipeline
-  python -m polymarket_insider_tracker --config-check  Validate config and exit
-  python -m polymarket_insider_tracker --dry-run       Run without sending alerts
-  python -m polymarket_insider_tracker --log-level DEBUG  Enable debug logging
-        """,
-    )
-
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"%(prog)s {APP_VERSION}",
-    )
-
-    parser.add_argument(
-        "--config-check",
-        action="store_true",
-        help="Validate configuration and exit without running pipeline",
-    )
-
-    parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        default=None,
-        help="Override logging level (default: from settings)",
-    )
-
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Run pipeline but don't send alerts",
-    )
-
-    parser.add_argument(
-        "--health-port",
-        type=int,
-        default=None,
-        help="Override health check port (default: from settings)",
-    )
-
-    return parser
 
 
 def configure_logging(level: str) -> None:
@@ -756,41 +708,58 @@ async def run_pipeline(
         return EXIT_ERROR
 
 
-def apply_cli_overrides(settings: Settings, args: argparse.Namespace) -> None:
+def apply_cli_overrides(settings: Settings, parsed: ParsedCliFlags) -> None:
     """Fold parsed CLI overrides into the one effective configuration (FR-004).
 
     Runtime behavior and every summary path read the same settings afterwards, so
-    an override can never apply to one and not the other. The health port is
-    already applied during validation so its range check runs first.
+    an override can never apply to one and not the other.
     """
-    if args.dry_run:
-        settings.dry_run = True
-    if args.log_level:
-        settings.log_level = args.log_level
+    if parsed.dry_run is not None:
+        settings.dry_run = parsed.dry_run
+    if parsed.log_level is not None:
+        settings.log_level = parsed.log_level
+    if parsed.health_port is not None:
+        settings.health_port = parsed.health_port
 
 
-def main(argv: list[str] | None = None) -> NoReturn:
+def _parse_or_exit(argv: Sequence[str] | None) -> ParsedCliFlags:
+    raw_argv: Sequence[str] = sys.argv[1:] if argv is None else argv
+    try:
+        parsed = parse_cli_flags(raw_argv)
+    except CliUsageError as exc:
+        print(f"{PROG_NAME}: error: {exc}", file=sys.stderr)
+        print(f"Run '{PROG_NAME} --help' for usage.", file=sys.stderr)
+        sys.exit(EXIT_CONFIG_ERROR)
+    if parsed.help:
+        sys.stdout.write(render_help_text())
+        sys.exit(EXIT_SUCCESS)
+    if parsed.version:
+        sys.stdout.write(f"{PROG_NAME} {APP_VERSION}\n")
+        sys.exit(EXIT_SUCCESS)
+    return parsed
+
+
+def main(argv: Sequence[str] | None = None) -> NoReturn:
     """Main entry point for the CLI.
 
     Args:
         argv: Command line arguments (defaults to sys.argv[1:]).
     """
-    parser = create_parser()
-    args = parser.parse_args(argv)
+    parsed = _parse_or_exit(argv)
 
     # Validate configuration first with CLI health port override
-    settings = validate_config(health_port=args.health_port)
+    settings = validate_config(health_port=parsed.health_port)
     if settings is None:
         sys.exit(EXIT_CONFIG_ERROR)
 
-    apply_cli_overrides(settings, args)
+    apply_cli_overrides(settings, parsed)
     configure_logging(settings.log_level)
 
     # Print banner
     print_banner()
 
     # Config check mode
-    if args.config_check:
+    if parsed.config_check:
         sys.exit(run_config_check(settings))
 
     # Print config summary
