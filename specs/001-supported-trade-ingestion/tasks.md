@@ -100,12 +100,14 @@ module scores at most 5 in Complexipy; strict mypy and Pyright are clean.
 ## Phase 3: User Story 1 - Monitor Current Wallet-Bearing Trades (Priority: P1) 🎯 MVP
 
 **Goal**: Current wallet-bearing trades flow from the documented source into the existing detection
-pipeline once each, without waiting for the metadata crawl.
+pipeline once each, without waiting for the metadata crawl. *(Amended 2026-12-14 per `PIT-DEC-008`:
+supersedes "once each" with at-most-once delivery on callback failure.)*
 
 **Independent Test**: Feed `FakeTradesServer` pages containing new, overlapping, repeated, and
 multi-wallet rows through `wire_pipeline`; every distinct eligible observation reaches the detection
 path once with wallet, market, side, outcome, price, size, timestamp, asset, and transaction identity
-preserved, and acquisition starts before the metadata sync finishes.
+preserved, and acquisition starts before the metadata sync finishes. *(Amended 2026-12-14 per
+`PIT-DEC-008`: supersedes "once" with at-most-once delivery on callback failure.)*
 
 ### Tests for User Story 1
 
@@ -135,7 +137,10 @@ preserved, and acquisition starts before the metadata sync finishes.
   Evidence (2026-09-10): `pipeline.py` poller-first startup, tracked metadata task, ordered stop, `_on_ingestion_state`; `tests/fakes/pipeline.py::wire_pipeline` gains the poller, clock, crawl gate, gamma fake, and state log; exports in `ingestor/__init__.py`.
 
 **Checkpoint**: User Story 1 runs independently: fixture pages produce exactly-once downstream
-delivery while the metadata crawl is still blocked.
+delivery while the metadata crawl is still blocked. *(Amended 2026-12-14 per `PIT-DEC-008`:
+supersedes "exactly-once" with at-most-once delivery on callback failure — a trade whose downstream
+callback fails is logged, counted, recorded as observed, and is not retried without stalling the
+boundary.)*
 
 ---
 
@@ -321,7 +326,8 @@ Task T008: tests/ingestor/test_observation_boundary.py
 ### Incremental Delivery
 
 1. Foundation → rows, requests, and boundary proven in isolation.
-2. US1 → exactly-once delivery with startup independent of metadata.
+2. US1 → exactly-once delivery with startup independent of metadata. *(Amended 2026-12-14 per
+   `PIT-DEC-008`: supersedes "exactly-once" with at-most-once delivery on callback failure.)*
 3. US2 → visible failure, recovery, restart, and loss semantics.
 4. US3 → truthful configuration and documentation.
 5. Phase 6 → live-safe evidence, gates, gap register, review, and pull-request preparation.

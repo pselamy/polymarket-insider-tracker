@@ -70,14 +70,21 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
   accept the variable for one release, emit `ApiKeySettingDeprecationWarning` at load and in
   `--config-check`, and never print the value.
 - **Supported trade ingestion (slice 001)**: trades are now acquired by
-  near-real-time polling of the documented anonymous public trades query
-  (now the official v2 endpoint, `https://data-api.polymarket.com/v2/trades`)
-  through the new `TradePoller`,
-  replacing the withdrawn WebSocket activity feed. Every cycle requests one
-  full page with a strictly increasing `end` cutoff, parses rows strictly,
-  de-duplicates by a composite observation identity, proves that the page
-  reached the durable complete-through boundary (or uses the single documented
-  recovery page), and delivers new observations oldest-first exactly once.
+  near-real-time polling of the documented anonymous Data API v2 public trades
+  query (`https://data-api.polymarket.com/v2/trades`) through the new
+  `TradePoller`, replacing the withdrawn WebSocket activity feed. Every cycle
+  starts with one 1,000-row page (`limit=1000`) using a strictly increasing,
+  clock-safe `end` cutoff; first starts (no saved boundary) and restarts older
+  than the recovery horizon stop after the first page to anchor or re-anchor
+  without a continuity proof, while steady-state and within-horizon cycles walk
+  returned continuation cursors up to 20 pages (20,000 raw observations per
+  cycle, checking cumulative continuity back to the durable complete-through
+  boundary after each page with no `offset`-based recovery page), parse rows
+  strictly, de-duplicate by a composite observation identity, and deliver new
+  observations oldest-first with at-most-once semantics (`PIT-DEC-008`): exact
+  repeats are suppressed, while a trade whose downstream callback fails is
+  logged, counted, recorded as observed, and is not retried without stalling
+  the boundary.
   - The default `POLYMARKET_TRADES_URL` is now the official Data API **v2**
     endpoint (`https://data-api.polymarket.com/v2/trades`); the environment
     variable name is unchanged. An explicitly configured official v1 URL
@@ -89,19 +96,34 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
     proxy URLs remain accepted and must serve the documented v2 envelope. No
     fallback or credentials are added.
   - Coverage defaults to all public participant observations
-    (`takerOnly=false`); `POLYMARKET_TRADES_COVERAGE=taker-only` is an explicit
+    (`taker_only=false`); `POLYMARKET_TRADES_COVERAGE=taker-only` is an explicit
     operator choice.
-  - The default 5-second cadence uses about 1% of the published 200 requests
-    per 10 seconds; the configurable minimum of 1 second keeps it at 5%.
+  - Steady-state single-page polling at the default 5-second cadence uses 0.67%
+    (2/300) of the published 300 requests per 10 seconds limit, and the
+    configurable 1-second minimum uses 3.33% (10/300); multi-page cursor walks
+    and transient retries are bounded by a local rolling ceiling of 30 physical
+    attempt starts per 10 seconds (10% of 300/10 s).
   - Acquisition starts before the market-metadata crawl completes; metadata is
     enrichment for outcome repair and detection, never a startup gate.
   - The durable boundary, identity window, and loss events live in Redis under
     `polymarket:ingest:<source-id>:` with `fakeredis`/real-Redis parity.
-  - Unproven pages enter a visible `possible-data-loss` state with a frozen
-    boundary; gaps that age past the recovery horizon become durable, logged
-    loss events (`horizon-expired`, `restart-beyond-horizon`,
-    `continuity-mismatch`). The 10-minute horizon is a retention and
-    loss-detection bound, not a completeness guarantee.
+  - Boundary transitions follow five explicit cases: (1) first starts (no saved
+    boundary) stop after the first page and anchor at the newest eligible row
+    (`first-start`) without emitting pre-start rows; (2) restarts older than the
+    recovery horizon stop after the first page, write a durable
+    `restart-beyond-horizon` loss event, and re-anchor (`re-anchored`) without
+    emitting pre-anchor rows; (3) empty responses (zero eligible rows) update
+    `last_success_at`, increment `empty_responses`, and stay healthy without
+    advancing the boundary or opening a new gap (preserving any already-open
+    gap); (4) steady-state or within-horizon walks that prove cumulative
+    continuity close any open gap and atomically advance the boundary
+    (`proven`); (5) non-empty walks that exhaust pagination or hit the 20-page /
+    20,000-row cap without proof enter `possible-data-loss` with a frozen
+    boundary while new observations keep flowing, and once the frozen boundary
+    ages past the recovery horizon every open gap becomes a durable, logged loss
+    event (`horizon-expired` or `continuity-mismatch`) before re-anchoring. The
+    10-minute horizon is a retention and loss-detection bound, not a
+    completeness guarantee.
   - New settings: `POLYMARKET_TRADES_URL`, `POLYMARKET_TRADES_COVERAGE`,
     `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS`,
     `POLYMARKET_TRADES_RECOVERY_HORIZON_SECONDS`; new status fields, metrics

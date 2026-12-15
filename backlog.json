@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 17,
+    "revision": 19,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "update-backlog-r17-289",
+    "command": "update-backlog-r19-290-fix",
     "changed": [
       "meta",
       "stories",
@@ -1032,13 +1032,13 @@
           },
           {
             "ref": "PR#252",
-            "title": "docs(decisions): initialize decision register with PIT-DEC-001 [HOLD \u2014 MINE TO READ]",
+            "title": "docs(decisions): initialize decision register with PIT-DEC-001 [HOLD — MINE TO READ]",
             "state": "merged",
             "closing_issues": [],
             "mentions": [
               "#251"
             ],
-            "body": "Merged to origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb) on 2026-12-14 after owner cleared the [HOLD \u2014 MINE TO READ] gate (D10 / PIT-DEC-016); initializes docs/decisions/README.md with PIT-DEC-001 (tracking #251).",
+            "body": "Merged to origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb) on 2026-12-14 after owner cleared the [HOLD — MINE TO READ] gate (D10 / PIT-DEC-016); initializes docs/decisions/README.md with PIT-DEC-001 (tracking #251).",
             "merged_at": "2026-12-14"
           },
           {
@@ -1285,7 +1285,7 @@
           },
           {
             "ref": "docs/decisions/README.md",
-            "heading": "Polymarket Insider Tracker \u2014 Decision Register (PR #252 7bb23bb, PR #265 bdae9ef, extended with PIT-DEC-022)",
+            "heading": "Polymarket Insider Tracker — Decision Register (PR #252 7bb23bb, PR #265 bdae9ef, extended with PIT-DEC-022)",
             "line": "Records PIT-DEC-001..PIT-DEC-022 (with PIT-DEC-022 superseding PIT-DEC-021 to commit backlog.json while keeping the validator outside the repository) plus Open decisions (D2, D15, D16)."
           },
           {
@@ -1349,7 +1349,7 @@
         "version": 6,
         "date": "2026-12-14",
         "source_label": "owner-decision-2026-12-14",
-        "text": "Enumerate and cite every FR/NFR, produce a solid PRD, and ensure Spec Kit configuration is solid \u2014 all double-checked with Holotype before committing, with Holotype informing the GitHub issue tracker, then execute aggressively while right-sizing regularly against Holotype."
+        "text": "Enumerate and cite every FR/NFR, produce a solid PRD, and ensure Spec Kit configuration is solid — all double-checked with Holotype before committing, with Holotype informing the GitHub issue tracker, then execute aggressively while right-sizing regularly against Holotype."
       },
       {
         "version": 7,
@@ -1382,14 +1382,14 @@
       "intent_version": 10,
       "beneficiary": "Public repository users/operators starring polymarket-insider-tracker (PIT-DEC-005) and the owner and maintainers supporting it (owner decision of 2026-12-14).",
       "problem": "[Inferred from repository: docs/requirements/REQUIREMENTS.md, specs/001-005, .specify/, open issues/PRs] Requirements, product PRD, Spec Kit configuration, and GitHub issues are fragmented and out of sync with code and README promises, while 22 Feature 005 rows, Spec 004 pre/post-T027 tasks, and undelivered secret-scan outcomes remain open.",
-      "desired_outcome": "In strict owner order (owner decision of 2026-12-14): enumerate and cite every FR/NFR into a reconciled register, write a solid product PRD, and solidify Spec Kit configuration \u2014 each double-checked with Holotype before commit \u2014 then have Holotype inform the issue tracker, finalize the CLI design (PR #262), and execute right-sized implementation slices delivering every labeled README capability.",
+      "desired_outcome": "In strict owner order (owner decision of 2026-12-14): enumerate and cite every FR/NFR into a reconciled register, write a solid product PRD, and solidify Spec Kit configuration — each double-checked with Holotype before commit — then have Holotype inform the issue tracker, finalize the CLI design (PR #262), and execute right-sized implementation slices delivering every labeled README capability.",
       "constraints": [
         "Public repository under MIT; nothing private or secret (PIT-DEC-003).",
         "Read-only research tool; never trades or moves money (PIT-DEC-003).",
         "No homemade checker or ratchet scripts (PIT-DEC-003).",
         "Tests are not weakened or deleted; AAA, one assertion per test, property-based tests where they fit, and mutation testing apply (PIT-DEC-003; detailed repo testing rules in issue #240). Updating assertions solely to match an owner-approved behavior change is a governed behavioral test migration (.specify/memory/constitution.md:54-56,93-94), not test weakening.",
         "Nothing cut before Patrick sees the list (PIT-DEC-001).",
-        "Sequence gate: requirements register, then PRD, then Spec Kit configuration \u2014 each double-checked with Holotype before commit \u2014 then Holotype informs the issue tracker, then design and execution with regular Holotype right-sizing (PIT-DEC-004, owner decision of 2026-12-14).",
+        "Sequence gate: requirements register, then PRD, then Spec Kit configuration — each double-checked with Holotype before commit — then Holotype informs the issue tracker, then design and execution with regular Holotype right-sizing (PIT-DEC-004, owner decision of 2026-12-14).",
         "[Inferred from repository: .specify/memory/constitution.md:54-60] Public APIs, CLI flags, environment variables, storage schema, and workflows require an approved specification and migration path before any breaking change (Principle V).",
         "Commit backlog.json to the public repository, keep the validator and its schema/code out of the repository, and validate externally (PIT-DEC-022, superseding PIT-DEC-021); add no CI job, script, or test that runs or reimplements the validator (PIT-DEC-003)."
       ],
@@ -1495,7 +1495,7 @@
         },
         {
           "id": "IQ4",
-          "question": "Outcome retirement vs transfer for #246/#250 Git source-binding and native report-recovery (paired 1-to-1 with D4 \u2014 separate owner retirement decision): Should the undelivered gitleaks Git object/blob source-binding and native report-recovery outcomes tracked in #246/#250 (PR #137) be explicitly retired as unneeded under Relentless CI (fetch-depth: 0 + mise --locked + quality/security_gate.py), or transferred as a scoped check into quality/security_gate.py?",
+          "question": "Outcome retirement vs transfer for #246/#250 Git source-binding and native report-recovery (paired 1-to-1 with D4 — separate owner retirement decision): Should the undelivered gitleaks Git object/blob source-binding and native report-recovery outcomes tracked in #246/#250 (PR #137) be explicitly retired as unneeded under Relentless CI (fetch-depth: 0 + mise --locked + quality/security_gate.py), or transferred as a scoped check into quality/security_gate.py?",
           "intent_version": 7,
           "topic": "Secret-scan #246/#250 outcome retirement vs transfer",
           "ambiguity_source": [
@@ -1644,7 +1644,7 @@
         },
         {
           "id": "IQ10",
-          "question": "PR #252 [HOLD \u2014 MINE TO READ] read-gate clearance (paired 1-to-1 with D10): Obtained directly in direct owner review and recorded in docs/decisions/README.md (not via a gated tracker comment) \u2014 do you clear PR #252 to merge docs/decisions/README.md onto main and append December 2026 decisions, or request edits first?",
+          "question": "PR #252 [HOLD — MINE TO READ] read-gate clearance (paired 1-to-1 with D10): Obtained directly in direct owner review and recorded in docs/decisions/README.md (not via a gated tracker comment) — do you clear PR #252 to merge docs/decisions/README.md onto main and append December 2026 decisions, or request edits first?",
           "intent_version": 7,
           "topic": "PR #252 owner read-gate clearance",
           "ambiguity_source": [
@@ -1811,7 +1811,7 @@
             "C30"
           ],
           "status": "answered",
-          "answer": "Option B (PIT-DEC-025, amending PIT-DEC-012) \u2014 Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
+          "answer": "Option B (PIT-DEC-025, amending PIT-DEC-012) — Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
           "by_role": "owner",
           "source": {
             "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -1834,7 +1834,7 @@
             "C30"
           ],
           "status": "answered",
-          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
+          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) — No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
           "by_role": "owner",
           "source": {
             "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -1857,7 +1857,7 @@
             "C30"
           ],
           "status": "answered",
-          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
+          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) — No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
           "by_role": "owner",
           "source": {
             "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -1879,7 +1879,7 @@
             "C30"
           ],
           "status": "answered",
-          "answer": "Option A (PIT-DEC-024) \u2014 Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in a dedicated pull request (#283).",
+          "answer": "Option A (PIT-DEC-024) — Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in a dedicated pull request (#283).",
           "by_role": "owner",
           "source": {
             "ref": "docs/decisions/README.md (PIT-DEC-024)",
@@ -1913,7 +1913,7 @@
   "claims": [
     {
       "id": "C01",
-      "statement": "Owner requires the strict sequence: enumerate and cite every FR/NFR, write a solid PRD, and ensure Spec Kit configuration is solid \u2014 each double-checked with Holotype before committing \u2014 then have Holotype inform the issue tracker before execution and regular right-sizing.",
+      "statement": "Owner requires the strict sequence: enumerate and cite every FR/NFR, write a solid PRD, and ensure Spec Kit configuration is solid — each double-checked with Holotype before committing — then have Holotype inform the issue tracker before execution and regular right-sizing.",
       "status": "observed",
       "intent_version": 6,
       "sources": [
@@ -2230,7 +2230,7 @@
     },
     {
       "id": "C16",
-      "statement": "Spec 004 retains 19 unchecked tasks: 8 historical planning-contract tasks whose files are committed (T001-T008), 1 explicitly dropped R5 task that must stay unticked (T030), 2 split-gate tasks with pre-T027 partial receipts (T009c, T009d), 4 open pre-T027 evidence/verification tasks (T012d item 1, T018, T019a blocked on SC-005 display #247/PR#244, T020), 1 entry gate (T027 with amendment in #248/PR#237), and 3 post-T027 gated items (T015b, T019b, T029 c/d \u2014 T029 pre-T027 already has partial receipts) plus Follow-up O6; slice 004 requires scoring transition and post-gate evidence to land together.",
+      "statement": "Spec 004 retains 19 unchecked tasks: 8 historical planning-contract tasks whose files are committed (T001-T008), 1 explicitly dropped R5 task that must stay unticked (T030), 2 split-gate tasks with pre-T027 partial receipts (T009c, T009d), 4 open pre-T027 evidence/verification tasks (T012d item 1, T018, T019a blocked on SC-005 display #247/PR#244, T020), 1 entry gate (T027 with amendment in #248/PR#237), and 3 post-T027 gated items (T015b, T019b, T029 c/d — T029 pre-T027 already has partial receipts) plus Follow-up O6; slice 004 requires scoring transition and post-gate evidence to land together.",
       "status": "observed",
       "sources": [
         {
@@ -2369,7 +2369,7 @@
     },
     {
       "id": "C21",
-      "statement": "PR #252 (docs/decisions/README.md with PIT-DEC-001, tracking #251) cleared Patrick's [HOLD \u2014 MINE TO READ] gate via owner decision D10 (PIT-DEC-016) and merged to origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb) on 2026-12-14, establishing docs/decisions/README.md on main.",
+      "statement": "PR #252 (docs/decisions/README.md with PIT-DEC-001, tracking #251) cleared Patrick's [HOLD — MINE TO READ] gate via owner decision D10 (PIT-DEC-016) and merged to origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb) on 2026-12-14, establishing docs/decisions/README.md on main.",
       "status": "observed",
       "sources": [
         {
@@ -3519,7 +3519,7 @@
       {
         "ref": "PR#252",
         "kind": "pull_request",
-        "title": "docs(decisions): initialize decision register with PIT-DEC-001 [HOLD \u2014 MINE TO READ]",
+        "title": "docs(decisions): initialize decision register with PIT-DEC-001 [HOLD — MINE TO READ]",
         "state": "merged",
         "mapped_to": "S1.3",
         "proposed_action": "keep",
@@ -4368,7 +4368,7 @@
       "acceptance_criteria": [
         {
           "id": "AC1",
-          "text": "Owner clears the [HOLD \u2014 MINE TO READ] gate on PR #252 (D10) directly in direct owner review, recorded in docs/decisions/README.md (NOT through a gated GitHub tracker comment); docs/decisions/README.md lands on main recording PIT-DEC-001 (#251) plus December 2026 decisions (PIT-DEC-002..PIT-DEC-007) and linking open decisions D1-D14."
+          "text": "Owner clears the [HOLD — MINE TO READ] gate on PR #252 (D10) directly in direct owner review, recorded in docs/decisions/README.md (NOT through a gated GitHub tracker comment); docs/decisions/README.md lands on main recording PIT-DEC-001 (#251) plus December 2026 decisions (PIT-DEC-002..PIT-DEC-007) and linking open decisions D1-D14."
         },
         {
           "id": "AC2",
@@ -4848,7 +4848,7 @@
       "id": "S3.2",
       "parent": "E3",
       "title": "Resolve FR-034 failed-callback delivery conflict and align v2 trade-ingestion docs (FR-033/a/b, FR-022)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Resolves FR-034 requirement conflict under owner decision D1 and removes stale v1 ingestion claims from README/config.",
       "size": "M",
@@ -4860,7 +4860,7 @@
         {
           "id": "AC1",
           "text": "Per owner decision D1 (PIT-DEC-008), README.md:153 and specs/005 FR-034 document at-most-once delivery when a trade callback raises an exception (matching trade_poller.py:764-780 and tests/ingestor/test_trade_poller.py:345-366 without altering poller code or weakening tests), and automated drift tests prevent reverting to 'exactly once' (PIT-FR-075).",
-          "former_text": "Owner decision D1 resolves the FR-034 conflict with accurate delivery guarantees: EITHER (Option A \u2014 at-most-once on callback failure) README.md:153 and specs/005 FR-034 are updated to document at-most-once delivery on callback failure while keeping trade_poller.py:764-780 and tests/ingestor/test_trade_poller.py:345-365 unchanged; OR (Option B \u2014 at-least-once retry with withheld boundary, or effectively-once ONLY with end-to-end idempotency) TradePoller._deliver_one/_deliver implements the S2.1-reviewed idempotency/acknowledgment contract (durable assessment idempotency key + channel dedup/ambiguity ack + bounded retry/failure policy), migrates tests/ingestor/test_trade_poller.py:362-364 under Constitution Principle V / Workflow rule 6 (not test weakening), and adds crash/restart and post-side-effect callback-failure tests proving no silent loss and idempotent or bounded redelivery."
+          "former_text": "Owner decision D1 resolves the FR-034 conflict with accurate delivery guarantees: EITHER (Option A — at-most-once on callback failure) README.md:153 and specs/005 FR-034 are updated to document at-most-once delivery on callback failure while keeping trade_poller.py:764-780 and tests/ingestor/test_trade_poller.py:345-365 unchanged; OR (Option B — at-least-once retry with withheld boundary, or effectively-once ONLY with end-to-end idempotency) TradePoller._deliver_one/_deliver implements the S2.1-reviewed idempotency/acknowledgment contract (durable assessment idempotency key + channel dedup/ambiguity ack + bounded retry/failure policy), migrates tests/ingestor/test_trade_poller.py:362-364 under Constitution Principle V / Workflow rule 6 (not test weakening), and adds crash/restart and post-side-effect callback-failure tests proving no silent loss and idempotent or bounded redelivery."
         },
         {
           "id": "AC2",
@@ -4885,7 +4885,8 @@
         "C26",
         "C32"
       ],
-      "existing_id": "#290"
+      "existing_id": "#290",
+      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034, FR-035) with live Data API v2 cursor-walk mechanics (20 x 1,000-row pages, 20,000 rows max, taker_only=false, no offset=10000, rate-dependent depth, 30 attempt starts/10 s against 300/10 s published limit, 0.67%/3.33%), all five boundary-transition cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), and at-most-once delivery on failed trade callbacks (PIT-DEC-008); updated docs/requirements/README-PROMISES.md (RP-67) and added dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md); added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py; and closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md."
     },
     {
       "id": "S3.3",
@@ -5342,7 +5343,7 @@
         },
         {
           "id": "AC2",
-          "text": "A short reviewed Mutation Retrofit Design Note is committed publishing: (a) the canonical inventory of all 84 production files (7 __init__.py + 1 functionless constants.py + 76 mutatable modules: 17 enrolled at 1,451 mutants/0 survived, 59 unenrolled), (b) the exact denominator ((killed + timeout) / (total - reviewed_equivalents) == 100%, zero unreviewed survivors, zero blanket exclusions), (c) empirical verification against the repository's pinned mutmut==3.8.0 (and pinned cosmic-ray==8.7.0) of what standard tool configuration natively supports for floor/equivalent-mutant handling (explicitly noting that offline draft review could not verify mutmut==3.8.0 internals because it is not installed locally), and (d) the concrete enrollment path under owner decision D9 \u2014 explicitly forbidding any extension of homemade scripts/mutation_gate.py (PIT-DEC-003)."
+          "text": "A short reviewed Mutation Retrofit Design Note is committed publishing: (a) the canonical inventory of all 84 production files (7 __init__.py + 1 functionless constants.py + 76 mutatable modules: 17 enrolled at 1,451 mutants/0 survived, 59 unenrolled), (b) the exact denominator ((killed + timeout) / (total - reviewed_equivalents) == 100%, zero unreviewed survivors, zero blanket exclusions), (c) empirical verification against the repository's pinned mutmut==3.8.0 (and pinned cosmic-ray==8.7.0) of what standard tool configuration natively supports for floor/equivalent-mutant handling (explicitly noting that offline draft review could not verify mutmut==3.8.0 internals because it is not installed locally), and (d) the concrete enrollment path under owner decision D9 — explicitly forbidding any extension of homemade scripts/mutation_gate.py (PIT-DEC-003)."
         }
       ],
       "evidence": [
@@ -6434,7 +6435,7 @@
       "id": "T3.2.1",
       "parent": "S3.2",
       "title": "Align README.md:153 and specs/005 FR-034 to owner decision D1 (at-most-once on failed callback) with drift test",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Resolves FR-034 requirement conflict between README:153, trade_poller.py:764-780, test_trade_poller.py:345-365, and draft PR #262.",
       "size": "S",
@@ -6446,13 +6447,14 @@
         "C10",
         "C24",
         "C25"
-      ]
+      ],
+      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated README.md:183-188, specs/005-readme-promised-cli/spec.md:708-729 (FR-034), AGENTS.md:24-27, CHANGELOG.md:83-87, and docs/requirements/README-PROMISES.md:137 (RP-67) to state plain-word at-most-once delivery on failed trade callbacks per PIT-DEC-008 without altering poller behavior or tests, added dated PIT-DEC-008 amendment notes to docs/requirements/REQUIREMENTS.md:26 and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md), added single-assertion drift guards in tests/test_cli_contract_drift.py, and closed PIT-FR-075 in docs/requirements/REGISTER.md."
     },
     {
       "id": "T3.2.2",
       "parent": "S3.2",
       "title": "Rewrite stale v1 trade-ingestion docs/config text to match v2 cursor walk and add drift tests (FR-033/a/b, FR-022)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Removes stale 10,000-row, offset=10000, 5% rate, 5-7 min, and takerOnly=false prose.",
       "size": "S",
@@ -6463,13 +6465,14 @@
       "verification": "README.md:148-167,308-312, .env.example:32, and config.py:300 match v2_cursor_walk.py, _attempt_budget.py, and v2_page.py; pytest drift tests reject old strings.",
       "evidence": [
         "C11"
-      ]
+      ],
+      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated README.md:173-225,371-378 trade-ingestion and troubleshooting sections (including all five boundary-transition cases), specs/005-readme-promised-cli/spec.md:735-759 (FR-035), src/polymarket_insider_tracker/config.py:297-306, and .env.example:32-34 to live Data API v2 cursor-walk mechanics, rate-dependent depth, and 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), added single-assertion pytest drift tests in tests/test_cli_contract_drift.py rejecting stale v1 strings, and closed PIT-FR-008, PIT-FR-069, PIT-FR-153, and PIT-FR-070 in docs/requirements/REGISTER.md."
     },
     {
       "id": "T3.2.3",
       "parent": "S3.2",
       "title": "Align contributor docs (AGENTS.md, CHANGELOG.md) with live Data API v2 acquisition mechanics (001:FR-014, PIT-FR-154)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Closes stale v1 rate-budget, single-recovery-page, and takerOnly=false wording in contributor docs surfaced by REGISTER.md PIT-FR-154.",
       "size": "S",
@@ -6481,7 +6484,8 @@
         "C11",
         "C25",
         "C26"
-      ]
+      ],
+      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated AGENTS.md:18-42 and CHANGELOG.md:72-126 to live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), taker_only=false, all five boundary-transition cases, and at-most-once delivery on callback failure, added single-assertion pytest drift tests in tests/test_cli_contract_drift.py, and closed PIT-FR-154 in docs/requirements/REGISTER.md."
     },
     {
       "id": "T3.3.1",
@@ -6978,7 +6982,7 @@
     {
       "id": "T5.1.2",
       "parent": "S5.1",
-      "title": "Author reviewed Mutation Retrofit Design Note (76-module inventory, denominator, pinned tool-config verification, and D9 strategy \u2014 zero mutation_gate.py extensions)",
+      "title": "Author reviewed Mutation Retrofit Design Note (76-module inventory, denominator, pinned tool-config verification, and D9 strategy — zero mutation_gate.py extensions)",
       "status": "open",
       "priority": "P2",
       "priority_rationale": "Provides reviewed design for E5 retrofits and respects PIT-DEC-003 without designing an extension of scripts/mutation_gate.py.",
@@ -7457,8 +7461,8 @@
       "question": "[Paired 1-to-1 with IQ1] Resolve the FR-034 failed trade callback delivery conflict between README.md:153 ('exactly once'), trade_poller.py:764-780 (at-most-once on callback failure, pinned by tests/ingestor/test_trade_poller.py:345-365), and draft PR #262 (contracts/trades-url-envelope.md:52).",
       "owner_role": "owner",
       "options": [
-        "Option A (At-most-once on callback failure \u2014 document today's behavior): Guarantee = at-most-once delivery on callback failure (oldest-first ordering, exact repeats suppressed by recorded identity, callback exceptions logged/counted in callback_errors while identity is recorded and boundary advances without retrying or stalling). Changes: updates README.md:153 and specs/005 FR-034 to match draft PR #262 contracts/trades-url-envelope.md:52; leaves trade_poller.py:764-780 and tests/ingestor/test_trade_poller.py:345-365 unchanged.",
-        "Option B (At-least-once retry with withheld boundary \u2014 or effectively-once ONLY with end-to-end idempotency): Guarantee = at-least-once delivery on callback failure (because a callback can persist an assessment or send a Discord/Telegram alert and fail before returning/acknowledging, retrying can re-deliver and duplicate side effects); effectively-once is achieved ONLY if paired with an explicit idempotency and acknowledgment contract across detection, storage (durable trade/assessment idempotency key), and alerting (channel dedup/ambiguity ack) plus bounded retry/dead-letter handling. Changes: requires an S2.1 design amendment specifying that idempotency/acknowledgment contract, modifying TradePoller._deliver_one/_deliver (trade_poller.py:764-780), governed behavioral test migration of tests/ingestor/test_trade_poller.py:362-364 (per Constitution Principle V & Workflow rule 6, NOT test weakening), and new crash/restart and post-side-effect failure tests proving no silent loss and idempotent/bounded redelivery."
+        "Option A (At-most-once on callback failure — document today's behavior): Guarantee = at-most-once delivery on callback failure (oldest-first ordering, exact repeats suppressed by recorded identity, callback exceptions logged/counted in callback_errors while identity is recorded and boundary advances without retrying or stalling). Changes: updates README.md:153 and specs/005 FR-034 to match draft PR #262 contracts/trades-url-envelope.md:52; leaves trade_poller.py:764-780 and tests/ingestor/test_trade_poller.py:345-365 unchanged.",
+        "Option B (At-least-once retry with withheld boundary — or effectively-once ONLY with end-to-end idempotency): Guarantee = at-least-once delivery on callback failure (because a callback can persist an assessment or send a Discord/Telegram alert and fail before returning/acknowledging, retrying can re-deliver and duplicate side effects); effectively-once is achieved ONLY if paired with an explicit idempotency and acknowledgment contract across detection, storage (durable trade/assessment idempotency key), and alerting (channel dedup/ambiguity ack) plus bounded retry/dead-letter handling. Changes: requires an S2.1 design amendment specifying that idempotency/acknowledgment contract, modifying TradePoller._deliver_one/_deliver (trade_poller.py:764-780), governed behavioral test migration of tests/ingestor/test_trade_poller.py:362-364 (per Constitution Principle V & Workflow rule 6, NOT test weakening), and new crash/restart and post-side-effect failure tests proving no silent loss and idempotent/bounded redelivery."
       ],
       "recommendation": "Option A (document at-most-once on callback failure): supported by verified runtime trade_poller.py:764-780, pinned tests/ingestor/test_trade_poller.py:345-365, and draft PR #262 contracts/trades-url-envelope.md:52; claiming 'exactly once' without Option B's full idempotency/acknowledgment contract and crash/restart suite is inaccurate.",
       "blocks": [
@@ -7468,7 +7472,7 @@
         "T3.2.1"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Document at-most-once delivery on failed trade callback (README.md:153 and specs/005 FR-034 aligned to current trade_poller.py:764-780 behavior). [Recorded as PIT-DEC-008 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Document at-most-once delivery on failed trade callback (README.md:153 and specs/005 FR-034 aligned to current trade_poller.py:764-780 behavior). [Recorded as PIT-DEC-008 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-008)",
@@ -7510,7 +7514,7 @@
         "T1.2.1"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Checkout-only v1 distribution (git checkout + uv sync --locked + local Docker Compose Postgres/Redis). [Recorded as PIT-DEC-009 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Checkout-only v1 distribution (git checkout + uv sync --locked + local Docker Compose Postgres/Redis). [Recorded as PIT-DEC-009 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-009)",
@@ -7520,7 +7524,7 @@
     },
     {
       "id": "D4",
-      "question": "[Paired 1-to-1 with IQ4 \u2014 separate owner retirement decision] Decide whether to explicitly retire or transfer #246/#250's undelivered gitleaks Git object/blob source-binding and native report-recovery outcomes (from draft PR #137).",
+      "question": "[Paired 1-to-1 with IQ4 — separate owner retirement decision] Decide whether to explicitly retire or transfer #246/#250's undelivered gitleaks Git object/blob source-binding and native report-recovery outcomes (from draft PR #137).",
       "owner_role": "owner",
       "options": [
         "Option A (Explicitly retire Git source-binding and native report-recovery outcomes): Changes: records Patrick's explicit retirement of those #246/#250 outcomes in docs/decisions/README.md (citing Relentless CI fetch-depth:0 + mise --locked + quality/security_gate.py:20-43 cutover-ancestor check and verify_empty), keeping only #249's namespaced-credential negative controls in S1.8b.",
@@ -7535,7 +7539,7 @@
         "T1.8b.2"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Explicitly retire the two #246/#250 outcomes (Git source-binding and native report-recovery). [Recorded as PIT-DEC-010 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Explicitly retire the two #246/#250 outcomes (Git source-binding and native report-recovery). [Recorded as PIT-DEC-010 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-010)",
@@ -7545,7 +7549,7 @@
     },
     {
       "id": "D5",
-      "question": "[Paired 1-to-1 with IQ5 \u2014 PR closure authorization, separate from outcome retirement D4] Authorize closing obsolete implementation PR vehicles PR #129 (absent .gitleaks.toml / scripts/secret_scan.py) and PR #137 (10 homemade scripts/_secret_*.py modules over stale 523b0a3) ONLY after T1.8a.1 inventories every distinct outcome and maps 100% to delivered-with-citation, a durable open issue with ACs, or explicit owner retirement (D4).",
+      "question": "[Paired 1-to-1 with IQ5 — PR closure authorization, separate from outcome retirement D4] Authorize closing obsolete implementation PR vehicles PR #129 (absent .gitleaks.toml / scripts/secret_scan.py) and PR #137 (10 homemade scripts/_secret_*.py modules over stale 523b0a3) ONLY after T1.8a.1 inventories every distinct outcome and maps 100% to delivered-with-citation, a durable open issue with ACs, or explicit owner retirement (D4).",
       "owner_role": "owner",
       "options": [
         "Option A (Authorize conditional closure of PR #129 and PR #137 post-inventory): Changes: executes OP103 (close PR #129) and OP104 (close PR #137) ONLY in S1.8b after T1.8a.1 completes the full outcome inventory, #249 negative controls are tracked/implemented in S1.8b, and D4 dispositions #246/#250 outcomes.",
@@ -7557,7 +7561,7 @@
         "T1.8b.2"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Close PR #129 and PR #137 after completing their outcome inventory. [Recorded as PIT-DEC-011 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Close PR #129 and PR #137 after completing their outcome inventory. [Recorded as PIT-DEC-011 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-011)",
@@ -7573,13 +7577,13 @@
         "Option A (Keep Spec Kit Codex-only): Changes: retains installed_integrations: ['codex'] (.specify/init-options.json:3, .specify/integration.json:1), sharing prompt skills via .agents/skills/speckit-* without adding extra manifests.",
         "Option B (Install additional agent integrations alongside Codex): Changes: adds selected agent integration manifests under .specify/integrations/ during S1.4a and updates SHA-256 audit coverage."
       ],
-      "recommendation": "Option B if Claude/other coding agents invoke Spec Kit directly in this repo, or Option A if all agents consume .agents/skills/speckit-* uniformly \u2014 verify supported integration names against the github/spec-kit cheat sheet (PIT-DEC-004) during S1.4a.",
+      "recommendation": "Option B if Claude/other coding agents invoke Spec Kit directly in this repo, or Option A if all agents consume .agents/skills/speckit-* uniformly — verify supported integration names against the github/spec-kit cheat sheet (PIT-DEC-004) during S1.4a.",
       "blocks": [
         "S1.4a",
         "T1.4a.1"
       ],
       "resolution": {
-        "choice": "Decided, not executable as written: on 2026-12-14 the owner answered \"recommendations\" (Option B \u2014 add Spec Kit integrations for other agents calling Spec Kit directly; recorded as PIT-DEC-012 in docs/decisions/README.md, PR #265 bdae9ef), but the merged Spec Kit audit (PR #267, b3a2303, specs/audit/spec-kit-configuration-audit.md) found the claude integration conflicts with AGENTS.md:75-76 (.claude/skills prohibition) and the agy integration is not multi-install safe and collides with codex files in .agents/skills/ (while gemini has no repo usage evidence). Nothing was installed; resolution is tracked in open decisions D17, D18, and D19. Subsequently amended by PIT-DEC-025 (2026-12-14, resolving D17-D19): keep the .claude/skills ban, install no further Spec Kit agent integration, keep Codex's integration as the single owner of the shared skill files, and keep Gemini CLI uninstalled.",
+        "choice": "Decided, not executable as written: on 2026-12-14 the owner answered \"recommendations\" (Option B — add Spec Kit integrations for other agents calling Spec Kit directly; recorded as PIT-DEC-012 in docs/decisions/README.md, PR #265 bdae9ef), but the merged Spec Kit audit (PR #267, b3a2303, specs/audit/spec-kit-configuration-audit.md) found the claude integration conflicts with AGENTS.md:75-76 (.claude/skills prohibition) and the agy integration is not multi-install safe and collides with codex files in .agents/skills/ (while gemini has no repo usage evidence). Nothing was installed; resolution is tracked in open decisions D17, D18, and D19. Subsequently amended by PIT-DEC-025 (2026-12-14, resolving D17-D19): keep the .claude/skills ban, install no further Spec Kit agent integration, keep Codex's integration as the single owner of the shared skill files, and keep Gemini CLI uninstalled.",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-012)",
@@ -7603,7 +7607,7 @@
         "T5.1.1"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Amend .specify/memory/constitution.md to v2.1.0 with Sync Impact Report (codifying absl-py CLI, no bespoke ratchet/checker scripts, and #240 test standard). [Recorded as PIT-DEC-013 in docs/decisions/README.md (PR #265, bdae9ef) and landed on origin/main in PR #266 (f50789c) on 2026-12-14.]",
+        "choice": "Option A — Amend .specify/memory/constitution.md to v2.1.0 with Sync Impact Report (codifying absl-py CLI, no bespoke ratchet/checker scripts, and #240 test standard). [Recorded as PIT-DEC-013 in docs/decisions/README.md (PR #265, bdae9ef) and landed on origin/main in PR #266 (f50789c) on 2026-12-14.]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-013)",
@@ -7613,7 +7617,7 @@
     },
     {
       "id": "D8",
-      "question": "[Paired 1-to-1 with IQ8 \u2014 PIT-DEC-001 ('nothing cut before Patrick sees the list')] Decide keep vs scheduled removal for the three additional unreachable-code candidates in docs/requirements/DEAD-CODE.md:62: (1) RiskScorer unused redis/key_prefix, (2) wallet_relationships/RelationshipRepository, and (3) legacy TradesSourceClient (after FR-021).",
+      "question": "[Paired 1-to-1 with IQ8 — PIT-DEC-001 ('nothing cut before Patrick sees the list')] Decide keep vs scheduled removal for the three additional unreachable-code candidates in docs/requirements/DEAD-CODE.md:62: (1) RiskScorer unused redis/key_prefix, (2) wallet_relationships/RelationshipRepository, and (3) legacy TradesSourceClient (after FR-021).",
       "owner_role": "owner",
       "options": [
         "Option A (Keep wallet_relationships for future graph work; schedule removal of RiskScorer unused redis/key_prefix and legacy TradesSourceClient after FR-021): Changes: records future cleanup stories after S3.1 (FR-021) refactors V2SmokeSource off TradesSourceClient, with Principle V migration notes; zero deletions in S1.6.",
@@ -7636,10 +7640,10 @@
     },
     {
       "id": "D9",
-      "question": "[Paired 1-to-1 with IQ9 \u2014 PIT-DEC-003 no homemade checker/ratchet scripts] Decide how to handle the mutation floor and proven equivalent mutants for #240 (S5.1-S5.3) without extending homemade scripts/mutation_gate.py.",
+      "question": "[Paired 1-to-1 with IQ9 — PIT-DEC-003 no homemade checker/ratchet scripts] Decide how to handle the mutation floor and proven equivalent mutants for #240 (S5.1-S5.3) without extending homemade scripts/mutation_gate.py.",
       "owner_role": "owner",
       "options": [
-        "Option A (Express mutation floor and equivalent-mutant handling in standard mutation-tool configuration and delete scripts/mutation_gate.py): Changes: during S5.1, verify what pinned mutmut==3.8.0 (.github/workflows/mutation.yml:84 \u2014 not installed locally, so native threshold/exit-code/equivalent config beyond pyproject.toml:188-267 and inline '# pragma: no mutate' noted at docs/relentless-ci-adoption.md:1295 could not be verified offline) or already-pinned cosmic-ray==8.7.0 (pyproject.toml:48) natively supports; if supported, configure the floor and equivalent handling purely in standard tool config, delete scripts/mutation_gate.py, and enroll S5.2/S5.3 via standard tool config.",
+        "Option A (Express mutation floor and equivalent-mutant handling in standard mutation-tool configuration and delete scripts/mutation_gate.py): Changes: during S5.1, verify what pinned mutmut==3.8.0 (.github/workflows/mutation.yml:84 — not installed locally, so native threshold/exit-code/equivalent config beyond pyproject.toml:188-267 and inline '# pragma: no mutate' noted at docs/relentless-ci-adoption.md:1295 could not be verified offline) or already-pinned cosmic-ray==8.7.0 (pyproject.toml:48) natively supports; if supported, configure the floor and equivalent handling purely in standard tool config, delete scripts/mutation_gate.py, and enroll S5.2/S5.3 via standard tool config.",
         "Option B (Keep scripts/mutation_gate.py unchanged for now without extending it): Changes: leaves scripts/mutation_gate.py untouched (zero script edits or extensions); S5.2 (storage/database_url.py) and S5.3 (ingestor/trade_rows.py) complete their AAA/single-assertion/Hypothesis retrofits, kill all killable survivors, and record verified non-equivalent scores + proven equivalents in evidence without modifying scripts/mutation_gate.py or adding failing survivors to unchanged ENROLLED_MODULES (only zero-survivor modules enroll until standard tool config replaces the script)."
       ],
       "recommendation": "Option A (verify pinned mutmut==3.8.0 or cosmic-ray==8.7.0 native configuration during S5.1 and delete scripts/mutation_gate.py) directly enforces PIT-DEC-003 (PIT-DEC-003); fall back to Option B (keep scripts/mutation_gate.py unchanged without extending it) if pinned mutmut==3.8.0 lacks native floor/equivalent config and Patrick defers switching to cosmic-ray==8.7.0.",
@@ -7652,7 +7656,7 @@
         "T5.3.1"
       ],
       "resolution": {
-        "choice": "Conditional Option A/B \u2014 Move the mutation floor into the pinned mutation tool's own configuration and delete scripts/mutation_gate.py if the pinned tool supports it; otherwise leave scripts/mutation_gate.py untouched. [Recorded as PIT-DEC-015 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Conditional Option A/B — Move the mutation floor into the pinned mutation tool's own configuration and delete scripts/mutation_gate.py if the pinned tool supports it; otherwise leave scripts/mutation_gate.py untouched. [Recorded as PIT-DEC-015 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-015)",
@@ -7662,7 +7666,7 @@
     },
     {
       "id": "D10",
-      "question": "[Paired 1-to-1 with IQ10] Clear PR #252 ([HOLD \u2014 MINE TO READ], docs/decisions/README.md, tracking #251). Clearance is obtained directly in direct owner review and recorded in docs/decisions/README.md \u2014 NOT through a gated GitHub tracker comment.",
+      "question": "[Paired 1-to-1 with IQ10] Clear PR #252 ([HOLD — MINE TO READ], docs/decisions/README.md, tracking #251). Clearance is obtained directly in direct owner review and recorded in docs/decisions/README.md — NOT through a gated GitHub tracker comment.",
       "owner_role": "owner",
       "options": [
         "Option A (Clear PR #252 to merge and extend with December 2026 decisions): Changes: merges docs/decisions/README.md (PIT-DEC-001) to main in S1.3, appends December 2026 decisions (PIT-DEC-002..PIT-DEC-007) and D1-D14 links, unblocking S1.4a/S1.4b and Milestone A (S1.5).",
@@ -7674,7 +7678,7 @@
         "T1.3.1"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Hold on PR #252 cleared; proceed to merge docs/decisions/README.md and append December 2026 decisions in S1.3. [Recorded as PIT-DEC-016 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Hold on PR #252 cleared; proceed to merge docs/decisions/README.md and append December 2026 decisions in S1.3. [Recorded as PIT-DEC-016 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-016)",
@@ -7687,7 +7691,7 @@
       "question": "[Paired 1-to-1 with IQ11] Resolve story-matrix blocked clauses OPEN-01 (README 'Status' vs Python IngestionStatus), OPEN-02 (EXPOSED-API.md EA-52 /health keys), and OPEN-03 (README /ready omitting components).",
       "owner_role": "owner",
       "options": [
-        "Option A (Align docs to current production HTTP responses \u2014 docs-only in S1.7a): Changes: updates README.md:106,169-171 and docs/requirements/EXPOSED-API.md EA-52 to match verified /health (components.ingestion, streams.trades), /ready (components field), and Python IngestionStatus with zero endpoint or runtime changes.",
+        "Option A (Align docs to current production HTTP responses — docs-only in S1.7a): Changes: updates README.md:106,169-171 and docs/requirements/EXPOSED-API.md EA-52 to match verified /health (components.ingestion, streams.trades), /ready (components field), and Python IngestionStatus with zero endpoint or runtime changes.",
         "Option B (Add or modify an HTTP status endpoint for OPEN-01): Changes: adds an HTTP status route specification to Feature 005 design S2.1, then implements and tests it in S1.7b alongside canonical story-matrix updates."
       ],
       "recommendation": "Option A (docs-only alignment in S1.7a): specs/story-matrix.json:1943-2009 verifies that /health and /ready already serve components/streams accurately and no HTTP route returns IngestionStatus counts; avoids inventing unrequested HTTP API surface.",
@@ -7699,7 +7703,7 @@
         "T1.7b.2"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Fix the docs (README.md and EXPOSED-API.md EA-52) for OPEN-01..OPEN-03; no new HTTP endpoint. [Recorded as PIT-DEC-017 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Fix the docs (README.md and EXPOSED-API.md EA-52) for OPEN-01..OPEN-03; no new HTTP endpoint. [Recorded as PIT-DEC-017 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-017)",
@@ -7722,7 +7726,7 @@
         "T1.7a.2"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Refresh to HEAD and merge PR #256 after completing its outcome inventory. [Recorded as PIT-DEC-018 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Refresh to HEAD and merge PR #256 after completing its outcome inventory. [Recorded as PIT-DEC-018 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-018)",
@@ -7744,7 +7748,7 @@
         "T1.5b.1"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Create priority:p0 and priority:p1 labels before Stage B tracker publication. [Recorded as PIT-DEC-019 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Create priority:p0 and priority:p1 labels before Stage B tracker publication. [Recorded as PIT-DEC-019 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-019)",
@@ -7766,7 +7770,7 @@
         "T1.6.2"
       ],
       "resolution": {
-        "choice": "Option A \u2014 Keep issue #93 open (honoring Patrick's 2026-11-22 comment) with a PR #255 support note. [Recorded as PIT-DEC-020 in docs/decisions/README.md, PR #265 (bdae9ef)]",
+        "choice": "Option A — Keep issue #93 open (honoring Patrick's 2026-11-22 comment) with a PR #255 support note. [Recorded as PIT-DEC-020 in docs/decisions/README.md, PR #265 (bdae9ef)]",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-020)",
@@ -7776,7 +7780,7 @@
     },
     {
       "id": "D15",
-      "question": "[Paired 1-to-1 with IQ15 \u2014 split from D8; PIT-DEC-001 ('nothing cut before Patrick sees the list')] Decide keep vs scheduled removal for the remaining DEAD-CODE.md:62 unreachable-code candidate: wallet_relationships / RelationshipRepository (unused table/model/repository). [Tracked in docs/decisions/README.md#open-decisions (PR #265 (bdae9ef); split from PIT-DEC-014; no PIT-DEC ID assigned yet pending owner verdict)]",
+      "question": "[Paired 1-to-1 with IQ15 — split from D8; PIT-DEC-001 ('nothing cut before Patrick sees the list')] Decide keep vs scheduled removal for the remaining DEAD-CODE.md:62 unreachable-code candidate: wallet_relationships / RelationshipRepository (unused table/model/repository). [Tracked in docs/decisions/README.md#open-decisions (PR #265 (bdae9ef); split from PIT-DEC-014; no PIT-DEC ID assigned yet pending owner verdict)]",
       "owner_role": "owner",
       "options": [
         "Option A (Keep wallet_relationships / RelationshipRepository for future graph/clustering work): Changes: records explicit keep decision in docs/decisions/README.md and docs/requirements/DEAD-CODE.md with zero schema or code removal.",
@@ -7803,7 +7807,7 @@
     },
     {
       "id": "D17",
-      "question": "[Paired 1-to-1 with IQ17 \u2014 specs/audit/spec-kit-configuration-audit.md Section 9 Q1] Claude Code (claude) integration vs AGENTS.md .claude/skills prohibition (PIT-DEC-012, Audit Row #33): official specify integration install claude creates 10 managed files under .claude/skills/speckit-*/SKILL.md, conflicting with AGENTS.md:75-76 and PIT-DEC-012's boundary. How should we resolve this conflict?",
+      "question": "[Paired 1-to-1 with IQ17 — specs/audit/spec-kit-configuration-audit.md Section 9 Q1] Claude Code (claude) integration vs AGENTS.md .claude/skills prohibition (PIT-DEC-012, Audit Row #33): official specify integration install claude creates 10 managed files under .claude/skills/speckit-*/SKILL.md, conflicting with AGENTS.md:75-76 and PIT-DEC-012's boundary. How should we resolve this conflict?",
       "owner_role": "owner",
       "options": [
         "Option A: Amend AGENTS.md and PIT-DEC-012 to permit a Spec Kit-managed .claude/skills/speckit-* tree (distinct from hand-copied global skills) and install claude via specify integration install claude.",
@@ -7814,7 +7818,7 @@
         "T1.10.2"
       ],
       "resolution": {
-        "choice": "Option B (PIT-DEC-025, amending PIT-DEC-012) \u2014 Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
+        "choice": "Option B (PIT-DEC-025, amending PIT-DEC-012) — Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -7824,7 +7828,7 @@
     },
     {
       "id": "D18",
-      "question": "[Paired 1-to-1 with IQ18 \u2014 specs/audit/spec-kit-configuration-audit.md Section 9 Q2] Antigravity (agy) integration vs codex shared .agents/skills/ collision (PIT-DEC-012, Audit Row #34): upstream marks agy not multi-install safe because both codex and agy own .agents/skills/speckit-*/SKILL.md with differing content, breaking codex.manifest.json SHA-256 verification. Antigravity already discovers .agents/skills/speckit-* directly. How should we proceed?",
+      "question": "[Paired 1-to-1 with IQ18 — specs/audit/spec-kit-configuration-audit.md Section 9 Q2] Antigravity (agy) integration vs codex shared .agents/skills/ collision (PIT-DEC-012, Audit Row #34): upstream marks agy not multi-install safe because both codex and agy own .agents/skills/speckit-*/SKILL.md with differing content, breaking codex.manifest.json SHA-256 verification. Antigravity already discovers .agents/skills/speckit-* directly. How should we proceed?",
       "owner_role": "owner",
       "options": [
         "Option A: Keep codex as the sole owner of .agents/skills/speckit-*, do not install agy, and update PIT-DEC-012 to document that Antigravity shares .agents/skills/speckit-* without a second manifest.",
@@ -7835,7 +7839,7 @@
         "T1.10.2"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
+        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) — No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -7845,7 +7849,7 @@
     },
     {
       "id": "D19",
-      "question": "[Paired 1-to-1 with IQ19 \u2014 specs/audit/spec-kit-configuration-audit.md Section 9 Q3] Gemini CLI (gemini) integration (PIT-DEC-012, Audit Row #35): no repository file indicates Gemini CLI invokes Spec Kit directly (unlike Antigravity, which uses Gemini models). Should gemini remain uninstalled unless Gemini CLI is explicitly added to the repository workflow?",
+      "question": "[Paired 1-to-1 with IQ19 — specs/audit/spec-kit-configuration-audit.md Section 9 Q3] Gemini CLI (gemini) integration (PIT-DEC-012, Audit Row #35): no repository file indicates Gemini CLI invokes Spec Kit directly (unlike Antigravity, which uses Gemini models). Should gemini remain uninstalled unless Gemini CLI is explicitly added to the repository workflow?",
       "owner_role": "owner",
       "options": [
         "Option A: Leave gemini uninstalled until Gemini CLI directly invokes Spec Kit in this repository.",
@@ -7856,7 +7860,7 @@
         "T1.10.2"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
+        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) — No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-025)",
@@ -7866,7 +7870,7 @@
     },
     {
       "id": "D20",
-      "question": "[Paired 1-to-1 with IQ20 \u2014 specs/audit/spec-kit-configuration-audit.md Section 9 Q4] Spec Kit upgrade from v1.0.4 to v1.5.0 (Audit Rows #4, #10, #21): should we open a separate PR to upgrade the repository's Spec Kit files from v1.0.4 to v1.5.0 via specify integration upgrade codex (picking up SPECIFY_FEATURE_NO_PERSIST=1, script fixes, and workflow.yml 1.0.2)?",
+      "question": "[Paired 1-to-1 with IQ20 — specs/audit/spec-kit-configuration-audit.md Section 9 Q4] Spec Kit upgrade from v1.0.4 to v1.5.0 (Audit Rows #4, #10, #21): should we open a separate PR to upgrade the repository's Spec Kit files from v1.0.4 to v1.5.0 via specify integration upgrade codex (picking up SPECIFY_FEATURE_NO_PERSIST=1, script fixes, and workflow.yml 1.0.2)?",
       "owner_role": "owner",
       "options": [
         "Option A: Approve a dedicated follow-up PR upgrading Spec Kit from v1.0.4 to v1.5.0 via specify integration upgrade codex and adopting SPECIFY_FEATURE_NO_PERSIST=1.",
@@ -7878,7 +7882,7 @@
         "T1.10.1"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-024) \u2014 Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (#283).",
+        "choice": "Option A (PIT-DEC-024) — Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (#283).",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-024)",
@@ -7891,15 +7895,15 @@
       "question": "Publish backlog.json in the public MIT repository while keeping the validator external (superseding PIT-DEC-021)?",
       "owner_role": "owner",
       "options": [
-        "Option A \u2014 Backlog only: commit backlog.json at the repository root, keep the validator and its schema/code outside the repository, validate externally, and add no CI job, script, or test that runs or reimplements the validator (PIT-DEC-003).",
-        "Option B \u2014 Keep both backlog.json and the validator outside the public repository (PIT-DEC-021 conservative default).",
-        "Option C \u2014 Commit both backlog.json and the validator/schema inside the repository."
+        "Option A — Backlog only: commit backlog.json at the repository root, keep the validator and its schema/code outside the repository, validate externally, and add no CI job, script, or test that runs or reimplements the validator (PIT-DEC-003).",
+        "Option B — Keep both backlog.json and the validator outside the public repository (PIT-DEC-021 conservative default).",
+        "Option C — Commit both backlog.json and the validator/schema inside the repository."
       ],
       "blocks": [
         "S1.5b"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-022, superseding PIT-DEC-021) \u2014 Owner words: \"Backlog only: commit backlog.json, keep the validator out of the repository, and validate from the jump box.\" No validator code, schema files, CI job, script, or test running or reimplementing the validator is added (PIT-DEC-003).",
+        "choice": "Option A (PIT-DEC-022, superseding PIT-DEC-021) — Owner words: \"Backlog only: commit backlog.json, keep the validator out of the repository, and validate from the jump box.\" No validator code, schema files, CI job, script, or test running or reimplementing the validator is added (PIT-DEC-003).",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-022)",
@@ -7912,15 +7916,15 @@
       "question": "Switch the repository's git-hook runner from pre-commit to prek, and how should the work be tracked and sequenced?",
       "owner_role": "owner",
       "options": [
-        "Option A \u2014 File switching from pre-commit to prek as a story under epic #268 (E1) and execute it after the current epic (#270 / E3).",
-        "Option B \u2014 Remain on pre-commit without migrating to prek.",
-        "Option C \u2014 Switch from pre-commit to prek immediately during the current epic."
+        "Option A — File switching from pre-commit to prek as a story under epic #268 (E1) and execute it after the current epic (#270 / E3).",
+        "Option B — Remain on pre-commit without migrating to prek.",
+        "Option C — Switch from pre-commit to prek immediately during the current epic."
       ],
       "blocks": [
         "S1.11"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-023) \u2014 Owner words: \"file it as a story under #268 and do it after the current epic\". Tracked in issue #315 (S1.11) under epic #268 (E1), sequenced after epic #270 (E3).",
+        "choice": "Option A (PIT-DEC-023) — Owner words: \"file it as a story under #268 and do it after the current epic\". Tracked in issue #315 (S1.11) under epic #268 (E1), sequenced after epic #270 (E3).",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-023)",
@@ -7983,7 +7987,7 @@
       "S5.4",
       "S1.11"
     ],
-    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests.",
+    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests. Revision 18 records S3.2 / T3.2.1 / T3.2.2 / T3.2.3 implemented on branch bot/290-docs-v2-at-most-once (draft PR awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034) with live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), and at-most-once delivery on failed trade callbacks (PIT-DEC-008), added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py, closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md, and kept all 119 tracker_operations at executed=false. Revision 19 (2026-12-15, #290 review fix on PR #319): keeps S3.2 (#290), T3.2.1, T3.2.2, and T3.2.3 in_progress after expanding the boundary rule in README.md, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-035) to state all five implemented trade_poller.py cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), updating docs/requirements/README-PROMISES.md (RP-67) to the current README at-most-once text, adding dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md) while leaving historical evidence files untouched, and refreshing moved line citations in docs/requirements/REGISTER.md and backlog.json; all 119 tracker_operations remain at executed=false.",
     "follow_up_questions": [
       "IQ2",
       "IQ15",

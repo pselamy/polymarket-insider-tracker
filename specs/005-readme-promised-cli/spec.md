@@ -706,27 +706,27 @@ default, accepted range, and behavior:
   under v2 cursor paging, *verified*.
 
 - **FR-034** *(Client-side validation, sorting, composite identity deduplication, and ordered
-  delivery)*: The poller MUST sort and validate rows on the client, de-duplicate by a composite
-  observation identity (preserving several distinct wallet rows per transaction while suppressing
-  exact repeats), and deliver each new observation to the detection pipeline exactly once, oldest
-  first.
-  Source: `README:L151-L155`. INV: FR-03. State: delivered for client-side validation, composite
-  identity deduplication, oldest-first ordering, and suppressing duplicate delivery
+  at-most-once delivery)*: The poller MUST sort and validate rows on the client, de-duplicate by a
+  composite observation identity (preserving several distinct wallet rows per transaction while
+  suppressing exact repeats), and deliver each new observation to the detection pipeline at most
+  once, oldest first (`PIT-DEC-008`): a trade whose downstream callback fails is logged, counted,
+  recorded as observed, and is not retried, and the boundary advances without stalling.
+  Source: `README.md` (`Trade Ingestion`), `PIT-DEC-008`. INV: FR-03. State: delivered for
+  client-side validation, composite identity deduplication, oldest-first ordering, duplicate
+  suppression, and at-most-once delivery on callback failure
   (`src/polymarket_insider_tracker/ingestor/trade_rows.py:192-238,271-281,308-319` and
-  `src/polymarket_insider_tracker/ingestor/trade_poller.py:742-762`); **OPEN** for the `README:L153`
-  claim of exactly-once delivery on callback failure: in `_deliver_one`
-  (`src/polymarket_insider_tracker/ingestor/trade_poller.py:764-780`), when `self._on_trade`
-  (`:766-767`) raises `Exception`, `:768-774` logs the error and increments `callback_errors`
-  without re-raising, and `:776-780` still calls `self.boundary.record_identity(...)`, updates
-  `last_trade_at`, and counts `RowDisposition.EMITTED`, while `_deliver`
-  (`src/polymarket_insider_tracker/ingestor/trade_poller.py:755-762`) still adds the identity to
-  `delivered` (`:761`) for boundary retention/advancement (`:640-649,731-739`), so a failed
-  callback is treated as delivered and that observation is not retried (`at-most-once`, not
-  `exactly-once` on that path; resolved as documentation-only alignment to at-most-once per
-  `PIT-DEC-008`). `tests/ingestor/test_trade_poller.py:345-365`
+  `src/polymarket_insider_tracker/ingestor/trade_poller.py:742-780`): in `_deliver_one`
+  (`:764-780`), when `self._on_trade` (`:766-767`) raises `Exception`, `:768-774` logs the error
+  and increments `callback_errors` without re-raising, and `:776-780` still calls
+  `self.boundary.record_identity(...)`, updates `last_trade_at`, and counts
+  `RowDisposition.EMITTED`, while `_deliver` (`:755-762`) still adds the identity to `delivered`
+  (`:761`) for boundary retention/advancement (`:640-649,731-739`), so a trade whose downstream
+  callback fails is recorded as observed and is not retried (`PIT-DEC-008`).
+  `tests/ingestor/test_trade_poller.py:376-396`
   (`test_callback_errors_are_counted_and_do_not_stop_the_cycle`) pins that callback exceptions are
   logged and counted in `callback_errors` while the poller stays `RUNNING` and advances
-  `boundary_time` past the failed observations, *verified*.
+  `boundary_time` past the failed observations, and `README.md` plus
+  `tests/test_cli_contract_drift.py` align and guard the at-most-once wording, *verified*.
   *Observed behavior beyond the README*: `src/polymarket_insider_tracker/ingestor/trade_rows.py:192-238` hashes
   `(transactionHash, lowercased proxyWallet, conditionId, asset, side, canonical price, canonical
   size, timestamp)` with SHA-256, and `src/polymarket_insider_tracker/ingestor/trade_poller.py:753` orders emitted rows by
@@ -734,13 +734,30 @@ default, accepted range, and behavior:
 
 - **FR-035** *(Durable Redis boundary, continuity proof, and `possible-data-loss` state)*: The
   tracker MUST store a durable complete-through boundary, recent identity window, and loss events in
-  Redis. A page advances the boundary only when it provably reaches the previous boundary (oldest
-  row older than the boundary AND every retained newer identity reappears). When continuity still
-  cannot be proven, the tracker MUST enter the visible `possible-data-loss` state with a frozen
-  boundary while new observations keep flowing.
-  Source: `README:L157-L161, L308-L312`. INV: FR-04. State: delivered;
-  `src/polymarket_insider_tracker/ingestor/observation_boundary.py:259-292,304-352` and
-  `src/polymarket_insider_tracker/ingestor/trade_poller.py:558-652`, *verified*.
+  Redis, with five distinct cycle outcomes:
+  (1) on a first start with no saved boundary, the walk stops after the first page without a
+  continuity proof and anchors at the newest eligible row (`first-start`) without emitting
+  pre-start rows;
+  (2) on a restart when the saved boundary is older than the recovery horizon, the walk stops after
+  the first page without a continuity proof, writes a durable `restart-beyond-horizon` loss event,
+  and re-anchors (`re-anchored`) without emitting pre-anchor rows;
+  (3) on an empty response (zero eligible rows at or before the cycle cutoff), the poller updates
+  `last_success_at`, increments `empty_responses`, and marks healthy without advancing the boundary
+  or opening a new gap (preserving any already-open `possible-data-loss` gap and frozen boundary);
+  (4) on a steady-state or within-horizon walk that proves cumulative continuity (oldest eligible
+  row strictly older than the saved boundary AND every retained newer identity reappears), the walk
+  stops, closes any open provisional gap, delivers new eligible observations oldest first, and
+  atomically advances the boundary (`proven`);
+  (5) on a non-empty walk that exhausts pagination or hits the 20-page (`20,000`-row) cap without
+  proof, the tracker MUST enter (or remain in) the visible `possible-data-loss` state with a frozen
+  durable boundary while new observations keep flowing provisionally until a later cycle proves
+  continuity or the frozen boundary ages past the recovery horizon and writes durable loss events
+  before re-anchoring.
+  Source: `README.md` (`Trade Ingestion` and `Troubleshooting`). INV: FR-04. State: delivered;
+  `src/polymarket_insider_tracker/ingestor/observation_boundary.py:259-292,304-352`,
+  `src/polymarket_insider_tracker/ingestor/v2_cursor_walk.py:99-110,162-167,200-237`, and
+  `src/polymarket_insider_tracker/ingestor/trade_poller.py:473-498,519-672,684-740,838-842`,
+  *verified*.
 
 - **FR-036** *(Durable loss-event recording and re-anchoring)*: A gap that ages past the recovery
   horizon, or a restart older than it, MUST be written as a durable, logged loss event
