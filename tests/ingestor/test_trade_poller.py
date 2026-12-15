@@ -689,6 +689,23 @@ class TestTerminalFailures:
         assert len(server.requests) == 1
 
 
+async def _setup_recovery_placeholder_walk(
+    server: FakeV2TradesServer,
+    clock: FakeClock,
+    fake_redis: FakeAsyncRedis,
+    settings: PolymarketSettings,
+    callback: RecordingTradeCallback,
+) -> tuple[TradePoller, int, int]:
+    server.page_size = 2
+    poller = await _anchored(server, clock, fake_redis, settings, callback)
+    unknown_before = poller.status.outcome_counts["unknown"]
+    requests_before = len(server.requests)
+    server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=999))
+    server.publish(trade_row(timestamp=T0 + 2, transaction=2))
+    server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=1))
+    return poller, unknown_before, requests_before
+
+
 class TestRowQuality:
     async def test_recovery_placeholder_cannot_replace_a_complete_primary_outcome(
         self,
@@ -698,21 +715,48 @@ class TestRowQuality:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
-        server.page_size = 2
-        poller = await _anchored(server, clock, fake_redis, settings, callback)
-        unknown_before = poller.status.outcome_counts["unknown"]
-        requests_before = len(server.requests)
-        server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=999))
-        server.publish(trade_row(timestamp=T0 + 2, transaction=2))
-        server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=1))
+        poller, unknown_before, _ = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
+
+        await poller.run_cycle()
+
+        assert poller.status.counts["recovery_pages"] == 0
+        recovered = [t for t in callback.trades if t.trade_id == synthetic_transaction(1)]
+        assert [(t.outcome, t.outcome_index) for t in recovered] == [("No", 1)]
+        assert poller.status.outcome_counts["unknown"] - unknown_before == 1
+
+    async def test_recovery_placeholder_walk_fetches_three_cursor_pages(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller, _, requests_before = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
 
         await poller.run_cycle()
 
         assert len(server.requests) == requests_before + 3
-        assert "cursor" in server.requests[-1].params
-        recovered = [t for t in callback.trades if t.trade_id == synthetic_transaction(1)]
-        assert [(t.outcome, t.outcome_index) for t in recovered] == [("No", 1)]
-        assert poller.status.outcome_counts["unknown"] - unknown_before == 1
+
+    async def test_recovery_placeholder_walk_issues_exact_final_cursor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller, _, _ = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
+
+        await poller.run_cycle()
+
+        assert server.requests[-1].params["cursor"] == "cursor-4"
 
     async def test_invalid_rows_are_counted_per_field_while_valid_rows_flow(
         self,
@@ -941,8 +985,9 @@ class TestSaturation:
         assert callback.timestamps() == [T0 + 1, T0 + 2]
         assert status.state is IngestionState.RUNNING
         assert status.boundary_time == T0 + 2
+        assert status.counts["recovery_pages"] == 0
         assert len(server.requests) == requests_before + 2
-        assert "cursor" in server.requests[-1].params
+        assert server.requests[-1].params["cursor"] == "cursor-2"
         assert status.loss_events == ()
 
     async def test_unproven_pages_freeze_the_boundary_and_keep_flowing_provisionally(
@@ -1077,6 +1122,24 @@ class TestSaturation:
         assert poller.status.loss_events[0].to_time == T0 - 61
 
 
+async def _setup_pre_start_history_walk(
+    server: FakeV2TradesServer,
+    clock: FakeClock,
+    fake_redis: FakeAsyncRedis,
+    settings: PolymarketSettings,
+    callback: RecordingTradeCallback,
+) -> TradePoller:
+    server.page_size = 2
+    server.publish(trade_row(timestamp=T0 - 121, transaction=121))
+    server.publish(trade_row(timestamp=T0 - 61, transaction=61))
+    server.publish(trade_row(timestamp=T0 - 1, transaction=1))
+    poller = _poller(server, clock, fake_redis, settings, callback)
+    await poller.run_cycle()
+    clock.advance(5)
+    server.publish(trade_row(timestamp=T0 + 1, transaction=2))
+    return poller
+
+
 class TestPreStartHistory:
     async def test_sparse_window_does_not_hide_a_late_unseen_post_start_row(
         self,
@@ -1124,10 +1187,37 @@ class TestPreStartHistory:
         assert callback.timestamps() == [T0 + 1]
         assert status.state is IngestionState.RUNNING
         assert status.boundary_time == T0 + 1
-        assert len(server.requests) == 3
-        assert "cursor" in server.requests[-1].params
+        assert status.counts["recovery_pages"] == 0
         assert status.counts[RowDisposition.PADDING.value] == 2
         assert status.counts[RowDisposition.EMITTED.value] == 1
+
+    async def test_pre_start_history_walk_fetches_two_pages_after_anchor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
+
+        await poller.run_cycle()
+
+        assert len(server.requests) == 3
+
+    async def test_pre_start_history_walk_issues_exact_second_page_cursor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
+
+        await poller.run_cycle()
+
+        assert server.requests[-1].params["cursor"] == "cursor-2"
 
 
 class TestStopAndCrash:

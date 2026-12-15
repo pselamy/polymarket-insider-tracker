@@ -46,7 +46,7 @@ async def test_custom_non_v2_path_selects_the_v2_source_and_page_limit() -> None
     async with _client({}, []) as client:
         source, limit = make_smoke_source(client, url=CUSTOM_NON_V2_PATH_URL, coverage="taker-only")
 
-    assert isinstance(source, V2SmokeSource)
+    assert type(source) is V2SmokeSource
     assert limit == V2_PAGE_LIMIT
 
 
