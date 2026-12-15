@@ -1,6 +1,6 @@
 # Polymarket Insider Tracker
 
-**Detect informed money before the market moves.**
+**Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations.**
 
 [![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
 [![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
@@ -89,14 +89,35 @@ verification above.
 
 ### CLI Options
 
-```bash
-polymarket-insider-tracker --help  # or: python -m polymarket_insider_tracker --help
-  --version          Show version
-  --config-check     Validate offline configuration syntax and exit
-  --log-level DEBUG  Override log level
-  --dry-run          Run pipeline without sending alerts or writing dedup keys
-  --health-port 8080 Override health check HTTP port
+Both entry points invoke the same flat command (`polymarket_insider_tracker.__main__:main`) with identical flags, output, and exit codes:
+
+```text
+polymarket-insider-tracker [OPTIONS]
+python -m polymarket_insider_tracker [OPTIONS]
 ```
+
+| Option | Default | Environment Variable | Description |
+|--------|---------|----------------------|-------------|
+| `-h`, `--help` | `false` | None | Show this help message and exit (without loading configuration). |
+| `--version` | `false` | None | Show program version (`polymarket-insider-tracker 0.1.0`) and exit without loading configuration. |
+| `--config-check` | `false` | None | Validate offline configuration syntax, print a redacted summary, and exit without starting the pipeline or contacting external services. |
+| `--log-level <DEBUG\|INFO\|WARNING\|ERROR\|CRITICAL>` | `INFO` | `LOG_LEVEL` | Override logging level (case-sensitive). |
+| `--dry-run`, `--nodry-run` | `false` | `DRY_RUN` | Run pipeline without sending alerts or writing Redis deduplication keys. Use `--nodry-run` (or `--dry-run=false`) to override `DRY_RUN=true`. |
+| `--health-port <1-65535>` | `8080` | `HEALTH_PORT` | Override HTTP port for `/live`, `/ready`, `/health`, and `/metrics` (base-10 integer in `1`–`65535`). |
+
+**Precedence**: `CLI flag > environment variable (process environment > .env) > default`. A valid CLI flag overrides an invalid environment variable or `.env` value before settings validation runs, and a valid process environment variable overrides an invalid `.env` value. Value flags (`--log-level`, `--health-port`) accept `--flag VALUE` or `--flag=VALUE`. Long boolean flags accept `--flag`, `--no<flag>`, or `--flag=true|false` (no space-separated value; `true`, `false`, `t`, `f`, `1`, `0` case-insensitive); `-h` is accepted only as a bare short alias for `--help`. Repeated occurrences of `--config-check`, `--log-level`, `--dry-run`, and `--health-port` follow last-wins semantics (provided each occurrence parses cleanly), whereas `-h`/`--help` and `--version` are eager and exit immediately on their first true occurrence left-to-right (before any later negation or other eager flag, unless an earlier known-flag parse error occurs or a preceding `--` terminates option parsing). No sub-commands, positional arguments, `--` separator, or Abseil `--flagfile`/`--undefok` directives are accepted (rejected with exit `2` when no eager help or version fires; `--flagfile` never opens a file).
+
+#### Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success (graceful shutdown, `--config-check` passed, `--help`, `--version`) |
+| `1` | Runtime error (unhandled exception, worker crash, health bind failure, or shutdown timeout) |
+| `2` | Configuration or CLI usage error (invalid/unknown flag, unexpected positional argument, or failed settings validation) |
+| `130` | Interrupted by user (`SIGINT` / `KeyboardInterrupt` before graceful shutdown, or second `SIGINT` during shutdown) |
+| `141` | Broken output pipe (downstream `stdout` closed early; `128 + SIGPIPE`) |
+| `143` | Terminated by `SIGTERM` (second `SIGTERM` during shutdown, or `SIGTERM` before signal handlers are installed) |
+| `128+N` | Other unhandled OS signal `N` (standard POSIX termination status) |
 
 #### CLI Migration Notes (`absl-py` parser, `PIT-DEC-007`)
 
