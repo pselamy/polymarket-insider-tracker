@@ -58,7 +58,7 @@ _MARKDOWN = re.compile(
 )
 
 
-def _valid_markdown(text: str) -> bool:
+def valid_markdown(text: str) -> bool:
     return _MARKDOWN.fullmatch(text) is not None
 
 
@@ -66,7 +66,7 @@ def _valid_markdown(text: str) -> bool:
     "text", ["unescaped.", "dangling\\", "*unclosed", "[text](url\\", "`unclosed"]
 )
 def test_reference_checker_rejects_invalid_markdown(text: str) -> None:
-    result = _valid_markdown(text)
+    result = valid_markdown(text)
     assert not result
 
 
@@ -75,7 +75,7 @@ def test_arbitrary_unicode_produces_valid_markdown(
     title: str, slug: str, outcome: str, wallet: str
 ) -> None:
     result = _alert(title, slug, wallet, outcome)
-    assert _valid_markdown(result)
+    assert valid_markdown(result)
 
 
 @given(title=st.text(), slug=st.text(), outcome=st.text(), wallet=st.text())
