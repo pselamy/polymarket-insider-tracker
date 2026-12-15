@@ -20,13 +20,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from fakeredis import FakeAsyncRedis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from polymarket_insider_tracker.alerter.formatter import AlertFormatter, get_triggered_signals
+from polymarket_insider_tracker.alerter.formatter import (
+    RESEARCH_DISCLAIMER,
+    AlertFormatter,
+    get_triggered_signals,
+)
 from polymarket_insider_tracker.alerter.models import FormattedAlert
 from polymarket_insider_tracker.assessment_row import assessment_dto
 from polymarket_insider_tracker.cli_flags import (
@@ -54,6 +59,7 @@ from polymarket_insider_tracker.pipeline import Pipeline
 from polymarket_insider_tracker.pipeline_components import PipelineComponents, build_components
 from polymarket_insider_tracker.profiler.funding import FundingTracer
 from polymarket_insider_tracker.profiler.models import FundingChain, FundingTransfer
+from polymarket_insider_tracker.shapes import object_mapping
 from polymarket_insider_tracker.storage.database import DatabaseManager
 from polymarket_insider_tracker.storage.models import FundingTransferModel
 from polymarket_insider_tracker.storage.repos import RiskAssessmentDTO
@@ -791,7 +797,7 @@ def test_calibrate_flag_is_rejected_by_cli_parser() -> None:
         parse_cli_flags(argv)
 
 
-def _research_alert() -> FormattedAlert:
+def _research_alert(verbosity: Literal["compact", "detailed"] = "detailed") -> FormattedAlert:
     trade = create_trade_event(size=Decimal("3250"), price=Decimal("1"))
     sig = SizeAnomalySignal(
         trade_event=trade,
@@ -812,17 +818,52 @@ def _research_alert() -> FormattedAlert:
         should_alert=True,
         delivery_disposition="delivered",
     )
-    return AlertFormatter(verbosity="detailed").format(assessment)
+    return AlertFormatter(verbosity=verbosity).format(assessment)
 
 
-def _research_wording_surfaces() -> list[str]:
-    alert = _research_alert()
+def _escaped_telegram_disclaimer() -> str:
+    return RESEARCH_DISCLAIMER.replace(".", "\\.")
+
+
+def _discord_footer_text(alert: FormattedAlert) -> str:
+    footer = object_mapping(alert.discord_embed.get("footer"))
+    if footer is not None:
+        text = footer.get("text")
+        if isinstance(text, str):
+            return text
+    return ""
+
+
+def _research_surface_text(alert: FormattedAlert, surface: str) -> str:
+    mapping = {
+        "body": alert.body,
+        "plain_text": alert.plain_text,
+        "telegram_markdown": alert.telegram_markdown,
+        "discord_footer": _discord_footer_text(alert),
+    }
+    return mapping[surface]
+
+
+def _research_wording_surfaces_without_disclaimer(
+    verbosity: Literal["compact", "detailed"] = "detailed",
+) -> list[str]:
+    alert = _research_alert(verbosity)
+    escaped = _escaped_telegram_disclaimer()
     return [
         alert.title,
-        alert.body,
-        alert.plain_text,
-        alert.telegram_markdown,
-        str(alert.discord_embed),
+        alert.body.replace(RESEARCH_DISCLAIMER, "", 1),
+        alert.plain_text.replace(RESEARCH_DISCLAIMER, "", 1),
+        alert.telegram_markdown.replace(escaped, "", 1),
+        str(alert.discord_embed).replace(RESEARCH_DISCLAIMER, "", 1),
+    ]
+
+
+def _find_prohibited_term_matches(surfaces: list[str]) -> list[tuple[str, int]]:
+    return [
+        (term, index)
+        for index, surface in enumerate(surfaces)
+        for term in PROHIBITED_TERMS
+        if term in surface.lower()
     ]
 
 
@@ -838,21 +879,60 @@ def test_alert_title_is_the_suspicious_activity_title() -> None:
     assert "Suspicious Activity Detected" in title
 
 
-def test_no_public_surface_uses_a_prohibited_term() -> None:
-    """Research-only wording: no prohibited term on any rendered surface (SC-007)."""
+@pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+@pytest.mark.parametrize(
+    ("surface", "expected_disclaimer"),
+    [
+        ("body", RESEARCH_DISCLAIMER),
+        ("plain_text", RESEARCH_DISCLAIMER),
+        ("discord_footer", RESEARCH_DISCLAIMER),
+        ("telegram_markdown", RESEARCH_DISCLAIMER.replace(".", "\\.")),
+    ],
+)
+def test_every_alert_surface_carries_the_research_disclaimer(
+    verbosity: Literal["compact", "detailed"],
+    surface: str,
+    expected_disclaimer: str,
+) -> None:
+    """Every formatted alert surface carries the canonical disclaimer (FR-060 / PIT-FR-038)."""
     # Arrange
-    surfaces = _research_wording_surfaces()
+    alert = _research_alert(verbosity)
 
     # Act
-    matches = [
-        (term, index)
-        for index, surface in enumerate(surfaces)
-        for term in PROHIBITED_TERMS
-        if term in surface.lower()
-    ]
+    rendered = _research_surface_text(alert, surface)
+
+    # Assert
+    assert expected_disclaimer in rendered
+
+
+@pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+def test_no_public_surface_uses_a_prohibited_term(
+    verbosity: Literal["compact", "detailed"],
+) -> None:
+    """Research-only wording: zero prohibited terms outside the canonical disclaimer (SC-007)."""
+    # Arrange
+    surfaces = _research_wording_surfaces_without_disclaimer(verbosity)
+
+    # Act
+    matches = _find_prohibited_term_matches(surfaces)
 
     # Assert
     assert matches == []
+
+
+@pytest.mark.parametrize("term", PROHIBITED_TERMS)
+def test_prohibited_term_guard_catches_prohibited_language_outside_disclaimer(
+    term: str,
+) -> None:
+    """Negative control: stripping the disclaimer does not mask prohibited terms elsewhere."""
+    # Arrange
+    surfaces = [*_research_wording_surfaces_without_disclaimer("detailed"), f"Injected: {term}"]
+
+    # Act
+    matches = _find_prohibited_term_matches(surfaces)
+
+    # Assert
+    assert (term, len(surfaces) - 1) in matches
 
 
 def _cited_test_nodes(markdown: str) -> list[str]:

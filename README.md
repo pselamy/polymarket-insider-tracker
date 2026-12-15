@@ -272,6 +272,8 @@ Size vs 24h volume: 32.50% of $10,000
 Signals: Large Position, Niche Market
 
 Wallet: https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d
+
+Note: Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice.
 ```
 <!-- sample-alert:end -->
 

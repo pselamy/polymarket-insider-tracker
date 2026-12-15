@@ -31,6 +31,12 @@ COLOR_LOW_RISK = 16776960  # Yellow (#FFFF00)
 HIGH_RISK_THRESHOLD = 0.7
 MEDIUM_RISK_THRESHOLD = 0.5
 
+# Canonical research-only, non-accusatory, non-financial-advice disclaimer (FR-060 / PIT-FR-038)
+RESEARCH_DISCLAIMER = (
+    "Heuristic research signals are evidence for investigation, "
+    "not proof of illegal activity or financial advice."
+)
+
 
 def truncate_address(address: str, chars: int = 4) -> str:
     """Truncate an Ethereum address to 0x1234...5678 format."""
@@ -161,7 +167,8 @@ class AlertFormatter:
             return (
                 f"Wallet {wallet_short} made a {trade.side} trade "
                 f"({format_usdc(trade.notional_value)}) with risk score "
-                f"{assessment.weighted_score:.2f} ({risk_level})"
+                f"{assessment.weighted_score:.2f} ({risk_level})\n"
+                f"Note: {RESEARCH_DISCLAIMER}"
             )
 
         # Detailed body
@@ -180,6 +187,9 @@ class AlertFormatter:
 
         if trade.event_title:
             lines.append(f"Market: {trade.event_title}")
+
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)
 
@@ -261,7 +271,7 @@ class AlertFormatter:
             "title": "🚨 Suspicious Activity Detected",
             "color": color,
             "fields": fields,
-            "footer": {"text": "Polymarket Insider Tracker"},
+            "footer": {"text": f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"},
         }
 
         embed["url"] = links["wallet"]
@@ -321,6 +331,8 @@ class AlertFormatter:
 
         lines.append("")
         lines.extend(self._build_telegram_link_lines(links))
+        lines.append("")
+        lines.append(f"_{self._escape_telegram_markdown(RESEARCH_DISCLAIMER)}_")
 
         return "\n".join(lines)
 
@@ -389,5 +401,7 @@ class AlertFormatter:
 
         lines.append("")
         lines.extend(self._build_plain_links(links))
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)
