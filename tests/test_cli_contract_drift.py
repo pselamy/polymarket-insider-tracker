@@ -14,6 +14,7 @@ import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeGuard
+from urllib.parse import urlsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -28,6 +29,12 @@ from polymarket_insider_tracker.__main__ import (
     EXIT_SUCCESS,
     print_banner,
 )
+from polymarket_insider_tracker.alerter.channels.telegram import TELEGRAM_API_BASE
+from polymarket_insider_tracker.alerter.formatter import (
+    POLYGONSCAN_ADDRESS_URL,
+    POLYMARKET_MARKET_URL,
+    RESEARCH_DISCLAIMER,
+)
 from polymarket_insider_tracker.cli_flags import registered_flag_names, render_help_text
 from polymarket_insider_tracker.config import PolymarketSettings, Settings
 from polymarket_insider_tracker.ingestor._attempt_budget import (
@@ -36,6 +43,7 @@ from polymarket_insider_tracker.ingestor._attempt_budget import (
 )
 from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, MAX_WALK_ROWS
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
+from polymarket_insider_tracker.profiler import funding as funding_module
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_PATH = REPO_ROOT / "README.md"
@@ -62,6 +70,10 @@ STALE_V1_CONTRIBUTOR_STRINGS: tuple[str, ...] = (
     "takeronly=false",
     "single documented recovery page",
     "exactly once",
+)
+STALE_MATIC_TRACING_STRINGS: tuple[str, ...] = (
+    "usdc/matic",
+    "matic transfer tracing",
 )
 
 APPROVED_HEADLINE = (
@@ -1097,3 +1109,123 @@ def test_spec_005_fr034_documents_at_most_once_on_callback_failure() -> None:
 
     # Assert
     assert issues == ([], [])
+
+
+def _funding_chains_description(readme_text: str) -> str:
+    rows = _tables_by_heading(readme_text)["What It Detects"]
+    for row in rows:
+        if "funding chains" in row["Capability"].lower():
+            return _normalize_markdown_text(row["Description"])
+    raise ValueError("Missing Funding Chains row in What It Detects table")
+
+
+def _outbound_alert_table_headers(readme_text: str) -> tuple[str, ...]:
+    rows = _tables_by_heading(readme_text)["Outbound Alert Data"]
+    if not rows:
+        return ()
+    return tuple(rows[0].keys())
+
+
+def test_readme_rejects_matic_transfer_tracing_claim() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, STALE_MATIC_TRACING_STRINGS)
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_funding_chains_row_documents_erc20_usdc_only_tracing() -> None:
+    # Arrange
+    description = _funding_chains_description(_read_text(README_PATH))
+    required = ("erc20 usdc", "usdc.e", "native usdc", "not traced", "profiler/funding.py")
+
+    # Act
+    missing = _missing_substrings(description, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_funding_module_docstring_documents_erc20_usdc_only_tracing() -> None:
+    # Arrange
+    docstring = funding_module.__doc__ or ""
+    required = ("erc20 usdc", "usdc.e", "native usdc", "not traced")
+
+    # Act
+    issues = (
+        _missing_substrings(docstring, required),
+        _matching_substrings(docstring, STALE_MATIC_TRACING_STRINGS),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_readme_outbound_alert_data_table_lists_discord_and_telegram_columns() -> None:
+    # Arrange
+    expected = (
+        "Category",
+        "Discord Webhook Payload (`embeds[0]`)",
+        "Telegram Bot API Payload (`sendMessage` JSON)",
+    )
+
+    # Act
+    actual = _outbound_alert_table_headers(_read_text(README_PATH))
+
+    # Assert
+    assert actual == expected
+
+
+def test_readme_outbound_alert_data_discloses_hosts_and_transmitted_fields() -> None:
+    # Arrange
+    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    telegram_host = urlsplit(TELEGRAM_API_BASE).hostname or ""
+    polygonscan_prefix = POLYGONSCAN_ADDRESS_URL.split("{", 1)[0]
+    polymarket_prefix = POLYMARKET_MARKET_URL.split("{", 1)[0]
+    required = (
+        telegram_host,
+        "discord_webhook_url",
+        "telegram_bot_token",
+        "telegram_chat_id",
+        "disable_web_page_preview",
+        "full 42-character wallet address",
+        polygonscan_prefix,
+        polymarket_prefix,
+        "size vs 24h volume",
+        "risk score",
+        "confidence",
+        RESEARCH_DISCLAIMER,
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_outbound_alert_data_discloses_never_sent_fields() -> None:
+    # Arrange
+    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    required = (
+        "never sent",
+        "database_url",
+        "redis_url",
+        "polygon_rpc_url",
+        "polygon_fallback_rpc_url",
+        "polymarket_api_key",
+        "polymarket_ws_url",
+        "funding-chain enrichment",
+        "transaction_hash",
+        "condition_id",
+        "evidence document",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
