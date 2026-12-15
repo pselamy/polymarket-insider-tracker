@@ -6,6 +6,23 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Data API v2 envelope for every accepted custom `POLYMARKET_TRADES_URL` (`FR-021`, `PIT-DEC-006`)**:
+  routed every accepted HTTP(S) `POLYMARKET_TRADES_URL` regardless of URL path through
+  `V2TradesSource` in `src/polymarket_insider_tracker/ingestor/acquisition.py` and
+  `(V2SmokeSource, V2_PAGE_LIMIT)` in `src/polymarket_insider_tracker/ingestor/v2_smoke.py`, while
+  keeping `reject_v1_trades_url` rejecting the retired official v1 route at configuration load.
+  - **Migration note — breaking change for private v1-format proxies (`PIT-DEC-006`, Constitution
+    Principle V)**: previously, setting `POLYMARKET_TRADES_URL` to a custom HTTP(S) proxy whose path
+    was not `/v2/trades` (for example `https://proxy.example.com/trades` or
+    `http://localhost:8080/trades`) fell back to the legacy v1 JSON-array client. Now every accepted
+    `POLYMARKET_TRADES_URL` requires the Data API v2 `{data, pagination}` envelope. A private proxy
+    still returning a v1 JSON array or non-`{data, pagination}` body fails closed on the first
+    acquisition cycle with terminal `incompatible-schema`, transitions ingestion to `failed`, leaves
+    the durable Redis observation boundary untouched, delivers zero trades, marks `/ready` HTTP
+    `503`, and exits with code `1`. Upgrade the proxy to serve the documented Data API v2
+    `{data, pagination}` envelope (`taker_only`, `limit`, `start`, `end`, `cursor`), or point
+    `POLYMARKET_TRADES_URL` at `https://data-api.polymarket.com/v2/trades` (the default); if your
+    proxy cannot yet be upgraded, remain on the prior revision until it is.
 - **Isolated `absl-py` CLI parser (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`)**: replaced
   `argparse` in `src/polymarket_insider_tracker/__main__.py` with an isolated
   `absl.flags.FlagValues` parser in `src/polymarket_insider_tracker/cli_flags.py` (never importing

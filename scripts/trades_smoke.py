@@ -3,8 +3,8 @@
 
 The deterministic core, ``run_smoke``, takes an injected ``httpx.AsyncClient`` and classifies each
 response into exactly one of seven named cases; ``--live`` performs one bounded anonymous request
-per selected coverage mode (the v2 ``{data, pagination}`` envelope for the official v2 endpoint,
-the default, the v1 list body otherwise). Records are aggregate-only — no wallet, name, pseudonym,
+per selected coverage mode using the Data API v2 ``{data, pagination}`` envelope for every
+accepted HTTP(S) ``POLYMARKET_TRADES_URL``. Records are aggregate-only — no wallet, name, pseudonym,
 profile value, or raw row is retained and the body is hashed and discarded — and the command never
 opens Redis or PostgreSQL, never sends a credential, and is in no verifier profile or CI job; see
 ``contracts/live-smoke.md``. Exit status: ``0`` all passed and reachable; ``1`` any failed record
