@@ -121,3 +121,5 @@ Ephemeral proof emitted by the `services` profile.
 | `cleanup_succeeded` | boolean | Temporary database removed or absence confirmed |
 
 Service evidence is diagnostic output, not a persisted product record. Cleanup failure is a failed gate.
+
+**Later decision (issue #324):** The per-change Apple advisory job was removed; Apple release evidence remains local. Earlier references above describe the original implementation.

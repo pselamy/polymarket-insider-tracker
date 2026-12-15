@@ -170,7 +170,7 @@ def test_compatibility_checkouts_restore_immutable_traceability_history(tmp_path
         validator._history(document, context)
 
     jobs = _workflow()["jobs"]
-    compatibility_jobs = [jobs[job_id] for job_id in ("compatibility", "apple")]
+    compatibility_jobs = [jobs[job_id] for job_id in ("compatibility",)]
     assert all(
         _checkout_step(job).get("with", {}).get("fetch-depth") == 0 for job in compatibility_jobs
     )
