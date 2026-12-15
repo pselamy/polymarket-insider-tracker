@@ -294,3 +294,12 @@ Judged against the cheat-sheet SDD sequence (`docs/cheat-sheet.md:26-33,53-67`: 
 4. **Spec Kit upgrade from `v1.0.4` to `v1.5.0` (Audit Rows #4, #10, #21)**:
    Should we open a separate PR to upgrade the repository's Spec Kit files from `v1.0.4` to `v1.5.0` via `specify integration upgrade codex` (picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script fixes, and `workflow.yml` `1.0.2`)?
    Decided: upgrade Spec Kit from `1.0.4` to `1.5.0` for the existing Codex integration in its own pull request (PIT-DEC-024)
+
+## Addendum — 2026-12-15: Spec Kit v1.4.2
+
+The owner amended the target to v1.4.2 for the existing Codex integration. The official
+manifest-aware upgrade provides the `SPECIFY_FEATURE_NO_PERSIST` guard in `common.sh`, closing
+row #10's feature-selection persistence finding and updating row #4's installed version; the
+version remains behind the v1.5.0 release discussed in the original audit. Row #21 remains
+open: the installed workflow was not refreshed by this upgrade. Earlier findings above describe
+the original v1.0.4 audit and its then-recommended v1.5.0 target.
