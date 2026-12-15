@@ -8,8 +8,8 @@ smoke owns no HTTP or parsing code of its own. Only the documented differences a
 the v2 first-page parameters, built by the shared :class:`V2PageRequest`, and the
 ``{data, pagination}`` envelope, read by the shared :func:`parse_v2_page` with rows translated to
 the v1 shape by ``trade_row_v2.translate_v2_row``. Envelope and pagination failures are terminal:
-they never prove continuity. Selection mirrors the production seam exactly
-(:func:`acquisition.uses_v2_envelope`). See ``contracts/live-smoke.md``.
+they never prove continuity. Every accepted HTTP(S) URL uses :class:`V2SmokeSource` and
+``V2_PAGE_LIMIT`` regardless of URL path. See ``contracts/live-smoke.md``.
 """
 
 from __future__ import annotations
@@ -22,10 +22,8 @@ import httpx
 
 from polymarket_insider_tracker.ingestor._http_attempt import AttemptResponse
 from polymarket_insider_tracker.ingestor._retry import MAX_RETRIES, RandomSource
-from polymarket_insider_tracker.ingestor.acquisition import uses_v2_envelope
 from polymarket_insider_tracker.ingestor.trade_row_v2 import translate_v2_row
 from polymarket_insider_tracker.ingestor.trades_source import (
-    PAGE_LIMIT,
     Clock,
     Sleeper,
     TradesPage,
@@ -100,29 +98,10 @@ def make_smoke_source(
     sleeper: Sleeper = asyncio.sleep,
     random_source: RandomSource = random.random,
     max_retries: int = MAX_RETRIES,
-) -> tuple[TradesSourceClient, int]:
-    """The smoke's acquisition client and page limit for ``url``.
-
-    Selection mirrors the production seam exactly (:func:`acquisition.uses_v2_envelope`): the
-    documented v2 route speaks the v2 envelope through :class:`V2SmokeSource`; every other URL
-    keeps the v1 list-body client unchanged. Returns ``(source, page_limit)`` so the smoke's
-    saturation case uses the documented limit of whichever envelope the URL speaks.
-    """
-    if uses_v2_envelope(url):
-        return (
-            V2SmokeSource(
-                client,
-                url=url,
-                coverage=coverage,
-                clock=clock,
-                sleeper=sleeper,
-                random_source=random_source,
-                max_retries=max_retries,
-            ),
-            V2_PAGE_LIMIT,
-        )
+) -> tuple[V2SmokeSource, int]:
+    """Construct the Data API v2 smoke client and page limit for any accepted HTTP(S) URL."""
     return (
-        TradesSourceClient(
+        V2SmokeSource(
             client,
             url=url,
             coverage=coverage,
@@ -131,5 +110,5 @@ def make_smoke_source(
             random_source=random_source,
             max_retries=max_retries,
         ),
-        PAGE_LIMIT,
+        V2_PAGE_LIMIT,
     )

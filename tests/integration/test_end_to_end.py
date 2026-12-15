@@ -24,10 +24,11 @@ from tests.fakes import (
     FakeAlertChannel,
     FakeClock,
     FakeEth,
-    FakeTradesServer,
+    FakeV2TradesServer,
     Substitutes,
     make_test_settings,
     terminal,
+    v2_row,
     wire_pipeline,
 )
 from tests.fakes.redis_await import keys_matching
@@ -200,7 +201,7 @@ async def _observe_dry_run(
             health_status, health_body = await _settled_health(session, port)
             async with session.get(f"http://127.0.0.1:{port}/metrics") as resp:
                 metrics_status = resp.status
-        server.publish(pipeline_row(trade, clock))
+        server.publish(v2_row(pipeline_row(trade, clock)))
         await run_until(lambda: pipeline.stats.trades_processed >= 1)
         await run_until(lambda: len(server.requests) >= 4)
 
@@ -274,8 +275,8 @@ async def _observe_volume_less(
     async with running_pipeline(pipeline):
         await run_until(lambda: len(server.requests) >= 1)
         row = pipeline_row(trade, clock)
-        server.publish(row)
-        server.publish(second_participant_row(row, other_wallet))
+        server.publish(v2_row(row))
+        server.publish(v2_row(second_participant_row(row, other_wallet)))
         await run_until(lambda: pipeline.stats.trades_processed >= 2)
         await run_until(lambda: len(server.requests) >= 4)
 
@@ -627,7 +628,7 @@ class TestEndToEndPipelineHarness:
             await run_until(lambda: len(server.requests) >= 1)
 
             # 1. First trade delivery
-            server.publish(pipeline_row(sample_trade_event, clock, tx_num=10))
+            server.publish(v2_row(pipeline_row(sample_trade_event, clock, tx_num=10)))
             await run_until(lambda: len(discord.deliveries) >= 1)
             await run_until(lambda: len(telegram.deliveries) >= 1)
             await run_until(lambda: pipeline.stats.alerts_sent >= 1)
@@ -642,7 +643,7 @@ class TestEndToEndPipelineHarness:
 
             # 2. Second trade for same wallet/market should be duplicate suppressed
             clock.advance(5.0)
-            server.publish(pipeline_row(sample_trade_event, clock, tx_num=11))
+            server.publish(v2_row(pipeline_row(sample_trade_event, clock, tx_num=11)))
             await run_until(lambda: pipeline.stats.trades_processed >= 2)
             await run_until(lambda: len(server.requests) >= 6)
 
@@ -684,7 +685,7 @@ class TestEndToEndPipelineHarness:
         async with running_pipeline(pipeline):
             await run_until(lambda: len(server.requests) >= 1)
 
-            server.publish(pipeline_row(sample_trade_event, clock))
+            server.publish(v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(discord.deliveries) >= 1)
             await run_until(lambda: pipeline.stats.alerts_sent >= 1)
 
@@ -701,7 +702,7 @@ class TestEndToEndPipelineHarness:
     ) -> None:
         """FR-006: Background worker terminal crash transitions pipeline to ERROR state and unready."""
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,

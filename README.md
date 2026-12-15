@@ -205,6 +205,12 @@ A bounded, aggregate-only live-safe smoke check is available on demand and never
 uv run --env-file .env python scripts/trades_smoke.py --live --window-seconds 5 --json
 ```
 
+#### Custom Proxy Migration Note (Data API v2, `PIT-DEC-006`)
+
+- **Breaking change for private v1-format proxies (`FR-021`, `PIT-DEC-006`)**: Previously, setting `POLYMARKET_TRADES_URL` to a custom HTTP(S) proxy whose path was not `/v2/trades` (for example `https://proxy.example.com/trades` or `http://localhost:8080/trades`) fell back to the legacy v1 JSON-array client. Every accepted HTTP(S) `POLYMARKET_TRADES_URL` now speaks the Data API v2 `{data, pagination}` envelope in both production acquisition and `scripts/trades_smoke.py`, while the retired official v1 route (`https://data-api.polymarket.com/trades`) remains rejected at configuration load.
+- **Fail-closed behavior if a private proxy still serves v1 JSON arrays**: The tracker fails closed on the first acquisition cycle with terminal `incompatible-schema`, transitions ingestion to `failed`, leaves the durable Redis observation boundary untouched, delivers zero trades, marks `/ready` HTTP `503`, and exits with code `1`.
+- **How to migrate**: Upgrade the proxy to serve the documented Data API v2 `{data, pagination}` envelope (supporting `taker_only`, `limit`, `start`, `end`, and `cursor`), or point `POLYMARKET_TRADES_URL` directly at `https://data-api.polymarket.com/v2/trades` (the default). If your proxy cannot yet be upgraded, remain on the prior revision until it is.
+
 ---
 
 ## What It Detects

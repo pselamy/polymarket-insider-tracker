@@ -18,7 +18,7 @@ import tests.integration.test_end_to_end as end_to_end
 import tests.test_persist_assessment as persist_assessment
 import tests.test_pipeline as unit_pipeline
 import tests.test_pipeline_persistence as pipeline_persistence
-from tests.fakes import FakeClock, trade_row
+from tests.fakes import FakeClock, trade_row, v2_row
 from tests.integration._journey_harness import (
     make_sample_trade_event,
     market_for_trade,
@@ -75,8 +75,8 @@ def test_market_for_trade_values_are_pinned() -> None:
 
 def test_seeded_server_history_is_pinned() -> None:
     expected = [
-        trade_row(timestamp=int(POLL_START) - 1, transaction=1, wallet=1),
-        trade_row(timestamp=int(POLL_START) - 61, transaction=2, wallet=2),
+        v2_row(trade_row(timestamp=int(POLL_START) - 1, transaction=1, wallet=1)),
+        v2_row(trade_row(timestamp=int(POLL_START) - 61, transaction=2, wallet=2)),
     ]
     for build in (seeded_server,):
         server = build(FakeClock(POLL_START))
