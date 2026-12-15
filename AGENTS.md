@@ -15,13 +15,21 @@ is an entry point to those authorities, not a replacement for them.
   Constitution v2.1.0 (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`), the command-line
   interface is built on `absl-py` (migrating from `argparse` in Feature 005 under the
   owner-approved Principle V migration notes).
-- Supported ingestion is near-real-time polling of the documented anonymous public trades
-  query with all-participant coverage by default, a 5-second cadence (about 1% of the
-  published limit), a durable complete-through boundary in Redis, and a visible
-  `possible-data-loss` state plus durable loss events when a page cannot be proven. The
-  10-minute recovery horizon is a retention and loss-detection bound, not a completeness
-  guarantee. `POLYMARKET_WS_URL` is in a deprecation window: warned, never used, never
-  reinterpreted. No Polymarket credential is required or sent to the trades endpoint.
+- Supported ingestion is near-real-time polling of the documented anonymous Data API v2
+  public trades query (`1,000`-row pages, bounded cursor walk up to 20 pages / `20,000`
+  raw observations per cycle, `taker_only=false` all-participant coverage by default, no
+  `offset` recovery page). Steady-state single-page polling uses 0.67% at the 5-second
+  default cadence (3.33% at the 1-second minimum) of the published `300/10 s` limit, and
+  every physical attempt (cursor pages and retries) is bounded by a local rolling ceiling
+  of 30 attempt starts per 10 seconds (10% of `300/10 s`). Delivery to the detection
+  callback is at-most-once (`PIT-DEC-008`): exact repeats are suppressed, while a trade
+  whose downstream callback fails is logged, counted, recorded as observed, and is not
+  retried without stalling the boundary. A durable complete-through boundary lives in
+  Redis, with a visible `possible-data-loss` state plus durable loss events when
+  continuity cannot be proven. The 10-minute recovery horizon is a retention and
+  loss-detection bound, not a completeness guarantee. `POLYMARKET_WS_URL` is in a
+  deprecation window: warned, never used, never reinterpreted. No Polymarket credential
+  is required or sent to the trades endpoint.
 - Tests and verification must not accidentally contact market, chain, or notification
   services. Real Discord/Telegram delivery requires explicit authorization. Dry runs
   must neither deliver nor poison later real-delivery deduplication state.

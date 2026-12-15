@@ -297,7 +297,10 @@ class PolymarketSettings(BaseSettings):
     trades_poll_interval_seconds: int = Field(
         default=5,
         alias="POLYMARKET_TRADES_POLL_INTERVAL_SECONDS",
-        description="Seconds between acquisition cycles; 1 keeps the budget at 5% of the limit",
+        description=(
+            "Seconds between acquisition cycles (1-60); steady-state single-page polling uses "
+            "0.67% at 5 s or 3.33% at 1 s of the published 300/10 s limit (30 attempts/10 s cap)"
+        ),
         ge=1,
         le=60,
     )

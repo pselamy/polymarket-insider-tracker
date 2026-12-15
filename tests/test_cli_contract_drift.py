@@ -29,14 +29,40 @@ from polymarket_insider_tracker.__main__ import (
     print_banner,
 )
 from polymarket_insider_tracker.cli_flags import registered_flag_names, render_help_text
-from polymarket_insider_tracker.config import Settings
+from polymarket_insider_tracker.config import PolymarketSettings, Settings
+from polymarket_insider_tracker.ingestor._attempt_budget import (
+    DEFAULT_MAX_ATTEMPTS,
+    DEFAULT_WINDOW_SECONDS,
+)
+from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, MAX_WALK_ROWS
+from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_PATH = REPO_ROOT / "README.md"
+ENV_EXAMPLE_PATH = REPO_ROOT / ".env.example"
+AGENTS_PATH = REPO_ROOT / "AGENTS.md"
+CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
+SPEC_005_PATH = REPO_ROOT / "specs" / "005-readme-promised-cli" / "spec.md"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 CLI_CONTRACT_PATH = REPO_ROOT / "specs" / "005-readme-promised-cli" / "contracts" / "cli.md"
 MAIN_MODULE_PATH = REPO_ROOT / "src" / "polymarket_insider_tracker" / "__main__.py"
 SCRIPT_NAME = "polymarket-insider-tracker"
+
+STALE_V1_README_STRINGS: tuple[str, ...] = (
+    "10,000-row page",
+    "offset=10000",
+    "five to seven minutes",
+    "takeronly=false",
+    "200 requests per 10 seconds",
+    "two full pages",
+)
+STALE_V1_CONTRIBUTOR_STRINGS: tuple[str, ...] = (
+    "about 1% of the published limit",
+    "200 requests per 10 seconds",
+    "takeronly=false",
+    "single documented recovery page",
+    "exactly once",
+)
 
 APPROVED_HEADLINE = (
     "Monitor public Polymarket trades for size anomalies, niche-market context,"
@@ -849,3 +875,225 @@ def test_registered_flag_names_matches_contract_exact_set() -> None:
 
     # Assert
     assert actual == expected
+
+
+def _matching_substrings(text: str, needles: Sequence[str]) -> list[str]:
+    normalized = _normalize_wrapped_text(text).lower()
+    return [needle for needle in needles if needle in normalized]
+
+
+def _missing_substrings(text: str, required: Sequence[str]) -> list[str]:
+    normalized = _normalize_wrapped_text(text).lower()
+    return [item for item in required if item.lower() not in normalized]
+
+
+def _env_key_index(lines: Sequence[str], key: str) -> int:
+    prefix = f"{key}="
+    for idx, line in enumerate(lines):
+        if line.startswith(prefix):
+            return idx
+    raise ValueError(f"Missing env key {key!r}")
+
+
+def _env_comment_for_key(env_text: str, key: str) -> str:
+    lines = env_text.splitlines()
+    idx = _env_key_index(lines, key) - 1
+    comments: list[str] = []
+    while idx >= 0 and lines[idx].startswith("#"):
+        comments.append(lines[idx].lstrip("#").strip())
+        idx -= 1
+    return _normalize_wrapped_text(" ".join(reversed(comments)))
+
+
+def _spec_fr_section(spec_text: str, fr_id: str) -> str:
+    marker = f"- **{fr_id}**"
+    start = spec_text.index(marker)
+    next_fr = spec_text.find("\n- **FR-", start + len(marker))
+    end = len(spec_text) if next_fr == -1 else next_fr
+    return _normalize_wrapped_text(spec_text[start:end])
+
+
+def test_readme_rejects_stale_v1_ingestion_strings() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, STALE_V1_README_STRINGS)
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_rejects_exactly_once_delivery_claim() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, ("exactly once", "exactly-once"))
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_trade_ingestion_documents_v2_cursor_walk_mechanics() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    required = (
+        f"{V2_PAGE_LIMIT:,}",
+        str(MAX_WALK_PAGES),
+        f"{MAX_WALK_ROWS:,}",
+        "taker_only=false",
+        "at most once",
+        "callback",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_trade_ingestion_documents_v2_rate_budget_figures() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    required = (
+        str(DEFAULT_MAX_ATTEMPTS),
+        str(int(DEFAULT_WINDOW_SECONDS)),
+        "300",
+        "0.67%",
+        "3.33%",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_troubleshooting_documents_v2_walk_limit() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Troubleshooting"))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        f"{MAX_WALK_ROWS:,}",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_config_poll_interval_description_matches_v2_rate_budget() -> None:
+    # Arrange
+    description = PolymarketSettings.model_fields["trades_poll_interval_seconds"].description or ""
+    required = ("300", "0.67%", "3.33%", str(DEFAULT_MAX_ATTEMPTS))
+
+    # Act
+    issues = (
+        _missing_substrings(description, required),
+        _matching_substrings(description, ("5% of the limit", "200")),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_env_example_poll_interval_comment_matches_v2_rate_budget() -> None:
+    # Arrange
+    comment = _env_comment_for_key(
+        _read_text(ENV_EXAMPLE_PATH), "POLYMARKET_TRADES_POLL_INTERVAL_SECONDS"
+    )
+    required = ("300", "0.67%", "3.33%", str(DEFAULT_MAX_ATTEMPTS))
+
+    # Act
+    issues = (
+        _missing_substrings(comment, required),
+        _matching_substrings(comment, ("about 1%", "200")),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_contributor_docs_reject_stale_v1_and_exactly_once_strings() -> None:
+    # Arrange
+    docs = {
+        "AGENTS.md": _read_text(AGENTS_PATH),
+        "CHANGELOG.md": _read_text(CHANGELOG_PATH),
+    }
+
+    # Act
+    hits = [
+        (name, match)
+        for name, text in docs.items()
+        for match in _matching_substrings(text, STALE_V1_CONTRIBUTOR_STRINGS)
+    ]
+
+    # Assert
+    assert hits == []
+
+
+def test_agents_md_documents_v2_ingestion_and_at_most_once() -> None:
+    # Arrange
+    text = _normalize_wrapped_text(_read_text(AGENTS_PATH))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        str(DEFAULT_MAX_ATTEMPTS),
+        "300",
+        "0.67%",
+        "3.33%",
+        "taker_only",
+        "at-most-once",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(text, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_changelog_documents_v2_ingestion_and_at_most_once() -> None:
+    # Arrange
+    text = _normalize_wrapped_text(_read_text(CHANGELOG_PATH))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        f"{MAX_WALK_ROWS:,}",
+        str(DEFAULT_MAX_ATTEMPTS),
+        "300",
+        "0.67%",
+        "3.33%",
+        "taker_only=false",
+        "at-most-once",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(text, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_spec_005_fr034_documents_at_most_once_on_callback_failure() -> None:
+    # Arrange
+    fr_section = _spec_fr_section(_read_text(SPEC_005_PATH), "FR-034")
+    normative = fr_section.split("Source:", 1)[0]
+
+    # Act
+    issues = (
+        _missing_substrings(normative, ("at most once", "callback", "not retried")),
+        _matching_substrings(normative, ("exactly once", "exactly-once")),
+    )
+
+    # Assert
+    assert issues == ([], [])

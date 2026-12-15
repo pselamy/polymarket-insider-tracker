@@ -172,26 +172,35 @@ public, and no credential is ever sent to the trades endpoint.
 
 ### Trade Ingestion
 
-The tracker acquires trades by **near-real-time polling** of the documented public trades query, not by
-push delivery. Every cycle (default every 5 seconds, about 1% of the published limit of 200 requests per
-10 seconds; the configurable 1-second minimum stays at 5%) requests one full 10,000-row page with a
-strictly increasing `end` cutoff so the provider's shared cache never serves a stale page, sorts and
-validates rows on the client, de-duplicates by a composite observation identity, and delivers each new
-observation to the detection pipeline exactly once, oldest first. Coverage defaults to all public
-participant observations (`takerOnly=false`); several wallet rows per transaction are legitimate and
-distinct, while exact repeats are suppressed.
+The tracker acquires trades by **near-real-time polling** of the documented Data API v2 public trades
+query, not by push delivery. Every cycle (default every 5 seconds; steady-state single-page polling uses
+2 requests per 10 seconds, or 0.67% of the published 300 requests per 10 seconds limit, and the
+configurable 1-second minimum uses 10 requests per 10 seconds, or 3.33%) starts with one 1,000-row page
+(`limit=1000`) using a strictly increasing, clock-safe `end` cutoff so the provider's shared cache never
+serves a stale page, and walks returned continuation cursors up to 20 pages (20,000 raw observations per
+cycle, with no `offset`-based recovery request). Every physical attempt—each cursor page and each retry—is
+bounded by a local rolling ceiling of 30 attempt starts per 10 seconds (10% of the published 300/10 s
+limit). The poller validates and sorts rows on the client, de-duplicates by a composite observation
+identity, and delivers each new observation to the detection pipeline **at most once**, oldest first
+(`PIT-DEC-008`): exact repeats are suppressed, while a trade whose downstream callback fails is logged,
+counted in `callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
+`Pipeline.process_trade`), recorded as observed, and is not retried without stalling the boundary.
+Coverage defaults to all public participant observations (`taker_only=false`); several wallet rows per
+transaction are legitimate and distinct, while exact repeats are suppressed.
 
-A durable complete-through boundary, the recent identity window, and loss events live in Redis. A page
-advances the boundary only when it provably reaches the previous boundary (its oldest row is older than
-the boundary and every retained newer identity reappears); otherwise the tracker fetches the single
-documented recovery page (`offset=10000`) and, if the page still cannot be proven, enters the visible
+A durable complete-through boundary, the recent identity window, and loss events live in Redis. After each
+page of the bounded cursor walk, the poller checks cumulative continuity back to the saved boundary: the
+walk advances the boundary only when the collected pages provably reach the previous boundary (the oldest
+row is older than the boundary and every retained newer identity reappears). If the walk stops without
+proof—because pagination is exhausted or hits the 20-page (20,000-row) cap—the tracker enters the visible
 `possible-data-loss` state with a frozen boundary while new observations keep flowing. A gap that ages
 past the recovery horizon, or a restart older than it, is written as a durable, logged loss event
 (`horizon-expired`, `restart-beyond-horizon`, `continuity-mismatch`) before the boundary re-anchors.
-The 10-minute horizon is a retention and loss-detection bound: reachable depth is two 10,000-row pages
-(roughly five to seven minutes at observed rates), so an outage can produce a recorded loss event before
-it is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only
-repairs missing outcomes and enriches detection.
+The 10-minute horizon is a retention and loss-detection bound: reachable depth per cycle is bounded to
+up to 20 cursor pages of 1,000 rows (20,000 raw observations total), so the wall-clock span covered
+depends on live trade rate and an outage or high-volume burst can produce a recorded loss event before it
+is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
+missing outcomes and enriches detection.
 
 Status exposes the lifecycle state (`running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and
@@ -339,10 +348,11 @@ body) stopped acquisition and needs a configuration or provider-contract fix. A 
 confirm reachability and schema compatibility.
 
 **`possible-data-loss` in the logs**
-Two full pages could not prove continuity to the durable boundary, usually because more than 20,000
-rows were published since it. Monitoring continues behind a frozen boundary; once the gap ages past the
-recovery horizon it is recorded as a loss event and the boundary re-anchors. Investigate the recorded
-interval rather than assuming coverage.
+The bounded Data API v2 cursor walk (up to 20 pages of 1,000 rows, or 20,000 raw observations total)
+could not prove continuity to the durable boundary—for example because more than 20,000 rows were
+published since the last checkpoint or pagination stopped before reaching it. Monitoring continues behind
+a frozen boundary; once the gap ages past the recovery horizon it is recorded as a loss event and the
+boundary re-anchors. Investigate the recorded interval rather than assuming coverage.
 
 **`POLYMARKET_WS_URL` deprecation warning**
 The WebSocket setting is no longer used. Remove it and configure the `POLYMARKET_TRADES_*` settings.
