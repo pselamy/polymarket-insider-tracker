@@ -204,7 +204,7 @@ def _assemble(
     )
 
     logger.debug("Initializing risk scorer...")
-    risk_scorer = RiskScorer(redis, alert_threshold=settings.detector.alert_threshold)
+    risk_scorer = RiskScorer(alert_threshold=settings.detector.alert_threshold)
     logger.info(
         "RiskScorer threshold=%.2f persist=%s",
         settings.detector.alert_threshold,

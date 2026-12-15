@@ -11,8 +11,6 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
 from types import MappingProxyType
 
-from redis.asyncio import Redis
-
 from polymarket_insider_tracker.detector.evaluation import TradeEvidence
 from polymarket_insider_tracker.detector.models import (
     SCORING_ALGORITHM_VERSION,
@@ -36,7 +34,6 @@ logger = logging.getLogger(__name__)
 # margin below 0.85+ so we don't drop borderline-high signals on a hard cliff.
 # Override at runtime via DETECTOR_ALERT_THRESHOLD env var.
 DEFAULT_ALERT_THRESHOLD = 0.80
-DEFAULT_REDIS_KEY_PREFIX = "polymarket:dedup:"
 
 # The algorithm's default signal weights, immutable so no caller can change scoring
 # behind the persisted records' back. Every new assessment row stores its
@@ -159,8 +156,7 @@ class RiskScorer:
 
     Example:
         ```python
-        redis = Redis.from_url("redis://localhost:6379")
-        scorer = RiskScorer(redis)
+        scorer = RiskScorer()
 
         bundle = SignalBundle(
             trade_event=trade,
@@ -176,17 +172,13 @@ class RiskScorer:
 
     def __init__(
         self,
-        redis: Redis,
         *,
         weights: dict[str, float] | None = None,
         alert_threshold: float = DEFAULT_ALERT_THRESHOLD,
-        key_prefix: str = DEFAULT_REDIS_KEY_PREFIX,
     ) -> None:
         """Initialize the risk scorer.
 
         Args:
-            redis: Retained for public API compatibility; scoring performs no Redis
-                operations since delivery deduplication moved to the alerter (FR-008).
             weights: Deprecated custom signal weights, kept working for one
                 compatibility window with the pre-slice-003 semantics: an empty
                 (or omitted) mapping activates the immutable defaults, and a
@@ -195,11 +187,8 @@ class RiskScorer:
                 recorded in every new assessment's ``scoring_config`` so records
                 stay replayable.
             alert_threshold: Minimum score to trigger alert (default 0.80).
-            key_prefix: Retained for API compatibility; unused by scoring.
         """
-        self._redis = redis
         self._alert_threshold = alert_threshold
-        self._key_prefix = key_prefix
         if weights is not None:
             _warn_deprecated_weights("the RiskScorer weights constructor argument")
         # Pre-slice-003 contract: an empty mapping means "use the defaults"

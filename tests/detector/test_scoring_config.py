@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from fakeredis import FakeAsyncRedis
 
 from polymarket_insider_tracker.detector.evaluation_clock import (
     parse_stored_instant,
@@ -70,13 +69,13 @@ def read_document(text: str) -> Document004:
 
 class TestScorerOutputUnchanged:
     def test_scorer_writes_the_neutral_bonus_3_golden_bytes(self) -> None:
-        scorer = RiskScorer(FakeAsyncRedis(), alert_threshold=0.8)
+        scorer = RiskScorer(alert_threshold=0.8)
         # New rows are 004.1 documents built around exactly these pure-configuration bytes.
         assert SCORING_ALGORITHM_VERSION == VERSION_004_1
         assert scorer.scoring_config == GOLDEN_PURE
 
     def test_003_1_row_reads_back_and_reserializes_byte_identically(self) -> None:
-        scorer = RiskScorer(FakeAsyncRedis(), alert_threshold=0.8)
+        scorer = RiskScorer(alert_threshold=0.8)
         config = read_scoring_config(VERSION_003, scorer.scoring_config)
         assert isinstance(config, PureConfig)
         assert config.alert_threshold == Decimal("0.800")
@@ -90,7 +89,7 @@ class TestScorerOutputUnchanged:
 
     def test_custom_weights_row_round_trips(self) -> None:
         with pytest.warns(DeprecationWarning):
-            scorer = RiskScorer(FakeAsyncRedis(), weights={"fresh_wallet": 0.5})
+            scorer = RiskScorer(weights={"fresh_wallet": 0.5})
         config = read_scoring_config(VERSION_003, scorer.scoring_config)
         assert isinstance(config, PureConfig)
         assert serialize_pure_config(config) == scorer.scoring_config

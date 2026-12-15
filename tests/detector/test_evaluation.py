@@ -9,7 +9,6 @@ from decimal import Decimal
 from typing import Any, cast
 
 import pytest
-from fakeredis import FakeAsyncRedis
 from scripts.spec004_evidence.check_envelope import reconstruct, schema_for, validate
 from scripts.spec004_evidence.replay_envelopes import PRE_T027
 
@@ -225,7 +224,7 @@ async def scored(nonce: int, age_hours: float | None) -> RiskAssessment:
     size = await size_detector(trade).evaluate(trade, evaluated_at=EVALUATED_AT)
     evidence = TradeEvidence(EVALUATED_AT, default_detector_config(), wallet, size)
     bundle = SignalBundle(trade, wallet.signal, size.signal, evidence)
-    return await RiskScorer(FakeAsyncRedis()).assess(bundle)
+    return await RiskScorer().assess(bundle)
 
 
 def stored(assessment: RiskAssessment, config: DetectorConfig) -> dict[str, object]:
