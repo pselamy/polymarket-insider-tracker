@@ -294,3 +294,67 @@ Judged against the cheat-sheet SDD sequence (`docs/cheat-sheet.md:26-33,53-67`: 
 4. **Spec Kit upgrade from `v1.0.4` to `v1.5.0` (Audit Rows #4, #10, #21)**:
    Should we open a separate PR to upgrade the repository's Spec Kit files from `v1.0.4` to `v1.5.0` via `specify integration upgrade codex` (picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script fixes, and `workflow.yml` `1.0.2`)?
    Decided: upgrade Spec Kit from `1.0.4` to `1.5.0` for the existing Codex integration in its own pull request (PIT-DEC-024)
+
+---
+
+## Addendum (2026-12-15): Upgrade to Spec Kit `v1.5.0` (`PIT-DEC-024`, `PIT-DEC-025`, `#283`)
+
+The original audit findings above (`2026-12-14`, baseline `bdae9ef`, installed `v1.0.4`) are preserved verbatim.
+
+### Upgrade Executed
+
+- **Date**: 2026-12-15
+- **Authorizing decisions**: `PIT-DEC-024` (upgrade existing `codex` integration from `1.0.4` to `1.5.0` in its own pull request) and `PIT-DEC-025` (keep `.claude/skills` prohibited; install no further Spec Kit agent integration; `codex` remains sole owner of `.agents/skills/speckit-*`).
+- **New installed Spec Kit version**: `1.5.0` (`.specify/integration.json`, `.specify/init-options.json`, `.specify/integrations/codex.manifest.json`, `.specify/integrations/speckit.manifest.json`).
+- **Official commands run** (zero hand-edited or hand-copied managed files):
+  ```bash
+  uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify integration status
+  uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify integration upgrade codex
+  ```
+
+### Audit Rows Closed and Remaining Open
+
+| Audit Row(s) | Previous Verdict (2026-12-14) | Status After `v1.5.0` Upgrade (2026-12-15) | Evidence |
+| --- | --- | --- | --- |
+| **#4** (Spec Kit version freshness) | FAIL (`1.0.4`) | **CLOSED (PASS)** | `.specify/integration.json` and `.specify/init-options.json` now record `"1.5.0"`. |
+| **#10** (`.specify/scripts/bash/common.sh` `SPECIFY_FEATURE_NO_PERSIST`) | FAIL | **CLOSED (PASS)** | `.specify/scripts/bash/common.sh` and `.specify/scripts/bash/create-new-feature.sh` now honor `SPECIFY_FEATURE_NO_PERSIST=1\|true` (upstream `v1.0.11`, `#4128`/`#4129`); verified live that `SPECIFY_FEATURE_NO_PERSIST=1 SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime .specify/scripts/bash/check-prerequisites.sh --json` does not create `.specify/feature.json`. Documented in `AGENTS.md` and `specs/README.md`. |
+| **#33, #34, #35** (`PIT-DEC-012` multi-agent integrations: `claude`, `agy`, `gemini`) | FAIL (#33, #34) / PASS (#35) | **CLOSED by `PIT-DEC-025`** | `.specify/integration.json` remains `installed_integrations: ["codex"]` only; no `.claude/`, `.gemini/`, or other agent directory was created; `.claude/skills` remains prohibited. |
+| **#32** (`.agents/skills/speckit-taskstoissues/SKILL.md`) | PASS (`v1.0.4`) | **SUPERSEDED (Removed Upstream)** | Upstream `v1.3.0` (`#5053`) removed `taskstoissues` from core skills in favor of the optional `github` extension; `specify integration upgrade codex` removed the stale file cleanly (`codex.manifest.json` now tracks 9/9 skills). |
+| **#21** (`.specify/workflows/speckit/workflow.yml`) | FAIL (`1.0.0`) | **REMAINS OPEN (Unchanged)** | `specify integration upgrade codex` refreshes only manifest-tracked integration and shared-infrastructure files (`codex.manifest.json`, `speckit.manifest.json`) and leaves bundled `.specify/workflows/speckit/workflow.yml` (`1.0.0`) and `.specify/workflows/workflow-registry.json` untouched. The repository continues to prohibit running the bundled workflow shortcut (`specs/README.md`). |
+
+### Post-Upgrade Verification (2026-12-15)
+
+- `uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify integration status --json`: `"status": "ok"`, `default_integration: "codex"`, `installed_integrations: ["codex"]`, `missing_managed_files: 0`, `modified_managed_files: 0`, `invalid_manifest_paths: 0`, `unchecked_manifests: 0`.
+- `sha256sum -c` against `.specify/integrations/codex.manifest.json`: **9/9 OK**.
+- `sha256sum -c` against `.specify/integrations/speckit.manifest.json`: **13/13 OK** (includes new `.specify/scripts/bash/markdown_sections.py`).
+- `sha256sum -c` against `.specify/memory/.constitution-template.json`: **1/1 OK** (`.specify/templates/constitution-template.md` hash `ce7549540fa45543cca797a150201d868e64495fdff39dc38246fb17bd4024b3` unchanged).
+- `.specify/memory/constitution.md` (`9c93cf9a07c26913bd640d69dab472b7c3333c33879f179fb3796dc03d9b1705`) and all 106 other files under `specs/` verified byte-identical to pre-upgrade hashes.
+- Syntax checks: `bash -n .specify/scripts/bash/*.sh` and `python3 -m py_compile .specify/scripts/bash/markdown_sections.py` passed.
+- Gate binding adjustments for upstream `.specify/scripts/bash/markdown_sections.py` (SHA-256 locked in `.specify/integrations/speckit.manifest.json`):
+  1. `pyproject.toml` (`[tool.black]`): added `extend-exclude = '''^/\.specify/scripts/bash/markdown_sections\.py$'''` so `black --check .` in `scripts/verify.py --profile static` does not require reformatting the upstream manifest-tracked helper (matching `quality/checks.json` and `.pre-commit-config.yaml`, which already scope Black to repository-owned Python roots).
+  2. `tests/tooling/test_verify.py`: updated `_assert_all_tracked_files_covered` (backing `test_all_tracked_python_files_are_covered_by_vulture_scope` and `test_all_tracked_python_files_are_covered_by_complexipy_scope`) to skip only `.py` files whose path and SHA-256 digest match `.specify/integrations/speckit.manifest.json`. Any repository-owned or modified `.py` file outside the canonical Vulture/Complexipy scope continues to fail.
+
+### Managed Files Added, Changed, or Removed (`v1.0.4` → `v1.5.0`)
+
+| Change | File | Upstream Release Note Reason |
+| --- | --- | --- |
+| **Added** | `.specify/scripts/bash/markdown_sections.py` | Bounded Markdown `replace-section` helper engine for preset template composition (`v1.4.3` `#5462`, updated in `v1.4.6` `#5572`/`#5586`, `v1.4.8` `#5683`, `v1.4.9` `#5693`). |
+| **Removed** | `.agents/skills/speckit-taskstoissues/SKILL.md` | Removed `taskstoissues` from core skills in favor of the optional `github` extension (`v1.3.0` `#5053`). |
+| **Changed** | `.specify/.gitignore` | Ignores `integrations/packages/` and `integrations/packages.json` for catalog-installed external agent adapters (`v1.1.3` `#4862`). |
+| **Changed** | `.specify/init-options.json` | Records upgraded `speckit_version` `"1.5.0"`. |
+| **Changed** | `.specify/integration.json` | Records upgraded integration state `version` `"1.5.0"` (still `codex` only). |
+| **Changed** | `.specify/integrations/codex.manifest.json` | Updated to `v1.5.0` with SHA-256 hashes for the 9 remaining core Codex skills. |
+| **Changed** | `.specify/integrations/speckit.manifest.json` | Updated to `v1.5.0` with SHA-256 hashes for the 13 shared infrastructure files (including `markdown_sections.py`). |
+| **Changed** | `.specify/scripts/bash/common.sh` | Adds `SPECIFY_FEATURE_NO_PERSIST` (`v1.0.11` `#4128`), `SPECKIT_PYTHON_EXECUTABLE` override (`v1.0.13` `#4445`), `replace-section` preset support (`v1.4.3` `#5462`), UTF-8 `feature.json` reads (`v1.4.7` `#5594`), and bash `json_escape` fast path (`v1.5.0` `#5430`). |
+| **Changed** | `.specify/scripts/bash/check-prerequisites.sh` | Rejects an empty `plan.md` with an explicit error (`v1.2.1` `#4962`). |
+| **Changed** | `.specify/scripts/bash/create-new-feature.sh` | Respects `SPECIFY_FEATURE_NO_PERSIST` (`v1.0.11` `#4129`), preserves Unicode feature names (`v1.1.0` `#4780`), keeps option-like descriptions literal (`v1.4.0` `#5245`, `v1.4.3` `#5096`/`#5124`), and substitutes `[DATE]` (`v1.4.6` `#5608`). |
+| **Changed** | `.specify/scripts/bash/setup-plan.sh` | Renames JSON output key `SPECS_DIR` to `FEATURE_DIR` (`v1.0.5` `#4397`), rejects missing/empty plan templates (`v1.2.1` `#4962`, `v1.5.0` `#5710`), and substitutes `[DATE]` (`v1.4.6` `#5608`). |
+| **Changed** | `.agents/skills/speckit-analyze/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), adds skill version provenance (`v1.4.2` `#5456`), and checks `data-model.md` constrained-field citations (`v1.4.2` `#5458`). |
+| **Changed** | `.agents/skills/speckit-checklist/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), adds skill version provenance (`v1.4.2` `#5456`), and passes `--require-spec` before generating a checklist (`v1.5.0` `#5785`). |
+| **Changed** | `.agents/skills/speckit-clarify/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), bounds planning deferral to implementation details (`v1.0.7` `#4507`), and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-constitution/SKILL.md` | Clarifies the Sync Impact Report is temporary review-only scratch material (`v1.0.6` `#4431`/`#4432`), reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-converge/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), clarifies that completion claims are not evidence (`v1.0.9` `#4621`), and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-implement/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`) and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-plan/SKILL.md` | Reads `FEATURE_DIR` from `setup-plan.sh --json` (`v1.0.5` `#4397`), reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-specify/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), starts `spec.md` from composed `resolve-template.sh` `TEMPLATE_CONTENT` (`v1.2.6` `#5187`), and adds skill version provenance (`v1.4.2` `#5456`). |
+| **Changed** | `.agents/skills/speckit-tasks/SKILL.md` | Reports unreadable `.specify/extensions.yml` (`v1.0.6` `#4456`), adds skill version provenance (`v1.4.2` `#5456`), and requires canonical `data-model.md` `Entity.field` citations (`v1.0.5` `#4430`, `v1.4.2` `#5458`). |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -13,6 +14,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from quality.report_data import is_object
 
 MODULE_PATH = Path(__file__).parents[2] / "scripts" / "verify.py"
 
@@ -147,7 +149,29 @@ def _match_scope_entry(file_path: str, scope: Sequence[str]) -> str:
     return matches[0]
 
 
-def _assert_all_tracked_files_covered(scope: Sequence[str], root: Path) -> None:
+def _manifest_python_hashes(root: Path) -> dict[str, str]:
+    manifest_path = root / ".specify" / "integrations" / "speckit.manifest.json"
+    loaded: object = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert is_object(loaded)
+    raw_files = loaded.get("files")
+    assert is_object(raw_files)
+    return {
+        path: digest
+        for path, digest in raw_files.items()
+        if isinstance(digest, str) and path.endswith(".py")
+    }
+
+
+def _speckit_managed_python_files(root: Path) -> set[str]:
+    managed: set[str] = set()
+    for rel_path, expected_sha256 in _manifest_python_hashes(root).items():
+        actual_sha256 = hashlib.sha256((root / rel_path).read_bytes()).hexdigest()
+        assert actual_sha256 == expected_sha256, f"{rel_path} differs from speckit.manifest.json"
+        managed.add(rel_path)
+    return managed
+
+
+def _tracked_repo_python_files(root: Path) -> list[str]:
     completed = subprocess.run(
         ["git", "ls-files", "*.py"],
         cwd=root,
@@ -155,7 +179,13 @@ def _assert_all_tracked_files_covered(scope: Sequence[str], root: Path) -> None:
         capture_output=True,
         text=True,
     )
-    tracked_files = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
+    managed = _speckit_managed_python_files(root)
+    tracked = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
+    return [path for path in tracked if path not in managed]
+
+
+def _assert_all_tracked_files_covered(scope: Sequence[str], root: Path) -> None:
+    tracked_files = _tracked_repo_python_files(root)
     assert tracked_files, "expected tracked python files in repository"
     covered: set[str] = {_match_scope_entry(path, scope) for path in tracked_files}
     for entry in scope:

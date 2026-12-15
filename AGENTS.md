@@ -44,11 +44,13 @@ Follow the applicable sequence: specify → clarify → plan → reviewer-owned 
 requirements-quality checklists → tasks → analyze → human validation → implement
 → converge. Record existing approval honestly; new scope needs its own validation.
 
-Explicitly activate the intended feature before every per-slice command. For
-slice 002, from the repository root (choose the actual slice, not this example blindly):
+Explicitly activate the intended feature before every per-slice command and pass
+`SPECIFY_FEATURE_NO_PERSIST=1` alongside `SPECIFY_FEATURE_DIRECTORY` so Spec Kit
+scripts do not write `.specify/feature.json`. For slice 002, from the repository
+root (choose the actual slice, not this example blindly):
 
 ```bash
-SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
+SPECIFY_FEATURE_NO_PERSIST=1 SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
 ```
 
 Do not let ignored local pointer state silently choose a slice. The built-in

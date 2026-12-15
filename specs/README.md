@@ -30,11 +30,12 @@ Current work follows fork-based branch and pull-request discipline:
 ## Activate One Slice Explicitly
 
 Because `.specify/feature.json` is ignored local pointer state and can select the wrong feature
-after another command runs, set the intended directory explicitly before every per-feature Spec Kit
-command:
+after another command runs, set `SPECIFY_FEATURE_DIRECTORY` explicitly together with
+`SPECIFY_FEATURE_NO_PERSIST=1` before every per-feature Spec Kit command (in Spec Kit `v1.5.0`,
+`SPECIFY_FEATURE_NO_PERSIST=1` prevents core scripts from writing `.specify/feature.json`):
 
 ```bash
-SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime <speckit command>
+SPECIFY_FEATURE_NO_PERSIST=1 SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime <speckit command>
 ```
 
 Replace the value for the active slice. Never rely on the ignored pointer when reviewing or

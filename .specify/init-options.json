@@ -5,5 +5,5 @@
   "here": true,
   "integration": "codex",
   "script": "sh",
-  "speckit_version": "1.0.4"
+  "speckit_version": "1.5.0"
 }

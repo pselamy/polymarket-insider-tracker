@@ -75,6 +75,9 @@ where = ["src"]
 [tool.black]
 line-length = 100
 target-version = ["py311"]
+# Spec Kit v1.5.0 installs SHA-256 manifest-tracked markdown_sections.py under .specify/
+# (.specify/integrations/speckit.manifest.json); reformatting it breaks manifest verification.
+extend-exclude = '''^/\.specify/scripts/bash/markdown_sections\.py$'''
 
 # Black is the repository's formatting authority; Ruff remains the lint and import-rule engine.
 [tool.ruff]
