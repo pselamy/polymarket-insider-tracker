@@ -185,7 +185,7 @@ def test_pyproject_exposes_only_the_flat_console_script_entry_point() -> None:
     assert scripts == {SCRIPT_NAME: EXPECTED_ENTRY_POINT}
 
 
-def test_operational_scripts_remain_standalone_repository_files() -> None:
+def test_three_operational_script_files_exist() -> None:
     # Arrange
     paths = [REPO_ROOT / relative_path for relative_path in STANDALONE_SCRIPTS]
 

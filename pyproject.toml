@@ -1,7 +1,7 @@
 [project]
 name = "polymarket-insider-tracker"
 version = "0.1.0"
-description = "Detect insider activity on Polymarket"
+description = "Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
