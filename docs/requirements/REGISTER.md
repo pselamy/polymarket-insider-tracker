@@ -31,14 +31,11 @@ This document is the single reconciled register of record for every atomic funct
 |---|---|---|
 | Legacy IDs in | **266** | `docs/requirements/REQUIREMENTS.md` 54; `specs/001` 26; `specs/002` 30; `specs/003` 28; `specs/004` 40; `specs/005` 88 (`225` FR/NFR + `41` SC; `0` orphaned) |
 | Canonical rows out | **204** | `157` functional (`PIT-FR-001`..`PIT-FR-157`) + `47` non-functional (`PIT-NFR-001`..`PIT-NFR-047`) |
-| By lifecycle state | **204** | `delivered`: **183**; `open`: **13**; `deferred`: **5** (`PIT-FR-025`, `PIT-FR-028`, `PIT-FR-052`, `PIT-FR-101`, `PIT-FR-155`); `dropped`: **1** (`PIT-FR-031`); `superseded`: **2** (`PIT-FR-027`, `PIT-FR-050`) |
 | By lifecycle state | **204** | `delivered`: **187**; `open`: **9**; `deferred`: **5** (`PIT-FR-025`, `PIT-FR-028`, `PIT-FR-052`, `PIT-FR-101`, `PIT-FR-155`); `dropped`: **1** (`PIT-FR-031`); `superseded`: **2** (`PIT-FR-027`, `PIT-FR-050`) |
 | By verification marker | **204** | `*verified*`: **200**; `*located*`: **4** (`PIT-FR-149`, `PIT-NFR-022`, `PIT-NFR-042`, `PIT-NFR-043`); `*unchecked*`: **0** |
 | By topic | **204** | Ingestion: **47**; Detection: **18**; Scoring: **12**; Alerts: **16**; Configuration: **13**; Command Line: **11**; Operations: **24**; Quality: **26**; Records: **37** |
 
 ## Conflicts Identified
-
-**2026-12-15 correction (#296):** Current row counts are 187 delivered and 9 open; the earlier lifecycle total above is historical.
 
 **2026-12-15 correction (#293):** The historical configuration conflicts 6, 7 (`PIT-FR-048` only), and 11 below are resolved by the documentation and evidence in their current register rows. `PIT-FR-137` remains open.
 
