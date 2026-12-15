@@ -1,14 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 26,
+    "revision": 27,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "issue-296-newcomer-walkthrough",
+    "command": "issue-298-cross-slice-docs",
     "changed": [
       "meta",
-      "stories",
-      "tasks"
+      "stories"
     ]
   },
   "project": {
@@ -5121,12 +5120,12 @@
     {
       "id": "S3.10",
       "parent": "E3",
-      "title": "Close cross-slice operational, /metrics, .env.example, and static-gate README gaps surfaced by REGISTER.md",
+      "title": "Close cross-slice operational, metrics, environment, static-gate, and contributor documentation gaps",
       "status": "open",
       "priority": "P1",
-      "priority_rationale": "Surfaced by S1.1 REGISTER.md cross-slice audit (C26): five concrete Slice 002, Slice 003, and NFR-11 documentation/config drifts had no owning story in rev 3.",
+      "priority_rationale": "Six cross-slice documentation and configuration-text gaps identified in issue #298.",
       "size": "S",
-      "benefit": "Bring README.md and .env.example into complete agreement with Slice 002 static gates, Slice 003 failure/duplicate semantics, and /metrics output.",
+      "benefit": "Align operational and contributor documentation with current implementation and verification gates.",
       "depends_on": [
         "S2.1"
       ],
