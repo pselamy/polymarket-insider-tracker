@@ -31,27 +31,31 @@ SAMPLE_END_MARKER = "<!-- sample-alert:end -->"
 ARCHITECTURE_HEADING = "Architecture"
 
 
+README_WALKTHROUGH_TRADE = TradeEvent(
+    market_id="market_abc123",
+    trade_id="tx_001",
+    wallet_address="0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d",
+    side="BUY",
+    outcome="Yes",
+    outcome_index=0,
+    price=Decimal("0.65"),
+    size=Decimal("5000"),
+    timestamp=datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
+    asset_id="token_123",
+    event_title="Will X announce Y by March 2026?",
+)
+README_WALKTHROUGH_MARKET = MarketMetadata(
+    condition_id="market_abc123",
+    question="Will X announce Y by March 2026?",
+    description="",
+    tokens=(),
+    category="science",
+)
+
+
 def _fixture_assessment() -> RiskAssessment:
-    trade = TradeEvent(
-        market_id="market_abc123",
-        trade_id="tx_001",
-        wallet_address="0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d",
-        side="BUY",
-        outcome="Yes",
-        outcome_index=0,
-        price=Decimal("0.65"),
-        size=Decimal("5000"),
-        timestamp=datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
-        asset_id="token_123",
-        event_title="Will X announce Y by March 2026?",
-    )
-    metadata = MarketMetadata(
-        condition_id="market_abc123",
-        question="Will X announce Y by March 2026?",
-        description="",
-        tokens=(),
-        category="science",
-    )
+    trade = README_WALKTHROUGH_TRADE
+    metadata = README_WALKTHROUGH_MARKET
     verdict = VolumeVerdict(
         state=VolumeState.AVAILABLE,
         reason="gamma",
