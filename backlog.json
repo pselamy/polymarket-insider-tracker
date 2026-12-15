@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 26,
+    "revision": 27,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
     "command": "issue-298-cross-slice-docs",
@@ -5054,7 +5054,7 @@
       "id": "S3.8",
       "parent": "E3",
       "title": "Publish newcomer walkthrough (0.80 disclosure + 0.40 dry run) with deterministic offline test (FR-046)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Independently reviewable walkthrough slice (separated from clean-checkout timing S3.9) closing FR-046.",
       "size": "M",
@@ -5082,7 +5082,8 @@
         "C14",
         "C32"
       ],
-      "existing_id": "#296"
+      "existing_id": "#296",
+      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
     },
     {
       "id": "S3.9",
@@ -6763,7 +6764,7 @@
       "id": "T3.8.1",
       "parent": "S3.8",
       "title": "Author README newcomer walkthrough demonstrating 0.80 unreachable disclosure and 0.40 dry-run output (FR-046)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Closes FR-046 README newcomer story while keeping default 0.80 and slice 004 D2=R0 intact.",
       "size": "S",
@@ -6773,13 +6774,14 @@
       "verification": "README.md documents exact polymarket-insider-tracker --config-check (0.80 unreachable) and DETECTOR_ALERT_THRESHOLD=0.40 --dry-run commands matching FR-046.",
       "evidence": [
         "C14"
-      ]
+      ],
+      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
     },
     {
       "id": "T3.8.2",
       "parent": "S3.8",
       "title": "Implement deterministic offline tests/integration/test_newcomer_walkthrough.py",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Provides executable verification of FR-046 walkthrough without external calls.",
       "size": "M",
@@ -6792,7 +6794,8 @@
       "verification": "uv run pytest tests/integration/test_newcomer_walkthrough.py proves 0.80 unreachable disclosure, 0.40 dry_run persistence (004.1 score 0.450), 0 external sends, 0 Redis dedup writes, and sample parity.",
       "evidence": [
         "C14"
-      ]
+      ],
+      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
     },
     {
       "id": "T3.9.1",
