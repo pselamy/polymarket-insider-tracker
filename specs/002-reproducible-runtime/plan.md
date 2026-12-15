@@ -308,3 +308,5 @@ through the aggregate rather than introducing a second workflow/job registry.
 Run the existing static, supported compatibility and disposable service profiles. Preserve exact
 candidate identity and independent review before protected publication. No dependency, migration,
 source exclusion, suppression, threshold increase, or detector/scoring change is needed.
+
+**Later decision (issue #324):** The per-change Apple advisory job was removed; Apple release evidence remains local. Earlier references above describe the original implementation.

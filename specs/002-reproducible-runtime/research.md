@@ -249,3 +249,5 @@ floor is 3.10, covering all three. No score threshold and no requiredness are cl
 - A standalone rationale document under `docs/`: rejected per the canonical-specs
   directive — lasting tool/quality rationale belongs in this existing spec package,
   not in a parallel report.
+
+**Later decision (issue #324):** The per-change Apple advisory job was removed; Apple release evidence remains local. Earlier references above describe the original implementation.

@@ -21,17 +21,17 @@ This tool makes **no** lead-time, price-prediction, insider-detection, or profit
 
 ---
 
-## 2. Target Users *(Proposed — Pending Owner Confirmation)*
+## 2. Target Users
 
-> **Status: Proposed.** The repository owner has not described target users in his own words. The profiles below are proposed from existing repository documentation (`README.md:9,29-88,101-115,183-193,333-340`, `.specify/memory/constitution.md:22-28,64-71`, `specs/005-readme-promised-cli/spec.md:48-176`) and public support activity (such as open issue `#93`) and await owner confirmation.
+> **Status: Confirmed by the owner on 2026-12-15** (`PIT-DEC-028`). The profiles were derived from existing repository documentation (`README.md:9,29-88,101-115,183-193,333-340`, `.specify/memory/constitution.md:22-28,64-71`, `specs/005-readme-promised-cli/spec.md:48-176`) and public support activity (such as open issue `#93`).
 
-### Who it is for *(proposed)*
+### Who it is for
 
 - **Market-transparency researchers and analysts** who self-host a local PostgreSQL/Redis stack and query persisted `004.1` `risk_assessments` records to inspect size anomalies, niche-market context, low-activity proxy-wallet observations, and best-effort ERC20 USDC funding traces (`specs/005-readme-promised-cli/spec.md:114-126`, `PIT-FR-032`, `PIT-FR-157`).
 - **Technical CLI operators** comfortable with Git, `uv`, Docker Compose, environment variables, HTTP health probes, Prometheus metrics, and optional Discord/Telegram webhooks who run the tracker unattended (`specs/005-readme-promised-cli/spec.md:84-95`, `README.md:35-115`).
 - **Newcomers and contributors** evaluating or extending the repository from a clean checkout using deterministic offline tests and dry-run mode (`specs/005-readme-promised-cli/spec.md:48-80,148-161`).
 
-### Who it is not for *(proposed)*
+### Who it is not for
 
 - **Traders or copy-trading users** seeking automated order execution, trade signals, or financial advice (`PIT-NFR-001`, `.specify/memory/constitution.md:22-28`, `README.md:333-340`).
 - **Users expecting a hosted service, web dashboard, or pre-built binary/container** (no web UI or BFF layer, `.specify/memory/constitution.md:67`; checkout-only distribution for v1, Section 7).
@@ -107,7 +107,7 @@ As specified in `specs/005-readme-promised-cli/spec.md` on `main`:
 
 ## 6. Operating Requirements and Non-Functional Commitments
 
-- **Python & platforms**: CPython `3.11`, `3.12`, and `3.13` (`requires-python = ">=3.11,<3.14"`, rejecting `3.10` and `3.14+`, `PIT-NFR-014`, `pyproject.toml:6`); Ubuntu 24.04 `x86_64` blocking CI (`PIT-NFR-031`); Apple Silicon macOS (`arm64`) advisory CI (`PIT-NFR-032`).
+- **Python & platforms**: CPython `3.11`, `3.12`, and `3.13` (`requires-python = ">=3.11,<3.14"`, rejecting `3.10` and `3.14+`, `PIT-NFR-014`, `pyproject.toml:6`); Ubuntu 24.04 `x86_64` blocking CI (`PIT-NFR-031`); Apple Silicon macOS (`arm64`) local release evidence (`PIT-NFR-032`).
 - **Reproducible install**: `uv >=0.11,<0.12` (CI pinned to `0.11.26`), checked-in `uv.lock`, and `uv sync --locked --all-extras` (`PIT-NFR-015`, `PIT-NFR-033`). Current `< 5 min` clean-checkout foundation timing receipt is `open` (`PIT-NFR-016`).
 - **PostgreSQL & migrations**: PostgreSQL 15 (`docker-compose.yml:2-19`, `PIT-FR-061`), one canonical `postgresql+psycopg://` `DATABASE_URL` shared by app and Alembic (`PIT-FR-046`), temporary normalization with warning for `postgresql://` and `postgresql+asyncpg://` (`PIT-FR-132`), rejection of asyncpg-only query options (`PIT-FR-133`), `alembic upgrade head` (`PIT-FR-147`), and loopback-only disposable migration verification (`PIT-FR-062`, `PIT-FR-148`, `PIT-FR-149`).
 - **Redis**: Redis 7 (`docker-compose.yml:21-35`, `PIT-FR-061`), validated `REDIS_URL` (`PIT-FR-047`), storing ingestion checkpoints/identities/loss events (`PIT-FR-011`, `PIT-FR-078`), Gamma volume cache (`PIT-FR-020`), and channel-scoped dedup/CAS claims (`PIT-FR-116`, `PIT-FR-036`, `PIT-NFR-007`), with `fakeredis` parity proved against real loopback Redis (`PIT-NFR-020`, `PIT-NFR-035`).
@@ -201,19 +201,19 @@ Trade delivery from `TradePoller` to the detection callback is **at-most-once** 
 
 ## 9. Roadmap
 
-Ordered from the register's `open` and `deferred` rows and recorded owner decisions; **items or sequencing without an explicit owner decision are marked *(proposed)***:
+The owner confirmed this roadmap order on 2026-12-15 (`PIT-DEC-028`).
 
 1. **Product records & Spec Kit alignment** *(owner-decided sequence)*: Requirement register landed ([`docs/requirements/REGISTER.md`](../requirements/REGISTER.md)); decision register landed ([`docs/decisions/README.md`](../decisions/README.md), PR `#252` commit `7bb23bb`, extended in PR `#265` commit `bdae9ef`); this PRD landed (PR `#264`, commit `e317f18`); Spec Kit configuration audit and constitution v2.1.0 alignment (owner decisions D6, D7).
-2. **Feature 005 CLI design & installed flat command** *(owner-decided scope; internal sequencing proposed)*: Finalize and merge open design PR `#262`, then deliver `polymarket-insider-tracker` console script, `absl-py` migration, MIT `pyproject.toml` metadata, truthful headline/descriptions, complete `--help`/`README.md` reference, and drift gate (`PIT-FR-040`, `PIT-FR-126`, `PIT-FR-042`, `PIT-FR-043`, `PIT-NFR-023`, `PIT-NFR-024`, `PIT-FR-001`, `PIT-FR-065`, `PIT-FR-129`, `PIT-FR-130`).
-3. **Truthful ingestion, alert framing, operational safety & docs reconciliation** *(owner-decided D1, D8, D11, custom v2 envelope; sub-slice ordering proposed)*: Enforce v2 envelope across all custom `POLYMARKET_TRADES_URL` paths (`PIT-FR-006`, `PIT-FR-067`), then remove unused `RiskScorer` `redis`/`key_prefix` and legacy `TradesSourceClient` (owner decision D8); embed research-only alert disclaimers (`PIT-FR-038`); close health-bind, port `8080` collision, newcomer walkthrough, `< 5 min` timing receipt, and remaining README/config/contributor doc gaps (`PIT-FR-008`, `PIT-FR-048`, `PIT-FR-069`, `PIT-FR-070`, `PIT-FR-075`, `PIT-FR-084`, `PIT-FR-103`, `PIT-FR-109`, `PIT-FR-120`, `PIT-FR-123`, `PIT-FR-136`, `PIT-FR-137`, `PIT-FR-143`, `PIT-FR-144`, `PIT-FR-146`, `PIT-FR-151`, `PIT-FR-152`, `PIT-FR-153`, `PIT-FR-154`, `PIT-NFR-011`, `PIT-NFR-012`, `PIT-NFR-016`, `PIT-NFR-017`).
-4. **Pre-T027 Slice 004 completion** *(proposed sequencing)*: Display effective alert threshold on every alert surface (`PIT-FR-039`, open PR `#244` / `#247`) and record authorized live Gamma qualification `T018` (`PIT-FR-092`).
-5. **Test standard retrofit** *(owner standard `#240` and decision D9; per-module ordering proposed)*: Retrofit unenrolled modules to AAA, single assertion per test, property-based tests, and mutation-testing floor.
+2. **Feature 005 CLI design & installed flat command** *(owner-decided scope and sequencing)*: Design PR `#262` merged and Feature 005 delivered the `polymarket-insider-tracker` console script, `absl-py` migration, MIT `pyproject.toml` metadata, truthful headline/descriptions, complete `--help`/`README.md` reference, and drift gate (`PIT-FR-040`, `PIT-FR-126`, `PIT-FR-042`, `PIT-FR-043`, `PIT-NFR-023`, `PIT-NFR-024`, `PIT-FR-001`, `PIT-FR-065`, `PIT-FR-129`, `PIT-FR-130`).
+3. **Truthful ingestion, alert framing, operational safety & docs reconciliation** *(owner-decided D1, D8, D11, custom v2 envelope and sequencing)*: The v2 envelope across all custom `POLYMARKET_TRADES_URL` paths was delivered (`PIT-FR-006`, `PIT-FR-067`); remove unused `RiskScorer` `redis`/`key_prefix` and legacy `TradesSourceClient` (owner decision D8); research-only alert disclaimers were delivered (`PIT-FR-038`); close health-bind, port `8080` collision, newcomer walkthrough, `< 5 min` timing receipt, and remaining README/config/contributor doc gaps (`PIT-FR-048`, `PIT-FR-084`, `PIT-FR-109`, `PIT-FR-120`, `PIT-FR-123`, `PIT-FR-136`, `PIT-FR-137`, `PIT-FR-143`, `PIT-FR-144`, `PIT-FR-146`, `PIT-FR-151`, `PIT-FR-152`, `PIT-NFR-011`, `PIT-NFR-016`, `PIT-NFR-017`).
+4. **Pre-T027 Slice 004 completion** *(owner-confirmed sequencing)*: Display effective alert threshold on every alert surface (`PIT-FR-039`, open PR `#244` / `#247`) and record authorized live Gamma qualification `T018` (`PIT-FR-092`).
+5. **Test standard retrofit** *(owner standard `#240`, decision D9 and confirmed ordering)*: Retrofit unenrolled modules to AAA, single assertion per test, property-based tests, and mutation-testing floor.
 6. **Later breaking removal** *(deferred)*: Remove deprecated `POLYMARKET_API_KEY` under a separately approved Constitution Principle V specification (`PIT-FR-052`).
 
 ### Out of scope for now
 
 - **Backtesting and statistical calibration** — **deferred** to separate approved specifications (`PIT-FR-028`, `PIT-FR-155`, `.specify/memory/constitution.md:69-71`).
-- **Two-group wallet scoring (`0.50` confidence + `1.2x` bonus)** — **gated on T027** (`PIT-FR-025`, `PIT-FR-101`, `deferred`); owner adjudication on T027 Part B (PR `#237` / `#248`, decision D2) is **pending**.
+- **Two-group wallet scoring (`0.50` confidence + `1.2x` bonus)** — **gated on T027** (`PIT-FR-025`, `PIT-FR-101`, `deferred`); a fresh pre-registered T027 Part B run requires a PASS and prior written owner authorization of its request budget (`PIT-DEC-026`, #325).
 
 ---
 

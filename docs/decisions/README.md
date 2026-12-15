@@ -248,7 +248,7 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-024 — Upgrade Spec Kit from `1.0.4` to `1.5.0` in its own pull request
 
-- **Status:** Confirmed by owner (2026-12-14); tracked in [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283) under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268)
+- **Status:** Amended by `PIT-DEC-029` (2026-12-15); originally confirmed by owner (2026-12-14); tracked in [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283) under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268)
 - **Decision:** Upgrade the repository's Spec Kit files for the existing `codex` integration from `v1.0.4` to `v1.5.0` in a dedicated pull request (`specify integration upgrade codex`), picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script and template fixes, and upstream `workflow.yml` `1.0.2`. Owner words: `"move from 1.0.4 to 1.5.0 in its own pull request"`.
 - **Reason:** Closes the 35-release version gap and `SPECIFY_FEATURE_NO_PERSIST` audit findings in `specs/audit/spec-kit-configuration-audit.md` (Section 5 and Section 9 Question 4) in an isolated, manifest-verified pull request.
 - **Boundary:** Scoped to upgrading the existing `codex` Spec Kit integration from `v1.0.4` to `v1.5.0` in its own pull request (verifying manifest SHA-256 hashes and `specify integration status --json`, documenting `SPECIFY_FEATURE_NO_PERSIST=1` in `AGENTS.md` and `specs/README.md`, and refreshing `specs/audit/spec-kit-configuration-audit.md`); installs no further Spec Kit agent integration (`PIT-DEC-025`) and adds no bespoke checker script (`PIT-DEC-003`).
@@ -266,28 +266,56 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Revisit trigger:** An explicit future owner decision to change the `.claude/skills` policy or adopt an additional Spec Kit agent integration.
 - **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); amends `PIT-DEC-012` and resolves Section 9 Questions 1–3 of `specs/audit/spec-kit-configuration-audit.md`.
 
+## PIT-DEC-026 — T027 Part B wallet gate
+
+- **Status:** Confirmed by owner (2026-12-15)
+- **Decision:** Decided by adopting a recommendation (owner words: "as recommended"): Merge PR #237 as a record of the post-run amendment; it does not pass the gate. A fresh pre-registered run is required (#325), with the owner’s written authorization of the request budget before it starts. The wallet group stays non-scoring until a PASS (PIT-FR-089); PIT-FR-025 and PIT-FR-101 remain deferred.
+- **Reason:** A post-run amendment does not establish a pre-registered qualification.
+- **Boundary:** The fresh run and authorization are tracked in #325.
+- **Deferred:** Implementation where tracked above.
+- **Revisit trigger:** A future owner decision or new evidence affecting this decision.
+- **Source:** Owner decision of 2026-12-15.
+
+## PIT-DEC-027 — Remove unused wallet relationships storage
+
+- **Status:** Confirmed by owner (2026-12-15)
+- **Decision:** Decided by adopting a recommendation (owner words: "as recommended"): Schedule removal of the unused wallet_relationships table, ORM model, and RelationshipRepository with a reversible Alembic migration and a Principle V migration note (#323). Graph or cluster detection is not planned.
+- **Reason:** Unused storage has no runtime writer and no planned graph or cluster use.
+- **Boundary:** Implementation is tracked in #323.
+- **Deferred:** Implementation where tracked above.
+- **Revisit trigger:** A future owner decision or new evidence affecting this decision.
+- **Source:** Owner decision of 2026-12-15.
+
+## PIT-DEC-028 — Confirm PRD users and roadmap order
+
+- **Status:** Confirmed by owner (2026-12-15)
+- **Decision:** Decided by adopting a recommendation (owner words: "as recommended"): Confirm the target users and roadmap order in PRD sections 2 and 9 as written.
+- **Reason:** The documented audience and order are accepted by the owner.
+- **Boundary:** Correct plainly stale status statements in those sections.
+- **Deferred:** Implementation where tracked above.
+- **Revisit trigger:** A future owner decision or new evidence affecting this decision.
+- **Source:** Owner decision of 2026-12-15.
+
+## PIT-DEC-029 — Amend Spec Kit upgrade target to v1.4.2
+
+- **Status:** Confirmed by owner (2026-12-15)
+- **Decision:** Decided by adopting a recommendation (owner words: "as recommended"): Amend PIT-DEC-024 to upgrade the existing integration to v1.4.2, not v1.5.0, in a dedicated pull request (#283). PR #318 is closed unmerged.
+- **Reason:** v1.5.0 adds a third-party Python file under .specify/scripts/bash/ rejected by the repository formatting, coverage and source-scope gates; the owner’s rules forbid exemptions. v1.4.2 contains no Python file there and includes SPECIFY_FEATURE_NO_PERSIST, introduced in v1.0.11.
+- **Boundary:** The upgrade remains tracked in #283; no exemptions are authorized.
+- **Deferred:** Implementation where tracked above.
+- **Revisit trigger:** A future owner decision or new evidence affecting this decision.
+- **Source:** Owner decision of 2026-12-15.
+
+## PIT-DEC-030 — Remove Apple Silicon advisory CI job
+
+- **Status:** Confirmed by owner (2026-12-15)
+- **Decision:** Decided by adopting a recommendation (owner words: "as recommended"): Remove the Apple Silicon advisory job from per-change CI, tracked in #324.
+- **Reason:** The advisory job has not produced useful results and obscures CI status.
+- **Boundary:** Implementation and verification are tracked in #324.
+- **Deferred:** Implementation where tracked above.
+- **Revisit trigger:** A future owner decision or new evidence affecting this decision.
+- **Source:** Owner decision of 2026-12-15.
+
 ## Open decisions
 
-The items below await an explicit owner decision. Options are listed neutrally without presenting any recommendation as decided.
-
-### Wallet-subject qualification gate (Spec 004 T027 Part B / [PR #237](https://github.com/pselamy/polymarket-insider-tracker/pull/237) / [#248](https://github.com/pselamy/polymarket-insider-tracker/issues/248))
-
-Does [PR #237](https://github.com/pselamy/polymarket-insider-tracker/pull/237) (the four-address re-walk post-run amendment to T027 Part B run 1, tracking [#248](https://github.com/pselamy/polymarket-insider-tracker/issues/248)) pass the Spec 004 T027 Part B wallet-subject qualification gate? Governs deferred requirements `PIT-FR-025` (unknown-age low-activity wallet scoring) and `PIT-FR-101` (two-group `1.2x` multi-signal bonus), while `PIT-FR-089` keeps the wallet group non-scoring until adjudicated.
-
-- **Option A — Accept [PR #237](https://github.com/pselamy/polymarket-insider-tracker/pull/237) as T027 Part B PASS:** Merge [PR #237](https://github.com/pselamy/polymarket-insider-tracker/pull/237), mark T027 complete in `specs/004-truthful-detection-contract/tasks.md`, close [#248](https://github.com/pselamy/polymarket-insider-tracker/issues/248), and unlock Follow-up O6 wallet-group qualification and two-group scoring.
-- **Option B — Require a fresh pre-registered Part B run:** Keep the wallet group non-scoring (`004.1`) and Follow-up O6 blocked until a new pre-registered Part B run executes and passes.
-- **Option C — Keep the wallet group permanently non-scoring:** Record closure of the T027/O6 path in this register, close [#248](https://github.com/pselamy/polymarket-insider-tracker/issues/248) and [PR #237](https://github.com/pselamy/polymarket-insider-tracker/pull/237), and retire `PIT-FR-025` and `PIT-FR-101`.
-
-### Unused `wallet_relationships` table and `RelationshipRepository` (`docs/requirements/DEAD-CODE.md`)
-
-Split from `PIT-DEC-014` (`docs/requirements/DEAD-CODE.md`): should the repository keep or schedule removal of the unused `wallet_relationships` database table, ORM model, and `RelationshipRepository` (which currently have no runtime writer in `pipeline.py`)?
-
-- **Option A — Keep `wallet_relationships` and `RelationshipRepository`:** Retain the table, model, and repository for planned future graph or clustering detection, recording an explicit keep entry in this register and `docs/requirements/DEAD-CODE.md` with no schema or code removal.
-- **Option B — Schedule removal of `wallet_relationships` and `RelationshipRepository`:** Schedule an approved Alembic schema migration and Constitution Principle V deprecation/removal change after explicit owner sign-off.
-
-### Target users and roadmap order in the Product Requirements Document ([PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264), merged as `e317f18`)
-
-Should the proposed target-user / non-target-user profiles (`docs/product/PRD.md` Section 2) and proposed internal roadmap sequencing (`docs/product/PRD.md` Section 9) merged in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) be confirmed as written or revised?
-
-- **Option A — Confirm proposed Section 2 target users and Section 9 roadmap order:** Remove the pending-confirmation labels in `docs/product/PRD.md` and record owner confirmation in this register.
-- **Option B — Revise target users and/or roadmap order:** Update `docs/product/PRD.md` Sections 2 and/or 9 to reflect the owner's revised audience boundaries or post-Feature-005 sequencing before locking downstream tracker milestones.
+None at present.

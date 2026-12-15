@@ -293,7 +293,7 @@ Judged against the cheat-sheet SDD sequence (`docs/cheat-sheet.md:26-33,53-67`: 
 
 4. **Spec Kit upgrade from `v1.0.4` to `v1.5.0` (Audit Rows #4, #10, #21)**:
    Should we open a separate PR to upgrade the repository's Spec Kit files from `v1.0.4` to `v1.5.0` via `specify integration upgrade codex` (picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script fixes, and `workflow.yml` `1.0.2`)?
-   Decided: upgrade Spec Kit from `1.0.4` to `1.5.0` for the existing Codex integration in its own pull request (PIT-DEC-024)
+   Decided: upgrade Spec Kit from `1.0.4` to `1.4.2` for the existing Codex integration in its own pull request (PIT-DEC-024, amended by PIT-DEC-029)
 
 ## Addendum — 2026-12-15: Spec Kit v1.4.2
 
