@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import builtins
+import contextlib
+import copy
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, Protocol, cast
 
 import pytest
 from absl import flags as absl_flags
@@ -72,7 +74,7 @@ def _run_main_capturing(
     argv: Sequence[str],
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
-) -> tuple[int, str, str, int]:
+) -> tuple[int | None, str, str, int]:
     opened: list[object] = []
 
     def spy_open(file: object, *args: object, **kwargs: object) -> NoReturn:
@@ -81,11 +83,21 @@ def _run_main_capturing(
         raise AssertionError(f"unexpected file open during CLI parsing: {file!r}")
 
     monkeypatch.setattr(builtins, "open", spy_open)
-    with pytest.raises(SystemExit) as exc_info:
+    exit_code: int | None = None
+    try:
         main(argv)
+    except SystemExit as exc:
+        exit_code = exc.code if isinstance(exc.code, int) else -1
     captured = capsys.readouterr()
-    code = exc_info.value.code if isinstance(exc_info.value.code, int) else -1
-    return code, captured.out, captured.err, len(opened)
+    return exit_code, captured.out, captured.err, len(opened)
+
+
+def _invoke_main_exit_code(argv: Sequence[str]) -> int | str | None:
+    try:
+        main(argv)
+    except SystemExit as exc:
+        return exc.code
+    return None
 
 
 def _require_valid_settings() -> Settings:
@@ -95,10 +107,12 @@ def _require_valid_settings() -> Settings:
     return settings
 
 
-def _parse_error_message(argv: Sequence[str]) -> str:
-    with pytest.raises(CliUsageError) as exc_info:
+def _parse_error_message(argv: Sequence[str]) -> str | None:
+    try:
         parse_cli_flags(argv)
-    return str(exc_info.value)
+    except CliUsageError as exc:
+        return str(exc)
+    return None
 
 
 def _materialize_argv(template: tuple[str, ...], flagfile_path: Path) -> list[str]:
@@ -116,13 +130,63 @@ def _make_flagfile(tmp_path: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+_GlobalFlagsSnapshot = tuple[tuple[tuple[str, object, int, bool], ...], bool]
+
+
+class _ObservableFlag(Protocol):
+    @property
+    def value(self) -> object: ...
+
+    present: int
+    using_default_value: bool
+
+
+def _snapshot_flag_entry(
+    fv: absl_flags.FlagValues,
+    name: str,
+) -> tuple[str, object, int, bool]:
+    flag = cast(_ObservableFlag, fv[name])
+    return (name, copy.deepcopy(flag.value), flag.present, flag.using_default_value)
+
+
+def _snapshot_global_absl_flags() -> _GlobalFlagsSnapshot:
+    fv = absl_flags.FLAGS
+    entries = tuple(_snapshot_flag_entry(fv, name) for name in sorted(fv))
+    return (entries, fv.is_parsed())
+
+
+def _register_global_sentinels(fv: absl_flags.FlagValues) -> list[str]:
+    definers: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("dry-run", lambda: absl_flags.DEFINE_boolean("dry-run", False, "", flag_values=fv)),
+        ("log-level", lambda: absl_flags.DEFINE_string("log-level", "INFO", "", flag_values=fv)),
+        ("health-port", lambda: absl_flags.DEFINE_integer("health-port", 8080, "", flag_values=fv)),
+    )
+    added: list[str] = []
+    for name, define in definers:
+        if name not in fv:
+            define()
+            added.append(name)
+    return added
+
+
+@contextlib.contextmanager
+def _with_global_sentinel_flags() -> Generator[None, None, None]:
+    fv = absl_flags.FLAGS
+    added = _register_global_sentinels(fv)
+    try:
+        yield
+    finally:
+        fv.remove_flag_values(added)
+
+
 def test_parse_cli_flags_leaves_global_absl_flags_untouched() -> None:
     # Arrange
-    before = (list(absl_flags.FLAGS), absl_flags.FLAGS.is_parsed())
+    with _with_global_sentinel_flags():
+        before = _snapshot_global_absl_flags()
 
-    # Act
-    parse_cli_flags(["--dry-run", "--log-level", "DEBUG", "--health-port", "8080"])
-    after = (list(absl_flags.FLAGS), absl_flags.FLAGS.is_parsed())
+        # Act
+        parse_cli_flags(["--dry-run", "--log-level", "DEBUG", "--health-port", "8080"])
+        after = _snapshot_global_absl_flags()
 
     # Assert
     assert after == before
@@ -383,6 +447,20 @@ def test_apply_cli_overrides_handles_optional_health_port(
     assert settings.health_port == expected
 
 
+def test_main_nodry_run_config_check_exits_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://localhost/test")
+    monkeypatch.setenv("DRY_RUN", "true")
+
+    # Act
+    exit_code = _invoke_main_exit_code(["--config-check", "--nodry-run"])
+
+    # Assert
+    assert exit_code == EXIT_SUCCESS
+
+
 def test_main_nodry_run_overrides_valid_dry_run_env_in_config_check(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -392,7 +470,7 @@ def test_main_nodry_run_overrides_valid_dry_run_env_in_config_check(
     monkeypatch.setenv("DRY_RUN", "true")
 
     # Act
-    with pytest.raises(SystemExit):
+    with contextlib.suppress(SystemExit):
         main(["--config-check", "--nodry-run"])
     stdout = capsys.readouterr().out
 

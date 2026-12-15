@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import builtins
 import contextlib
+import copy
 import tempfile
+from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import Literal, NoReturn
+from typing import Literal, NoReturn, Protocol, cast
 
 import pytest
 from absl import flags as absl_flags
@@ -385,19 +387,69 @@ def test_every_strict_long_flag_prefix_fails_as_unknown_flag(prefix: str) -> Non
     assert error_text == _MSG_CLASS_3
 
 
+_GlobalFlagsSnapshot = tuple[tuple[tuple[str, object, int, bool], ...], bool]
+
+
+class _ObservableFlag(Protocol):
+    @property
+    def value(self) -> object: ...
+
+    present: int
+    using_default_value: bool
+
+
+def _snapshot_flag_entry(
+    fv: absl_flags.FlagValues,
+    name: str,
+) -> tuple[str, object, int, bool]:
+    flag = cast(_ObservableFlag, fv[name])
+    return (name, copy.deepcopy(flag.value), flag.present, flag.using_default_value)
+
+
+def _snapshot_global_absl_flags() -> _GlobalFlagsSnapshot:
+    fv = absl_flags.FLAGS
+    entries = tuple(_snapshot_flag_entry(fv, name) for name in sorted(fv))
+    return (entries, fv.is_parsed())
+
+
+def _register_global_sentinels(fv: absl_flags.FlagValues) -> list[str]:
+    definers: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("dry-run", lambda: absl_flags.DEFINE_boolean("dry-run", False, "", flag_values=fv)),
+        ("log-level", lambda: absl_flags.DEFINE_string("log-level", "INFO", "", flag_values=fv)),
+        ("health-port", lambda: absl_flags.DEFINE_integer("health-port", 8080, "", flag_values=fv)),
+    )
+    added: list[str] = []
+    for name, define in definers:
+        if name not in fv:
+            define()
+            added.append(name)
+    return added
+
+
+@contextlib.contextmanager
+def _with_global_sentinel_flags() -> Generator[None, None, None]:
+    fv = absl_flags.FLAGS
+    added = _register_global_sentinels(fv)
+    try:
+        yield
+    finally:
+        fv.remove_flag_values(added)
+
+
 @given(argv=st.lists(_ARGV_TOKENS, max_size=6))
 @settings(max_examples=100, derandomize=True, deadline=None)
 def test_global_absl_flags_remains_unmodified_across_arbitrary_argvs(argv: list[str]) -> None:
     # Arrange
-    before = (list(absl_flags.FLAGS), absl_flags.FLAGS.is_parsed())
+    with _with_global_sentinel_flags():
+        before = _snapshot_global_absl_flags()
 
-    # Act
-    try:
-        result: ParsedCliFlags | None = parse_cli_flags(argv)
-    except CliUsageError:
-        result = None
-    _ = result
-    after = (list(absl_flags.FLAGS), absl_flags.FLAGS.is_parsed())
+        # Act
+        try:
+            result: ParsedCliFlags | None = parse_cli_flags(argv)
+        except CliUsageError:
+            result = None
+        _ = result
+        after = _snapshot_global_absl_flags()
 
     # Assert
     assert after == before
