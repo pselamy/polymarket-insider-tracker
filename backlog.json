@@ -1,12 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 23,
+    "revision": 24,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "issue-293-config-docs",
+    "command": "issue-294-health-host",
     "changed": [
       "meta",
+      "stories",
       "tasks"
     ]
   },
@@ -4997,7 +4998,7 @@
       "id": "S3.6",
       "parent": "E3",
       "title": "Add configurable HEALTH_HOST bind interface and disclose unauthenticated exposure (NFR-012)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Independently reviewable network-security slice closing NFR-012 without bundling unrelated config docs or Compose port edits.",
       "size": "S",
@@ -6710,7 +6711,7 @@
       "id": "T3.6.1",
       "parent": "S3.6",
       "title": "Add optional HEALTH_HOST setting and wire HealthMonitor.start_http_server host binding (NFR-012)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Enables loopback 127.0.0.1 binding while retaining backward-compatible 0.0.0.0 default.",
       "size": "S",
@@ -6726,7 +6727,7 @@
       "id": "T3.6.2",
       "parent": "S3.6",
       "title": "Document HEALTH_HOST and unauthenticated 0.0.0.0 health-endpoint exposure in README.md and .env.example",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Discloses unauthenticated exposure and local loopback hardening guidance per NFR-012.",
       "size": "S",
