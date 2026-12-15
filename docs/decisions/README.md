@@ -218,13 +218,23 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-021 — Keep the owner's planning backlog outside this public repository
 
-- **Status:** Conservative default recorded by the supervising session (2026-12-14; publication left unchosen by the owner, reversible at the owner's word)
+- **Status:** Superseded by `PIT-DEC-022` (2026-12-14); originally a conservative default recorded by the supervising session (2026-12-14; publication left unchosen by the owner, reversible at the owner's word)
 - **Decision:** The owner's planning backlog is kept outside this repository. Public product records committed here remain the requirement register (`docs/requirements/REGISTER.md`), the Product Requirements Document (`docs/product/PRD.md`, merged in [PR #264](https://github.com/pselamy/polymarket-insider-tracker/pull/264) as `e317f18`), this decision register (`docs/decisions/README.md`, extended in [PR #265](https://github.com/pselamy/polymarket-insider-tracker/pull/265) as `bdae9ef`), Spec Kit feature artifacts (`specs/`), and GitHub issues and pull requests.
 - **Reason:** Conservative public-repository hygiene: keeps internal planning machinery out of the public MIT repository unless the owner explicitly chooses to publish it.
 - **Boundary:** Applies to all commits, pull requests, and documentation in `pselamy/polymarket-insider-tracker`; public docs must remain self-contained and free of private planning artifacts or local paths.
 - **Deferred:** Any future publication of internal planning artifacts unless explicitly requested by the owner.
 - **Revisit trigger:** The owner directs that planning records be brought into the public repository.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14; publication not chosen by the owner, conservative default adopted by the supervising session and reversible at the owner's word).
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14; publication not chosen by the owner, conservative default adopted by the supervising session and reversible at the owner's word). Superseded by `PIT-DEC-022`.
+
+## PIT-DEC-022 — Commit `backlog.json` to the public repository and validate externally
+
+- **Status:** Confirmed by owner (2026-12-14); supersedes `PIT-DEC-021`; `backlog.json` committed at repository root
+- **Decision:** Publish the sanitized planning backlog (`backlog.json`) in the public repository while keeping the validator, its schema files, and any copy of its code outside the repository, and adding no CI job, script, or test that runs or reimplements the validator (`PIT-DEC-003`). Owner words: "Backlog only: commit `backlog.json`, keep the validator out of the repository, and validate from the jump box." Supersedes `PIT-DEC-021`.
+- **Reason:** Makes the structured planning backlog publicly inspectable alongside the requirement register, PRD, decision register, and GitHub issues without importing external validation machinery or bespoke checker scripts (`PIT-DEC-003`) into the repository.
+- **Boundary:** Commits only the public-safe, externally validated `backlog.json` at the repository root and updates documentation pointers; GitHub issues remain the live tracker. No validator code, schema files, CI job, script, or test running or reimplementing the validator may be added to `pselamy/polymarket-insider-tracker`.
+- **Deferred:** None; future backlog updates are validated externally before commit.
+- **Revisit trigger:** A future owner decision to remove `backlog.json` from the repository or adopt a different planning workflow.
+- **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); supersedes `PIT-DEC-021` and aligns with `PIT-DEC-003`.
 
 ## Open decisions
 
