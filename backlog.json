@@ -1,14 +1,15 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 21,
+    "revision": 22,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "update-backlog-r21-292",
+    "command": "record-decisions-dec15",
     "changed": [
       "meta",
       "stories",
       "tasks",
+      "decisions",
       "story_review"
     ]
   },
@@ -1467,8 +1468,13 @@
             "C15",
             "C16"
           ],
-          "status": "open",
-          "unavailable_reason": "Offline draft pass; Patrick holds sole adjudication authority over T027 Part B."
+          "status": "answered",
+          "answer": "Merge PR #237 as a record; the gate is not passed. A fresh pre-registered run (#325) requires prior written owner authorization of its request budget. Wallet remains non-scoring until PASS.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-026)",
+            "date": "2026-12-15"
+          }
         },
         {
           "id": "IQ3",
@@ -1773,8 +1779,13 @@
             "C04",
             "C24"
           ],
-          "status": "open",
-          "unavailable_reason": "Owner explicitly noted wallet_relationships is still to be asked (PIT-DEC-014, 2026-12-14)."
+          "status": "answered",
+          "answer": "Schedule removal of wallet_relationships and RelationshipRepository with a reversible Alembic migration and Principle V note (#323); graph or cluster detection is not planned.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-027)",
+            "date": "2026-12-15"
+          }
         },
         {
           "id": "IQ16",
@@ -1792,8 +1803,13 @@
             "S1.5",
             "C27"
           ],
-          "status": "open",
-          "unavailable_reason": "Owner has not described target users in his own words or confirmed the proposed sub-slice roadmap ordering introduced in docs/product/PRD.md Sections 2 and 9 (Draft PR #264)."
+          "status": "answered",
+          "answer": "Confirm PRD target users and roadmap order as written.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-028)",
+            "date": "2026-12-15"
+          }
         },
         {
           "id": "IQ17",
@@ -4848,7 +4864,7 @@
       "id": "S3.2",
       "parent": "E3",
       "title": "Resolve FR-034 failed-callback delivery conflict and align v2 trade-ingestion docs (FR-033/a/b, FR-022)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Resolves FR-034 requirement conflict under owner decision D1 and removes stale v1 ingestion claims from README/config.",
       "size": "M",
@@ -4886,13 +4902,13 @@
         "C32"
       ],
       "existing_id": "#290",
-      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034, FR-035) with live Data API v2 cursor-walk mechanics (20 x 1,000-row pages, 20,000 rows max, taker_only=false, no offset=10000, rate-dependent depth, 30 attempt starts/10 s against 300/10 s published limit, 0.67%/3.33%), all five boundary-transition cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), and at-most-once delivery on failed trade callbacks (PIT-DEC-008); updated docs/requirements/README-PROMISES.md (RP-67) and added dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md); added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py; and closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 57c41d9."
     },
     {
       "id": "S3.3",
       "parent": "E3",
       "title": "Render research-only disclaimer on every alert surface and keep README sample parity (FR-060, FR-049)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Focused, independently reviewable alert-formatting slice closing FR-060 and FR-049 without unrelated README edits.",
       "size": "S",
@@ -4917,13 +4933,13 @@
         "C32"
       ],
       "existing_id": "#291",
-      "status_reason": "Implemented on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): defined canonical RESEARCH_DISCLAIMER in src/polymarket_insider_tracker/alerter/formatter.py and rendered it across plain_text, discord_embed footer, telegram_markdown (MarkdownV2-escaped italic), and body in both compact and detailed verbosity modes; co-updated README.md:262-278 sample alert block verbatim with parity and negative-control drift tests in tests/test_readme_sample.py; strengthened tests/detector/test_capability_consistency.py to enforce disclaimer presence across all surfaces while banning PROHIBITED_TERMS outside the canonical disclaimer; added single-assertion, Hypothesis property, hostile-input escaping, and platform-limit tests in tests/alerter/test_formatter.py and tests/alerter/test_formatter_disclaimer.py; and closed PIT-FR-038 (and refreshed PIT-FR-124 citations) in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as eb66633."
     },
     {
       "id": "S3.4",
       "parent": "E3",
       "title": "Publish outbound alert privacy disclosure (NFR-013) and correct ERC20 USDC funding-chain wording (FR-043)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Independently reviewable truthful-documentation slice separated from formatter code changes (S3.3).",
       "size": "S",
@@ -4948,7 +4964,7 @@
         "C32"
       ],
       "existing_id": "#292",
-      "status_reason": "Implemented on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): added Outbound Alert Data privacy disclosure section and field-by-field Discord/Telegram table in README.md:143-166 (including third-party hosts, full/truncated wallet addresses, links, amounts, Telegram sendMessage flags, and never-sent classes without claiming #321 escaping/length defects fixed); corrected funding-chain wording from USDC/MATIC to Polygon ERC20 USDC only (bridged USDC.e and native USDC, native MATIC not traced) across README.md:278 and src/polymarket_insider_tracker/profiler/funding.py:1-7; added 6 single-assertion pytest drift tests in tests/test_cli_contract_drift.py:1129-1231 (all 6 verified failing on HEAD and passing on fix); and closed PIT-FR-103 and PIT-NFR-012 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 67cf60b."
     },
     {
       "id": "S3.5",
@@ -5210,7 +5226,7 @@
       "id": "S4.2",
       "parent": "E4",
       "existing_id": "#248",
-      "title": "Adjudicate T027 Part B wallet-subject qualification gate (PR #237)",
+      "title": "Record T027 Part B amendment and gate decision (PR #237 / #248)",
       "status": "open",
       "priority": "P1",
       "priority_rationale": "Owner decision gate (D2) governing whether post-T027 wallet scoring (S4.3-S4.5) can open, sequenced after records gate S1.5.",
@@ -5222,17 +5238,18 @@
       "acceptance_criteria": [
         {
           "id": "AC1",
-          "text": "Owner reviews PR #237 (T027 Part B run 1 four-address re-walk amendment, tracking #248) and decides D2: accept amended recall (167,519/167,519) as satisfying Part B, require a fresh pre-registered Part B run, or keep the wallet group non-scoring indefinitely."
+          "text": "Record PIT-DEC-026: merge PR #237 as a record, not a gate PASS; require fresh pre-registered run #325 and written owner budget authorization before it starts."
         },
         {
           "id": "AC2",
-          "text": "The verdict and resulting disposition of PR #237, issue #248, and specs/004 tasks.md T027 are recorded in docs/decisions/README.md and checked-in evidence."
+          "text": "Keep wallet group non-scoring until PASS (PIT-FR-089); PIT-FR-025 and PIT-FR-101 remain deferred."
         }
       ],
       "evidence": [
         "C15",
         "C16"
-      ]
+      ],
+      "status_reason": "PIT-DEC-026: PR #237 is to be merged as a record; the gate is not passed. Fresh pre-registered run #325 requires prior written budget authorization."
     },
     {
       "id": "S4.3",
@@ -5244,7 +5261,8 @@
       "size": "M",
       "benefit": "Define exact per-user trade-history semantics, boundary-B missing-data rules, and 004.2 schema while keeping runtime pre-T027 untouched.",
       "depends_on": [
-        "S4.2"
+        "S4.2",
+        "S4.6"
       ],
       "acceptance_criteria": [
         {
@@ -5449,19 +5467,19 @@
     {
       "id": "S1.10",
       "parent": "E1",
-      "title": "Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (PIT-DEC-024)",
+      "title": "Upgrade Spec Kit from v1.0.4 to v1.4.2 for the existing Codex integration in its own pull request (PIT-DEC-024)",
       "status": "open",
       "priority": "P2",
-      "priority_rationale": "Unblocked by owner decisions PIT-DEC-024 (D20) and PIT-DEC-025 (D17-D19, amending PIT-DEC-012); narrowed to upgrading the existing Codex integration from v1.0.4 to v1.5.0 in its own pull request.",
+      "priority_rationale": "Unblocked by owner decisions PIT-DEC-024 (D20) and PIT-DEC-025 (D17-D19, amending PIT-DEC-012); narrowed to upgrading the existing Codex integration from v1.0.4 to v1.4.2 in its own pull request.",
       "size": "S",
-      "benefit": "Bring the existing Codex Spec Kit integration to v1.5.0 in its own pull request (gaining SPECIFY_FEATURE_NO_PERSIST=1, script/template fixes, and workflow.yml 1.0.2) while keeping Codex as the single owner of the shared skill files (PIT-DEC-024, PIT-DEC-025).",
+      "benefit": "Bring the existing Codex Spec Kit integration to v1.4.2 in its own pull request (gaining SPECIFY_FEATURE_NO_PERSIST=1, script/template fixes, and workflow.yml 1.0.2) while keeping Codex as the single owner of the shared skill files (PIT-DEC-024, PIT-DEC-025).",
       "depends_on": [
         "S1.5"
       ],
       "acceptance_criteria": [
         {
           "id": "AC1",
-          "text": "Execute the official manifest-aware Spec Kit upgrade from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify integration upgrade codex), verify all manifest SHA-256 hashes (sha256sum -c) and specify integration status --json pass, document SPECIFY_FEATURE_NO_PERSIST=1 in AGENTS.md and specs/README.md, and refresh specs/audit/spec-kit-configuration-audit.md (Audit Rows #4, #10, and upstream workflow.yml 1.0.2 in Row #21) (PIT-DEC-024)."
+          "text": "Upgrade the existing Codex integration to v1.4.2 in a dedicated PR, verify manifest hashes and integration status, document SPECIFY_FEATURE_NO_PERSIST, and refresh the audit (PIT-DEC-029, amending PIT-DEC-024). PR #318 was closed unmerged."
         },
         {
           "id": "AC2",
@@ -5475,7 +5493,7 @@
         "C37"
       ],
       "existing_id": "#283",
-      "status_reason": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19, amending PIT-DEC-012) to upgrading Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration only in its own PR; no further Spec Kit agent integration is installed."
+      "status_reason": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19, amending PIT-DEC-012) to upgrading Spec Kit from v1.0.4 to v1.4.2 for the existing Codex integration only in its own PR; no further Spec Kit agent integration is installed."
     },
     {
       "id": "S2.3a",
@@ -5765,6 +5783,102 @@
       "evidence": [
         "C02",
         "C35"
+      ]
+    },
+    {
+      "id": "S3.12",
+      "parent": "E3",
+      "existing_id": "#323",
+      "title": "Remove unused wallet_relationships table and RelationshipRepository with a reversible migration",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Owner decision of 2026-12-15.",
+      "size": "S",
+      "benefit": "Remove unused wallet_relationships table and RelationshipRepository with a reversible migration",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "An Alembic migration drops the table, with a working downgrade that recreates it exactly; both are exercised against PostgreSQL in CI."
+        },
+        {
+          "id": "AC2",
+          "text": "The model, repository and any references are removed; no remaining import or test depends on them."
+        },
+        {
+          "id": "AC3",
+          "text": "Constitution Principle V migration note in `CHANGELOG.md` for anyone who wrote to the table outside this application."
+        },
+        {
+          "id": "AC4",
+          "text": "`docs/requirements/DEAD-CODE.md` and the register updated."
+        },
+        {
+          "id": "AC5",
+          "text": "Constitution rules 10 and 11 hold; no existing test weakened."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ]
+    },
+    {
+      "id": "S1.12",
+      "parent": "E1",
+      "existing_id": "#324",
+      "title": "Remove the Apple Silicon advisory job from per-change CI",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Owner decision of 2026-12-15.",
+      "size": "S",
+      "benefit": "Remove the Apple Silicon advisory job from per-change CI",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "The job is removed from `ci.yml`; no required check changes; the `Required checks` aggregate job still lists exactly the jobs it listed before, minus none."
+        },
+        {
+          "id": "AC2",
+          "text": "Any documentation or test that names the job is updated (for example workflow docs or a test that enumerates jobs), without loosening what such a test checks."
+        },
+        {
+          "id": "AC3",
+          "text": "After merge, the CI workflow on `main` concludes `success`."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ]
+    },
+    {
+      "id": "S4.6",
+      "parent": "E4",
+      "existing_id": "#325",
+      "title": "Fresh pre-registered T027 Part B wallet qualification run",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Owner decision of 2026-12-15.",
+      "size": "M",
+      "benefit": "Fresh pre-registered T027 Part B wallet qualification run",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "A pre-registration document in `specs/004-truthful-detection-contract/evidence/` fixes the subjects, request caps (no 10-page clamp), pass criteria Q1 to Q3 and the judge procedure before any request is made, and is merged first."
+        },
+        {
+          "id": "AC2",
+          "text": "The owner authorizes the request budget for the run in writing before it starts. The run uses only the documented anonymous public read endpoint."
+        },
+        {
+          "id": "AC3",
+          "text": "The receipt records the verdict against the pre-registered criteria, with input and raw-body hashes."
+        },
+        {
+          "id": "AC4",
+          "text": "Until a PASS is recorded, the wallet group stays non-scoring (`PIT-FR-089`)."
+        }
+      ],
+      "evidence": [
+        "C32"
       ]
     }
   ],
@@ -6437,7 +6551,7 @@
       "id": "T3.2.1",
       "parent": "S3.2",
       "title": "Align README.md:153 and specs/005 FR-034 to owner decision D1 (at-most-once on failed callback) with drift test",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Resolves FR-034 requirement conflict between README:153, trade_poller.py:764-780, test_trade_poller.py:345-365, and draft PR #262.",
       "size": "S",
@@ -6450,13 +6564,13 @@
         "C24",
         "C25"
       ],
-      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated README.md:183-188, specs/005-readme-promised-cli/spec.md:708-729 (FR-034), AGENTS.md:24-27, CHANGELOG.md:83-87, and docs/requirements/README-PROMISES.md:137 (RP-67) to state plain-word at-most-once delivery on failed trade callbacks per PIT-DEC-008 without altering poller behavior or tests, added dated PIT-DEC-008 amendment notes to docs/requirements/REQUIREMENTS.md:26 and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md), added single-assertion drift guards in tests/test_cli_contract_drift.py, and closed PIT-FR-075 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 57c41d9."
     },
     {
       "id": "T3.2.2",
       "parent": "S3.2",
       "title": "Rewrite stale v1 trade-ingestion docs/config text to match v2 cursor walk and add drift tests (FR-033/a/b, FR-022)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Removes stale 10,000-row, offset=10000, 5% rate, 5-7 min, and takerOnly=false prose.",
       "size": "S",
@@ -6468,13 +6582,13 @@
       "evidence": [
         "C11"
       ],
-      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated README.md:173-225,371-378 trade-ingestion and troubleshooting sections (including all five boundary-transition cases), specs/005-readme-promised-cli/spec.md:735-759 (FR-035), src/polymarket_insider_tracker/config.py:297-306, and .env.example:32-34 to live Data API v2 cursor-walk mechanics, rate-dependent depth, and 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), added single-assertion pytest drift tests in tests/test_cli_contract_drift.py rejecting stale v1 strings, and closed PIT-FR-008, PIT-FR-069, PIT-FR-153, and PIT-FR-070 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 57c41d9."
     },
     {
       "id": "T3.2.3",
       "parent": "S3.2",
       "title": "Align contributor docs (AGENTS.md, CHANGELOG.md) with live Data API v2 acquisition mechanics (001:FR-014, PIT-FR-154)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes stale v1 rate-budget, single-recovery-page, and takerOnly=false wording in contributor docs surfaced by REGISTER.md PIT-FR-154.",
       "size": "S",
@@ -6487,13 +6601,13 @@
         "C25",
         "C26"
       ],
-      "status_reason": "Implemented on branch bot/290-docs-v2-at-most-once (draft PR #319 awaiting supervisor review and merge for #290): updated AGENTS.md:18-42 and CHANGELOG.md:72-126 to live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), taker_only=false, all five boundary-transition cases, and at-most-once delivery on callback failure, added single-assertion pytest drift tests in tests/test_cli_contract_drift.py, and closed PIT-FR-154 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 57c41d9."
     },
     {
       "id": "T3.3.1",
       "parent": "S3.3",
       "title": "Add RESEARCH_DISCLAIMER across all AlertFormatter surfaces and verbosities (FR-060)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Enforces Constitution Principle I and Spec 004 FR-017 inside every alert payload.",
       "size": "S",
@@ -6504,13 +6618,13 @@
       "evidence": [
         "C12"
       ],
-      "status_reason": "Implemented on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): added RESEARCH_DISCLAIMER in src/polymarket_insider_tracker/alerter/formatter.py:35-38 and rendered it across _build_body (:156-194), _build_discord_embed (:223-279), _build_telegram_markdown (:295-337), and _build_plain_text (:373-407) in compact and detailed verbosity modes; verified in tests/alerter/test_formatter.py:1102-1217 and tests/alerter/test_formatter_disclaimer.py:299-566 (Hypothesis invariants, hostile market/wallet escaping, and Discord/Telegram platform limits)."
+      "status_reason": "Merged as eb66633."
     },
     {
       "id": "T3.3.2",
       "parent": "S3.3",
       "title": "Co-update README sample alert and strengthen capability-consistency guard (FR-049)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Preserves verbatim sample alert parity and enforces disclaimer presence on all formatted outputs.",
       "size": "S",
@@ -6524,13 +6638,13 @@
       "evidence": [
         "C12"
       ],
-      "status_reason": "Implemented on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): co-updated README.md:262-278 sample alert block verbatim, added parity and negative-control drift tests in tests/test_readme_sample.py:169-201, strengthened tests/detector/test_capability_consistency.py:892-936 to assert disclaimer presence across all surfaces in both verbosities while banning PROHIBITED_TERMS outside the canonical disclaimer, and closed PIT-FR-038 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as eb66633."
     },
     {
       "id": "T3.4.1",
       "parent": "S3.4",
       "title": "Publish Outbound Alert Data privacy disclosure table in README.md (NFR-013)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes NFR-013 privacy transparency gap for Discord/Telegram outbound payloads.",
       "size": "S",
@@ -6541,13 +6655,13 @@
       "evidence": [
         "C12"
       ],
-      "status_reason": "Implemented on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): published Outbound Alert Data disclosure in README.md:143-166 verified line-by-line against formatter.py, _volume_comparison.py, channels/discord.py, and channels/telegram.py, guarded by tests/test_cli_contract_drift.py:1167-1231, and closed PIT-NFR-012 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 67cf60b."
     },
     {
       "id": "T3.4.2",
       "parent": "S3.4",
       "title": "Correct README.md:190 funding-chain wording from USDC/MATIC to Polygon ERC20 USDC (FR-043)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Aligns funding-chain description with profiler/funding.py:99-101.",
       "size": "S",
@@ -6558,7 +6672,7 @@
       "evidence": [
         "C12"
       ],
-      "status_reason": "Implemented on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): corrected funding-chain wording to Polygon ERC20 USDC only (bridged USDC.e and native USDC; native MATIC not traced) in README.md:278 and src/polymarket_insider_tracker/profiler/funding.py:1-7, guarded by tests/test_cli_contract_drift.py:1129-1164, and closed PIT-FR-103 in docs/requirements/REGISTER.md."
+      "status_reason": "Merged as 67cf60b."
     },
     {
       "id": "T3.5.1",
@@ -6842,7 +6956,7 @@
     {
       "id": "T4.2.1",
       "parent": "S4.2",
-      "title": "Present PR #237 amendment evidence to Patrick and record T027 Part B verdict (D2)",
+      "title": "Record the owner decision and disposition of PR #237",
       "status": "open",
       "priority": "P1",
       "priority_rationale": "Explicit owner decision required before opening or closing post-T027 wallet scoring.",
@@ -6851,7 +6965,7 @@
         "AC1",
         "AC2"
       ],
-      "verification": "Owner verdict D2 recorded in docs/decisions/README.md; PR #237, issue #248, and specs/004 tasks.md T027 updated accordingly.",
+      "verification": "PIT-DEC-026 records the gate is not passed and the fresh run is tracked in #325.",
       "evidence": [
         "C15",
         "C16"
@@ -7130,7 +7244,7 @@
     {
       "id": "T1.10.1",
       "parent": "S1.10",
-      "title": "Execute Spec Kit v1.0.4 -> v1.5.0 manifest-aware upgrade for the existing Codex integration in its own PR (PIT-DEC-024)",
+      "title": "Execute Spec Kit v1.0.4 -> v1.4.2 manifest-aware upgrade for the existing Codex integration in its own PR (PIT-DEC-024)",
       "status": "open",
       "priority": "P2",
       "priority_rationale": "Unblocked by owner decision PIT-DEC-024 (D20); scoped solely to the existing Codex integration per PIT-DEC-025 (D17-D19).",
@@ -7139,7 +7253,7 @@
         "AC1",
         "AC2"
       ],
-      "verification": "specify integration upgrade codex to v1.5.0 passes sha256sum -c and specify integration status --json, .specify/integration.json remains [\"codex\"] only with no further agent integration installed, SPECIFY_FEATURE_NO_PERSIST=1 is documented in AGENTS.md and specs/README.md, and specs/audit/spec-kit-configuration-audit.md is refreshed.",
+      "verification": "specify integration upgrade codex to v1.4.2 passes sha256sum -c and specify integration status --json, .specify/integration.json remains [\"codex\"] only with no further agent integration installed, SPECIFY_FEATURE_NO_PERSIST=1 is documented in AGENTS.md and specs/README.md, and specs/audit/spec-kit-configuration-audit.md is refreshed.",
       "evidence": [
         "C30",
         "C36",
@@ -7459,6 +7573,63 @@
         "C02",
         "C35"
       ]
+    },
+    {
+      "id": "T3.12.1",
+      "parent": "S3.12",
+      "title": "Remove unused wallet_relationships table and RelationshipRepository with a reversible migration",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the owner-approved issue.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "verification": "Verify the acceptance criteria of #323.",
+      "evidence": [
+        "C32"
+      ]
+    },
+    {
+      "id": "T1.12.1",
+      "parent": "S1.12",
+      "title": "Remove the Apple Silicon advisory job from per-change CI",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the owner-approved issue.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2",
+        "AC3"
+      ],
+      "verification": "Verify the acceptance criteria of #324.",
+      "evidence": [
+        "C32"
+      ]
+    },
+    {
+      "id": "T4.6.1",
+      "parent": "S4.6",
+      "title": "Fresh pre-registered T027 Part B wallet qualification run",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the owner-approved issue.",
+      "size": "M",
+      "covers": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4"
+      ],
+      "verification": "Verify the acceptance criteria of #325.",
+      "evidence": [
+        "C32"
+      ]
     }
   ],
   "decisions": [
@@ -7504,7 +7675,15 @@
         "S4.5b",
         "T4.2.1",
         "T4.3.1"
-      ]
+      ],
+      "resolution": {
+        "choice": "Merge PR #237 as a record; the gate is not passed. A fresh pre-registered run (#325) requires prior written owner authorization of its request budget. Wallet remains non-scoring until PASS. (PIT-DEC-026)",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-026)",
+          "date": "2026-12-15"
+        }
+      }
     },
     {
       "id": "D3",
@@ -7796,7 +7975,15 @@
       "blocks": [
         "S1.6",
         "T1.6.3"
-      ]
+      ],
+      "resolution": {
+        "choice": "Schedule removal of wallet_relationships and RelationshipRepository with a reversible Alembic migration and Principle V note (#323); graph or cluster detection is not planned. (PIT-DEC-027)",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-027)",
+          "date": "2026-12-15"
+        }
+      }
     },
     {
       "id": "D16",
@@ -7809,7 +7996,15 @@
       "recommendation": "Option A unless the owner wants to narrow or reorder post-005 slices (pre-T027 Slice 004 vs #240 test retrofit): the proposed target-user profiles directly reflect README.md, Constitution Principle I, and specs/005 User Stories 1-4.",
       "blocks": [
         "S1.5"
-      ]
+      ],
+      "resolution": {
+        "choice": "Confirm PRD target users and roadmap order as written. (PIT-DEC-028)",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-028)",
+          "date": "2026-12-15"
+        }
+      }
     },
     {
       "id": "D17",
@@ -7888,11 +8083,11 @@
         "T1.10.1"
       ],
       "resolution": {
-        "choice": "Option A (PIT-DEC-024) — Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (#283).",
+        "choice": "PIT-DEC-024 amended by PIT-DEC-029: upgrade to v1.4.2; PR #318 closed unmerged; tracked in #283.",
         "by_role": "owner",
         "source": {
-          "ref": "docs/decisions/README.md (PIT-DEC-024)",
-          "date": "2026-12-14"
+          "ref": "docs/decisions/README.md (PIT-DEC-029)",
+          "date": "2026-12-15"
         }
       }
     },
@@ -7935,6 +8130,42 @@
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-023)",
           "date": "2026-12-14"
+        }
+      }
+    },
+    {
+      "id": "D23",
+      "question": "Upgrade Spec Kit to v1.4.2 under #283; PR #318 closed unmerged.",
+      "owner_role": "owner",
+      "options": [
+        "Upgrade Spec Kit to v1.4.2 under #283; PR #318 closed unmerged."
+      ],
+      "recommendation": "Upgrade Spec Kit to v1.4.2 under #283; PR #318 closed unmerged.",
+      "blocks": [],
+      "resolution": {
+        "choice": "Upgrade Spec Kit to v1.4.2 under #283; PR #318 closed unmerged.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-029)",
+          "date": "2026-12-15"
+        }
+      }
+    },
+    {
+      "id": "D24",
+      "question": "Remove the Apple Silicon advisory job from per-change CI under #324.",
+      "owner_role": "owner",
+      "options": [
+        "Remove the Apple Silicon advisory job from per-change CI under #324."
+      ],
+      "recommendation": "Remove the Apple Silicon advisory job from per-change CI under #324.",
+      "blocks": [],
+      "resolution": {
+        "choice": "Remove the Apple Silicon advisory job from per-change CI under #324.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-030)",
+          "date": "2026-12-15"
         }
       }
     }
@@ -7993,12 +8224,8 @@
       "S5.4",
       "S1.11"
     ],
-    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests. Revision 18 records S3.2 / T3.2.1 / T3.2.2 / T3.2.3 implemented on branch bot/290-docs-v2-at-most-once (draft PR awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034) with live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), and at-most-once delivery on failed trade callbacks (PIT-DEC-008), added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py, closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md, and kept all 119 tracker_operations at executed=false. Revision 19 (2026-12-15, #290 review fix on PR #319): keeps S3.2 (#290), T3.2.1, T3.2.2, and T3.2.3 in_progress after expanding the boundary rule in README.md, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-035) to state all five implemented trade_poller.py cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), updating docs/requirements/README-PROMISES.md (RP-67) to the current README at-most-once text, adding dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md) while leaving historical evidence files untouched, and refreshing moved line citations in docs/requirements/REGISTER.md and backlog.json; all 119 tracker_operations remain at executed=false. Revision 20 (2026-12-15, #291): marks S3.3 (#291), T3.3.1, and T3.3.2 in_progress on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): added canonical RESEARCH_DISCLAIMER across plain_text, discord_embed footer, telegram_markdown (MarkdownV2-escaped italic), and body in both compact and detailed verbosity modes in src/polymarket_insider_tracker/alerter/formatter.py; co-updated README.md:262-278 sample alert verbatim with parity and negative-control drift tests in tests/test_readme_sample.py; strengthened tests/detector/test_capability_consistency.py without weakening PROHIBITED_TERMS; added single-assertion, Hypothesis property, hostile-input escaping, and platform-limit tests in tests/alerter/test_formatter.py and tests/alerter/test_formatter_disclaimer.py; closed PIT-FR-038 and refreshed PIT-FR-124 citations in docs/requirements/REGISTER.md; and kept all 119 tracker_operations at executed=false. Revision 21 (2026-12-15, #292): marks S3.4 (#292), T3.4.1, and T3.4.2 in_progress on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): published Outbound Alert Data privacy disclosure and field-by-field Discord/Telegram payload table in README.md:143-166 verified against formatter.py, _volume_comparison.py, channels/discord.py, and channels/telegram.py (without claiming #321 escaping/length defects fixed); corrected funding-chain wording from USDC/MATIC to Polygon ERC20 USDC only (bridged USDC.e and native USDC; native MATIC not traced) across README.md:278 and src/polymarket_insider_tracker/profiler/funding.py:1-7; added 6 single-assertion pytest drift tests in tests/test_cli_contract_drift.py:1129-1231 (all 6 proven failing on HEAD and passing on fix); closed PIT-FR-103 and PIT-NFR-012 in docs/requirements/REGISTER.md (totals: 179 delivered, 17 open); and kept all 119 tracker_operations at executed=false.",
-    "follow_up_questions": [
-      "IQ2",
-      "IQ15",
-      "IQ16"
-    ]
+    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests. Revision 18 records S3.2 / T3.2.1 / T3.2.2 / T3.2.3 implemented on branch bot/290-docs-v2-at-most-once (draft PR awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034) with live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), and at-most-once delivery on failed trade callbacks (PIT-DEC-008), added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py, closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md, and kept all 119 tracker_operations at executed=false. Revision 19 (2026-12-15, #290 review fix on PR #319): keeps S3.2 (#290), T3.2.1, T3.2.2, and T3.2.3 in_progress after expanding the boundary rule in README.md, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-035) to state all five implemented trade_poller.py cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), updating docs/requirements/README-PROMISES.md (RP-67) to the current README at-most-once text, adding dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md) while leaving historical evidence files untouched, and refreshing moved line citations in docs/requirements/REGISTER.md and backlog.json; all 119 tracker_operations remain at executed=false. Revision 20 (2026-12-15, #291): marks S3.3 (#291), T3.3.1, and T3.3.2 in_progress on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): added canonical RESEARCH_DISCLAIMER across plain_text, discord_embed footer, telegram_markdown (MarkdownV2-escaped italic), and body in both compact and detailed verbosity modes in src/polymarket_insider_tracker/alerter/formatter.py; co-updated README.md:262-278 sample alert verbatim with parity and negative-control drift tests in tests/test_readme_sample.py; strengthened tests/detector/test_capability_consistency.py without weakening PROHIBITED_TERMS; added single-assertion, Hypothesis property, hostile-input escaping, and platform-limit tests in tests/alerter/test_formatter.py and tests/alerter/test_formatter_disclaimer.py; closed PIT-FR-038 and refreshed PIT-FR-124 citations in docs/requirements/REGISTER.md; and kept all 119 tracker_operations at executed=false. Revision 21 (2026-12-15, #292): marks S3.4 (#292), T3.4.1, and T3.4.2 in_progress on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): published Outbound Alert Data privacy disclosure and field-by-field Discord/Telegram payload table in README.md:143-166 verified against formatter.py, _volume_comparison.py, channels/discord.py, and channels/telegram.py (without claiming #321 escaping/length defects fixed); corrected funding-chain wording from USDC/MATIC to Polygon ERC20 USDC only (bridged USDC.e and native USDC; native MATIC not traced) across README.md:278 and src/polymarket_insider_tracker/profiler/funding.py:1-7; added 6 single-assertion pytest drift tests in tests/test_cli_contract_drift.py:1129-1231 (all 6 proven failing on HEAD and passing on fix); closed PIT-FR-103 and PIT-NFR-012 in docs/requirements/REGISTER.md (totals: 179 delivered, 17 open); and kept all 119 tracker_operations at executed=false. Revision 22 records PIT-DEC-026 through PIT-DEC-030, resolves IQ2/IQ15/IQ16, adds #323–#325, updates #283 and #248, and records #290–#292 merged.",
+    "follow_up_questions": []
   },
   "tracker_operations": [
     {
