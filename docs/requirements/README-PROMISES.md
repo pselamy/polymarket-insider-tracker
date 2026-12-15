@@ -151,7 +151,7 @@ are listed here.
 | RP-76 | "`shutdown.py` Graceful SIGTERM/SIGINT handling with cleanup callbacks" | `shutdown.py:GracefulShutdown` | DELIVERED | `tests/test_shutdown.py`, `tests/test_shutdown_edges.py` |
 | RP-77 | "The `static` profile checks the lock, Black ..., Ruff ..., strict mypy, strict Pyright, Vulture ..., and Complexipy" | `scripts/verify.py`, `scripts/_verify_policy.py` | DELIVERED | `tests/tooling/test_verify.py`, `tests/tooling/test_complexipy.py` |
 | RP-78 | "Unit tests use working fakes and real values instead of `unittest.mock`; an AST policy test rejects any spelling of that framework" | `tests/tooling/test_test_quality.py` | DELIVERED | `tests/tooling/test_test_quality.py` |
-| RP-79 | Docker services: "PostgreSQL 15 \| 5432", "Redis 7 \| 6379 \| Caching, ingestion boundary and alert deduplication state", "Adminer \| 8080", "RedisInsight \| 5540" (l.290-295; "pub/sub" wording and unwired Redis Streams publisher removed in PR #255) | `docker-compose.yml` | PARTLY. Services, ports, and Redis description match after PR #255 (`be89ffb`). Adminer's default host port 8080 equals the tracker's default `HEALTH_PORT` 8080, so `--profile tools` and the tracker collide on defaults. | NONE |
+| RP-79 | Docker services: "PostgreSQL 15 \| 5432", "Redis 7 \| 6379 \| Caching, ingestion boundary and alert deduplication state", "Adminer \| 8081", "RedisInsight \| 5540" (l.290-295; "pub/sub" wording and unwired Redis Streams publisher removed in PR #255) | `docker-compose.yml` | DELIVERED. Adminer now defaults to host port 8081, distinct from the tracker health port 8080. | NONE |
 
 ## Troubleshooting, disclaimer, licence (README lines 300-345)
 
@@ -165,8 +165,8 @@ are listed here.
 
 ## Summary
 
-- 85 rows (RP-01 to RP-84, plus RP-66a): DELIVERED 75, PARTLY 7 (RP-08, RP-14, RP-61, RP-65,
-  RP-66, RP-66a, RP-79), MISSING 2 (RP-01, RP-47), REMOVED 1 (RP-46, deleted in PR #255). RP-51 is DELIVERED but notes one variable the
+- 85 rows (RP-01 to RP-84, plus RP-66a): DELIVERED 76, PARTLY 6 (RP-08, RP-14, RP-61, RP-65,
+  RP-66, RP-66a), MISSING 2 (RP-01, RP-47), REMOVED 1 (RP-46, deleted in PR #255). RP-51 is DELIVERED but notes one variable the
   README table omits (`DETECTOR_DEDUP_WINDOW_SECONDS`).
 - The two items a new user is most likely to hit:
   1. RP-08 / RP-38: on defaults the tracker never sends an alert. This is disclosed at startup,
