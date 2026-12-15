@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL
-from polymarket_insider_tracker.ingestor.trades_source import TradesTerminalError
+from polymarket_insider_tracker.ingestor.source_types import TradesTerminalError
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource, make_smoke_source
 from tests.fakes import FakeClock, trade_row, v2_row

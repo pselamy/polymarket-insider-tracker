@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — legacy trades client migration (#300)
+
+`ingestor.trades_source` and its v1 `TradesSourceClient` have been removed under
+PIT-DEC-014. Integrations constructing that client should use `V2TradesSource` or
+`make_trades_source` from `ingestor.acquisition`, supplying a v2 envelope endpoint.
+The old 10,000-row/offset recovery protocol is no longer available. Shared
+`TradesPage`, `TradesRequest`, `ResponseHeaders`, source errors, `Clock`, `Sleeper`,
+and `start_for` move to `ingestor.source_types`; source errors remain exported by
+`ingestor`. HTTP attempt helpers and constants move to `ingestor._http_attempt`;
+retry constants move to `ingestor._retry`. `TradesRequest.params`, `PAGE_LIMIT`,
+`RECOVERY_OFFSET`, and the inherited `V2SmokeSource.fetch_recovery` are removed;
+use v2 page requests and the bounded cursor walk instead. The smoke constructor
+continues accepting its existing arguments. Configuration still rejects the retired
+official v1 URL.
+
 All notable changes to this project are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 

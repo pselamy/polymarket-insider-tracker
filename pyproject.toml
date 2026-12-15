@@ -242,7 +242,7 @@ pytest_add_cli_args_test_selection = [
     "tests/ingestor/test_attempt_budget_validation.py",
     "tests/ingestor/test_attempt_budget.py",
     "tests/ingestor/test_attempt_budget_properties.py",
-    "tests/ingestor/test_trades_source.py",
+    "tests/ingestor/test_v2_smoke_transport.py",
     "tests/ingestor/test_v2_cursor_walk.py",
     "tests/ingestor/test_trade_row_v2.py",
     "tests/alerter/test_channel_pacing.py",

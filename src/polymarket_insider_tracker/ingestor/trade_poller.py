@@ -27,6 +27,7 @@ from prometheus_client import Counter, Gauge, Histogram
 from redis.asyncio import Redis
 
 from polymarket_insider_tracker.config import PolymarketSettings
+from polymarket_insider_tracker.ingestor._http_attempt import RequestAttempt
 from polymarket_insider_tracker.ingestor.acquisition import make_trades_source
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.observation_boundary import (
@@ -38,6 +39,10 @@ from polymarket_insider_tracker.ingestor.observation_boundary import (
     ProofResult,
 )
 from polymarket_insider_tracker.ingestor.page_analysis import PageAnalysis as PageAnalysis
+from polymarket_insider_tracker.ingestor.source_types import (
+    TradesPage,
+    TradesTerminalError,
+)
 from polymarket_insider_tracker.ingestor.trade_rows import (
     OutcomeResolution,
     RowDisposition,
@@ -45,11 +50,6 @@ from polymarket_insider_tracker.ingestor.trade_rows import (
     classify_observation,
     repair_outcome,
     zero_disposition_counts,
-)
-from polymarket_insider_tracker.ingestor.trades_source import (
-    RequestAttempt,
-    TradesPage,
-    TradesTerminalError,
 )
 from polymarket_insider_tracker.redaction import redact_exception_message, redact_text
 
