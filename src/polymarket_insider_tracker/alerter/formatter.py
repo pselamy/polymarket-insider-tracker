@@ -9,6 +9,11 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal
 
+from polymarket_insider_tracker.alerter._alert_limits import (
+    bound_alert,
+    discord_fits,
+    telegram_length,
+)
 from polymarket_insider_tracker.alerter._volume_comparison import (
     format_discord_volume_field,
     format_volume_comparison_line,
@@ -123,11 +128,23 @@ class AlertFormatter:
         body = self._build_body(assessment, wallet_short, risk_level, signals)
 
         # Build channel-specific formats
-        discord_embed = self._build_discord_embed(
-            assessment, wallet_short, risk_level, signals, links
+        discord_embed = bound_alert(
+            assessment,
+            links,
+            lambda candidate, channel_links: self._build_discord_embed(
+                candidate, wallet_short, risk_level, signals, channel_links
+            ),
+            discord_fits,
+            {"market": 1019, "wallet": 6000},
         )
-        telegram_md = self._build_telegram_markdown(
-            assessment, wallet_short, risk_level, signals, links
+        telegram_md = bound_alert(
+            assessment,
+            links,
+            lambda candidate, channel_links: self._build_telegram_markdown(
+                candidate, wallet_short, risk_level, signals, channel_links
+            ),
+            lambda message: telegram_length(message) <= 4096,
+            {"market": 4096, "wallet": 4096},
         )
         plain_text = self._build_plain_text(assessment, wallet_short, risk_level, signals, links)
 
@@ -274,9 +291,14 @@ class AlertFormatter:
             "footer": {"text": f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"},
         }
 
-        embed["url"] = links["wallet"]
+        self._add_discord_wallet_url(embed, links)
 
         return embed
+
+    @staticmethod
+    def _add_discord_wallet_url(embed: dict[str, object], links: dict[str, str]) -> None:
+        if "wallet" in links:
+            embed["url"] = links["wallet"]
 
     def _build_telegram_market_line(self, trade: TradeEvent, links: dict[str, str]) -> str:
         market_title = trade.event_title or trade.market_slug or "Unknown Market"
@@ -287,7 +309,9 @@ class AlertFormatter:
 
     @staticmethod
     def _build_telegram_link_lines(links: dict[str, str]) -> list[str]:
-        lines = [f"[View Wallet]({AlertFormatter._escape_telegram_url(links['wallet'])})"]
+        lines: list[str] = []
+        if "wallet" in links:
+            lines.append(f"[View Wallet]({AlertFormatter._escape_telegram_url(links['wallet'])})")
         if "market" in links:
             lines.append(f"[View Market]({AlertFormatter._escape_telegram_url(links['market'])})")
         return lines
