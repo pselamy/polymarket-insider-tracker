@@ -277,16 +277,20 @@ Judged against the cheat-sheet SDD sequence (`docs/cheat-sheet.md:26-33,53-67`: 
    Official `specify integration install claude` creates 10 managed files under `.claude/skills/speckit-*/SKILL.md`, which conflicts with `AGENTS.md:75-76` (*"Do not reintroduce copied tool-specific skill trees such as `.claude/skills`"*) and `PIT-DEC-012`'s boundary (`docs/decisions/README.md:131`). How should we resolve this conflict?
    - **Option A**: Amend `AGENTS.md` and `PIT-DEC-012` to permit a Spec Kit–managed `.claude/skills/speckit-*` tree (distinct from hand-copied global skills) and install `claude` via `specify integration install claude`.
    - **Option B**: Keep `.claude/skills` prohibited, do **not** install the `claude` integration, and update `PIT-DEC-012` to record that Claude Code consumes `.agents/skills/speckit-*` / `.specify/` directly rather than a separate Spec Kit integration manifest.
+   Decided: keep the `.claude/skills` ban and install no `claude` Spec Kit integration (PIT-DEC-025)
 
 2. **Antigravity (`agy`) integration vs. `codex` shared `.agents/skills/` collision (`PIT-DEC-012`, Audit Row #34)**:
    Upstream Spec Kit marks `agy` as **not multi-install safe** because both `codex` and `agy` own `.agents/skills/speckit-*/SKILL.md` with differing file content; installing `agy` alongside `codex` requires `--force` and breaks `codex.manifest.json` SHA-256 verification. Antigravity already discovers the existing `.agents/skills/speckit-*` skills directly. How should we proceed?
    - **Option A**: Keep `codex` as the sole owner of `.agents/skills/speckit-*`, do **not** install `agy`, and update `PIT-DEC-012` to document that Antigravity shares `.agents/skills/speckit-*` without a second manifest.
    - **Option B**: Switch the default integration from `codex` to `agy` (`specify integration switch agy`), accepting that Codex would then read `agy`-rendered skills in `.agents/skills/` rather than `codex`-rendered skills.
+   Decided: install no further Spec Kit agent integration; Codex's integration remains the single owner of the shared skill files (PIT-DEC-025)
 
 3. **Gemini CLI (`gemini`) integration (`PIT-DEC-012`, Audit Row #35)**:
    No repository file indicates Gemini CLI invokes Spec Kit directly (unlike Antigravity, which uses Gemini models). Should `gemini` remain uninstalled unless Gemini CLI is explicitly added to the repository workflow?
    - **Option A**: Leave `gemini` uninstalled until Gemini CLI directly invokes Spec Kit in this repository.
    - **Option B**: Install `gemini` (`specify integration install gemini`, `multi_install_safe = true`, writes `.gemini/commands/speckit.<command>.toml`).
+   Decided: keep the Gemini CLI integration uninstalled (PIT-DEC-025)
 
 4. **Spec Kit upgrade from `v1.0.4` to `v1.5.0` (Audit Rows #4, #10, #21)**:
    Should we open a separate PR to upgrade the repository's Spec Kit files from `v1.0.4` to `v1.5.0` via `specify integration upgrade codex` (picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script fixes, and `workflow.yml` `1.0.2`)?
+   Decided: upgrade Spec Kit from `1.0.4` to `1.5.0` for the existing Codex integration in its own pull request (PIT-DEC-024)
