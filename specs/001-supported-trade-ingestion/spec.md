@@ -56,7 +56,10 @@ monitoring promises can operate.
 
 **Independent Test**: Feed a bounded source containing new and repeated public trades, then verify
 that every distinct eligible trade is delivered downstream once with the wallet, market, side,
-outcome, price, size, timestamp, asset, and transaction identity preserved.
+outcome, price, size, timestamp, asset, and transaction identity preserved. *(Amended 2026-12-14 per
+`PIT-DEC-008`: supersedes "delivered downstream once" with at-most-once delivery on callback failure
+— a trade whose downstream callback fails is logged, counted, recorded as observed, and is not
+retried without stalling the boundary.)*
 
 **Acceptance Scenarios**:
 
@@ -64,7 +67,10 @@ outcome, price, size, timestamp, asset, and transaction identity preserved.
    **Then** source acquisition begins without waiting for a complete market-metadata crawl.
 2. **Given** a new complete trade becomes visible from the supported public source, **When** the next
    acquisition cycle completes, **Then** the trade is handed to the detection pipeline exactly once
-   within 10 seconds of that source response.
+   within 10 seconds of that source response. *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes
+   "exactly once" with at-most-once delivery on callback failure — a trade whose downstream callback
+   fails is logged, counted, recorded as observed, and is not retried without stalling the
+   boundary.)*
 3. **Given** the provider repeats an already observed trade in overlapping results, **When** the result
    is processed again, **Then** the tracker does not profile, score, persist, or dispatch it again.
 4. **Given** the default all-participant coverage mode, **When** maker and taker observations share a
@@ -232,7 +238,10 @@ verify the documented result, warning, or actionable failure.
 ### Measurable Outcomes
 
 - **SC-001**: In deterministic end-to-end verification, 100% of distinct eligible source rows are
-  delivered downstream once and 100% of repeated rows are suppressed.
+  delivered downstream once and 100% of repeated rows are suppressed. *(Amended 2026-12-14 per
+  `PIT-DEC-008`: supersedes "delivered downstream once" with at-most-once delivery on callback
+  failure — exact repeats are suppressed, while a trade whose downstream callback fails is logged,
+  counted, recorded as observed, and is not retried without stalling the boundary.)*
 - **SC-002**: Under healthy deterministic conditions, initial source acquisition starts within 5 seconds
   of local dependency readiness and a newly returned trade reaches the pipeline within 10 seconds.
 - **SC-003**: After each simulated transient failure class, acquisition recovers without operator action
@@ -240,7 +249,9 @@ verify the documented result, warning, or actionable failure.
 - **SC-004**: A restart fixture whose pages prove continuity processes all distinct missed fixture
   trades exactly once and emits zero pre-boundary replay events; a fixture inside the configured
   horizon but beyond reachable page depth enters `possible-data-loss` without advancing the durable
-  complete-through boundary.
+  complete-through boundary. *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes "exactly once" with
+  at-most-once delivery on callback failure — a trade whose downstream callback fails is logged,
+  counted, recorded as observed, and is not retried without stalling the boundary.)*
 - **SC-005**: The live-safe smoke check reports the correct pass/fail result for seven named cases: a
   valid wallet-bearing response, a valid empty response, throttling, timeout, malformed row, incompatible
   top-level schema, and possible page saturation. It retains no wallet identifiers in its evidence output.
@@ -343,3 +354,13 @@ history and are not rewritten.
    cancellable wait before the next attempt. This is below the published 300; healthy normal cadence
    uses 2/300 (0.67%). The supported one-second minimum normally uses 10/300 (3.33%). Catch-up may be
    slower and remains visible; no fixed first-publication or ten-minute recovery guarantee is added.
+
+## Amendment: At-Most-Once Delivery on Callback Failure (2026-12-14)
+
+**Confirmed by owner 2026-12-14 (`PIT-DEC-008`, `docs/decisions/README.md`).** Append-only amendment
+superseding `"exactly once"` / `"delivered downstream once"` wording in User Story 1 (Independent
+Test and Acceptance Scenario 2), `SC-001`, and `SC-004` above. Delivery from `TradePoller` to the
+downstream trade callback is **at-most-once** on callback failure: exact repeats are suppressed,
+while a trade whose downstream callback raises an exception is logged, counted in `callback_errors`,
+recorded as observed, and is not retried without stalling boundary advancement. Historical clauses
+and evidence receipts above are retained as dated history and are not rewritten.

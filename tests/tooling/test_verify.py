@@ -46,11 +46,12 @@ def test_profile_membership_and_ordering_are_exact() -> None:
         "complexipy",
         "cyclomatic",
     )
-    assert module.gate_ids_for_profile("compatibility") == ("lock", "imports", "tests")
+    assert module.gate_ids_for_profile("compatibility") == ("lock", "imports", "tests", "stories")
     assert module.gate_ids_for_profile("services") == (
         "services",
         "redis-contract",
         "migrations",
+        "services-stories",
     )
 
 
@@ -68,9 +69,11 @@ def test_all_profile_preserves_first_seen_order_and_deduplicates() -> None:
         "cyclomatic",
         "imports",
         "tests",
+        "stories",
         "services",
         "redis-contract",
         "migrations",
+        "services-stories",
     )
 
 
@@ -224,7 +227,9 @@ def test_gate_definitions_expose_prerequisites_and_redaction_policy() -> None:
     assert set(module.GATES) == set(module.gate_ids_for_profile("all"))
     for gate in module.GATES.values():
         assert gate.redaction_policy == "configured-secrets"
-        assert gate.needs_services is (gate.id in {"services", "redis-contract", "migrations"})
+        assert gate.needs_services is (
+            gate.id in {"services", "redis-contract", "migrations", "services-stories"}
+        )
 
 
 def test_runtime_gates_stay_in_the_selected_python_environment() -> None:
@@ -235,9 +240,11 @@ def test_runtime_gates_stay_in_the_selected_python_environment() -> None:
         "lint",
         "imports",
         "tests",
+        "stories",
         "services",
         "redis-contract",
         "migrations",
+        "services-stories",
     ):
         assert module.GATES[gate_id].command[0] == module.sys.executable
         assert "uv" not in module.GATES[gate_id].command
@@ -264,8 +271,15 @@ def test_tests_gate_scrubs_application_configuration_but_service_gate_keeps_it(
     module._run_command(module.GATES["tests"])
     module._run_command(module.GATES["services"])
     module._run_command(module.GATES["redis-contract"])
+    module._run_command(module.GATES["stories"])
+    module._run_command(module.GATES["services-stories"])
 
-    tests_environment, services_environment, contract_environment = environments
+    tests_environment, services_environment, contract_environment = environments[:3]
+    stories_environment, service_stories_environment = environments[3:]
+    assert stories_environment == tests_environment
+    assert service_stories_environment is not None
+    assert service_stories_environment["RUN_SERVICE_TESTS"] == "1"
+    assert service_stories_environment["DATABASE_URL"].endswith("@localhost/db")
     assert tests_environment is not None
     assert tests_environment["PATH"] == "/usr/bin"
     for key in (
@@ -296,9 +310,11 @@ def test_tests_gate_scrubs_application_configuration_but_service_gate_keeps_it(
         "cyclomatic",
         "imports",
         "tests",
+        "stories",
         "services",
         "redis-contract",
         "migrations",
+        "services-stories",
     ],
 )
 def test_each_required_gate_failure_fails_closed(failed_gate: str) -> None:
@@ -355,7 +371,7 @@ def test_json_output_is_one_machine_readable_aggregate() -> None:
     assert parsed["profile"] == "compatibility"
     assert parsed["status"] == "passed"
     assert parsed["exit_code"] == 0
-    assert [gate["id"] for gate in parsed["gates"]] == ["lock", "imports", "tests"]
+    assert [gate["id"] for gate in parsed["gates"]] == ["lock", "imports", "tests", "stories"]
 
 
 def test_first_failure_output_includes_not_run_gates() -> None:

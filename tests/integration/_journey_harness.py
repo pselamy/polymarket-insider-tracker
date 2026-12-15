@@ -24,7 +24,6 @@ from tests.fakes import (
     FakeAlertChannel,
     FakeClock,
     FakeEth,
-    FakeTradesServer,
     FakeV2TradesServer,
     Substitutes,
     WiredPipeline,
@@ -107,11 +106,11 @@ def stamped_volume_market(
     return replace(market_for_trade(trade, category), volume=observation)
 
 
-def seeded_server(clock: FakeClock) -> FakeTradesServer:
+def seeded_server(clock: FakeClock) -> FakeV2TradesServer:
     """Two rows of history so the first cycle can anchor and later pages reach."""
-    server = FakeTradesServer(clock=clock)
-    server.publish(trade_row(timestamp=int(POLL_START) - 1, transaction=1, wallet=1))
-    server.publish(trade_row(timestamp=int(POLL_START) - 61, transaction=2, wallet=2))
+    server = FakeV2TradesServer(clock=clock)
+    server.publish(v2_row(trade_row(timestamp=int(POLL_START) - 1, transaction=1, wallet=1)))
+    server.publish(v2_row(trade_row(timestamp=int(POLL_START) - 61, transaction=2, wallet=2)))
     return server
 
 

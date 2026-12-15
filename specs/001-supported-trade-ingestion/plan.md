@@ -183,7 +183,11 @@ implementation-facing behavior.
 - Observations are delivered oldest-first through the existing `on_trade` callback; a callback
   exception is logged, counted, and does not stop the cycle.
 - The identity is written after each callback returns; the checkpoint advances after the whole proven
-  page. A crash can re-deliver at most one observation and can never silently lose one.
+  page. A crash can re-deliver at most one observation and can never silently lose one. *(Amended
+  2026-12-14 per `PIT-DEC-008`: supersedes any reading of guaranteed or exactly-once callback
+  delivery — delivery to the trade callback is at-most-once on callback failure; a trade whose
+  downstream callback raises an exception is logged, counted in `callback_errors`, recorded as
+  observed, and is not retried without stalling the boundary.)*
 
 ### 5. Lifecycle, status, and metrics
 

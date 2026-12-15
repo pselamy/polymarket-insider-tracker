@@ -1,10 +1,13 @@
 [project]
 name = "polymarket-insider-tracker"
 version = "0.1.0"
-description = "Detect insider activity on Polymarket"
+description = "Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.14"
 dependencies = [
+    "absl-py==2.5.1",
     "py-clob-client>=0.1.0",
     "web3>=6.0.0",
     "httpx>=0.25.0",
@@ -15,12 +18,12 @@ dependencies = [
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
     "python-dotenv>=1.0.0",
-    "websockets>=12.0",
     "prometheus-client>=0.19.0",
     "aiohttp>=3.9.0",
-    "scikit-learn>=1.3.0",
-    "numpy>=1.24.0",
 ]
+
+[project.scripts]
+polymarket-insider-tracker = "polymarket_insider_tracker.__main__:main"
 
 [project.optional-dependencies]
 dev = [
@@ -60,7 +63,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [tool.uv]
@@ -198,7 +201,6 @@ source_paths = [
     "src/polymarket_insider_tracker/ingestor/trade_row_v2.py",
     "src/polymarket_insider_tracker/alerter/channels/pacing.py",
     "src/polymarket_insider_tracker/alerter/_history_records.py",
-    "src/polymarket_insider_tracker/ingestor/_publisher_codec.py",
     "src/polymarket_insider_tracker/detector/evaluation_clock.py",
     "src/polymarket_insider_tracker/detector/volume_state.py",
     "src/polymarket_insider_tracker/ingestor/volume_observation.py",
@@ -218,7 +220,6 @@ only_mutate = [
     "*/trade_row_v2.py",
     "*/pacing.py",
     "*/_history_records.py",
-    "*/_publisher_codec.py",
     "*/evaluation_clock.py",
     "*/volume_state.py",
     "*/volume_observation.py",
@@ -249,9 +250,6 @@ pytest_add_cli_args_test_selection = [
     "tests/alerter/test_history_gaps.py",
     "tests/alerter/test_alert_record_serialization.py",
     "tests/alerter/test_history.py",
-    "tests/ingestor/test_publisher_codec.py",
-    "tests/ingestor/test_publisher.py",
-    "tests/ingestor/test_publisher_edges.py",
     "tests/detector/test_scoring_config.py",
     "tests/detector/test_evaluation_clock_messages.py",
     "tests/detector/test_volume_state_records.py",

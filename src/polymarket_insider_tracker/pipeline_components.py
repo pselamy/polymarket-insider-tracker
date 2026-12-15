@@ -184,14 +184,24 @@ def _assemble(
     metadata_sync = MarketMetadataSync(redis=redis, clob_client=clob_client)
 
     logger.debug("Initializing wallet analyzer...")
-    wallet_analyzer = WalletAnalyzer(polygon_client, redis=redis)
+    wallet_analyzer = WalletAnalyzer(
+        polygon_client,
+        redis=redis,
+        fresh_threshold=settings.detector.fresh_transaction_boundary,
+    )
 
     logger.debug("Initializing funding tracer...")
     funding_tracer = FundingTracer(polygon_client)
 
     logger.debug("Initializing detectors...")
-    fresh_detector = FreshWalletDetector(wallet_analyzer)
-    size_detector = SizeAnomalyDetector(metadata_sync)
+    fresh_detector = FreshWalletDetector(
+        wallet_analyzer,
+        fresh_transaction_boundary=settings.detector.fresh_transaction_boundary,
+    )
+    size_detector = SizeAnomalyDetector(
+        metadata_sync,
+        volume_threshold=settings.detector.size_volume_threshold,
+    )
 
     logger.debug("Initializing risk scorer...")
     risk_scorer = RiskScorer(redis, alert_threshold=settings.detector.alert_threshold)

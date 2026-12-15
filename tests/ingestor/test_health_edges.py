@@ -30,6 +30,21 @@ def test_first_failure_reason_names_the_first_down_component() -> None:
     assert HealthMonitor.first_failure_reason(components) == "ingestion_worker_failed"
 
 
+def test_a_failed_ingestion_worker_outranks_a_down_dependency_registered_before_it() -> None:
+    """pipeline-lifecycle §3.3: a terminal worker failure is reported as such on /ready.
+
+    The pipeline registers database, redis, then ingestion; a dependency probe that is
+    down at the same moment (a 90ms timeout on a loaded host) must not mask the failure.
+    """
+    components = {
+        "database": ComponentStatus(status="down", last_error="health check timed out"),
+        "redis": ComponentStatus(status="down"),
+        "ingestion": ComponentStatus(status="down", last_error="HTTP 401"),
+    }
+
+    assert HealthMonitor.first_failure_reason(components) == "ingestion_worker_failed"
+
+
 @pytest.mark.asyncio
 async def test_failing_last_error_provider_is_reported_not_raised() -> None:
     monitor = HealthMonitor()

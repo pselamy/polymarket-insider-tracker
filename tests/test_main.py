@@ -12,12 +12,12 @@ from polymarket_insider_tracker.__main__ import (
     EXIT_ERROR,
     EXIT_SUCCESS,
     configure_logging,
-    create_parser,
     main,
     print_banner,
     run_config_check,
     validate_config,
 )
+from polymarket_insider_tracker.cli_flags import ParsedCliFlags, parse_cli_flags
 from polymarket_insider_tracker.config import (
     Settings,
     WebSocketSettingDeprecationWarning,
@@ -39,48 +39,81 @@ def _record_pipeline_runs(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Setting
     return runs
 
 
-class TestCreateParser:
-    """Tests for argument parser creation."""
+class TestParseCliFlags:
+    """Tests for CLI flag parsing via ``cli_flags.parse_cli_flags``."""
 
     def test_parser_has_version(self) -> None:
-        """Parser should have version flag."""
-        parser = create_parser()
-        with pytest.raises(SystemExit) as exc_info:
-            parser.parse_args(["--version"])
-        assert exc_info.value.code == 0
+        """Parser should recognize --version flag."""
+        # Arrange
+        argv = ["--version"]
+
+        # Act
+        parsed = parse_cli_flags(argv)
+
+        # Assert
+        assert parsed.version is True
 
     def test_parser_config_check(self) -> None:
         """Parser should accept --config-check flag."""
-        parser = create_parser()
-        args = parser.parse_args(["--config-check"])
-        assert args.config_check is True
+        # Arrange
+        argv = ["--config-check"]
+
+        # Act
+        parsed = parse_cli_flags(argv)
+
+        # Assert
+        assert parsed.config_check is True
 
     def test_parser_log_level(self) -> None:
         """Parser should accept --log-level option."""
-        parser = create_parser()
-        args = parser.parse_args(["--log-level", "DEBUG"])
-        assert args.log_level == "DEBUG"
+        # Arrange
+        argv = ["--log-level", "DEBUG"]
+
+        # Act
+        parsed = parse_cli_flags(argv)
+
+        # Assert
+        assert parsed.log_level == "DEBUG"
 
     def test_parser_dry_run(self) -> None:
         """Parser should accept --dry-run flag."""
-        parser = create_parser()
-        args = parser.parse_args(["--dry-run"])
-        assert args.dry_run is True
+        # Arrange
+        argv = ["--dry-run"]
+
+        # Act
+        parsed = parse_cli_flags(argv)
+
+        # Assert
+        assert parsed.dry_run is True
 
     def test_parser_health_port(self) -> None:
         """Parser should accept --health-port option."""
-        parser = create_parser()
-        args = parser.parse_args(["--health-port", "9090"])
-        assert args.health_port == 9090
+        # Arrange
+        argv = ["--health-port", "9090"]
+
+        # Act
+        parsed = parse_cli_flags(argv)
+
+        # Assert
+        assert parsed.health_port == 9090
 
     def test_parser_default_values(self) -> None:
         """Parser should have correct defaults."""
-        parser = create_parser()
-        args = parser.parse_args([])
-        assert args.config_check is False
-        assert args.log_level is None
-        assert args.dry_run is False
-        assert args.health_port is None
+        # Arrange
+        expected = ParsedCliFlags(
+            help=False,
+            version=False,
+            config_check=False,
+            log_level=None,
+            dry_run=None,
+            health_port=None,
+        )
+
+        # Act
+        parsed = parse_cli_flags([])
+
+        # Assert
+        assert parsed == expected
 
 
 class TestConfigureLogging:
@@ -648,10 +681,15 @@ class TestIntegration:
         assert "0.1.0" in captured.out
 
     def test_cli_invalid_log_level(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """CLI should reject invalid log level."""
+        """CLI should reject invalid log level with value-free Class 5 stderr."""
         with pytest.raises(SystemExit) as exc_info:
             main(["--log-level", "INVALID"])
 
-        assert exc_info.value.code != 0
+        assert exc_info.value.code == EXIT_CONFIG_ERROR
         captured = capsys.readouterr()
-        assert "invalid choice" in captured.err
+        assert captured.out == ""
+        assert captured.err == (
+            "polymarket-insider-tracker: error: flag --log-level: value must be one of "
+            "DEBUG, INFO, WARNING, ERROR, CRITICAL (case-sensitive)\n"
+            "Run 'polymarket-insider-tracker --help' for usage.\n"
+        )

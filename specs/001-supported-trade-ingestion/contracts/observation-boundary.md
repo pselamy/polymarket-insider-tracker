@@ -93,7 +93,11 @@ rates; that produces the possible-data-loss path above, not a silent skip.
 - The checkpoint advances after the whole proven page is delivered.
 - A crash between a callback and its identity write re-delivers at most that one observation on
   restart; no observation is lost silently. The scorer's existing deduplication window is the second
-  guard for that single case.
+  guard for that single case. *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes any reading of
+  guaranteed or exactly-once callback delivery — delivery to the downstream trade callback is
+  at-most-once on callback failure; when the callback raises an exception, the poller logs it,
+  increments `callback_errors`, records the observation identity, and advances the boundary without
+  retrying that trade.)*
 - A crash between identity writes and the checkpoint write leaves `T` at its previous value; the next
   proof still holds because the identities were retained, and the candidates are suppressed as
   duplicates.

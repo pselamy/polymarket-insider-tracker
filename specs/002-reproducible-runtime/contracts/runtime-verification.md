@@ -238,3 +238,21 @@ forces that gate to return nonzero and asserts:
 - no secret appears in human or JSON output.
 
 Integration tests—not fakes—prove PostgreSQL/Redis connectivity and the disposable migration lifecycle.
+
+## Correction — story gates (Row 135 Phase 1, 2026-12-11)
+
+This appends to the Profiles table above without rewriting it. Two gates are added:
+
+| Gate | Profile | Command | Environment |
+|---|---|---|---|
+| `stories` | `compatibility` (after `tests`) | `python scripts/story_gate.py --config hermetic` | scrubbed like `tests`; `RUN_SERVICE_TESTS` must be unset |
+| `services-stories` | `services` (after `migrations`) | `python scripts/story_gate.py --config services` | `RUN_SERVICE_TESTS=1` plus inherited `DATABASE_URL`/`REDIS_URL` |
+
+- **Exit status:** `0` certified, `1` any problem, `2` missing prerequisites.
+- **Services isolation:** `services-stories` validates a loopback Redis URL and uses logical DB 13,
+  flushed before and after. It migrates and drops a disposable PostgreSQL database. The configured
+  application database is never touched.
+- **Diagnostics:** the redacted JUnit copy (`stories-<config>.junit.txt`, under
+  `STORY_JUNIT_DIR`) is the only diagnostic. CI uploads it on failure only, with 3-day retention.
+- **Owners:** clause semantics are owned by `specs/story-matrix.json` and
+  `docs/testing/story-matrix.md`.

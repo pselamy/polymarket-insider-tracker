@@ -273,6 +273,22 @@ class _CachedBody:
     hits: int = 0
 
 
+def fault_response(fault: Fault, request: httpx.Request) -> httpx.Response:
+    """Build the HTTP response (or raise timeout) for one injected provider fault."""
+    match fault.kind:
+        case "timeout":
+            raise httpx.ReadTimeout("fake provider did not answer", request=request)
+        case "non-list":
+            return httpx.Response(200, json={"error": "unexpected shape"}, request=request)
+        case "invalid-json":
+            return httpx.Response(200, text="<html>not json</html>", request=request)
+        case "throttle":
+            headers = {} if fault.retry_after is None else {"Retry-After": fault.retry_after}
+            return httpx.Response(429, headers=headers, text="throttled", request=request)
+        case _:
+            return httpx.Response(fault.status or 500, text="failure", request=request)
+
+
 @dataclass
 class FakeTradesServer(ProviderFake):
     """The provider behind ``httpx.MockTransport``; see the module docstring."""
@@ -318,23 +334,8 @@ class FakeTradesServer(ProviderFake):
     def __call__(self, request: httpx.Request) -> httpx.Response:
         params = self._http.record(request)
         if self.faults:
-            return self._fail(self.faults.pop(0), request)
+            return fault_response(self.faults.pop(0), request)
         return self._serve(request, params)
-
-    @staticmethod
-    def _fail(fault: Fault, request: httpx.Request) -> httpx.Response:
-        match fault.kind:
-            case "timeout":
-                raise httpx.ReadTimeout("fake provider did not answer", request=request)
-            case "non-list":
-                return httpx.Response(200, json={"error": "unexpected shape"}, request=request)
-            case "invalid-json":
-                return httpx.Response(200, text="<html>not json</html>", request=request)
-            case "throttle":
-                headers = {} if fault.retry_after is None else {"Retry-After": fault.retry_after}
-                return httpx.Response(429, headers=headers, text="throttled", request=request)
-            case _:
-                return httpx.Response(fault.status or 500, text="failure", request=request)
 
     def _serve(self, request: httpx.Request, params: dict[str, str]) -> httpx.Response:
         offset = int(params.get("offset", "0"))

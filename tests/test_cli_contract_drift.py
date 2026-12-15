@@ -1,0 +1,1231 @@
+"""Automated CLI, README, metadata, and contract drift parity tests (#288, NFR-015)."""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import importlib.metadata
+import io
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TypeGuard
+from urllib.parse import urlsplit
+
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
+
+import polymarket_insider_tracker
+import polymarket_insider_tracker.__main__ as cli_main_module
+from polymarket_insider_tracker.__main__ import (
+    EXIT_BROKEN_PIPE,
+    EXIT_CONFIG_ERROR,
+    EXIT_ERROR,
+    EXIT_INTERRUPTED,
+    EXIT_SUCCESS,
+    print_banner,
+)
+from polymarket_insider_tracker.alerter.channels.telegram import TELEGRAM_API_BASE
+from polymarket_insider_tracker.alerter.formatter import (
+    POLYGONSCAN_ADDRESS_URL,
+    POLYMARKET_MARKET_URL,
+    RESEARCH_DISCLAIMER,
+)
+from polymarket_insider_tracker.cli_flags import registered_flag_names, render_help_text
+from polymarket_insider_tracker.config import PolymarketSettings, Settings
+from polymarket_insider_tracker.ingestor._attempt_budget import (
+    DEFAULT_MAX_ATTEMPTS,
+    DEFAULT_WINDOW_SECONDS,
+)
+from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, MAX_WALK_ROWS
+from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
+from polymarket_insider_tracker.profiler import funding as funding_module
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+README_PATH = REPO_ROOT / "README.md"
+ENV_EXAMPLE_PATH = REPO_ROOT / ".env.example"
+AGENTS_PATH = REPO_ROOT / "AGENTS.md"
+CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
+SPEC_005_PATH = REPO_ROOT / "specs" / "005-readme-promised-cli" / "spec.md"
+PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+CLI_CONTRACT_PATH = REPO_ROOT / "specs" / "005-readme-promised-cli" / "contracts" / "cli.md"
+MAIN_MODULE_PATH = REPO_ROOT / "src" / "polymarket_insider_tracker" / "__main__.py"
+SCRIPT_NAME = "polymarket-insider-tracker"
+
+STALE_V1_README_STRINGS: tuple[str, ...] = (
+    "10,000-row page",
+    "offset=10000",
+    "five to seven minutes",
+    "takeronly=false",
+    "200 requests per 10 seconds",
+    "two full pages",
+)
+STALE_V1_CONTRIBUTOR_STRINGS: tuple[str, ...] = (
+    "about 1% of the published limit",
+    "200 requests per 10 seconds",
+    "takeronly=false",
+    "single documented recovery page",
+    "exactly once",
+)
+STALE_MATIC_TRACING_STRINGS: tuple[str, ...] = (
+    "usdc/matic",
+    "matic transfer tracing",
+)
+
+APPROVED_HEADLINE = (
+    "Monitor public Polymarket trades for size anomalies, niche-market context,"
+    " and wallet observations."
+)
+PROHIBITED_CLAIMS: tuple[str, ...] = (
+    "before the market moves",
+    "informed money",
+    "detect insider",
+)
+PRECEDENCE_FORMULA = "CLI flag > environment variable (process environment > .env) > default"
+EXPECTED_REGISTERED_FLAGS: frozenset[str] = frozenset(
+    {
+        "-h",
+        "--help",
+        "--version",
+        "--config-check",
+        "--log-level",
+        "--dry-run",
+        "--nodry-run",
+        "--health-port",
+    }
+)
+EXPECTED_EXIT_CODES: tuple[str, ...] = ("0", "1", "2", "130", "141", "143", "128+N")
+CLI_CONFIGURABLE_ENV_VARS: tuple[str, ...] = ("LOG_LEVEL", "DRY_RUN", "HEALTH_PORT")
+
+_CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+_PORT_RANGE_RE = re.compile(r"Integer in `(\d+)`[–-]`(\d+)`")
+_HELP_ENV_DEFAULT_RE = re.compile(r"^\s+Env:\s+(\S+)\s+\|\s+Default:\s+(\S+)\s*$")
+_HELP_EXIT_CODE_RE = re.compile(r"^\s{2}(\d+(?:\+N)?)\s{2,}")
+
+
+def _is_object_dict(value: object) -> TypeGuard[dict[object, object]]:
+    return isinstance(value, dict)
+
+
+def _is_str_dict(value: object) -> TypeGuard[dict[str, object]]:
+    return _is_object_dict(value) and all(isinstance(key, str) for key in value)
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _extract_contract_block(marker: str) -> bytes:
+    pattern = re.compile(
+        rf"<!-- {re.escape(marker)}:start -->\n```text\n(.*?)\n```\n<!-- {re.escape(marker)}:end -->",
+        re.DOTALL,
+    )
+    match = pattern.search(_read_text(CLI_CONTRACT_PATH))
+    if match is None:
+        raise ValueError(f"Missing contract block marker {marker!r}")
+    return f"{match.group(1)}\n".encode()
+
+
+def _console_script_path() -> Path:
+    return Path(sys.executable).parent / SCRIPT_NAME
+
+
+def _isolated_env() -> dict[str, str]:
+    env: dict[str, str] = {"COLUMNS": "80", "PYTHONUTF8": "1"}
+    if "PATH" in os.environ:
+        env["PATH"] = os.environ["PATH"]
+    return env
+
+
+def _run_subprocess_bytes(command: Sequence[str], cwd: Path) -> tuple[int, bytes, bytes]:
+    completed = subprocess.run(
+        command,
+        cwd=cwd,
+        env=_isolated_env(),
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+def _invoke_main_bytes(argv: Sequence[str]) -> tuple[int | str | None, bytes, bytes]:
+    stdout_buf = io.StringIO()
+    stderr_buf = io.StringIO()
+    exit_code: int | str | None = None
+    with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+        try:
+            cli_main_module.main(argv)
+        except SystemExit as exc:
+            exit_code = exc.code
+    return exit_code, stdout_buf.getvalue().encode("utf-8"), stderr_buf.getvalue().encode("utf-8")
+
+
+def _capture_banner_bytes() -> bytes:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        print_banner()
+    return buf.getvalue().encode("utf-8")
+
+
+def _load_pyproject_project_table() -> dict[str, object]:
+    loaded: object = tomllib.loads(_read_text(PYPROJECT_PATH))
+    if not _is_str_dict(loaded):
+        raise TypeError("pyproject.toml did not parse as a TOML table")
+    project = loaded.get("project")
+    if not _is_str_dict(project):
+        raise TypeError("pyproject.toml [project] table missing")
+    return project
+
+
+def _find_matching_close(tokens: list[Token], start: int, close_type: str) -> int:
+    for idx in range(start + 1, len(tokens)):
+        if tokens[idx].type == close_type:
+            return idx
+    raise ValueError(f"Unclosed markdown token {close_type!r} from index {start}")
+
+
+def _extract_row_cells(tokens: list[Token], start: int, end: int) -> list[str]:
+    return [
+        tokens[idx + 1].content.strip()
+        for idx in range(start, end)
+        if tokens[idx].type in {"th_open", "td_open"}
+    ]
+
+
+def _extract_table_rows(tokens: list[Token], table_start: int, table_end: int) -> list[list[str]]:
+    rows: list[list[str]] = []
+    idx = table_start
+    while idx < table_end:
+        if tokens[idx].type == "tr_open":
+            row_end = _find_matching_close(tokens, idx, "tr_close")
+            rows.append(_extract_row_cells(tokens, idx, row_end))
+            idx = row_end + 1
+            continue
+        idx += 1
+    return rows
+
+
+def _table_rows_to_dicts(rows: list[list[str]]) -> list[dict[str, str]]:
+    if not rows:
+        return []
+    headers = rows[0]
+    return [dict(zip(headers, row, strict=True)) for row in rows[1:]]
+
+
+def _parse_markdown(markdown_text: str) -> list[Token]:
+    return MarkdownIt("commonmark").enable("table").parse(markdown_text)
+
+
+def _tables_by_heading(markdown_text: str) -> dict[str, list[dict[str, str]]]:
+    tokens = _parse_markdown(markdown_text)
+    tables: dict[str, list[dict[str, str]]] = {}
+    current_heading = ""
+    idx = 0
+    while idx < len(tokens):
+        token = tokens[idx]
+        if token.type == "heading_open":
+            current_heading = tokens[idx + 1].content.strip()
+        elif token.type == "table_open" and current_heading not in tables:
+            end_idx = _find_matching_close(tokens, idx, "table_close")
+            tables[current_heading] = _table_rows_to_dicts(
+                _extract_table_rows(tokens, idx, end_idx)
+            )
+            idx = end_idx
+        idx += 1
+    return tables
+
+
+def _heading_level(token: Token) -> int:
+    return int(token.tag[1:])
+
+
+def _headings_with_lines(tokens: list[Token]) -> list[tuple[str, int, int]]:
+    return [
+        (_strip_markdown_code(tokens[idx + 1].content), _heading_level(token), token.map[0])
+        for idx, token in enumerate(tokens)
+        if token.type == "heading_open" and token.map is not None
+    ]
+
+
+def _next_section_end(
+    headings: list[tuple[str, int, int]],
+    start_idx: int,
+    start_level: int,
+    total_lines: int,
+) -> int:
+    for _, level, line in headings[start_idx + 1 :]:
+        if level <= start_level:
+            return line
+    return total_lines
+
+
+def _section_line_range(tokens: list[Token], heading: str, total_lines: int) -> tuple[int, int]:
+    headings = _headings_with_lines(tokens)
+    for idx, (text, level, line) in enumerate(headings):
+        if text == heading:
+            return line, _next_section_end(headings, idx, level, total_lines)
+    raise ValueError(f"Heading {heading!r} not found")
+
+
+def _section_text(markdown_text: str, heading: str) -> str:
+    tokens = _parse_markdown(markdown_text)
+    lines = markdown_text.splitlines()
+    start_line, end_line = _section_line_range(tokens, heading, len(lines))
+    return "\n".join(lines[start_line:end_line])
+
+
+def _strip_markdown_code(text: str) -> str:
+    return text.replace("`", "").strip()
+
+
+def _normalize_wrapped_text(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _normalize_markdown_text(text: str) -> str:
+    tokens = MarkdownIt("commonmark").parseInline(text, {})
+    parts = [child.content for token in tokens for child in (token.children or []) if child.content]
+    return _normalize_wrapped_text("".join(parts))
+
+
+def _normalize_option_spelling(cell: str) -> str:
+    return _normalize_wrapped_text(_strip_markdown_code(cell))
+
+
+def _contract_port_placeholder(allowed: str) -> str:
+    match = _PORT_RANGE_RE.search(allowed)
+    if match is None:
+        raise ValueError(f"Missing integer range in contract Allowed Values: {allowed!r}")
+    return f"<{match.group(1)}-{match.group(2)}>"
+
+
+def _contract_row_option_spelling(row: dict[str, str]) -> str:
+    aliases = _normalize_option_spelling(row["Flag & Aliases"]).replace(" / ", ", ")
+    flag_type = row["Type"].lower()
+    if flag_type.startswith("string enum"):
+        enum_values = _CODE_SPAN_RE.findall(row["Allowed Values"])
+        return f"{aliases} <{'|'.join(enum_values)}>"
+    if "integer" in flag_type:
+        return f"{aliases} {_contract_port_placeholder(row['Allowed Values'])}"
+    return aliases
+
+
+def _normalize_default_cell(cell: str) -> str:
+    cleaned = _strip_markdown_code(cell)
+    return cleaned.split(" ", 1)[0]
+
+
+def _normalize_env_cell(cell: str) -> str:
+    cleaned = _strip_markdown_code(cell)
+    return "none" if cleaned.lower() in {"none", "—", "-"} else cleaned
+
+
+def _normalize_exit_code_cell(cell: str) -> str:
+    cleaned = _strip_markdown_code(cell)
+    head = cleaned.split(" (", 1)[0]
+    return head.replace(" ", "")
+
+
+def _parse_help_description(help_text: str) -> str:
+    lines = help_text.splitlines()
+    options_idx = lines.index("Options:")
+    desc_lines = [line.strip() for line in lines[2:options_idx] if line.strip()]
+    return " ".join(desc_lines)
+
+
+def _help_section_lines(help_text: str, start_header: str, end_header: str) -> list[str]:
+    lines = help_text.splitlines()
+    start = lines.index(start_header) + 1
+    end = lines.index(end_header)
+    return lines[start:end]
+
+
+def _parse_help_option_specs(help_text: str) -> list[tuple[str, str, str]]:
+    specs: list[tuple[str, str, str]] = []
+    current_option = ""
+    for line in _help_section_lines(help_text, "Options:", "Precedence:"):
+        if line.startswith("  -"):
+            current_option = _normalize_option_spelling(line)
+            continue
+        match = _HELP_ENV_DEFAULT_RE.match(line)
+        if match is not None:
+            specs.append((current_option, _normalize_env_cell(match.group(1)), match.group(2)))
+    return specs
+
+
+def _append_help_exit_line(entries: list[tuple[str, list[str]]], line: str) -> None:
+    match = _HELP_EXIT_CODE_RE.match(line)
+    if match is not None:
+        entries.append((match.group(1), [line[match.end() :].strip()]))
+        return
+    stripped = line.strip()
+    if stripped and entries:
+        entries[-1][1].append(stripped)
+
+
+def _parse_help_exit_entries(help_text: str) -> tuple[tuple[str, str], ...]:
+    entries: list[tuple[str, list[str]]] = []
+    for line in _help_section_lines(help_text, "Exit Codes:", "Examples:"):
+        _append_help_exit_line(entries, line)
+    return tuple((code, _normalize_wrapped_text(" ".join(parts))) for code, parts in entries)
+
+
+def _readme_cli_option_specs() -> list[tuple[str, str, str]]:
+    rows = _tables_by_heading(_read_text(README_PATH))["CLI Options"]
+    return [
+        (
+            _normalize_option_spelling(row["Option"]),
+            _normalize_env_cell(row["Environment Variable"]),
+            _normalize_default_cell(row["Default"]),
+        )
+        for row in rows
+    ]
+
+
+def _contract_cli_option_specs() -> list[tuple[str, str, str]]:
+    rows = _tables_by_heading(_read_text(CLI_CONTRACT_PATH))["2.2 Flag Reference Table"]
+    return [
+        (
+            _contract_row_option_spelling(row),
+            _normalize_env_cell(row["Env Fallback"]),
+            _normalize_default_cell(row["Default"]),
+        )
+        for row in rows
+    ]
+
+
+def _contract_help_option_specs() -> list[tuple[str, str, str]]:
+    return _parse_help_option_specs(_extract_contract_block("cli-help").decode("utf-8"))
+
+
+def _readme_exit_entries() -> tuple[tuple[str, str], ...]:
+    rows = _tables_by_heading(_read_text(README_PATH))["Exit Codes"]
+    return tuple(
+        (_normalize_exit_code_cell(row["Code"]), _normalize_markdown_text(row["Meaning"]))
+        for row in rows
+    )
+
+
+def _contract_help_exit_entries() -> tuple[tuple[str, str], ...]:
+    return _parse_help_exit_entries(_extract_contract_block("cli-help").decode("utf-8"))
+
+
+def _contract_exit_codes() -> tuple[str, ...]:
+    rows = _tables_by_heading(_read_text(CLI_CONTRACT_PATH))[
+        "4. Exit Codes & Signal Termination Outcomes"
+    ]
+    return tuple(_normalize_exit_code_cell(row["Code"]) for row in rows)
+
+
+def _format_setting_default(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _settings_cli_defaults() -> dict[str, str]:
+    defaults: dict[str, str] = {}
+    for field in Settings.model_fields.values():
+        if field.alias in CLI_CONFIGURABLE_ENV_VARS:
+            defaults[field.alias] = _format_setting_default(field.default)
+    return defaults
+
+
+def _env_defaults_from_specs(specs: Sequence[tuple[str, str, str]]) -> dict[str, str]:
+    return {env: default for _, env, default in specs if env != "none"}
+
+
+def _readme_env_table_defaults() -> dict[str, str]:
+    rows = _tables_by_heading(_read_text(README_PATH))["Environment Variables"]
+    return {
+        _strip_markdown_code(row["Variable"]): _normalize_default_cell(row["Default"])
+        for row in rows
+        if _strip_markdown_code(row["Variable"]) in CLI_CONFIGURABLE_ENV_VARS
+    }
+
+
+def _node_import_roots(node: ast.AST) -> set[str]:
+    if isinstance(node, ast.Import):
+        return {alias.name.split(".", 1)[0] for alias in node.names}
+    if isinstance(node, ast.ImportFrom) and node.module is not None:
+        return {node.module.split(".", 1)[0]}
+    return set()
+
+
+def _imported_module_names(source_path: Path) -> set[str]:
+    tree = ast.parse(_read_text(source_path))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        names.update(_node_import_roots(node))
+    return names
+
+
+def _prohibited_claim_hits(surfaces: dict[str, str]) -> list[tuple[str, str]]:
+    return [
+        (surface, claim)
+        for surface, text in surfaces.items()
+        for claim in PROHIBITED_CLAIMS
+        if claim in text.lower()
+    ]
+
+
+def test_contract_help_block_has_exact_expected_geometry() -> None:
+    # Arrange
+    raw = _extract_contract_block("cli-help")
+
+    # Act
+    geometry = (
+        len(raw),
+        raw.count(b"\n"),
+        b"\r" in raw,
+        max(len(line) for line in raw.decode("utf-8").splitlines()) <= 80,
+    )
+
+    # Assert
+    assert geometry == (2404, 60, False, True)
+
+
+def test_render_help_text_matches_contract_exact_bytes() -> None:
+    # Arrange
+    expected = _extract_contract_block("cli-help")
+
+    # Act
+    actual = render_help_text().encode("utf-8")
+
+    # Assert
+    assert actual == expected
+
+
+def test_main_long_help_matches_contract_exact_bytes() -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _invoke_main_bytes(["--help"])
+
+    # Assert
+    assert actual == expected
+
+
+def test_main_short_help_matches_contract_exact_bytes() -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _invoke_main_bytes(["-h"])
+
+    # Assert
+    assert actual == expected
+
+
+def test_console_script_long_help_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes([str(_console_script_path()), "--help"], tmp_path)
+
+    # Assert
+    assert actual == expected
+
+
+def test_console_script_short_help_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes([str(_console_script_path()), "-h"], tmp_path)
+
+    # Assert
+    assert actual == expected
+
+
+def test_module_cli_long_help_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes(
+        [sys.executable, "-m", "polymarket_insider_tracker", "--help"],
+        tmp_path,
+    )
+
+    # Assert
+    assert actual == expected
+
+
+def test_module_cli_short_help_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-help"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes(
+        [sys.executable, "-m", "polymarket_insider_tracker", "-h"],
+        tmp_path,
+    )
+
+    # Assert
+    assert actual == expected
+
+
+def test_contract_version_block_has_exact_expected_geometry() -> None:
+    # Arrange
+    raw = _extract_contract_block("cli-version")
+
+    # Act
+    geometry = (len(raw), raw.count(b"\n"), b"\r" in raw)
+
+    # Assert
+    assert geometry == (33, 1, False)
+
+
+def test_main_version_matches_contract_exact_bytes() -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-version"), b"")
+
+    # Act
+    actual = _invoke_main_bytes(["--version"])
+
+    # Assert
+    assert actual == expected
+
+
+def test_console_script_version_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-version"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes([str(_console_script_path()), "--version"], tmp_path)
+
+    # Assert
+    assert actual == expected
+
+
+def test_module_cli_version_matches_contract_exact_bytes(tmp_path: Path) -> None:
+    # Arrange
+    expected = (EXIT_SUCCESS, _extract_contract_block("cli-version"), b"")
+
+    # Act
+    actual = _run_subprocess_bytes(
+        [sys.executable, "-m", "polymarket_insider_tracker", "--version"],
+        tmp_path,
+    )
+
+    # Assert
+    assert actual == expected
+
+
+def test_contract_banner_block_has_exact_expected_geometry() -> None:
+    # Arrange
+    raw = _extract_contract_block("cli-banner")
+
+    # Act
+    geometry = (len(raw), raw.count(b"\n"), b"\r" in raw)
+
+    # Assert
+    assert geometry == (664, 8, False)
+
+
+def test_print_banner_matches_contract_exact_bytes() -> None:
+    # Arrange
+    expected = _extract_contract_block("cli-banner")
+
+    # Act
+    actual = _capture_banner_bytes()
+
+    # Assert
+    assert actual == expected
+
+
+def test_readme_line_three_matches_approved_headline() -> None:
+    # Arrange
+    lines = _read_text(README_PATH).splitlines()
+
+    # Act
+    line_three = lines[2]
+
+    # Assert
+    assert line_three == f"**{APPROVED_HEADLINE}**"
+
+
+def test_pyproject_description_matches_approved_headline() -> None:
+    # Arrange
+    project = _load_pyproject_project_table()
+
+    # Act
+    description = project.get("description")
+
+    # Assert
+    assert description == APPROVED_HEADLINE
+
+
+def test_installed_distribution_summary_matches_approved_headline() -> None:
+    # Arrange
+    distribution = importlib.metadata.distribution(SCRIPT_NAME)
+
+    # Act
+    summary = distribution.metadata["Summary"]
+
+    # Assert
+    assert summary == APPROVED_HEADLINE
+
+
+def test_package_docstring_matches_approved_headline() -> None:
+    # Arrange
+    module = polymarket_insider_tracker
+
+    # Act
+    docstring = module.__doc__
+
+    # Assert
+    assert docstring == APPROVED_HEADLINE
+
+
+def test_help_short_description_matches_approved_headline() -> None:
+    # Arrange
+    help_text = render_help_text()
+
+    # Act
+    short_description = _parse_help_description(help_text)
+
+    # Assert
+    assert short_description == APPROVED_HEADLINE
+
+
+def test_public_surfaces_contain_no_prohibited_claims() -> None:
+    # Arrange
+    project = _load_pyproject_project_table()
+    surfaces = {
+        "README.md": _read_text(README_PATH),
+        "pyproject.toml": str(project.get("description", "")),
+        "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
+        "--help": render_help_text(),
+    }
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert hits == []
+
+
+def test_pyproject_mit_license_metadata_matches_contract() -> None:
+    # Arrange
+    project = _load_pyproject_project_table()
+
+    # Act
+    metadata = (project.get("license"), project.get("license-files"))
+
+    # Assert
+    assert metadata == ("MIT", ["LICENSE"])
+
+
+def _option_flag_names(option_spelling: str) -> tuple[str, ...]:
+    return tuple(part.strip().split(" ", 1)[0] for part in option_spelling.split(","))
+
+
+def _union_flags(specs: Sequence[tuple[str, str, str]]) -> frozenset[str]:
+    return frozenset(flag for option, _, _ in specs for flag in _option_flag_names(option))
+
+
+def test_readme_cli_option_flags_match_registered_flags_help_and_contract() -> None:
+    # Arrange
+    registered = registered_flag_names()
+
+    # Act
+    readme_flags = _union_flags(_readme_cli_option_specs())
+    help_flags = _union_flags(_parse_help_option_specs(render_help_text()))
+    contract_flags = _union_flags(_contract_cli_option_specs())
+
+    # Assert
+    assert (readme_flags, help_flags, contract_flags) == (registered, registered, registered)
+
+
+def test_readme_cli_option_specs_match_help_and_contract() -> None:
+    # Arrange
+    contract_help_specs = _contract_help_option_specs()
+
+    # Act
+    readme_specs = _readme_cli_option_specs()
+    help_specs = _parse_help_option_specs(render_help_text())
+    contract_table_specs = _contract_cli_option_specs()
+
+    # Assert
+    assert (readme_specs, help_specs, contract_table_specs) == (
+        contract_help_specs,
+        contract_help_specs,
+        contract_help_specs,
+    )
+
+
+def test_cli_configurable_defaults_match_settings_and_readme_env_table() -> None:
+    # Arrange
+    settings_defaults = _settings_cli_defaults()
+
+    # Act
+    readme_cli_defaults = _env_defaults_from_specs(_readme_cli_option_specs())
+    help_defaults = _env_defaults_from_specs(_parse_help_option_specs(render_help_text()))
+    contract_defaults = _env_defaults_from_specs(_contract_cli_option_specs())
+    readme_env_defaults = _readme_env_table_defaults()
+
+    # Assert
+    assert (
+        readme_cli_defaults,
+        help_defaults,
+        contract_defaults,
+        readme_env_defaults,
+    ) == (
+        settings_defaults,
+        settings_defaults,
+        settings_defaults,
+        settings_defaults,
+    )
+
+
+def test_readme_precedence_rule_matches_help_and_contract() -> None:
+    # Arrange
+    readme_cli_section = _section_text(_read_text(README_PATH), "CLI Options")
+    help_text = render_help_text()
+    contract_precedence = _section_text(
+        _read_text(CLI_CONTRACT_PATH),
+        "2.1 Unconditional Precedence Rule (Valid CLI Flag Wins Over Invalid Environment / .env)",
+    )
+
+    # Act
+    normalized_contract = " ".join(contract_precedence.split())
+    presence = (
+        PRECEDENCE_FORMULA in readme_cli_section,
+        PRECEDENCE_FORMULA in help_text,
+        "CLI flag > environment variable (process environment > .env file) > built-in default"
+        in normalized_contract,
+    )
+
+    # Assert
+    assert presence == (True, True, True)
+
+
+def test_readme_exit_codes_match_help_and_contract() -> None:
+    # Arrange
+    contract_help_entries = _contract_help_exit_entries()
+    expected_codes = EXPECTED_EXIT_CODES
+
+    # Act
+    readme_entries = _readme_exit_entries()
+    help_entries = _parse_help_exit_entries(render_help_text())
+    contract_table_codes = _contract_exit_codes()
+
+    # Assert
+    assert (
+        readme_entries,
+        help_entries,
+        tuple(code for code, _ in contract_help_entries),
+        contract_table_codes,
+    ) == (
+        contract_help_entries,
+        contract_help_entries,
+        expected_codes,
+        expected_codes,
+    )
+
+
+def test_main_exit_code_constants_match_contract_and_readme() -> None:
+    # Arrange
+    runtime_codes = (
+        EXIT_SUCCESS,
+        EXIT_ERROR,
+        EXIT_CONFIG_ERROR,
+        EXIT_INTERRUPTED,
+        EXIT_BROKEN_PIPE,
+    )
+    runtime_code_strs = {str(code) for code in runtime_codes}
+
+    # Act
+    readme_codes = {code for code, _ in _readme_exit_entries()}
+    documented_match = (
+        runtime_codes == (0, 1, 2, 130, 141)
+        and runtime_code_strs.issubset(readme_codes)
+        and runtime_code_strs.issubset(set(_contract_exit_codes()))
+    )
+
+    # Assert
+    assert documented_match is True
+
+
+def test_main_module_has_zero_argparse_imports() -> None:
+    # Arrange
+    main_path = MAIN_MODULE_PATH
+
+    # Act
+    imports = _imported_module_names(main_path)
+
+    # Assert
+    assert "argparse" not in imports
+
+
+def test_main_module_does_not_define_create_parser() -> None:
+    # Arrange
+    module = cli_main_module
+
+    # Act
+    has_create_parser = hasattr(module, "create_parser")
+
+    # Assert
+    assert has_create_parser is False
+
+
+def test_registered_flag_names_matches_contract_exact_set() -> None:
+    # Arrange
+    expected = EXPECTED_REGISTERED_FLAGS
+
+    # Act
+    actual = registered_flag_names()
+
+    # Assert
+    assert actual == expected
+
+
+def _matching_substrings(text: str, needles: Sequence[str]) -> list[str]:
+    normalized = _normalize_wrapped_text(text).lower()
+    return [needle for needle in needles if needle in normalized]
+
+
+def _missing_substrings(text: str, required: Sequence[str]) -> list[str]:
+    normalized = _normalize_wrapped_text(text).lower()
+    return [item for item in required if item.lower() not in normalized]
+
+
+def _env_key_index(lines: Sequence[str], key: str) -> int:
+    prefix = f"{key}="
+    for idx, line in enumerate(lines):
+        if line.startswith(prefix):
+            return idx
+    raise ValueError(f"Missing env key {key!r}")
+
+
+def _env_comment_for_key(env_text: str, key: str) -> str:
+    lines = env_text.splitlines()
+    idx = _env_key_index(lines, key) - 1
+    comments: list[str] = []
+    while idx >= 0 and lines[idx].startswith("#"):
+        comments.append(lines[idx].lstrip("#").strip())
+        idx -= 1
+    return _normalize_wrapped_text(" ".join(reversed(comments)))
+
+
+def _spec_fr_section(spec_text: str, fr_id: str) -> str:
+    marker = f"- **{fr_id}**"
+    start = spec_text.index(marker)
+    next_fr = spec_text.find("\n- **FR-", start + len(marker))
+    end = len(spec_text) if next_fr == -1 else next_fr
+    return _normalize_wrapped_text(spec_text[start:end])
+
+
+def test_readme_rejects_stale_v1_ingestion_strings() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, STALE_V1_README_STRINGS)
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_rejects_exactly_once_delivery_claim() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, ("exactly once", "exactly-once"))
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_trade_ingestion_documents_v2_cursor_walk_mechanics() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    required = (
+        f"{V2_PAGE_LIMIT:,}",
+        str(MAX_WALK_PAGES),
+        f"{MAX_WALK_ROWS:,}",
+        "taker_only=false",
+        "at most once",
+        "callback",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_trade_ingestion_documents_v2_rate_budget_figures() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    required = (
+        str(DEFAULT_MAX_ATTEMPTS),
+        str(int(DEFAULT_WINDOW_SECONDS)),
+        "300",
+        "0.67%",
+        "3.33%",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_troubleshooting_documents_v2_walk_limit() -> None:
+    # Arrange
+    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Troubleshooting"))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        f"{MAX_WALK_ROWS:,}",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_config_poll_interval_description_matches_v2_rate_budget() -> None:
+    # Arrange
+    description = PolymarketSettings.model_fields["trades_poll_interval_seconds"].description or ""
+    required = ("300", "0.67%", "3.33%", str(DEFAULT_MAX_ATTEMPTS))
+
+    # Act
+    issues = (
+        _missing_substrings(description, required),
+        _matching_substrings(description, ("5% of the limit", "200")),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_env_example_poll_interval_comment_matches_v2_rate_budget() -> None:
+    # Arrange
+    comment = _env_comment_for_key(
+        _read_text(ENV_EXAMPLE_PATH), "POLYMARKET_TRADES_POLL_INTERVAL_SECONDS"
+    )
+    required = ("300", "0.67%", "3.33%", str(DEFAULT_MAX_ATTEMPTS))
+
+    # Act
+    issues = (
+        _missing_substrings(comment, required),
+        _matching_substrings(comment, ("about 1%", "200")),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_contributor_docs_reject_stale_v1_and_exactly_once_strings() -> None:
+    # Arrange
+    docs = {
+        "AGENTS.md": _read_text(AGENTS_PATH),
+        "CHANGELOG.md": _read_text(CHANGELOG_PATH),
+    }
+
+    # Act
+    hits = [
+        (name, match)
+        for name, text in docs.items()
+        for match in _matching_substrings(text, STALE_V1_CONTRIBUTOR_STRINGS)
+    ]
+
+    # Assert
+    assert hits == []
+
+
+def test_agents_md_documents_v2_ingestion_and_at_most_once() -> None:
+    # Arrange
+    text = _normalize_wrapped_text(_read_text(AGENTS_PATH))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        str(DEFAULT_MAX_ATTEMPTS),
+        "300",
+        "0.67%",
+        "3.33%",
+        "taker_only",
+        "at-most-once",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(text, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_changelog_documents_v2_ingestion_and_at_most_once() -> None:
+    # Arrange
+    text = _normalize_wrapped_text(_read_text(CHANGELOG_PATH))
+    required = (
+        str(MAX_WALK_PAGES),
+        f"{V2_PAGE_LIMIT:,}",
+        f"{MAX_WALK_ROWS:,}",
+        str(DEFAULT_MAX_ATTEMPTS),
+        "300",
+        "0.67%",
+        "3.33%",
+        "taker_only=false",
+        "at-most-once",
+        "not retried",
+    )
+
+    # Act
+    missing = _missing_substrings(text, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_spec_005_fr034_documents_at_most_once_on_callback_failure() -> None:
+    # Arrange
+    fr_section = _spec_fr_section(_read_text(SPEC_005_PATH), "FR-034")
+    normative = fr_section.split("Source:", 1)[0]
+
+    # Act
+    issues = (
+        _missing_substrings(normative, ("at most once", "callback", "not retried")),
+        _matching_substrings(normative, ("exactly once", "exactly-once")),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def _funding_chains_description(readme_text: str) -> str:
+    rows = _tables_by_heading(readme_text)["What It Detects"]
+    for row in rows:
+        if "funding chains" in row["Capability"].lower():
+            return _normalize_markdown_text(row["Description"])
+    raise ValueError("Missing Funding Chains row in What It Detects table")
+
+
+def _outbound_alert_table_headers(readme_text: str) -> tuple[str, ...]:
+    rows = _tables_by_heading(readme_text)["Outbound Alert Data"]
+    if not rows:
+        return ()
+    return tuple(rows[0].keys())
+
+
+def test_readme_rejects_matic_transfer_tracing_claim() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    hits = _matching_substrings(readme_text, STALE_MATIC_TRACING_STRINGS)
+
+    # Assert
+    assert hits == []
+
+
+def test_readme_funding_chains_row_documents_erc20_usdc_only_tracing() -> None:
+    # Arrange
+    description = _funding_chains_description(_read_text(README_PATH))
+    required = ("erc20 usdc", "usdc.e", "native usdc", "not traced", "profiler/funding.py")
+
+    # Act
+    missing = _missing_substrings(description, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_funding_module_docstring_documents_erc20_usdc_only_tracing() -> None:
+    # Arrange
+    docstring = funding_module.__doc__ or ""
+    required = ("erc20 usdc", "usdc.e", "native usdc", "not traced")
+
+    # Act
+    issues = (
+        _missing_substrings(docstring, required),
+        _matching_substrings(docstring, STALE_MATIC_TRACING_STRINGS),
+    )
+
+    # Assert
+    assert issues == ([], [])
+
+
+def test_readme_outbound_alert_data_table_lists_discord_and_telegram_columns() -> None:
+    # Arrange
+    expected = (
+        "Category",
+        "Discord Webhook Payload (`embeds[0]`)",
+        "Telegram Bot API Payload (`sendMessage` JSON)",
+    )
+
+    # Act
+    actual = _outbound_alert_table_headers(_read_text(README_PATH))
+
+    # Assert
+    assert actual == expected
+
+
+def test_readme_outbound_alert_data_discloses_hosts_and_transmitted_fields() -> None:
+    # Arrange
+    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    telegram_host = urlsplit(TELEGRAM_API_BASE).hostname or ""
+    polygonscan_prefix = POLYGONSCAN_ADDRESS_URL.split("{", 1)[0]
+    polymarket_prefix = POLYMARKET_MARKET_URL.split("{", 1)[0]
+    required = (
+        telegram_host,
+        "discord_webhook_url",
+        "telegram_bot_token",
+        "telegram_chat_id",
+        "disable_web_page_preview",
+        "full 42-character wallet address",
+        polygonscan_prefix,
+        polymarket_prefix,
+        "size vs 24h volume",
+        "risk score",
+        "confidence",
+        RESEARCH_DISCLAIMER,
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []
+
+
+def test_readme_outbound_alert_data_discloses_never_sent_fields() -> None:
+    # Arrange
+    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    required = (
+        "never sent",
+        "database_url",
+        "redis_url",
+        "polygon_rpc_url",
+        "polygon_fallback_rpc_url",
+        "polymarket_api_key",
+        "polymarket_ws_url",
+        "funding-chain enrichment",
+        "transaction_hash",
+        "condition_id",
+        "evidence document",
+    )
+
+    # Act
+    missing = _missing_substrings(section, required)
+
+    # Assert
+    assert missing == []

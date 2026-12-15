@@ -158,6 +158,10 @@ class SizeAnomalySignal:
         timestamp: When this signal was generated.
         volume_evidence: Volume state and measured impact recorded beside the signal; evidence
             only, no score input (None when the signal was built without classification).
+        volume_impact_measured: Measured trade size / daily volume (Decimal, 4 places) only
+            in state available, None otherwise (authoritative companion to volume_impact).
+        book_impact_measured: Measured trade size / book depth (Decimal, 4 places) only
+            in state available, None otherwise (always None in this slice).
     """
 
     trade_event: TradeEvent
@@ -169,6 +173,14 @@ class SizeAnomalySignal:
     factors: dict[str, float]
     timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
     volume_evidence: SizeVolumeEvidence | None = None
+    volume_impact_measured: Decimal | None = None
+    book_impact_measured: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        if self.volume_impact_measured is None and self.volume_evidence is not None:
+            object.__setattr__(
+                self, "volume_impact_measured", self.volume_evidence.volume_impact_measured
+            )
 
     # Identity and confidence properties have exactly one home in the module
     # helpers above; every signal class reuses the same property objects.
@@ -185,52 +197,17 @@ class SizeAnomalySignal:
             "market_category": self.market_metadata.category,
             "volume_impact": self.volume_impact,
             "book_impact": self.book_impact,
+            "volume_impact_measured": (
+                str(self.volume_impact_measured)
+                if self.volume_impact_measured is not None
+                else None
+            ),
+            "book_impact_measured": (
+                str(self.book_impact_measured) if self.book_impact_measured is not None else None
+            ),
             "is_niche_market": self.is_niche_market,
             "confidence": self.confidence,
             "factors": self.factors,
-            "timestamp": self.timestamp.isoformat(),
-        }
-
-
-@dataclass(frozen=True)
-class SniperClusterSignal:
-    """Signal emitted when a wallet is identified as part of a sniper cluster.
-
-    Sniper clusters are groups of wallets that consistently enter markets
-    within minutes of their creation, suggesting coordinated insider activity.
-
-    Attributes:
-        wallet_address: The wallet identified as a sniper.
-        cluster_id: Unique identifier for this cluster.
-        cluster_size: Number of wallets in the cluster.
-        avg_entry_delta_seconds: Average time (seconds) from market creation to entry.
-        markets_in_common: Number of markets where cluster members overlap.
-        confidence: Confidence score (0.0 to 1.0) based on clustering strength.
-        timestamp: When this signal was generated.
-    """
-
-    wallet_address: str
-    cluster_id: str
-    cluster_size: int
-    avg_entry_delta_seconds: float
-    markets_in_common: int
-    confidence: float
-    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
-
-    # The confidence classification has exactly one home in the module helpers
-    # above; every signal class reuses the same property objects.
-    is_high_confidence = property(_is_high_confidence)
-    is_very_high_confidence = property(_is_very_high_confidence)
-
-    def to_dict(self) -> dict[str, object]:
-        """Serialize to dictionary for Redis stream publishing."""
-        return {
-            "wallet_address": self.wallet_address,
-            "cluster_id": self.cluster_id,
-            "cluster_size": self.cluster_size,
-            "avg_entry_delta_seconds": self.avg_entry_delta_seconds,
-            "markets_in_common": self.markets_in_common,
-            "confidence": self.confidence,
             "timestamp": self.timestamp.isoformat(),
         }
 

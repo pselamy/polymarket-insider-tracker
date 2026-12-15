@@ -1,12 +1,12 @@
 # Polymarket Insider Tracker
 
-**Detect informed money before the market moves.**
+**Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations.**
 
 [![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
 [![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Near-real-time detection of suspicious trading patterns on Polymarket: fresh wallets, unusual sizing, niche-market activity, and funding chain analysis. Polls the documented public trades query for wallet-bearing trades, profiles wallets on-chain (Polygon), scores risk with ML + heuristics, and dispatches alerts to Discord/Telegram.
+Near-real-time monitoring of suspicious Polymarket trading patterns (size anomalies relative to usable 24-hour market volume with niche-market context, low-activity proxy-wallet observations, and best-effort funding-chain enrichment), heuristic risk scoring with versioned `004.1` evidence envelopes, and deduplicated Discord/Telegram alert delivery.
 
 ---
 
@@ -80,8 +80,8 @@ a disposable key namespace, proving the in-memory `fakeredis` used by unit tests
 
 ```bash
 uv run --env-file .env alembic upgrade head
-uv run --env-file .env python -m polymarket_insider_tracker --config-check
-uv run --env-file .env python -m polymarket_insider_tracker
+uv run --env-file .env polymarket-insider-tracker --config-check  # or: uv run --env-file .env python -m polymarket_insider_tracker --config-check
+uv run --env-file .env polymarket-insider-tracker                 # or: uv run --env-file .env python -m polymarket_insider_tracker
 ```
 
 The final command contacts configured external services. It is outside the deterministic foundation
@@ -89,14 +89,41 @@ verification above.
 
 ### CLI Options
 
-```bash
-python -m polymarket_insider_tracker --help
-  --version          Show version
-  --config-check     Validate offline configuration syntax and exit
-  --log-level DEBUG  Override log level
-  --dry-run          Run pipeline without sending alerts or writing dedup keys
-  --health-port 8080 Override health check HTTP port
+Both entry points invoke the same flat command (`polymarket_insider_tracker.__main__:main`) with identical flags, output, and exit codes:
+
+```text
+polymarket-insider-tracker [OPTIONS]
+python -m polymarket_insider_tracker [OPTIONS]
 ```
+
+| Option | Default | Environment Variable | Description |
+|--------|---------|----------------------|-------------|
+| `-h`, `--help` | `false` | None | Show this help message and exit (without loading configuration). |
+| `--version` | `false` | None | Show program version (`polymarket-insider-tracker 0.1.0`) and exit without loading configuration. |
+| `--config-check` | `false` | None | Validate offline configuration syntax, print a redacted summary, and exit without starting the pipeline or contacting external services. |
+| `--log-level <DEBUG\|INFO\|WARNING\|ERROR\|CRITICAL>` | `INFO` | `LOG_LEVEL` | Override logging level (case-sensitive). |
+| `--dry-run`, `--nodry-run` | `false` | `DRY_RUN` | Run pipeline without sending alerts or writing Redis deduplication keys. Use `--nodry-run` (or `--dry-run=false`) to override `DRY_RUN=true`. |
+| `--health-port <1-65535>` | `8080` | `HEALTH_PORT` | Override HTTP port for `/live`, `/ready`, `/health`, and `/metrics` (base-10 integer in `1`–`65535`). |
+
+**Precedence**: `CLI flag > environment variable (process environment > .env) > default`. A valid CLI flag overrides an invalid environment variable or `.env` value before settings validation runs, and a valid process environment variable overrides an invalid `.env` value. Value flags (`--log-level`, `--health-port`) accept `--flag VALUE` or `--flag=VALUE`. Long boolean flags accept `--flag`, `--no<flag>`, or `--flag=true|false` (no space-separated value; `true`, `false`, `t`, `f`, `1`, `0` case-insensitive); `-h` is accepted only as a bare short alias for `--help`. Repeated occurrences of `--config-check`, `--log-level`, `--dry-run`, and `--health-port` follow last-wins semantics (provided each occurrence parses cleanly), whereas `-h`/`--help` and `--version` are eager and exit immediately on their first true occurrence left-to-right (before any later negation or other eager flag, unless an earlier known-flag parse error occurs or a preceding `--` terminates option parsing). No sub-commands, positional arguments, `--` separator, or Abseil `--flagfile`/`--undefok` directives are accepted (rejected with exit `2` when no eager help or version fires; `--flagfile` never opens a file).
+
+#### Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success (graceful shutdown, `--config-check` passed, `--help`, `--version`) |
+| `1` | Runtime error (unhandled exception, worker crash, health bind failure, or shutdown timeout) |
+| `2` | Configuration or CLI usage error (invalid/unknown flag, unexpected positional argument, or failed settings validation) |
+| `130` | Interrupted by user (`SIGINT` / `KeyboardInterrupt` before graceful shutdown, or second `SIGINT` during shutdown) |
+| `141` | Broken output pipe (downstream `stdout` closed early; `128 + SIGPIPE`) |
+| `143` | Terminated by `SIGTERM` (second `SIGTERM` during shutdown, or `SIGTERM` before signal handlers are installed) |
+| `128+N` | Other unhandled OS signal `N` (standard POSIX termination status) |
+
+#### CLI Migration Notes (`absl-py` parser, `PIT-DEC-007`)
+
+- **No prefix abbreviations (`PIT-DEC-007` `#1`)**: Undocumented `argparse` prefix abbreviations (such as `--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) are rejected as unknown flags (exit `2`). Pass full canonical flag names (`--dry-run`, `--nodry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`) or `-h`.
+- **Typed `cli_flags` Python API replaces `create_parser()` (`PIT-DEC-007` `#3`)**: `polymarket_insider_tracker.__main__.main(argv)` is unchanged. Callers that imported `create_parser()` or passed an `argparse.Namespace` to `apply_cli_overrides()` should migrate to `polymarket_insider_tracker.cli_flags` (`parse_cli_flags(argv)` returning `ParsedCliFlags` with tri-state `dry_run: bool | None`, `registered_flag_names()`, `render_help_text()`, `CliUsageError`) and pass `ParsedCliFlags` to `apply_cli_overrides(settings, parsed)`.
+- **No `argparse.ArgumentParser` return value or shim (`PIT-DEC-007` `#4`)**: `create_parser()` and `import argparse` are removed from `__main__.py` with no compatibility shim; callers that previously checked `isinstance(create_parser(), argparse.ArgumentParser)` or called `.add_argument(...)` should construct their own `argparse.ArgumentParser` or wrap `main(argv)` / `parse_cli_flags(argv)` directly.
 
 ### Health & Observability Endpoints
 
@@ -112,6 +139,31 @@ When running, the tracker serves HTTP health and metrics endpoints on `--health-
 - **`--dry-run`**: Processes all trades and persists risk assessments with `delivery_disposition="dry_run"` while making zero external notification calls and writing zero deduplication keys to Redis.
 - **Channel-Scoped Deduplication**: Delivery history is tracked per channel (`alert:dedup:<channel>:<wallet>:<market>`). If delivery fails for one channel, it remains eligible for retry while successful channels are deduplicated.
 - **Ambiguity Suppression Window**: On channel delivery timeout, a 60-second window (`alert:ambiguous:<channel>:<wallet>:<market>`) suppresses immediate duplicate alerts while downstream delivery is indeterminate. The same key is acquired atomically before every send attempt (and released on a confirmed outcome), so two concurrent dispatches of one wallet/market identity cannot both deliver. A send that exceeds its 45s logical deadline is classified ambiguous regardless of any late result, and if it resists cancellation the claim is renewed until the send truly terminates — the claim can never expire while a send is still in flight.
+
+#### Outbound Alert Data
+
+When an assessment meets or exceeds `DETECTOR_ALERT_THRESHOLD`, `--dry-run` (`DRY_RUN=true`) is not active, and a delivery channel is configured, the tracker sends an HTTP `POST` JSON payload to the configured third-party endpoint:
+
+- **Discord** (`DISCORD_WEBHOOK_URL`): `POST` to the configured webhook URL (typically a `discord.com` webhook endpoint) with JSON body `{"embeds": [<embed>]}`. The webhook URL path itself authenticates the request.
+- **Telegram** (`TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`): `POST` to `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendMessage` on host `api.telegram.org` with JSON body `{"chat_id": ..., "text": ..., "parse_mode": "MarkdownV2", "disable_web_page_preview": false}`. Because `disable_web_page_preview` is `false`, Telegram may fetch link previews for the included Polygonscan and Polymarket URLs.
+
+The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` omits the volume-comparison line and Discord confidence field). The table below enumerates every field transmitted in each outbound alert payload:
+
+| Category | Discord Webhook Payload (`embeds[0]`) | Telegram Bot API Payload (`sendMessage` JSON) |
+|----------|---------------------------------------|-----------------------------------------------|
+| Envelope & routing | `embeds[0].title` (`🚨 Suspicious Activity Detected`) and `embeds[0].color` (integer red/orange/yellow by score thresholds `0.7` / `0.5`). | Top-level `chat_id` (`TELEGRAM_CHAT_ID`), `parse_mode` (`MarkdownV2`), `disable_web_page_preview` (`false`), and `text` starting with `🚨 *Suspicious Activity Detected*`. |
+| Wallet identity & explorer link | `Wallet` field with truncated address (`` `0x1234...5678` ``; plus optional `(Age: <N>m)` / `(Age: <N>h)` only if `age_hours` is populated—omitted in live runs where wallet age is unknown) and `embeds[0].url` carrying the **full 42-character wallet address** (`https://polygonscan.com/address/<wallet_address>`). | `*Wallet:*` line with truncated address (`` `0x1234...5678` ``; same optional age suffix when known, omitted in live runs) and `[View Wallet](https://polygonscan.com/address/<wallet_address>)` link carrying the **full 42-character wallet address**. |
+| Market context & link | `Market` field with market title (`event_title`, falling back to `market_slug` or `Unknown Market`), linked to `https://polymarket.com/event/<market_slug>` when `market_slug` is present (plain title otherwise). | `*Market:*` line with market title (same fallback), linked to `https://polymarket.com/event/<market_slug>` when `market_slug` is present, plus a `[View Market](https://polymarket.com/event/<market_slug>)` link line when `market_slug` is present. |
+| Trade details | `Trade` field with side (`BUY`/`SELL`), outcome label, execution price (`$0.000`), and USDC notional amount (`$0,000.00`). | `*Trade:*` line with side (`BUY`/`SELL`), outcome label, execution price (`$0.000`), and USDC notional amount (`$0,000.00`). |
+| Volume comparison (`detailed` only) | `Size vs 24h volume` field (when a size-anomaly signal fired) with trade notional as a percentage of 24h volume and formatted 24h USD volume (e.g., `32.50% of $10,000`, or percentage alone if daily volume is absent), or `unavailable (<state>)` when unmeasured. | `*Size vs 24h volume:*` line (when a size-anomaly signal fired) with the same percentage and 24h USD volume or `unavailable (<state>)`. |
+| Risk score, signals & confidence | `Risk Score` field (`0.00` + `LOW`/`MEDIUM`/`HIGH`), `Signals` field when scoring signals fired (`Large Position`, `Niche Market`; wallet group never listed pre-T027), and `Confidence` field (**Discord `detailed` verbosity only**, when size anomaly fired: `Size Anomaly: <N>%`). | `*Risk Score:*` line (`0.00` + `LOW`/`MEDIUM`/`HIGH`) and `*Signals:*` line when scoring signals fired (`Large Position`, `Niche Market`). Does not send the `Confidence` percentage or numeric embed color. |
+| Research-only disclaimer | `embeds[0].footer.text`: `Polymarket Insider Tracker \| Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice.` | Final italicized line with the canonical research-only disclaimer (`Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice.`). |
+
+**Never sent in outbound alert payloads**:
+
+- **Secrets and infrastructure URLs**: `DATABASE_URL`, `REDIS_URL`, `POLYGON_RPC_URL`, `POLYGON_FALLBACK_RPC_URL`, `POLYMARKET_TRADES_URL`, deprecated `POLYMARKET_API_KEY` and `POLYMARKET_WS_URL`, and channel credentials inside alert JSON bodies (`DISCORD_WEBHOOK_URL` is used only as the HTTP POST target URL and `TELEGRAM_BOT_TOKEN` only in the `api.telegram.org` request URL path; neither is placed in any message body or sent to the other channel).
+- **Funding-chain enrichment records**: Polygon ERC20 USDC funding traces (`profiler/funding.py`) are persisted locally to PostgreSQL only and never included in alerts.
+- **Non-displayed internal and profile fields**: `trade_id`, `transaction_hash`, `condition_id` (`market_id`), `asset_id`, trade `timestamp`, wallet `nonce`, `matic_balance`, `usdc_balance`, `alert_threshold`, and the persisted `004.1` evidence document.
 
 ---
 
@@ -132,6 +184,10 @@ When running, the tracker serves HTTP health and metrics endpoints on `--health-
 | `DISCORD_WEBHOOK_URL` | No | — | Discord alerts |
 | `TELEGRAM_BOT_TOKEN` | No | — | Telegram alerts (needs `TELEGRAM_CHAT_ID` too) |
 | `TELEGRAM_CHAT_ID` | No | — | Telegram chat for alerts |
+| `DETECTOR_ALERT_THRESHOLD` | No | `0.80` | Minimum weighted risk score [0.0, 1.0] required to trigger an alert (inclusive >=, 0.001 quantum). In the default pre-T027 posture the highest attainable score is 0.450, so the default alert path is disclosed as unreachable unless lowered (e.g. 0.40) |
+| `DETECTOR_FRESH_TRANSACTION_BOUNDARY` | No | `5` | Exclusive Polygon transaction-count boundary B (> 0) for proxy-wallet low-activity classification (nonce < B) |
+| `DETECTOR_SIZE_VOLUME_THRESHOLD` | No | `0.02` | Minimum trade-notional / 24h-volume ratio (0.0, 1.0] required for volume-impact scoring (strict >) |
+| `DETECTOR_PERSIST_ASSESSMENTS` | No | `true` | Persist signal-bearing and detector-failure risk assessment rows to PostgreSQL |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
 | `DRY_RUN` | No | `false` | Skip sending alerts |
 | `HEALTH_PORT` | No | `8080` | Health check HTTP port |
@@ -141,26 +197,56 @@ public, and no credential is ever sent to the trades endpoint.
 
 ### Trade Ingestion
 
-The tracker acquires trades by **near-real-time polling** of the documented public trades query, not by
-push delivery. Every cycle (default every 5 seconds, about 1% of the published limit of 200 requests per
-10 seconds; the configurable 1-second minimum stays at 5%) requests one full 10,000-row page with a
-strictly increasing `end` cutoff so the provider's shared cache never serves a stale page, sorts and
-validates rows on the client, de-duplicates by a composite observation identity, and delivers each new
-observation to the detection pipeline exactly once, oldest first. Coverage defaults to all public
-participant observations (`takerOnly=false`); several wallet rows per transaction are legitimate and
-distinct, while exact repeats are suppressed.
+The tracker acquires trades by **near-real-time polling** of the documented Data API v2 public trades
+query, not by push delivery. Every cycle (default every 5 seconds; steady-state single-page polling uses
+2 requests per 10 seconds, or 0.67% of the published 300 requests per 10 seconds limit, and the
+configurable 1-second minimum uses 10 requests per 10 seconds, or 3.33%) starts with one 1,000-row page
+(`limit=1000`) using a strictly increasing, clock-safe `end` cutoff so the provider's shared cache never
+serves a stale page, and walks returned continuation cursors up to 20 pages (20,000 raw observations per
+cycle, with no `offset`-based recovery request). Every physical attempt—each cursor page and each retry—is
+bounded by a local rolling ceiling of 30 attempt starts per 10 seconds (10% of the published 300/10 s
+limit). The poller validates and sorts rows on the client, de-duplicates by a composite observation
+identity, and delivers each new observation to the detection pipeline **at most once**, oldest first
+(`PIT-DEC-008`): exact repeats are suppressed, while a trade whose downstream callback fails is logged,
+counted in `callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
+`Pipeline.process_trade`), recorded as observed, and is not retried without stalling the boundary.
+Coverage defaults to all public participant observations (`taker_only=false`); several wallet rows per
+transaction are legitimate and distinct, while exact repeats are suppressed.
 
-A durable complete-through boundary, the recent identity window, and loss events live in Redis. A page
-advances the boundary only when it provably reaches the previous boundary (its oldest row is older than
-the boundary and every retained newer identity reappears); otherwise the tracker fetches the single
-documented recovery page (`offset=10000`) and, if the page still cannot be proven, enters the visible
-`possible-data-loss` state with a frozen boundary while new observations keep flowing. A gap that ages
-past the recovery horizon, or a restart older than it, is written as a durable, logged loss event
-(`horizon-expired`, `restart-beyond-horizon`, `continuity-mismatch`) before the boundary re-anchors.
-The 10-minute horizon is a retention and loss-detection bound: reachable depth is two 10,000-row pages
-(roughly five to seven minutes at observed rates), so an outage can produce a recorded loss event before
-it is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only
-repairs missing outcomes and enriches detection.
+A durable complete-through boundary, the recent identity window, and loss events live in Redis. How a cycle
+updates that boundary depends on the cycle's starting state and result:
+
+- **First start (no saved boundary)**: the walk stops after the first page without checking continuity
+  proof; on the first cycle with eligible observations, the poller anchors the boundary at the newest
+  eligible row (`first-start`), retains recent identities within the recovery horizon, emits nothing
+  downstream, and marks healthy (`running`).
+- **Restart older than the recovery horizon**: the walk stops after the first page without checking
+  continuity proof; on the first cycle with eligible observations, the poller writes a durable, logged
+  `restart-beyond-horizon` loss event, re-anchors the boundary at the newest eligible row (`re-anchored`)
+  without emitting pre-anchor rows, and marks healthy (`running`).
+- **Empty response** (zero eligible observations at or before the cycle cutoff): does not advance the
+  boundary or open a new gap; an empty page with a continuation cursor keeps walking, and a terminal empty
+  cycle increments `empty_responses`, updates `last_success_at`, resets transient failure counters, and
+  marks healthy (`running`, or preserves an already-open `possible-data-loss` gap and frozen boundary).
+- **Walk that proves continuity** (steady state, or a restart within the recovery horizon): after each
+  cursor page, the poller checks cumulative continuity back to the saved boundary (the oldest eligible row
+  is strictly older than the saved boundary and every retained identity newer than that oldest row
+  reappears); once proven, the walk stops, closes any open provisional gap, delivers new eligible
+  observations oldest first, atomically advances the boundary to the newest eligible row (`proven`), trims
+  identities older than the horizon, and marks healthy (`running`).
+- **Walk that exhausts pagination or hits the 20-page (20,000-row) cap without proof** (with eligible
+  observations): enters (or stays in) the visible `possible-data-loss` state with a frozen durable
+  boundary while new eligible observations keep flowing and their identities are retained provisionally. A
+  later cycle that proves back to the frozen boundary closes the gap and resumes proven advances; once the
+  frozen boundary ages past the recovery horizon, every open gap is written as a durable, logged loss
+  event (`horizon-expired` or `continuity-mismatch`) and the boundary re-anchors (`re-anchored`) before
+  returning to `running`.
+
+The 10-minute horizon is a retention and loss-detection bound: reachable depth per cycle is bounded to
+up to 20 cursor pages of 1,000 rows (20,000 raw observations total), so the wall-clock span covered
+depends on live trade rate and an outage or high-volume burst can produce a recorded loss event before it
+is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
+missing outcomes and enriches detection.
 
 Status exposes the lifecycle state (`running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and
@@ -174,41 +260,47 @@ A bounded, aggregate-only live-safe smoke check is available on demand and never
 uv run --env-file .env python scripts/trades_smoke.py --live --window-seconds 5 --json
 ```
 
+#### Custom Proxy Migration Note (Data API v2, `PIT-DEC-006`)
+
+- **Breaking change for private v1-format proxies (`FR-021`, `PIT-DEC-006`)**: Previously, setting `POLYMARKET_TRADES_URL` to a custom HTTP(S) proxy whose path was not `/v2/trades` (for example `https://proxy.example.com/trades` or `http://localhost:8080/trades`) fell back to the legacy v1 JSON-array client. Every accepted HTTP(S) `POLYMARKET_TRADES_URL` now speaks the Data API v2 `{data, pagination}` envelope in both production acquisition and `scripts/trades_smoke.py`, while the retired official v1 route (`https://data-api.polymarket.com/trades`) remains rejected at configuration load.
+- **Fail-closed behavior if a private proxy still serves v1 JSON arrays**: The tracker fails closed on the first acquisition cycle with terminal `incompatible-schema`, transitions ingestion to `failed`, leaves the durable Redis observation boundary untouched, delivers zero trades, marks `/ready` HTTP `503`, and exits with code `1`.
+- **How to migrate**: Upgrade the proxy to serve the documented Data API v2 `{data, pagination}` envelope (supporting `taker_only`, `limit`, `start`, `end`, and `cursor`), or point `POLYMARKET_TRADES_URL` directly at `https://data-api.polymarket.com/v2/trades` (the default). If your proxy cannot yet be upgraded, remain on the prior revision until it is.
+
 ---
 
 ## What It Detects
 
-| Signal | Detection Method | Threshold |
-|--------|-----------------|-----------|
-| **Fresh Wallets** | Wallet age < 48h, nonce <= 5, making trades > $1k | Confidence 0.5-0.9 |
-| **Size Anomalies** | Trade size > 2% of 24h volume or > 5% of order book | Weighted by niche factor |
-| **Niche Markets** | Low-volume markets (< $50k daily) with specific outcomes | 1.5x risk multiplier |
-| **Funding Chains** | Trace wallet funding to known entities (exchanges, etc.) | On-chain lineage |
-| **Sniper Clusters** | DBSCAN clustering of wallets entering within minutes | Coordinated behavior |
+| Capability | Status | Description |
+|------------|--------|-------------|
+| **Size Anomalies** | Operational (Scoring) | Trade notional `> 2%` (`DETECTOR_SIZE_VOLUME_THRESHOLD`) of usable 24-hour Gamma USD volume (`0–600 s` recency window). Order-book depth impact is **non-operational** (`FR-006`). |
+| **Niche Market Context** | Operational (Size Modifier) | `1.5x` multiplier on size confidence (or `0.20` base confidence) when usable 24-hour volume is `< $50,000`, or from a real niche-prone category (`science`, `tech`, `finance`, `other`) only when no volume value was observed (`unavailable` or `missing`). Modifies the size group; never counted as a separate detector group (`FR-001`, `FR-005a`). |
+| **Low-Activity Proxy Wallets** | Operational Observation (Non-Scoring Pre-T027) | Proxy-wallet (`proxyWallet`) Polygon transaction count `< 5` (`DETECTOR_FRESH_TRANSACTION_BOUNDARY`, exclusive `< B`) on trades `>= $1,000`. Live wallet age has no operational source (`age_state = unknown`); before T027 qualification (`wallet.group_status = unqualified_pre_T027`), observations are recorded in the `004.1` evidence envelope with `confidence = null`, contribution `0`, and `signals_triggered` excluding the wallet group (`FR-007a–c`, `FR-008`). |
+| **Funding Chains** | Enrichment Only | Best-effort Polygon ERC20 USDC transfer tracing only (bridged `USDC.e` and native `USDC` via `profiler/funding.py`; native MATIC transfers are not traced), persisted as research context for candidate wallets; never affects risk score, signal count, or alert wording (`FR-013`). |
+| **Backtesting & Calibration** | Deferred | Persisted `risk_assessments` rows provide future-compatible research records; no executable backtest or statistical calibration workflow exists in this release (`FR-014`). |
 
-Risk scoring combines signals with the algorithm's immutable default weights (alert threshold 0.80, tunable via `DETECTOR_ALERT_THRESHOLD`). Multi-signal bonuses: 2 signals +20%, 3+ signals +30%. Every persisted assessment records its `scoring_algorithm_version` and the exact `scoring_config` (weights, bonuses, threshold, quantum) that produced it, so it can be replayed exactly from its own stored values; rows created before versioning existed are labeled `legacy-unversioned`. The library-level `weights=`/`set_weights()` configuration API is deprecated (one compatibility window, `DeprecationWarning`) and unused by the wired pipeline.
+Risk scoring combines signals with the algorithm's immutable default weights (`fresh_wallet: 0.40`, `size_anomaly: 0.35`, `niche_market: 0.25`). The two-group `1.2x` multi-signal bonus is applicable only post-T027 when both signal groups score; the unreachable `3+` signal bonus branch is removed while `multi_signal_bonus_3` stays in `scoring_config` as a neutral compatibility key (`FR-011`). In the default pre-T027 posture only the size group scores, so the maximum attainable score is **0.450** (`0.75 * (0.35 + 0.25)`), below the default `0.80` alert threshold (`DETECTOR_ALERT_THRESHOLD`). The runtime discloses `default alert path unreachable` on the startup log, `--config-check` (`Alert Path:`), and `/health` (`alert_path`). Every persisted assessment records `scoring_algorithm_version = "004.1"` and its complete `004.1` evidence envelope; rows created before versioning existed are labeled `legacy-unversioned`. Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice (`FR-017`).
 
 ### Sample Alert
 
-```
+The block below is the real plain-text output of `AlertFormatter` for a fixture assessment; `tests/test_readme_sample.py` pins it.
+
+<!-- sample-alert:start -->
+```text
 SUSPICIOUS ACTIVITY DETECTED
+==============================
 
-Wallet: 0x7a3...f91 (Age: 2 hours, 3 transactions)
-Market: "Will X announce Y by March 2026?"
-Action: BUY YES @ $0.075
-Size: $15,000 USDC (8.2% of daily volume)
+Wallet: 0x7a3c...f91d
+Risk Score: 0.45 (LOW)
+Market: Will X announce Y by March 2026?
+Trade: BUY Yes @ $0.650 | $3,250.00
+Size vs 24h volume: 32.50% of $10,000
+Signals: Large Position, Niche Market
 
-Risk Signals:
-  [x] Fresh Wallet (fewer than 5 transactions lifetime)
-  [x] Niche Market (less than $50k daily volume)
-  [x] Large Position (more than 2% order book impact)
+Wallet: https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d
 
-Funding Trail:
-  --> 0xdef...789 (2-year-old wallet, 500+ txns)
-      --> Binance Hot Wallet
-
-Confidence: HIGH (3/4 signals triggered)
+Note: Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice.
 ```
+<!-- sample-alert:end -->
 
 ---
 
@@ -225,9 +317,9 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 | Module | Purpose |
 |--------|---------|
-| `ingestor/` | Near-real-time trade poller (strict rows, durable Redis boundary, loss detection) + CLOB REST client with rate limiting; deprecated WebSocket handler retained |
-| `profiler/` | Polygon wallet analysis, entity identification, funding chain tracing |
-| `detector/` | Fresh wallet, size anomaly, sniper cluster detection, composite risk scorer |
+| `ingestor/` | Near-real-time trade poller (strict rows, durable Redis boundary, loss detection) + CLOB REST client with rate limiting |
+| `profiler/` | On-chain Polygon wallet analysis, entity data, and best-effort funding-chain enrichment (research context only; does not affect live risk scores) |
+| `detector/` | Size anomaly detection and risk scoring (operational) and pre-T027 low-activity proxy-wallet observation (`FreshWalletDetector`) |
 | `alerter/` | Multi-channel dispatch (Discord webhooks, Telegram bot) with dedup |
 | `storage/` | SQLAlchemy ORM + Alembic migrations (PostgreSQL) |
 | `pipeline.py` | Orchestrator wiring all components together |
@@ -256,7 +348,7 @@ uv run --isolated --locked --all-extras --python 3.11 pyright
 ```
 
 `pyproject.toml` keeps that scope in strict mode with no exclusions or baseline. The local stubs under
-`typings/` describe only the external `py-clob-client` and scikit-learn APIs consumed by the package.
+`typings/` describe only the external `py-clob-client` APIs consumed by the package.
 Vulture runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`, and
 `conftest.py`, which together hold every tracked repository Python file. It runs at its default confidence
 with no baseline, allowlist, ignore list, decorator exemption, or path exclusion:
@@ -288,7 +380,7 @@ visible in verifier output and `--help`.
 | Service | Port | Description |
 |---------|------|-------------|
 | PostgreSQL 15 | 5432 | Primary database |
-| Redis 7 | 6379 | Caching and pub/sub |
+| Redis 7 | 6379 | Caching, ingestion boundary and alert deduplication state |
 | Adminer | 8080 | Database admin UI (optional, `--profile tools`) |
 | RedisInsight | 5540 | Redis admin UI (optional, `--profile tools`) |
 
@@ -304,10 +396,13 @@ body) stopped acquisition and needs a configuration or provider-contract fix. A 
 confirm reachability and schema compatibility.
 
 **`possible-data-loss` in the logs**
-Two full pages could not prove continuity to the durable boundary, usually because more than 20,000
-rows were published since it. Monitoring continues behind a frozen boundary; once the gap ages past the
-recovery horizon it is recorded as a loss event and the boundary re-anchors. Investigate the recorded
-interval rather than assuming coverage.
+The bounded Data API v2 cursor walk (up to 20 pages of 1,000 rows, or 20,000 raw observations total)
+returned eligible observations but could not prove continuity to the durable boundary—for example because
+more than 20,000 rows were published since the last checkpoint or pagination stopped before reaching it
+(empty terminal responses stay healthy and do not open a new gap). Monitoring continues behind a frozen
+boundary; if a later cycle proves back to it the gap closes, and once the frozen boundary ages past the
+recovery horizon every open gap is recorded as a loss event and the boundary re-anchors. Investigate the
+recorded interval rather than assuming coverage.
 
 **`POLYMARKET_WS_URL` deprecation warning**
 The WebSocket setting is no longer used. Remove it and configure the `POLYMARKET_TRADES_*` settings.

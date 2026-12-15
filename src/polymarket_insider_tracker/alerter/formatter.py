@@ -9,6 +9,11 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal
 
+from polymarket_insider_tracker.alerter._volume_comparison import (
+    format_discord_volume_field,
+    format_volume_comparison_line,
+    format_volume_comparison_value,
+)
 from polymarket_insider_tracker.alerter.models import FormattedAlert
 from polymarket_insider_tracker.detector.models import FreshWalletSignal, RiskAssessment
 from polymarket_insider_tracker.ingestor.models import TradeEvent
@@ -25,6 +30,12 @@ COLOR_LOW_RISK = 16776960  # Yellow (#FFFF00)
 # Risk level thresholds
 HIGH_RISK_THRESHOLD = 0.7
 MEDIUM_RISK_THRESHOLD = 0.5
+
+# Canonical research-only, non-accusatory, non-financial-advice disclaimer (FR-060 / PIT-FR-038)
+RESEARCH_DISCLAIMER = (
+    "Heuristic research signals are evidence for investigation, "
+    "not proof of illegal activity or financial advice."
+)
 
 
 def truncate_address(address: str, chars: int = 4) -> str:
@@ -156,7 +167,8 @@ class AlertFormatter:
             return (
                 f"Wallet {wallet_short} made a {trade.side} trade "
                 f"({format_usdc(trade.notional_value)}) with risk score "
-                f"{assessment.weighted_score:.2f} ({risk_level})"
+                f"{assessment.weighted_score:.2f} ({risk_level})\n"
+                f"Note: {RESEARCH_DISCLAIMER}"
             )
 
         # Detailed body
@@ -167,11 +179,17 @@ class AlertFormatter:
             f"Size: {format_usdc(trade.notional_value)}",
         ]
 
+        if assessment.size_anomaly_signal:
+            lines.append(format_volume_comparison_line(assessment))
+
         if signals:
             lines.append(f"Signals: {', '.join(signals)}")
 
         if trade.event_title:
             lines.append(f"Market: {trade.event_title}")
+
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)
 
@@ -237,6 +255,10 @@ class AlertFormatter:
             },
         ]
 
+        vol_field = format_discord_volume_field(self.verbosity, assessment)
+        if vol_field is not None:
+            fields.append(vol_field)
+
         if signals:
             fields.append({"name": "Signals", "value": ", ".join(signals), "inline": False})
 
@@ -249,7 +271,7 @@ class AlertFormatter:
             "title": "🚨 Suspicious Activity Detected",
             "color": color,
             "fields": fields,
-            "footer": {"text": "Polymarket Insider Tracker"},
+            "footer": {"text": f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"},
         }
 
         embed["url"] = links["wallet"]
@@ -265,8 +287,7 @@ class AlertFormatter:
 
     @staticmethod
     def _build_telegram_link_lines(links: dict[str, str]) -> list[str]:
-        lines: list[str] = []
-        lines.append(f"[View Wallet]({links['wallet']})")
+        lines = [f"[View Wallet]({links['wallet']})"]
         if "market" in links:
             lines.append(f"[View Market]({links['market']})")
         return lines
@@ -300,18 +321,24 @@ class AlertFormatter:
             f"*Trade:* {side_escaped} {outcome_escaped} @ \\${price_str} \\| {usdc_value}",
         ]
 
+        if self.verbosity == "detailed" and assessment.size_anomaly_signal:
+            val_escaped = self._escape_telegram_markdown(format_volume_comparison_value(assessment))
+            lines.append(f"*Size vs 24h volume:* {val_escaped}")
+
         if signals:
             signals_escaped = [self._escape_telegram_markdown(s) for s in signals]
             lines.append(f"*Signals:* {', '.join(signals_escaped)}")
 
         lines.append("")
         lines.extend(self._build_telegram_link_lines(links))
+        lines.append("")
+        lines.append(f"_{self._escape_telegram_markdown(RESEARCH_DISCLAIMER)}_")
 
         return "\n".join(lines)
 
     def _escape_telegram_markdown(self, text: str) -> str:
         """Escape special Telegram MarkdownV2 characters."""
-        special_chars = [
+        special_chars = (
             "_",
             "*",
             "[",
@@ -330,7 +357,7 @@ class AlertFormatter:
             "}",
             ".",
             "!",
-        ]
+        )
         for char in special_chars:
             text = text.replace(char, f"\\{char}")
         return text
@@ -366,10 +393,15 @@ class AlertFormatter:
             f"Trade: {trade.side} {trade.outcome} @ ${trade.price:.3f} | {format_usdc(trade.notional_value)}",
         ]
 
+        if self.verbosity == "detailed" and assessment.size_anomaly_signal:
+            lines.append(format_volume_comparison_line(assessment))
+
         if signals:
             lines.append(f"Signals: {', '.join(signals)}")
 
         lines.append("")
         lines.extend(self._build_plain_links(links))
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)

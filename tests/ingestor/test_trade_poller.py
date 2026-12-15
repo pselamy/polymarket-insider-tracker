@@ -31,7 +31,7 @@ from polymarket_insider_tracker.ingestor.trade_rows import RowDisposition
 from tests.fakes import (
     FakeClock,
     FakeMetadataSync,
-    FakeTradesServer,
+    FakeV2TradesServer,
     make_test_settings,
     non_list_body,
     server_error,
@@ -39,14 +39,45 @@ from tests.fakes import (
     terminal,
     throttled,
     timeout,
-    trade_row,
+    v2_row,
 )
+from tests.fakes import trade_row as _v1_trade_row
 from tests.fakes.redis_await import as_bytes, scored_members, settled
 from tests.fakes.trades import Fault, synthetic_transaction
 from tests.ingestor._poller_harness import RedisDropsOnRequest, TradeProvider
 
 NOW = 1_788_983_720.0
 T0 = int(NOW)
+
+
+def trade_row(
+    *,
+    timestamp: int,
+    transaction: int = 0,
+    wallet: int = 0,
+    market: str = "0xmarket",
+    asset: str = "asset-yes",
+    side: str = "BUY",
+    price: str | float = "0.5",
+    size: str | float = "10",
+    outcome: str | None = "Yes",
+    outcome_index: int | None = 0,
+) -> dict[str, object]:
+    """Build one v2-shaped synthetic trade row for ``FakeV2TradesServer``."""
+    return v2_row(
+        _v1_trade_row(
+            timestamp=timestamp,
+            transaction=transaction,
+            wallet=wallet,
+            market=market,
+            asset=asset,
+            side=side,
+            price=price,
+            size=size,
+            outcome=outcome,
+            outcome_index=outcome_index,
+        )
+    )
 
 
 class RecordingTradeCallback:
@@ -83,8 +114,8 @@ def clock() -> FakeClock:
 
 
 @pytest.fixture
-def server(clock: FakeClock) -> FakeTradesServer:
-    return FakeTradesServer(clock=clock)
+def server(clock: FakeClock) -> FakeV2TradesServer:
+    return FakeV2TradesServer(clock=clock)
 
 
 @pytest.fixture
@@ -104,7 +135,7 @@ def states() -> RecordingStateCallback:
 
 @pytest.fixture
 async def anchored(
-    server: FakeTradesServer,
+    server: FakeV2TradesServer,
     clock: FakeClock,
     fake_redis: FakeAsyncRedis,
     settings: PolymarketSettings,
@@ -137,7 +168,7 @@ def _poller(
     )
 
 
-def _seed_history(server: FakeTradesServer, *, count: int = 5, newest: int = T0 - 1) -> None:
+def _seed_history(server: FakeV2TradesServer, *, count: int = 5, newest: int = T0 - 1) -> None:
     for offset in range(count):
         server.publish(trade_row(timestamp=newest - offset * 60, transaction=offset, wallet=offset))
 
@@ -158,7 +189,7 @@ def _yes_no() -> FakeMetadataSync:
 
 
 def _publish_missing_outcome(
-    server: FakeTradesServer, *, timestamp: int, transaction: int, market: str = "0xmarket"
+    server: FakeV2TradesServer, *, timestamp: int, transaction: int, market: str = "0xmarket"
 ) -> None:
     server.publish(
         trade_row(
@@ -191,7 +222,7 @@ async def _run_until(predicate: Callable[[], bool], *, timeout: float = 5.0) -> 
 class TestFirstStart:
     async def test_first_page_anchors_the_boundary_without_emission(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -215,7 +246,7 @@ class TestFirstStart:
 
     async def test_first_start_pads_history_beyond_the_horizon(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -236,7 +267,7 @@ class TestFirstStart:
 class TestHealthyCycles:
     async def test_new_distinct_observations_are_delivered_oldest_first_exactly_once(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -276,7 +307,7 @@ class TestHealthyCycles:
 
     async def test_exact_repeats_are_suppressed_while_multi_wallet_rows_are_distinct(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
     ) -> None:
@@ -293,13 +324,13 @@ class TestHealthyCycles:
             synthetic_wallet(1),
             synthetic_wallet(2),
         ]
-        assert {trade.trade_id for trade in callback.trades} == {taker["transactionHash"]}
+        assert {trade.trade_id for trade in callback.trades} == {taker["transaction_hash"]}
         assert poller.status.counts[RowDisposition.EMITTED.value] == 2
         assert poller.status.counts[RowDisposition.DUPLICATE.value] == 2
 
     async def test_rows_newer_than_the_cutoff_are_deferred_then_reacquired(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -322,7 +353,7 @@ class TestHealthyCycles:
 
     async def test_missing_outcome_is_repaired_from_cached_metadata_or_reported_unknown(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -344,7 +375,7 @@ class TestHealthyCycles:
 
     async def test_callback_errors_are_counted_and_do_not_stop_the_cycle(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -368,7 +399,7 @@ class TestHealthyCycles:
 class TestStatusAndMetrics:
     async def test_status_snapshot_reports_every_documented_field(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -419,7 +450,7 @@ class TestStatusAndMetrics:
 
     async def test_metrics_mirror_state_rows_boundary_and_requests(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -443,7 +474,7 @@ class TestStatusAndMetrics:
 class TestLifecycle:
     async def test_start_runs_cycles_on_the_poll_cadence_until_stopped(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -465,7 +496,7 @@ class TestLifecycle:
 
     async def test_stop_before_start_is_a_no_op(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -502,7 +533,7 @@ class InterruptedCallback(RecordingTradeCallback):
 
 
 async def _saturated(
-    server: FakeTradesServer,
+    server: FakeV2TradesServer,
     clock: FakeClock,
     fake_redis: FakeAsyncRedis,
     settings: PolymarketSettings,
@@ -510,16 +541,18 @@ async def _saturated(
     *,
     states: RecordingStateCallback | None = None,
 ) -> TradePoller:
-    """An anchored poller whose next page (limit 2) holds five new rows, so it cannot be proven."""
-    server.page_limit = 2
+    """An anchored poller whose 20-page v2 walk (page_size=1) cannot reach the anchor."""
+    server.page_size = 1
     poller = await _anchored(server, clock, fake_redis, settings, callback, states=states)
-    for offset in range(1, 6):
+    for offset in range(1, 5):
         server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
+    for transaction in range(5, 22):
+        server.publish(trade_row(timestamp=T0 + 5, transaction=transaction))
     return poller
 
 
 async def _anchored(
-    server: FakeTradesServer,
+    server: FakeV2TradesServer,
     clock: FakeClock,
     fake_redis: FakeAsyncRedis,
     settings: PolymarketSettings,
@@ -549,7 +582,7 @@ class TestTransientFailures:
     )
     async def test_exhausted_retries_degrade_and_the_next_success_recovers(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -581,7 +614,7 @@ class TestTransientFailures:
 
     async def test_a_recovered_retry_within_the_budget_never_degrades(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -609,7 +642,7 @@ class TestTerminalFailures:
     )
     async def test_terminal_responses_fail_the_poller_with_a_redacted_error(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -638,7 +671,7 @@ class TestTerminalFailures:
 
     async def test_start_returns_once_the_poller_has_failed(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -656,32 +689,78 @@ class TestTerminalFailures:
         assert len(server.requests) == 1
 
 
+async def _setup_recovery_placeholder_walk(
+    server: FakeV2TradesServer,
+    clock: FakeClock,
+    fake_redis: FakeAsyncRedis,
+    settings: PolymarketSettings,
+    callback: RecordingTradeCallback,
+) -> tuple[TradePoller, int, int]:
+    server.page_size = 2
+    poller = await _anchored(server, clock, fake_redis, settings, callback)
+    unknown_before = poller.status.outcome_counts["unknown"]
+    requests_before = len(server.requests)
+    server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=999))
+    server.publish(trade_row(timestamp=T0 + 2, transaction=2))
+    server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=1))
+    return poller, unknown_before, requests_before
+
+
 class TestRowQuality:
     async def test_recovery_placeholder_cannot_replace_a_complete_primary_outcome(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
-        server.page_limit = 2
-        poller = await _anchored(server, clock, fake_redis, settings, callback)
-        unknown_before = poller.status.outcome_counts["unknown"]
-        server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=999))
-        server.publish(trade_row(timestamp=T0 + 2, transaction=2))
-        server.publish(trade_row(timestamp=T0 + 1, transaction=1, outcome="No", outcome_index=1))
+        poller, unknown_before, _ = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
 
         await poller.run_cycle()
 
-        assert poller.status.counts["recovery_pages"] == 1
+        assert poller.status.counts["recovery_pages"] == 0
         recovered = [t for t in callback.trades if t.trade_id == synthetic_transaction(1)]
         assert [(t.outcome, t.outcome_index) for t in recovered] == [("No", 1)]
         assert poller.status.outcome_counts["unknown"] - unknown_before == 1
 
+    async def test_recovery_placeholder_walk_fetches_three_cursor_pages(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller, _, requests_before = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
+
+        await poller.run_cycle()
+
+        assert len(server.requests) == requests_before + 3
+
+    async def test_recovery_placeholder_walk_issues_exact_final_cursor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller, _, _ = await _setup_recovery_placeholder_walk(
+            server, clock, fake_redis, settings, callback
+        )
+
+        await poller.run_cycle()
+
+        assert server.requests[-1].params["cursor"] == "cursor-4"
+
     async def test_invalid_rows_are_counted_per_field_while_valid_rows_flow(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -690,7 +769,7 @@ class TestRowQuality:
     ) -> None:
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         missing_wallet = trade_row(timestamp=T0 + 1, transaction=1, wallet=7)
-        del missing_wallet["proxyWallet"]
+        del missing_wallet["proxy_wallet"]
         bad_side = trade_row(timestamp=T0 + 2, transaction=2, wallet=8, side="HOLD")
         server.publish(missing_wallet)
         server.publish(bad_side)
@@ -715,7 +794,7 @@ class TestRowQuality:
 
     async def test_out_of_order_and_equal_second_rows_are_delivered_once_in_order(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -737,7 +816,7 @@ class TestRowQuality:
 
     async def test_empty_response_updates_reachability_without_emission(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -760,7 +839,7 @@ class TestRowQuality:
 class TestRestart:
     async def test_failed_reanchor_is_retried_without_replaying_history(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         settings: PolymarketSettings,
     ) -> None:
@@ -792,7 +871,7 @@ class TestRestart:
 
     async def test_restart_inside_the_horizon_delivers_only_missed_observations(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -820,7 +899,7 @@ class TestRestart:
 
     async def test_restart_beyond_the_horizon_records_loss_and_re_anchors_silently(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -866,13 +945,13 @@ class TestRestart:
 class TestSaturation:
     async def test_recovery_rows_are_repaired_and_counted(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
-        server.page_limit = 2
+        server.page_size = 2
         poller = await _anchored(server, clock, fake_redis, settings, callback, metadata=_yes_no())
         _publish_missing_outcome(server, timestamp=T0 + 1, transaction=1)
         server.publish(trade_row(timestamp=T0 + 2, transaction=2))
@@ -888,13 +967,13 @@ class TestSaturation:
 
     async def test_recovery_page_proves_a_saturated_primary_page(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
-        server.page_limit = 2
+        server.page_size = 2
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
         server.publish(trade_row(timestamp=T0 + 2, transaction=2))
@@ -906,14 +985,14 @@ class TestSaturation:
         assert callback.timestamps() == [T0 + 1, T0 + 2]
         assert status.state is IngestionState.RUNNING
         assert status.boundary_time == T0 + 2
-        assert status.counts["recovery_pages"] == 1
+        assert status.counts["recovery_pages"] == 0
         assert len(server.requests) == requests_before + 2
-        assert server.requests[-1].params["offset"] == "10000"
+        assert server.requests[-1].params["cursor"] == "cursor-2"
         assert status.loss_events == ()
 
     async def test_unproven_pages_freeze_the_boundary_and_keep_flowing_provisionally(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -925,7 +1004,7 @@ class TestSaturation:
         await poller.run_cycle()
         frozen = poller.status
         clock.advance(5)
-        server.publish(trade_row(timestamp=T0 + 6, transaction=6))
+        server.publish(trade_row(timestamp=T0 + 6, transaction=22))
         await poller.run_cycle()
         continued = poller.status
 
@@ -934,7 +1013,8 @@ class TestSaturation:
         assert frozen.boundary_origin is BoundaryOrigin.FIRST_START
         assert frozen.counts["recovery_pages"] == 1
         assert frozen.loss_events == ()
-        assert callback.timestamps()[:4] == [T0 + 2, T0 + 3, T0 + 4, T0 + 5]
+        expected_first = [T0 + 2, T0 + 3, T0 + 4, *([T0 + 5] * 17)]
+        assert callback.timestamps()[:20] == expected_first
         assert (
             await as_bytes(fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time"))
             == str(T0 - 1).encode()
@@ -942,13 +1022,13 @@ class TestSaturation:
         assert continued.state is IngestionState.POSSIBLE_DATA_LOSS
         assert continued.boundary_time == T0 - 1
         assert continued.counts["recovery_pages"] == 2
-        assert callback.timestamps() == [T0 + 2, T0 + 3, T0 + 4, T0 + 5, T0 + 6]
+        assert callback.timestamps() == [*expected_first, T0 + 6]
         assert continued.last_trade_at == datetime.fromtimestamp(T0 + 6, tz=UTC)
         assert states.states[-1] is IngestionState.POSSIBLE_DATA_LOSS
 
     async def test_a_later_page_proving_the_frozen_boundary_closes_the_gap_without_loss(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -958,7 +1038,7 @@ class TestSaturation:
         await poller.run_cycle()
         assert poller.state is IngestionState.POSSIBLE_DATA_LOSS
         clock.advance(5)
-        server.page_limit = 100
+        server.page_size = 100
 
         await poller.run_cycle()
 
@@ -967,11 +1047,11 @@ class TestSaturation:
         assert status.boundary_time == T0 + 5
         assert status.boundary_origin is BoundaryOrigin.PROVEN
         assert status.loss_events == ()
-        assert callback.timestamps() == [T0 + 2, T0 + 3, T0 + 4, T0 + 5, T0 + 1]
+        assert callback.timestamps() == [T0 + 2, T0 + 3, T0 + 4, *([T0 + 5] * 17), T0 + 1]
 
     async def test_horizon_expiry_records_the_gap_and_re_anchors(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -982,7 +1062,7 @@ class TestSaturation:
         poller = await _saturated(server, clock, fake_redis, settings, callback, states=states)
         await poller.run_cycle()
         clock.advance(5)
-        server.publish(trade_row(timestamp=T0 + 6, transaction=6))
+        server.publish(trade_row(timestamp=T0 + 6, transaction=22))
         await poller.run_cycle()
         clock.advance(600)
 
@@ -998,7 +1078,7 @@ class TestSaturation:
                 to_time=T0 + 2,
                 reason=LossReason.HORIZON_EXPIRED,
                 detected_at=T0 + 5,
-                recorded_at=T0 + 610,
+                recorded_at=T0 + 615,
                 pages_examined=6,
             ),
         )
@@ -1014,7 +1094,7 @@ class TestSaturation:
 
     async def test_missing_retained_identity_is_a_continuity_mismatch(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
@@ -1025,7 +1105,7 @@ class TestSaturation:
         server.publish(trade_row(timestamp=T0 + 2, transaction=32))
         await poller.run_cycle()
         clock.advance(5)
-        assert server.retract(retained["transactionHash"]) == 1
+        assert server.retract(str(retained["transaction_hash"])) == 1
         server.publish(trade_row(timestamp=T0 + 7, transaction=7))
 
         await poller.run_cycle()
@@ -1042,10 +1122,28 @@ class TestSaturation:
         assert poller.status.loss_events[0].to_time == T0 - 61
 
 
+async def _setup_pre_start_history_walk(
+    server: FakeV2TradesServer,
+    clock: FakeClock,
+    fake_redis: FakeAsyncRedis,
+    settings: PolymarketSettings,
+    callback: RecordingTradeCallback,
+) -> TradePoller:
+    server.page_size = 2
+    server.publish(trade_row(timestamp=T0 - 121, transaction=121))
+    server.publish(trade_row(timestamp=T0 - 61, transaction=61))
+    server.publish(trade_row(timestamp=T0 - 1, transaction=1))
+    poller = _poller(server, clock, fake_redis, settings, callback)
+    await poller.run_cycle()
+    clock.advance(5)
+    server.publish(trade_row(timestamp=T0 + 1, transaction=2))
+    return poller
+
+
 class TestPreStartHistory:
     async def test_sparse_window_does_not_hide_a_late_unseen_post_start_row(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1066,14 +1164,14 @@ class TestPreStartHistory:
 
     async def test_recovery_page_never_replays_history_older_than_the_anchor(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
         """Rows inside the horizon but deeper than the first page are pre-start history."""
-        server.page_limit = 2
+        server.page_size = 2
         server.publish(trade_row(timestamp=T0 - 121, transaction=121))
         server.publish(trade_row(timestamp=T0 - 61, transaction=61))
         server.publish(trade_row(timestamp=T0 - 1, transaction=1))
@@ -1089,15 +1187,43 @@ class TestPreStartHistory:
         assert callback.timestamps() == [T0 + 1]
         assert status.state is IngestionState.RUNNING
         assert status.boundary_time == T0 + 1
-        assert status.counts["recovery_pages"] == 1
+        assert status.counts["recovery_pages"] == 0
         assert status.counts[RowDisposition.PADDING.value] == 2
         assert status.counts[RowDisposition.EMITTED.value] == 1
+
+    async def test_pre_start_history_walk_fetches_two_pages_after_anchor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
+
+        await poller.run_cycle()
+
+        assert len(server.requests) == 3
+
+    async def test_pre_start_history_walk_issues_exact_second_page_cursor(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
+
+        await poller.run_cycle()
+
+        assert server.requests[-1].params["cursor"] == "cursor-2"
 
 
 class TestStopAndCrash:
     async def test_graceful_stop_mid_page_leaves_no_partial_checkpoint(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1128,7 +1254,7 @@ class TestStopAndCrash:
 
     async def test_a_crash_after_delivery_re_delivers_at_most_that_observation(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1184,7 +1310,7 @@ class OwnedClientProbe(httpx.AsyncClient):
 class TestLifecycleEdges:
     async def test_a_second_start_while_running_warns_and_leaves_the_loop_alone(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1208,7 +1334,7 @@ class TestLifecycleEdges:
 
     async def test_an_external_cancellation_propagates_and_still_stops_the_poller(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1228,7 +1354,7 @@ class TestLifecycleEdges:
 
     async def test_a_consumer_stopping_the_running_loop_ends_start_after_that_delivery(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1268,7 +1394,7 @@ class TestLifecycleEdges:
 
     async def test_a_failing_state_observer_is_logged_and_never_stops_acquisition(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1300,7 +1426,7 @@ class TestLifecycleEdges:
 class TestFrozenBoundaryEdges:
     async def test_a_stop_during_provisional_delivery_leaves_the_frozen_retention_untouched(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1320,7 +1446,7 @@ class TestFrozenBoundaryEdges:
 
     async def test_consecutive_unconnected_saturated_pages_are_separate_recorded_gaps(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1329,8 +1455,10 @@ class TestFrozenBoundaryEdges:
         poller = await _saturated(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
         clock.advance(5)
-        for offset in range(6, 12):
-            server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
+        for offset in range(6, 10):
+            server.publish(trade_row(timestamp=T0 + offset, transaction=100 + offset))
+        for transaction in range(110, 128):
+            server.publish(trade_row(timestamp=T0 + 10, transaction=transaction))
         await poller.run_cycle()
         clock.advance(600)
 
@@ -1344,7 +1472,7 @@ class TestFrozenBoundaryEdges:
 
     async def test_an_empty_page_during_a_gap_keeps_possible_data_loss_visible(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
@@ -1352,7 +1480,7 @@ class TestFrozenBoundaryEdges:
     ) -> None:
         poller = await _saturated(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
-        for index in range(0, 6):
+        for index in range(0, 22):
             server.retract(synthetic_transaction(index))
         clock.advance(5)
 
@@ -1365,7 +1493,7 @@ class TestFrozenBoundaryEdges:
 
     async def test_an_anchor_without_a_reported_checkpoint_skips_the_boundary_gauge(
         self,
-        server: FakeTradesServer,
+        server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
