@@ -125,13 +125,13 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-012 — Add Spec Kit integrations for other agents calling Spec Kit directly
 
-- **Status:** Confirmed by owner by adopting recommendation (2026-12-14); pending verification in the Spec Kit audit
+- **Status:** Amended by `PIT-DEC-025` (2026-12-14); originally confirmed by owner by adopting recommendation (2026-12-14); pending verification in the Spec Kit audit
 - **Decision:** Decided by adopting the recommendation (owner word: `"recommendations"`): add Spec Kit agent integrations under `.specify/integrations/` alongside the existing Codex integration for the other agents that invoke Spec Kit directly in this repository, verifying supported integration names against the [GitHub Spec Kit cheat sheet](https://github.com/github/spec-kit/blob/main/docs/cheat-sheet.md) (`PIT-DEC-004`) during the Spec Kit configuration audit.
 - **Reason:** Keeps `.specify/` aligned with the actual agent tools used directly in this repository while preserving the single upstream Spec Kit structure.
 - **Boundary:** Covers only Spec Kit integration manifests for agents that call Spec Kit directly in `pselamy/polymarket-insider-tracker`; does not reintroduce copied tool-specific skill trees prohibited by `AGENTS.md`.
 - **Deferred:** Selecting and installing the verified integration manifests and updating their audit checksums during the Spec Kit configuration audit.
 - **Revisit trigger:** Whenever the set of agents invoking Spec Kit directly in this repository changes, or upstream Spec Kit changes its integration manifest format.
-- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); aligns with `PIT-DEC-004` and `.specify/integration.json`.
+- **Source:** Owner, in conversation with the supervising session (decision log entry of 2026-12-14, decided by adopting recommendation); aligns with `PIT-DEC-004` and `.specify/integration.json`. Amended by `PIT-DEC-025`.
 
 ## PIT-DEC-013 — Amend `.specify/memory/constitution.md` to v2.1.0
 
@@ -235,6 +235,36 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Deferred:** None; future backlog updates are validated externally before commit.
 - **Revisit trigger:** A future owner decision to remove `backlog.json` from the repository or adopt a different planning workflow.
 - **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); supersedes `PIT-DEC-021` and aligns with `PIT-DEC-003`.
+
+## PIT-DEC-023 — Switch git-hook runner from `pre-commit` to `prek` after the current epic
+
+- **Status:** Confirmed by owner (2026-12-14); tracked in [#315](https://github.com/pselamy/polymarket-insider-tracker/issues/315) under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268), sequenced after epic [#270](https://github.com/pselamy/polymarket-insider-tracker/issues/270)
+- **Decision:** Switch the repository's git-hook runner from `pre-commit` to a pinned `prek` while keeping the same hooks and `.pre-commit-config.yaml`, tracked as a story under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268) and executed after the current epic ([#270](https://github.com/pselamy/polymarket-insider-tracker/issues/270)). Owner words: `"file it as a story under #268 and do it after the current epic"`.
+- **Reason:** Migrates the git-hook runner without interrupting active epic [#270](https://github.com/pselamy/polymarket-insider-tracker/issues/270), while preserving existing hook coverage, `tests/tooling/test_precommit_drift.py` assertions, and the standing ban on bespoke checker scripts (`PIT-DEC-003`).
+- **Boundary:** Scoped to replacing the `pre-commit` development dependency with a pinned `prek` (updating `uv.lock` with no other dependency change), verifying every hook in `.pre-commit-config.yaml` runs under `prek` on a clean checkout (reporting rather than dropping any hook `prek` cannot run), keeping `tests/tooling/test_precommit_drift.py` unchanged in what it asserts, updating contributor docs and CI references from `pre-commit` to `prek`, and adding no homemade checker script (`PIT-DEC-003`).
+- **Deferred:** Implementation of [#315](https://github.com/pselamy/polymarket-insider-tracker/issues/315) until after epic [#270](https://github.com/pselamy/polymarket-insider-tracker/issues/270).
+- **Revisit trigger:** If `prek` proves unable to run required hooks from `.pre-commit-config.yaml` cleanly during implementation of [#315](https://github.com/pselamy/polymarket-insider-tracker/issues/315).
+- **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); tracked in [#315](https://github.com/pselamy/polymarket-insider-tracker/issues/315) under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268).
+
+## PIT-DEC-024 — Upgrade Spec Kit from `1.0.4` to `1.5.0` in its own pull request
+
+- **Status:** Confirmed by owner (2026-12-14); tracked in [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283) under epic [#268](https://github.com/pselamy/polymarket-insider-tracker/issues/268)
+- **Decision:** Upgrade the repository's Spec Kit files for the existing `codex` integration from `v1.0.4` to `v1.5.0` in a dedicated pull request (`specify integration upgrade codex`), picking up `SPECIFY_FEATURE_NO_PERSIST=1`, script and template fixes, and upstream `workflow.yml` `1.0.2`. Owner words: `"move from 1.0.4 to 1.5.0 in its own pull request"`.
+- **Reason:** Closes the 35-release version gap and `SPECIFY_FEATURE_NO_PERSIST` audit findings in `specs/audit/spec-kit-configuration-audit.md` (Section 5 and Section 9 Question 4) in an isolated, manifest-verified pull request.
+- **Boundary:** Scoped to upgrading the existing `codex` Spec Kit integration from `v1.0.4` to `v1.5.0` in its own pull request (verifying manifest SHA-256 hashes and `specify integration status --json`, documenting `SPECIFY_FEATURE_NO_PERSIST=1` in `AGENTS.md` and `specs/README.md`, and refreshing `specs/audit/spec-kit-configuration-audit.md`); installs no further Spec Kit agent integration (`PIT-DEC-025`) and adds no bespoke checker script (`PIT-DEC-003`).
+- **Deferred:** Executing the dedicated `v1.0.4` → `v1.5.0` upgrade pull request tracked in [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283).
+- **Revisit trigger:** A future upstream Spec Kit release fixing a defect or adding a required capability beyond `v1.5.0`.
+- **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); resolves Section 9 Question 4 of `specs/audit/spec-kit-configuration-audit.md` and tracked in [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283).
+
+## PIT-DEC-025 — Keep `.claude/skills` prohibited and install no further Spec Kit agent integrations (amends `PIT-DEC-012`)
+
+- **Status:** Confirmed by owner (2026-12-14); amends `PIT-DEC-012`; resolves Section 9 Questions 1–3 of `specs/audit/spec-kit-configuration-audit.md`
+- **Decision:** Amends `PIT-DEC-012`. Keep the `AGENTS.md` ban on `.claude/skills` copied tool-specific skill trees (owner words: `"keep the ban"`). Across the remaining Spec Kit agent-integration questions in `specs/audit/spec-kit-configuration-audit.md` Section 9: no further Spec Kit agent integration is installed; Codex's integration (`codex`) remains the single owner of the shared skill files; and the Gemini CLI (`gemini`) integration stays uninstalled.
+- **Reason:** Resolves the `claude` policy conflict against `AGENTS.md` and the `agy`/`codex` multi-install collision on `.agents/skills/speckit-*` documented in `specs/audit/spec-kit-configuration-audit.md` Section 7 without adding additional per-agent integration manifests.
+- **Boundary:** Amends `PIT-DEC-012` so `.specify/integration.json` remains `["codex"]` only; does not install `claude`, `agy`, or `gemini`; preserves `AGENTS.md` and other existing repository files unchanged; and narrows [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283) to upgrading the existing `codex` integration to `v1.5.0` (`PIT-DEC-024`).
+- **Deferred:** None for agent-integration installation; the `codex`-only `v1.0.4` → `v1.5.0` upgrade is tracked separately under `PIT-DEC-024` and [#283](https://github.com/pselamy/polymarket-insider-tracker/issues/283).
+- **Revisit trigger:** An explicit future owner decision to change the `.claude/skills` policy or adopt an additional Spec Kit agent integration.
+- **Source:** Owner, in conversation with the supervising session (owner decision of 2026-12-14); amends `PIT-DEC-012` and resolves Section 9 Questions 1–3 of `specs/audit/spec-kit-configuration-audit.md`.
 
 ## Open decisions
 

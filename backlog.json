@@ -1,29 +1,37 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 15,
+    "revision": 16,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "update-backlog-r15-288-fix",
+    "command": "record-decisions-dec15",
     "changed": [
       "meta",
+      "project",
+      "coverage",
+      "evidence",
+      "intent",
+      "claims",
+      "inventory",
+      "epics",
       "stories",
       "tasks",
+      "decisions",
       "story_review"
     ]
   },
   "project": {
     "name": "polymarket-insider-tracker",
     "repository": "pselamy/polymarket-insider-tracker",
-    "revision": "1b16e2072896b74c0758591489c59c56896536ea",
+    "revision": "7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c",
     "default_branch": "main",
     "collected_at": "2026-12-15"
   },
   "coverage": {
     "complete": false,
     "gaps": [
-      "Owner has not yet recorded formal backlog confirmation or story_review acceptance (story_review remains pending_review); open owner questions D2 (T027 Part B wallet gate), D15 (wallet_relationships), D16 (PRD target users and roadmap order), and D17-D20 (four Spec Kit audit questions) remain open.",
-      "Live GitHub tracker snapshot covers all active open issues, published epics #268-#271 and #240, published stories #272-#308, newly filed bug #311, open PRs, and merged records/Feature-005 PRs (#252, #262-#267, #309, #310, #312, #313); older historical closed issues and PRs were not enumerated.",
+      "Owner has not yet recorded formal backlog confirmation or story_review acceptance (story_review remains pending_review); open owner questions D2 (T027 Part B wallet gate), D15 (wallet_relationships), and D16 (PRD target users and roadmap order) remain open.",
+      "Live GitHub tracker snapshot covers all active open issues, published epics #268, #270-#271, and #240 (plus closed epic #269), published stories #272-#308, bug #311, prek story #315, open PRs, and merged records/Feature-005 PRs (#252, #262-#267, #309, #310, #312, #313, #314); older historical closed issues and PRs were not enumerated.",
       "External screenshot image linked in issue #93 (https://github.com/user-attachments/assets/592867ca-e30f-4cd8-8b4e-a680bc8b400b) was not fetched.",
       "External owner coordination notes referenced by #251 are outside the repository and were not accessed.",
       "Live external probes (Polymarket Data API, Gamma API T018, Polygon RPC, Discord/Telegram) and clean-checkout <5-minute timing (NFR-004) have not been executed yet.",
@@ -35,7 +43,7 @@
       {
         "kind": "repo",
         "repository": "pselamy/polymarket-insider-tracker",
-        "revision": "1b16e2072896b74c0758591489c59c56896536ea",
+        "revision": "7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c",
         "default_branch": "main",
         "files": [
           "README.md",
@@ -136,7 +144,9 @@
           "tests/test_cli_precedence_and_exit_hygiene.py",
           "tests/test_cli_precedence_properties.py",
           "tests/test_cli_contract_drift.py",
-          "tests/test_cli_properties.py"
+          "tests/test_cli_properties.py",
+          ".pre-commit-config.yaml",
+          "tests/tooling/test_precommit_drift.py"
         ],
         "labels": [
           "bug",
@@ -302,14 +312,15 @@
           {
             "ref": "#269",
             "title": "Epic: Feature 005 CLI Design Finalization and Installed Flat CLI on absl-py",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "enhancement",
               "epic",
               "priority:p0"
             ],
             "created_at": "2026-12-14",
-            "updated_at": "2026-12-14"
+            "updated_at": "2026-12-15",
+            "closed_at": "2026-12-15"
           },
           {
             "ref": "#270",
@@ -541,14 +552,15 @@
           {
             "ref": "#288",
             "title": "Align truthful headline, complete --help/README CLI reference, and add automated CLI drift and property tests",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "documentation",
               "priority:p1"
             ],
             "created_at": "2026-12-14",
-            "updated_at": "2026-12-14",
-            "parent": "#269"
+            "updated_at": "2026-12-15",
+            "parent": "#269",
+            "closed_at": "2026-12-15"
           },
           {
             "ref": "#289",
@@ -819,6 +831,20 @@
             "updated_at": "2026-12-15",
             "parent": "#240",
             "body": "Intermittent failure on PR #310 commit 26c450e in CI job 'Full analysis (Python 3.11)': tests/test_pipeline.py::TestIngestionComponentTruthfulness::test_degraded_ingestion_keeps_readiness_but_is_reported failed with assert False is True on ready_status. Passed on Python 3.12/3.13, compatibility jobs, and next commit 6bf450a. Root-cause and fix without weakening, skipping, retry-wrapping, or deleting the test (constitution rule 11)."
+          },
+          {
+            "ref": "#315",
+            "title": "Switch git-hook runner from pre-commit to prek",
+            "state": "open",
+            "labels": [
+              "enhancement",
+              "component:infrastructure",
+              "priority:p2"
+            ],
+            "created_at": "2026-12-15",
+            "updated_at": "2026-12-15",
+            "parent": "#268",
+            "body": "Switch the repository's git-hook runner from pre-commit to prek, keeping the same hooks and .pre-commit-config.yaml. Owner decision of 2026-12-14 (PIT-DEC-023): file as a story under #268 and do it after the current epic (#270). Size: S."
           }
         ],
         "source": "gh issue list -R pselamy/polymarket-insider-tracker --state all --limit 60",
@@ -835,6 +861,20 @@
       {
         "kind": "prs",
         "items": [
+          {
+            "ref": "PR#314",
+            "title": "docs(cli): align headline, CLI reference, and add drift/property tests (#288)",
+            "state": "merged",
+            "merged_at": "2026-12-15",
+            "closing_issues": [
+              "#288"
+            ],
+            "mentions": [
+              "#288",
+              "#269"
+            ],
+            "body": "Merged onto main as 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760) on 2026-12-15 closing #288 (S2.4) and completing Epic #269 (E2): aligns README headline and CLI reference with --help and contracts/cli.md and adds automated CLI drift and Hypothesis property tests."
+          },
           {
             "ref": "PR#313",
             "title": "feat(cli): enforce CLI-over-invalid-env precedence and EPIPE/SIGINT exit hygiene",
@@ -1337,10 +1377,17 @@
         "source_label": "PIT-DEC-022",
         "text": "Backlog only: commit backlog.json, keep the validator out of the repository, and validate from the jump box. Supersedes PIT-DEC-021; no validator code, schema copy, CI job, script, or test reimplementing the validator is added to the repository (PIT-DEC-003).",
         "reason": "Owner decided to publish backlog.json in the public repository while keeping validation external, superseding PIT-DEC-021."
+      },
+      {
+        "version": 10,
+        "date": "2026-12-14",
+        "source_label": "PIT-DEC-023-to-PIT-DEC-025",
+        "text": "Owner decisions of 2026-12-14 (evening): (1) PIT-DEC-023 on switching the git-hook runner to prek (#315 under #268): \"file it as a story under #268 and do it after the current epic\"; (2) PIT-DEC-024 on Spec Kit (#283): \"move from 1.0.4 to 1.5.0 in its own pull request\"; (3) PIT-DEC-025 amending PIT-DEC-012 on the Claude Code Spec Kit integration (.claude/skills): \"keep the ban\", with the consequence that no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled.",
+        "reason": "Owner decided the prek story scope/sequencing and answered all four Spec Kit configuration audit questions (D17-D20)."
       }
     ],
     "interpretation": {
-      "intent_version": 9,
+      "intent_version": 10,
       "beneficiary": "Public repository users/operators starring polymarket-insider-tracker (PIT-DEC-005) and the owner and maintainers supporting it (owner decision of 2026-12-14).",
       "problem": "[Inferred from repository: docs/requirements/REQUIREMENTS.md, specs/001-005, .specify/, open issues/PRs] Requirements, product PRD, Spec Kit configuration, and GitHub issues are fragmented and out of sync with code and README promises, while 22 Feature 005 rows, Spec 004 pre/post-T027 tasks, and undelivered secret-scan outcomes remain open.",
       "desired_outcome": "In strict owner order (owner decision of 2026-12-14): enumerate and cite every FR/NFR into a reconciled register, write a solid product PRD, and solidify Spec Kit configuration \u2014 each double-checked with Holotype before commit \u2014 then have Holotype inform the issue tracker, finalize the CLI design (PR #262), and execute right-sized implementation slices delivering every labeled README capability.",
@@ -1370,10 +1417,11 @@
         "Decided by delegation: keep default alert threshold 0.80 with disclosure; reword README headline to 'Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations.'; one flat installed command under absl-py; every accepted custom trades URL uses the v2 envelope (PIT-DEC-006).",
         "Reject argparse prefix abbreviations; keep eager --help/--version ordering; replace Python helpers create_parser/apply_cli_overrides with the new API; keep the out-of-range --health-port message (PIT-DEC-007).",
         "Every FR/NFR enumerated and cited, solid PRD, solid Spec Kit configuration, each double-checked with Holotype before commit; then Holotype informs the issue tracker, then execute while right-sizing regularly against Holotype (owner decision of 2026-12-14).",
-        "Owner answered D1 and D3-D14 on 2026-12-14 (PIT-DEC-008..PIT-DEC-021), kept D2 open, left wallet_relationships open (D15/IQ15), and on 2026-12-14 ruled via PIT-DEC-022 (superseding PIT-DEC-021) to commit backlog.json only while keeping the validator out of the repository and validating externally."
+        "Owner answered D1 and D3-D14 on 2026-12-14 (PIT-DEC-008..PIT-DEC-021), kept D2 open, left wallet_relationships open (D15/IQ15), and on 2026-12-14 ruled via PIT-DEC-022 (superseding PIT-DEC-021) to commit backlog.json only while keeping the validator out of the repository and validating externally.",
+        "Owner decisions of 2026-12-14 (evening) recorded as PIT-DEC-023..PIT-DEC-025: switch the git-hook runner to prek as story #315 under #268 after the current epic #270 (\"file it as a story under #268 and do it after the current epic\"); upgrade Spec Kit from 1.0.4 to 1.5.0 for the existing Codex integration in its own pull request #283 (\"move from 1.0.4 to 1.5.0 in its own pull request\"); and on Claude Code's .claude/skills integration \"keep the ban\", amending PIT-DEC-012 so no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled."
       ],
       "inferred_from_repo": [
-        "Feature 005 design PR #262 (b2c555f, closing #284), console script/MIT/absl-py PR #309 (78fcd67, closing #285), isolated absl-py parser PR #310 (4b71a19, closing #286), and CLI-over-invalid-env precedence and exit hygiene PR #313 (1b16e20, closing #287) have merged on main with CPython 3.11-3.13 CI passing; S2.4 (#288) is in progress on branch bot/288-cli-reference-drift.",
+        "Feature 005 design PR #262 (b2c555f, closing #284), console script/MIT/absl-py PR #309 (78fcd67, closing #285), isolated absl-py parser PR #310 (4b71a19, closing #286), CLI-over-invalid-env precedence and exit hygiene PR #313 (1b16e20, closing #287), and truthful headline/CLI reference/drift and property tests PR #314 (7b47760, closing #288) have all merged on main with CPython 3.11-3.13 CI passing, completing and closing Epic #269 (E2).",
         "Current security gate (quality/security_gate.py + quality/gitleaks.toml + mise.toml gitleaks 8.30.1) renders PR #129 and PR #137 implementation vehicles obsolete (targeting absent files or 10 homemade scripts/_secret_*.py modules), but does NOT yet demonstrate namespaced-credential negative controls (#249) or gitleaks Git source-binding/report-recovery (#246/#250).",
         "Issue #93 (2026-04-13) is an image-only report that Patrick explicitly instructed on 2026-11-22 (#93#issuecomment-7085260867) to keep open as a low-priority support report pending a reproducible current supported-version failure, even though websocket.py was subsequently deleted in PR #255 (2026-12-10).",
         "docs/relentless-ci-adoption.md:1284-1325 records 17 enrolled mutation modules (1,451 mutants, 0 survived) and measured baselines for unenrolled candidates including storage/database_url.py (69 mutants, 68 killed, 1 proven equivalent) and ingestor/trade_rows.py (331 mutants, 11 killable + 1 proven equivalent)."
@@ -1518,7 +1566,7 @@
             "C05"
           ],
           "status": "answered",
-          "answer": "Decided by owner word \"recommendations\" (2026-12-14): add Spec Kit integrations for the other agents calling Spec Kit directly (PIT-DEC-012); decided, not executable as written after PR #267 (b3a2303) found claude conflicts with AGENTS.md:75-76 (.claude/skills) and agy is not multi-install safe and collides with codex on .agents/skills/ (follow-up questions IQ17-IQ19 / D17-D19).",
+          "answer": "Decided by owner word \"recommendations\" (2026-12-14): add Spec Kit integrations for the other agents calling Spec Kit directly (PIT-DEC-012); decided, not executable as written after PR #267 (b3a2303) found claude conflicts with AGENTS.md:75-76 (.claude/skills) and agy is not multi-install safe and collides with codex on .agents/skills/ (follow-up questions IQ17-IQ19 / D17-D19). Subsequently amended by PIT-DEC-025 (2026-12-14; see IQ17-IQ19).",
           "by_role": "owner",
           "source": {
             "ref": "docs/decisions/README.md (PIT-DEC-012)",
@@ -1770,8 +1818,13 @@
             "T1.10.2",
             "C30"
           ],
-          "status": "open",
-          "unavailable_reason": "Surfaced by merged Spec Kit audit PR #267 (b3a2303); awaiting owner answer."
+          "status": "answered",
+          "answer": "Option B (PIT-DEC-025, amending PIT-DEC-012) \u2014 Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-025)",
+            "date": "2026-12-14"
+          }
         },
         {
           "id": "IQ18",
@@ -1788,8 +1841,13 @@
             "T1.10.2",
             "C30"
           ],
-          "status": "open",
-          "unavailable_reason": "Surfaced by merged Spec Kit audit PR #267 (b3a2303); awaiting owner answer."
+          "status": "answered",
+          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-025)",
+            "date": "2026-12-14"
+          }
         },
         {
           "id": "IQ19",
@@ -1806,8 +1864,13 @@
             "T1.10.2",
             "C30"
           ],
-          "status": "open",
-          "unavailable_reason": "Surfaced by merged Spec Kit audit PR #267 (b3a2303); awaiting owner answer."
+          "status": "answered",
+          "answer": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-025)",
+            "date": "2026-12-14"
+          }
         },
         {
           "id": "IQ20",
@@ -1823,20 +1886,25 @@
             "T1.10.1",
             "C30"
           ],
-          "status": "open",
-          "unavailable_reason": "Surfaced by merged Spec Kit audit PR #267 (b3a2303); awaiting owner answer."
+          "status": "answered",
+          "answer": "Option A (PIT-DEC-024) \u2014 Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in a dedicated pull request (#283).",
+          "by_role": "owner",
+          "source": {
+            "ref": "docs/decisions/README.md (PIT-DEC-024)",
+            "date": "2026-12-14"
+          }
         }
       ]
     },
     "confirmation": {
       "status": "unconfirmed",
-      "intent_version": 9,
+      "intent_version": 10,
       "by_role": "owner",
       "source": {
-        "ref": "docs/decisions/README.md (PIT-DEC-008..PIT-DEC-022)",
+        "ref": "docs/decisions/README.md (PIT-DEC-008..PIT-DEC-025)",
         "date": "2026-12-14"
       },
-      "note": "On 2026-12-14, the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\", authorized running tracker operations in backlog order, and decided PIT-DEC-022 (commit backlog.json only, keep the validator outside the repository). No separate formal backlog confirmation or story_review acceptance was stated by the owner; D2 (T027 wallet gate), D15 (wallet_relationships), D16 (PRD target users and roadmap order), and D17-D20 (four Spec Kit audit questions) remain open."
+      "note": "On 2026-12-14, the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\", authorized running tracker operations in backlog order, decided PIT-DEC-022 (commit backlog.json only, keep the validator outside the repository), and in the evening decided PIT-DEC-023 (prek story #315 under #268 after #270), PIT-DEC-024 (Spec Kit 1.0.4 to 1.5.0 in its own PR, resolving D20), and PIT-DEC-025 (amending PIT-DEC-012, resolving D17-D19). No separate formal backlog confirmation or story_review acceptance was stated by the owner; D2 (T027 wallet gate), D15 (wallet_relationships), and D16 (PRD target users and roadmap order) remain open."
     }
   },
   "priority_scheme": {
@@ -2543,7 +2611,7 @@
     },
     {
       "id": "C33",
-      "statement": "Post-publication Feature 005 CLI delivery and #240 test-flake tracking (2026-12-14 to 2026-12-15): PR #262 merged as b2c555fb1c6608494ee1cadfe190ad4075c89523 (b2c555f) closing #284 (S2.1); PR #309 merged as 78fcd672cbb1862dc33bbb8b73c4c82ce7a147a6 (78fcd67) closing #285 (S2.2); PR #310 merged as 4b71a19745efed40706bca51f29c82d76c0be687 (4b71a19) closing #286 (S2.3a); PR #312 merged as ebc83d1 publishing backlog.json and PIT-DEC-022; PR #313 merged as 1b16e2072896b74c0758591489c59c56896536ea (1b16e20) closing #287 (S2.3b); story S2.4 (#288) is in progress on branch bot/288-cli-reference-drift; and bug issue #311 (S5.4) was filed under Epic #240 (E5) on 2026-12-15 for an intermittent failure of tests/test_pipeline.py::TestIngestionComponentTruthfulness::test_degraded_ingestion_keeps_readiness_but_is_reported under the Python 3.11 full-analysis CI job.",
+      "statement": "Post-publication Feature 005 CLI delivery and #240 test-flake tracking (2026-12-14 to 2026-12-15): PR #262 merged as b2c555fb1c6608494ee1cadfe190ad4075c89523 (b2c555f) closing #284 (S2.1); PR #309 merged as 78fcd672cbb1862dc33bbb8b73c4c82ce7a147a6 (78fcd67) closing #285 (S2.2); PR #310 merged as 4b71a19745efed40706bca51f29c82d76c0be687 (4b71a19) closing #286 (S2.3a); PR #312 merged as ebc83d1 publishing backlog.json and PIT-DEC-022; PR #313 merged as 1b16e2072896b74c0758591489c59c56896536ea (1b16e20) closing #287 (S2.3b); PR #314 merged as 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760) closing #288 (S2.4) and Epic #269 (E2); and bug issue #311 (S5.4) was filed under Epic #240 (E5) on 2026-12-15 for an intermittent failure of tests/test_pipeline.py::TestIngestionComponentTruthfulness::test_degraded_ingestion_keeps_readiness_but_is_reported under the Python 3.11 full-analysis CI job.",
       "status": "observed",
       "intent_version": 8,
       "sources": [
@@ -2570,6 +2638,10 @@
         {
           "ref": "PR#313",
           "date": "2026-12-15"
+        },
+        {
+          "ref": "PR#314",
+          "date": "2026-12-15"
         }
       ]
     },
@@ -2582,6 +2654,77 @@
         {
           "ref": "docs/decisions/README.md",
           "date": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "C35",
+      "statement": "Owner decision PIT-DEC-023 (2026-12-14) on switching the git-hook runner from pre-commit to prek: \"file it as a story under #268 and do it after the current epic\". Tracked as issue #315 (S1.11) under Epic #268 (E1), sequenced after Epic #270 (E3).",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "docs/decisions/README.md",
+          "date": "2026-12-14"
+        },
+        {
+          "ref": "#315",
+          "date": "2026-12-15"
+        }
+      ],
+      "intent_version": 10
+    },
+    {
+      "id": "C36",
+      "statement": "Owner decision PIT-DEC-024 (2026-12-14) resolves D20/IQ20 (specs/audit/spec-kit-configuration-audit.md Section 9 Q4): \"move from 1.0.4 to 1.5.0 in its own pull request\". Unblocks issue #283 (S1.10) for upgrading Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration via specify integration upgrade codex.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "docs/decisions/README.md",
+          "date": "2026-12-14"
+        },
+        {
+          "ref": "specs/audit/spec-kit-configuration-audit.md",
+          "date": "2026-12-15"
+        },
+        {
+          "ref": "#283",
+          "date": "2026-12-14"
+        }
+      ],
+      "intent_version": 10
+    },
+    {
+      "id": "C37",
+      "statement": "Owner decision PIT-DEC-025 (2026-12-14), amending PIT-DEC-012 and resolving D17-D19/IQ17-IQ19 (specs/audit/spec-kit-configuration-audit.md Section 9 Q1-Q3): on the Claude Code Spec Kit integration (.claude/skills), \"keep the ban\"; no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled. Narrows issue #283 (S1.10) to the existing Codex integration upgrade only.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "docs/decisions/README.md",
+          "date": "2026-12-14"
+        },
+        {
+          "ref": "specs/audit/spec-kit-configuration-audit.md",
+          "date": "2026-12-15"
+        }
+      ],
+      "intent_version": 10
+    },
+    {
+      "id": "C38",
+      "statement": "PR #314 merged onto main as 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760) on 2026-12-15, closing #288 (S2.4) and completing all stories under Epic #269 (E2, closed 2026-12-15).",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "PR#314",
+          "date": "2026-12-15"
+        },
+        {
+          "ref": "#288",
+          "date": "2026-12-15"
+        },
+        {
+          "ref": "#269",
+          "date": "2026-12-15"
         }
       ]
     }
@@ -2679,14 +2822,15 @@
         "ref": "#269",
         "kind": "issue",
         "title": "Epic: Feature 005 CLI Design Finalization and Installed Flat CLI on absl-py",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "epic",
           "priority:p0"
         ],
         "mapped_to": "E2",
-        "proposed_action": "keep"
+        "proposed_action": "keep",
+        "note": "Closed 2026-12-15 after PR #314 (7b47760) closed final story #288 (S2.4)."
       },
       {
         "ref": "#270",
@@ -2869,7 +3013,8 @@
         ],
         "mapped_to": "S1.10",
         "proposed_action": "keep",
-        "parent": "#268"
+        "parent": "#268",
+        "note": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19) to upgrading Spec Kit v1.0.4 to v1.5.0 for the existing Codex integration only in its own PR."
       },
       {
         "ref": "#284",
@@ -2927,14 +3072,15 @@
         "ref": "#288",
         "kind": "issue",
         "title": "Align truthful headline, complete --help/README CLI reference, and add automated CLI drift and property tests",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S2.4",
         "proposed_action": "keep",
-        "parent": "#269"
+        "parent": "#269",
+        "note": "Closed 2026-12-15 by merged PR #314 (7b47760)."
       },
       {
         "ref": "#289",
@@ -3706,6 +3852,21 @@
         "title": "Trade Row Parser (second measured #240 module)",
         "state": "present",
         "mapped_to": "S5.3"
+      },
+      {
+        "ref": "#315",
+        "kind": "issue",
+        "title": "Switch git-hook runner from pre-commit to prek",
+        "state": "open",
+        "parent": "#268",
+        "labels": [
+          "enhancement",
+          "component:infrastructure",
+          "priority:p2"
+        ],
+        "mapped_to": "S1.11",
+        "proposed_action": "keep",
+        "note": "Filed 2026-12-15 under Epic #268 (E1) per owner decision PIT-DEC-023, sequenced after Epic #270 (E3)."
       }
     ],
     "findings": [
@@ -4036,14 +4197,17 @@
         "C20",
         "C21",
         "C22",
-        "C32"
+        "C32",
+        "C35",
+        "C36",
+        "C37"
       ],
       "existing_id": "#268"
     },
     {
       "id": "E2",
       "title": "Feature 005 Design Finalization and Installed Flat CLI on absl-py",
-      "status": "open",
+      "status": "done",
       "priority": "P0",
       "priority_rationale": "Core CLI product identity (PIT-DEC-004..PIT-DEC-007), strictly sequenced after records and owner confirmation milestone S1.5.",
       "summary": "Finalize and merge draft design PR #262, then ship independently landable vertical slices: installed console-script packaging, isolated absl-py parser migration with Principle V rules (#1-#5) and unconditional precedence, and truthful headline/--help/README/pytest-Hypothesis drift parity.",
@@ -4059,9 +4223,11 @@
         "C08",
         "C23",
         "C32",
-        "C33"
+        "C33",
+        "C38"
       ],
-      "existing_id": "#269"
+      "existing_id": "#269",
+      "status_reason": "Epic #269 closed on GitHub (2026-12-15) after PR #314 (7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c / 7b47760) closed final story #288 (S2.4); all active E2 stories (#284 S2.1, #285 S2.2, #286 S2.3a, #287 S2.3b, #288 S2.4) are done (node status kept done because schema 1.1 treats closed as inactive while done child stories remain active)."
     },
     {
       "id": "E3",
@@ -4617,7 +4783,7 @@
       "id": "S2.4",
       "parent": "E2",
       "title": "Align truthful headline, complete --help/README CLI reference, and automated drift/property tests",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes FR-001, documentation halves of FR-056/FR-057, and NFR-015 using standard pytest/Hypothesis tests (zero homemade scripts).",
       "size": "M",
@@ -4645,10 +4811,11 @@
         "C07",
         "C08",
         "C32",
-        "C33"
+        "C33",
+        "C38"
       ],
       "existing_id": "#288",
-      "status_reason": "Draft PR #314 on branch bot/288-cli-reference-drift updated with narrow review fixes (eager vs last-wins repeated-flag wording, full option-placeholder parity, and exit-code meaning parity across README, --help, and contracts/cli.md), awaiting supervisor review and merge for #288."
+      "status_reason": "Merged onto main via PR #314 (commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c / 7b47760) on 2026-12-15, closing #288 and completing Epic #269 (E2)."
     },
     {
       "id": "S3.1",
@@ -5286,30 +5453,33 @@
     {
       "id": "S1.10",
       "parent": "E1",
-      "title": "Upgrade Spec Kit from v1.0.4 to v1.5.0 and apply owner PIT-DEC-012 integration decisions (blocked on D17-D20)",
+      "title": "Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (PIT-DEC-024)",
       "status": "open",
       "priority": "P2",
-      "priority_rationale": "Blocked on owner answers D17-D20 from specs/audit/spec-kit-configuration-audit.md Section 9; does not block Feature 005 CLI implementation.",
+      "priority_rationale": "Unblocked by owner decisions PIT-DEC-024 (D20) and PIT-DEC-025 (D17-D19, amending PIT-DEC-012); narrowed to upgrading the existing Codex integration from v1.0.4 to v1.5.0 in its own pull request.",
       "size": "S",
-      "benefit": "Bring Spec Kit to v1.5.0 (gaining SPECIFY_FEATURE_NO_PERSIST=1 and script/workflow fixes) and close the PIT-DEC-012 multi-agent integration conflicts cleanly once the owner decides.",
+      "benefit": "Bring the existing Codex Spec Kit integration to v1.5.0 in its own pull request (gaining SPECIFY_FEATURE_NO_PERSIST=1, script/template fixes, and workflow.yml 1.0.2) while keeping Codex as the single owner of the shared skill files (PIT-DEC-024, PIT-DEC-025).",
       "depends_on": [
         "S1.5"
       ],
       "acceptance_criteria": [
         {
           "id": "AC1",
-          "text": "Blocked on owner decision D20: if the owner approves upgrading Spec Kit from v1.0.4 to v1.5.0, execute the official manifest-aware upgrade (specify integration upgrade codex), verify all manifest SHA-256 hashes and specify integration status --json pass, document SPECIFY_FEATURE_NO_PERSIST=1 in AGENTS.md and specs/README.md, and refresh specs/audit/spec-kit-configuration-audit.md (Audit Rows #4, #10, and upstream workflow.yml 1.0.2 in Row #21); if declined, record the stay-on-v1.0.4 decision in docs/decisions/README.md."
+          "text": "Execute the official manifest-aware Spec Kit upgrade from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify integration upgrade codex), verify all manifest SHA-256 hashes (sha256sum -c) and specify integration status --json pass, document SPECIFY_FEATURE_NO_PERSIST=1 in AGENTS.md and specs/README.md, and refresh specs/audit/spec-kit-configuration-audit.md (Audit Rows #4, #10, and upstream workflow.yml 1.0.2 in Row #21) (PIT-DEC-024)."
         },
         {
           "id": "AC2",
-          "text": "Blocked on owner decisions D17 (claude), D18 (agy), and D19 (gemini): record the owner's PIT-DEC-012 resolutions in docs/decisions/README.md, apply any authorized AGENTS.md or .specify/integration.json updates, and verify manifest SHA-256 integrity passes."
+          "text": "Confirm .specify/integration.json remains [\"codex\"] only with no further Spec Kit agent integration installed: the .claude/skills ban holds, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled (PIT-DEC-025, amending PIT-DEC-012)."
         }
       ],
       "evidence": [
         "C30",
-        "C32"
+        "C32",
+        "C36",
+        "C37"
       ],
-      "existing_id": "#283"
+      "existing_id": "#283",
+      "status_reason": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19, amending PIT-DEC-012) to upgrading Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration only in its own PR; no further Spec Kit agent integration is installed."
     },
     {
       "id": "S2.3a",
@@ -5559,6 +5729,46 @@
       "evidence": [
         "C19",
         "C33"
+      ]
+    },
+    {
+      "id": "S1.11",
+      "existing_id": "#315",
+      "parent": "E1",
+      "title": "Switch git-hook runner from pre-commit to prek",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Owner decision PIT-DEC-023 (2026-12-14): file as a story under #268 (E1) and execute after the current epic (#270 / E3).",
+      "size": "S",
+      "benefit": "Switch the repository's git-hook runner from pre-commit to pinned prek while keeping the same hooks, .pre-commit-config.yaml, and drift assertions.",
+      "depends_on": [
+        "E3"
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "The development dependency pre-commit is replaced by a pinned prek, with uv.lock updated and no other dependency change."
+        },
+        {
+          "id": "AC2",
+          "text": "Every hook in .pre-commit-config.yaml runs under prek with the same results as before on a clean checkout; any hook prek cannot run is reported, not dropped."
+        },
+        {
+          "id": "AC3",
+          "text": "tests/tooling/test_precommit_drift.py still binds the local hooks to the commands in quality/checks.json and passes unchanged in what it asserts."
+        },
+        {
+          "id": "AC4",
+          "text": "Contributor documentation and CI refer to prek wherever they referred to pre-commit."
+        },
+        {
+          "id": "AC5",
+          "text": "No homemade checker script is added (PIT-DEC-003)."
+        }
+      ],
+      "evidence": [
+        "C02",
+        "C35"
       ]
     }
   ],
@@ -6153,7 +6363,7 @@
       "id": "T2.4.1",
       "parent": "S2.4",
       "title": "Update README headline, pyproject.toml description, __init__.py docstring, and --help/exit-codes prose (FR-001, FR-056, FR-057)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Aligns every public description and CLI reference with PIT-DEC-006 headline and contracts/cli.md.",
       "size": "S",
@@ -6166,13 +6376,13 @@
         "C07",
         "C08"
       ],
-      "status_reason": "Implemented in draft PR #314 on branch bot/288-cli-reference-drift (awaiting review and merge): aligned README.md:3 headline, pyproject.toml:4 description, __init__.py:1 docstring, and README.md:90-120 CLI options/precedence/repeated-flag/exit-code reference with contracts/cli.md and --help."
+      "status_reason": "Completed and merged onto main via PR #314 (7b47760) on 2026-12-15 closing #288: aligned README.md:3 headline, pyproject.toml:4 description, __init__.py:1 docstring, and README.md CLI options/precedence/repeated-flag/exit-code reference with contracts/cli.md and --help."
     },
     {
       "id": "T2.4.2",
       "parent": "S2.4",
       "title": "Add tests/test_cli_contract_drift.py and tests/test_cli_properties.py (NFR-015)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Enforces permanent CLI/README/exit-code/zero-argparse parity via pytest + Hypothesis with zero homemade scripts.",
       "size": "M",
@@ -6187,7 +6397,7 @@
         "C02",
         "C07"
       ],
-      "status_reason": "Implemented in draft PR #314 on branch bot/288-cli-reference-drift (awaiting review and merge): added tests/test_cli_contract_drift.py (full option-placeholder parity and exit-code meaning parity across README, --help, and contracts/cli.md) and tests/test_cli_properties.py, renamed file-existence test in tests/test_console_script_packaging.py, and updated docs/requirements/REGISTER.md."
+      "status_reason": "Completed and merged onto main via PR #314 (7b47760) on 2026-12-15 closing #288: added tests/test_cli_contract_drift.py and tests/test_cli_properties.py, updated tests/test_console_script_packaging.py, and refreshed docs/requirements/REGISTER.md."
     },
     {
       "id": "T3.1.1",
@@ -6915,24 +7125,27 @@
     {
       "id": "T1.10.1",
       "parent": "S1.10",
-      "title": "Execute Spec Kit v1.0.4 -> v1.5.0 manifest-aware upgrade (or record stay-on-v1.0.4 decision) per D20",
+      "title": "Execute Spec Kit v1.0.4 -> v1.5.0 manifest-aware upgrade for the existing Codex integration in its own PR (PIT-DEC-024)",
       "status": "open",
       "priority": "P2",
-      "priority_rationale": "Blocked on owner decision D20.",
+      "priority_rationale": "Unblocked by owner decision PIT-DEC-024 (D20); scoped solely to the existing Codex integration per PIT-DEC-025 (D17-D19).",
       "size": "S",
       "covers": [
-        "AC1"
+        "AC1",
+        "AC2"
       ],
-      "verification": "After D20 verdict: either specify integration upgrade codex to v1.5.0 passes sha256sum -c + specify integration status --json and updates AGENTS.md/specs/README.md/audit, or docs/decisions/README.md records remaining on v1.0.4.",
+      "verification": "specify integration upgrade codex to v1.5.0 passes sha256sum -c and specify integration status --json, .specify/integration.json remains [\"codex\"] only with no further agent integration installed, SPECIFY_FEATURE_NO_PERSIST=1 is documented in AGENTS.md and specs/README.md, and specs/audit/spec-kit-configuration-audit.md is refreshed.",
       "evidence": [
-        "C30"
+        "C30",
+        "C36",
+        "C37"
       ]
     },
     {
       "id": "T1.10.2",
       "parent": "S1.10",
       "title": "Apply owner PIT-DEC-012 integration decisions for claude (D17), agy (D18), and gemini (D19)",
-      "status": "open",
+      "status": "retired",
       "priority": "P2",
       "priority_rationale": "Blocked on owner decisions D17, D18, D19.",
       "size": "S",
@@ -6942,7 +7155,8 @@
       "verification": "docs/decisions/README.md (and AGENTS.md/.specify/integration.json if authorized) reflects D17-D19 and all manifest SHA-256 checks pass.",
       "evidence": [
         "C30"
-      ]
+      ],
+      "status_reason": "Retired per PIT-DEC-025 (D17-D19, amending PIT-DEC-012): owner decided to keep the .claude/skills ban and install no further Spec Kit agent integrations; PIT-DEC-025 is recorded in docs/decisions/README.md and specs/audit/spec-kit-configuration-audit.md, leaving #283 narrowed to the Codex-only v1.0.4 -> v1.5.0 upgrade in T1.10.1."
     },
     {
       "id": "T2.3a.1",
@@ -7199,6 +7413,47 @@
         "C19",
         "C33"
       ]
+    },
+    {
+      "id": "T1.11.1",
+      "parent": "S1.11",
+      "title": "Replace pre-commit dev dependency with pinned prek in pyproject.toml/uv.lock and verify every hook in .pre-commit-config.yaml",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Implements the pinned prek dependency swap and clean-checkout hook verification for #315 after Epic #270 (PIT-DEC-023).",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2",
+        "AC5"
+      ],
+      "verification": "pyproject.toml replaces pre-commit with a pinned prek, uv.lock changes only for that replacement, every hook in .pre-commit-config.yaml runs under prek on a clean checkout with matching results (any unsupported hook reported, not dropped), and zero homemade checker scripts are added (PIT-DEC-003).",
+      "evidence": [
+        "C02",
+        "C35"
+      ]
+    },
+    {
+      "id": "T1.11.2",
+      "parent": "S1.11",
+      "title": "Confirm tests/tooling/test_precommit_drift.py assertions and update contributor documentation and CI references from pre-commit to prek",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Preserves local-hook to quality/checks.json drift assertions and aligns contributor docs and CI workflows for #315 (PIT-DEC-023).",
+      "size": "S",
+      "covers": [
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "depends_on": [
+        "T1.11.1"
+      ],
+      "verification": "tests/tooling/test_precommit_drift.py still binds local hooks to quality/checks.json and passes unchanged in what it asserts, contributor docs and CI refer to prek wherever they referred to pre-commit, and zero homemade checker scripts are added (PIT-DEC-003).",
+      "evidence": [
+        "C02",
+        "C35"
+      ]
     }
   ],
   "decisions": [
@@ -7329,7 +7584,7 @@
         "T1.4a.1"
       ],
       "resolution": {
-        "choice": "Decided, not executable as written: on 2026-12-14 the owner answered \"recommendations\" (Option B \u2014 add Spec Kit integrations for other agents calling Spec Kit directly; recorded as PIT-DEC-012 in docs/decisions/README.md, PR #265 bdae9ef), but the merged Spec Kit audit (PR #267, b3a2303, specs/audit/spec-kit-configuration-audit.md) found the claude integration conflicts with AGENTS.md:75-76 (.claude/skills prohibition) and the agy integration is not multi-install safe and collides with codex files in .agents/skills/ (while gemini has no repo usage evidence). Nothing was installed; resolution is tracked in open decisions D17, D18, and D19.",
+        "choice": "Decided, not executable as written: on 2026-12-14 the owner answered \"recommendations\" (Option B \u2014 add Spec Kit integrations for other agents calling Spec Kit directly; recorded as PIT-DEC-012 in docs/decisions/README.md, PR #265 bdae9ef), but the merged Spec Kit audit (PR #267, b3a2303, specs/audit/spec-kit-configuration-audit.md) found the claude integration conflicts with AGENTS.md:75-76 (.claude/skills prohibition) and the agy integration is not multi-install safe and collides with codex files in .agents/skills/ (while gemini has no repo usage evidence). Nothing was installed; resolution is tracked in open decisions D17, D18, and D19. Subsequently amended by PIT-DEC-025 (2026-12-14, resolving D17-D19): keep the .claude/skills ban, install no further Spec Kit agent integration, keep Codex's integration as the single owner of the shared skill files, and keep Gemini CLI uninstalled.",
         "by_role": "owner",
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-012)",
@@ -7562,7 +7817,15 @@
       "blocks": [
         "S1.10",
         "T1.10.2"
-      ]
+      ],
+      "resolution": {
+        "choice": "Option B (PIT-DEC-025, amending PIT-DEC-012) \u2014 Owner words: \"keep the ban\". Keep the AGENTS.md prohibition on .claude/skills and install no claude Spec Kit integration.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-025)",
+          "date": "2026-12-14"
+        }
+      }
     },
     {
       "id": "D18",
@@ -7575,7 +7838,15 @@
       "blocks": [
         "S1.10",
         "T1.10.2"
-      ]
+      ],
+      "resolution": {
+        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; Codex's integration remains the single owner of the shared skill files, and agy stays uninstalled.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-025)",
+          "date": "2026-12-14"
+        }
+      }
     },
     {
       "id": "D19",
@@ -7588,7 +7859,15 @@
       "blocks": [
         "S1.10",
         "T1.10.2"
-      ]
+      ],
+      "resolution": {
+        "choice": "Option A (PIT-DEC-025, amending PIT-DEC-012) \u2014 No further Spec Kit agent integration is installed; the Gemini CLI integration stays uninstalled.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-025)",
+          "date": "2026-12-14"
+        }
+      }
     },
     {
       "id": "D20",
@@ -7602,7 +7881,15 @@
       "blocks": [
         "S1.10",
         "T1.10.1"
-      ]
+      ],
+      "resolution": {
+        "choice": "Option A (PIT-DEC-024) \u2014 Owner words: \"move from 1.0.4 to 1.5.0 in its own pull request\". Upgrade Spec Kit from v1.0.4 to v1.5.0 for the existing Codex integration in its own pull request (#283).",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-024)",
+          "date": "2026-12-14"
+        }
+      }
     },
     {
       "id": "D21",
@@ -7624,12 +7911,33 @@
           "date": "2026-12-14"
         }
       }
+    },
+    {
+      "id": "D22",
+      "question": "Switch the repository's git-hook runner from pre-commit to prek, and how should the work be tracked and sequenced?",
+      "owner_role": "owner",
+      "options": [
+        "Option A \u2014 File switching from pre-commit to prek as a story under epic #268 (E1) and execute it after the current epic (#270 / E3).",
+        "Option B \u2014 Remain on pre-commit without migrating to prek.",
+        "Option C \u2014 Switch from pre-commit to prek immediately during the current epic."
+      ],
+      "blocks": [
+        "S1.11"
+      ],
+      "resolution": {
+        "choice": "Option A (PIT-DEC-023) \u2014 Owner words: \"file it as a story under #268 and do it after the current epic\". Tracked in issue #315 (S1.11) under epic #268 (E1), sequenced after epic #270 (E3).",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-023)",
+          "date": "2026-12-14"
+        }
+      }
     }
   ],
   "story_review": {
     "status": "pending_review",
-    "proposal_revision": 13,
-    "intent_version": 9,
+    "proposal_revision": 16,
+    "intent_version": 10,
     "reviewed_nodes": [
       "E1",
       "E2",
@@ -7677,17 +7985,14 @@
       "S4.1b",
       "S4.5a",
       "S4.5b",
-      "S5.4"
+      "S5.4",
+      "S1.11"
     ],
-    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false.",
+    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false.",
     "follow_up_questions": [
       "IQ2",
       "IQ15",
-      "IQ16",
-      "IQ17",
-      "IQ18",
-      "IQ19",
-      "IQ20"
+      "IQ16"
     ]
   },
   "tracker_operations": [
