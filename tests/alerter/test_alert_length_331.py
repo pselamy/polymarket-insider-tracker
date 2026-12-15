@@ -25,9 +25,12 @@ from tests.alerter.test_telegram_escaping_321 import valid_markdown
 
 @st.composite
 def assessments(draw: st.DrawFn, *, long: bool = True) -> RiskAssessment:
-    text = st.text(max_size=100)
+    alphabet = st.one_of(st.characters(codec="utf-8"), st.sampled_from(["🚨", "😀", "🛰"]))
+    text = st.text(alphabet=alphabet, max_size=100)
     if long:
-        text = st.one_of(text, st.text(max_size=5).map(lambda value: value * 1300))
+        text = st.one_of(
+            text, st.text(alphabet=alphabet, max_size=5).map(lambda value: value * 1300)
+        )
     title, slug, outcome, wallet = draw(st.tuples(text, text, text, text))
     price = draw(st.decimals(min_value=0, max_value=1, places=3))
     size = draw(st.decimals(min_value=-999999999999999, max_value=999999999999999, places=0))
@@ -54,7 +57,7 @@ def assessments(draw: st.DrawFn, *, long: bool = True) -> RiskAssessment:
 def parsed_length(message: str) -> int:
     links = re.sub(r"\[((?:\\.|[^]\\])*)\]\((?:\\.|[^)\\])*\)", r"\1", message)
     visible = re.sub(r"\\(.)|[*_`]", lambda match: match.group(1) or "", links, flags=re.DOTALL)
-    return len(visible)
+    return len(visible.encode("utf-16-le")) // 2
 
 
 class OriginalFormatter(AlertFormatter):
@@ -97,7 +100,7 @@ def test_telegram_stays_within_parsed_limit(assessment: RiskAssessment) -> None:
     # Act
     message = formatter.format(assessment).telegram_markdown
     # Assert
-    assert parsed_length(message) <= 4096
+    assert valid_markdown(message) and parsed_length(message) <= 4096
 
 
 @settings(max_examples=100, deadline=None)
@@ -139,10 +142,30 @@ def test_discord_limits(assessment: RiskAssessment) -> None:
     names = [cast(str, field["name"]) for field in fields]
     # Assert
     assert (
-        len(title) <= 256
-        and len(footer) <= 2048
-        and all(len(value) <= 1024 for value in values)
-        and sum(map(len, [title, footer, *values, *names])) <= 6000
+        len(title.encode("utf-16-le")) // 2 <= 256
+        and len(footer.encode("utf-16-le")) // 2 <= 2048
+        and all(len(value.encode("utf-16-le")) // 2 <= 1024 for value in values)
+        and sum(len(text.encode("utf-16-le")) // 2 for text in [title, footer, *values, *names])
+        <= 6000
+    )
+
+
+@given(assessment=assessments(long=False))
+def test_emoji_title_is_shortened_to_fit(assessment: RiskAssessment) -> None:
+    # Arrange
+    trade = replace(assessment.trade_event, event_title="😀" * 4000, market_slug="market")
+    assessment = replace(assessment, trade_event=trade)
+    # Act
+    alert = AlertFormatter().format(assessment)
+    fields = cast(list[dict[str, object]], alert.discord_embed["fields"])
+    market = cast(str, fields[2]["value"])
+    # Assert
+    assert (
+        "…" in market
+        and len(market.encode("utf-16-le")) // 2 <= 1024
+        and valid_markdown(alert.telegram_markdown)
+        and parsed_length(alert.telegram_markdown) <= 4096
+        and "…" in alert.telegram_markdown
     )
 
 

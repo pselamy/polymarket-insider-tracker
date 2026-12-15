@@ -21,10 +21,14 @@ _TOKEN = re.compile(
 _UNESCAPE = re.compile(r"\\(.)", re.DOTALL)
 
 
+def _utf16_length(text: str) -> int:
+    return len(text.encode("utf-16-le", errors="surrogatepass")) // 2
+
+
 def telegram_length(message: str) -> int:
-    """Count visible characters in the MarkdownV2 constructs the formatter emits."""
+    """Count visible UTF-16 units in the MarkdownV2 constructs the formatter emits."""
     return sum(
-        len(_UNESCAPE.sub(r"\1", match.group(match.lastgroup or "text")))
+        _utf16_length(_UNESCAPE.sub(r"\1", match.group(match.lastgroup or "text")))
         for match in _TOKEN.finditer(message)
     )
 
@@ -37,10 +41,11 @@ def discord_fits(embed: dict[str, object]) -> bool:
     values = [cast(str, field["value"]) for field in fields]
     names = [cast(str, field["name"]) for field in fields]
     return (
-        len(title) <= 256
-        and len(footer) <= 2048
-        and all(len(value) <= 1024 for value in values)
-        and len(title) + len(footer) + sum(map(len, values + names)) <= 6000
+        _utf16_length(title) <= 256
+        and _utf16_length(footer) <= 2048
+        and all(_utf16_length(value) <= 1024 for value in values)
+        and _utf16_length(title) + _utf16_length(footer) + sum(map(_utf16_length, values + names))
+        <= 6000
     )
 
 
@@ -113,7 +118,9 @@ def bound_alert(
     """Shorten visible free text in contract order, omitting impossible links."""
     if not _in_domain(assessment):
         return render(assessment, links)
-    channel_links = {key: value for key, value in links.items() if len(value) <= link_limits[key]}
+    channel_links = {
+        key: value for key, value in links.items() if _utf16_length(value) <= link_limits[key]
+    }
 
     def fits(candidate: RiskAssessment) -> bool:
         return fits_payload(render(candidate, channel_links))
