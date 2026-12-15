@@ -216,8 +216,8 @@ break and supplies a migration path.
 - Two concurrent alert dispatches target the same `(channel, wallet, market)` identity, or a channel
   send exceeds its 45-second logical deadline and resists cancellation.
 - Output is piped or redirected without an attached TTY.
-- The health port (`8080`) collides with the optional Adminer development container (`8080` under
-  `docker compose --profile tools`).
+- An explicit Adminer override to port `8080` collides with the health default (`8080`) under
+  `docker compose --profile tools`; change `HEALTH_PORT` when retaining that override.
 
 ## Requirements *(mandatory)*
 
@@ -291,7 +291,7 @@ break and supplies a migration path.
 
 - **FR-004** *(Local Docker infrastructure services)*: `docker compose up -d --wait postgres redis`
   MUST start PostgreSQL 15 on port `5432` and Redis 7 on port `6379`; optional `--profile tools`
-  provides Adminer (`8080`) and RedisInsight (`5540`).
+  provides Adminer (`8081`, changed from `8080` for NFR-014) and RedisInsight (`5540`).
   Source: `README:L60-L65, L288-L296`. INV: NFR-20 (port collision tracked separately in NFR-014).
   State: delivered; `docker-compose.yml:1-63`, *verified*.
   *Observed behavior beyond the README*: `docker-compose.yml:13-18,29-34` defines `pg_isready` and
@@ -1372,10 +1372,10 @@ as promises in `README.md`.*
 
 - **NFR-014** *(Usability — non-colliding default local ports)*: Default local ports documented for
   the tracker and its Docker Compose services MUST NOT collide.
-  Source: New in feature 005 (usability gap). INV: NFR-20. State: OPEN; `HEALTH_PORT` defaults to
-  `8080` (`src/polymarket_insider_tracker/config.py:465-471`, `README:L141`) and Compose `adminer`
-  under `--profile tools` also defaults to `8080` (`docker-compose.yml:42`, `.env.example:17`,
-  `README:L294`), *verified*.
+  Source: New in feature 005 (usability gap). INV: NFR-20. Originally OPEN because both defaulted to
+  `8080`; resolved by #295: `HEALTH_PORT` remains `8080` (`config.py:468-471`) and Compose Adminer
+  defaults to `8081` (`docker-compose.yml:42`, `.env.example:17`, `README.md:385`), with parity and
+  pairwise-distinct coverage in `tests/test_default_ports.py:22-59`.
 
 - **NFR-015** *(Interface stability — automated drift gate)*: An automated verification check MUST
   enforce that the CLI help output, `README.md` CLI documentation, and the CLI interface contract

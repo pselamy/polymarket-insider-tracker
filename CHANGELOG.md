@@ -6,6 +6,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Adminer port migration (Principle V):** Compose Adminer now defaults to host port `8081`
+  instead of `8080`. To keep `8080`, set `ADMINER_PORT=8080` in `.env` and use a different
+  `HEALTH_PORT` or `--health-port` for the tracker. The health port still defaults to `8080`.
 - **Data API v2 envelope for every accepted custom `POLYMARKET_TRADES_URL` (`FR-021`, `PIT-DEC-006`)**:
   routed every accepted HTTP(S) `POLYMARKET_TRADES_URL` regardless of URL path through
   `V2TradesSource` in `src/polymarket_insider_tracker/ingestor/acquisition.py` and

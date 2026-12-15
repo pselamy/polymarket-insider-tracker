@@ -69,7 +69,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 | EA-36 | `DRY_RUN` | `false` | bool | `config.py:Settings.dry_run` | `tests/test_main.py` | RP-63 |
 | EA-37 | `HEALTH_PORT` | `8080` | int, 1-65535 | `config.py:Settings.health_port` | `tests/test_main.py` | RP-28 |
 | EA-38 | `.env` file in the working directory, loaded by every settings class | read if present | `config.py` (`env_file=".env"`) | `tests/test_config.py` | RP-16 (step 2) |
-| EA-39 | Docker Compose variables `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_PORT`, `ADMINER_PORT`, `REDIS_INSIGHT_PORT` | `5432`, `polymarket_tracker`, `tracker`, `dev_password`, `6379`, `8080`, `5540` | compose interpolation | `docker-compose.yml` | NONE | RP-79 |
+| EA-39 | Docker Compose variables `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_PORT`, `ADMINER_PORT`, `REDIS_INSIGHT_PORT` | `5432`, `polymarket_tracker`, `tracker`, `dev_password`, `6379`, `8081`, `5540` | compose interpolation | `docker-compose.yml` | NONE | RP-79 |
 | EA-40 | `.env.example` keys `POSTGRES_HOST`, `REDIS_HOST` | `localhost` | none; **read by nothing** (no code or compose reference) | `.env.example` | NONE | no |
 | EA-41 | `RUN_SERVICE_TESTS=1` enables real-service integration tests | unset | test-only | `tests/integration/test_runtime_services.py` | itself | no |
 
@@ -148,5 +148,5 @@ them, and the package is not published to PyPI, but they are importable and ther
 | EA-U3 | `MULTI_SIGNAL_BONUS_2 = 1.2` | Unreachable for the same reason (needs two scoring groups). | `detector/scorer.py:apply_multi_signal_bonus` |
 | EA-U4 | `POLYMARKET_TRADES_URL` default `/v2/trades` | The 10,000-row page and `offset=10000` recovery client (EA-55) is unreachable on the default URL. | `ingestor/acquisition.py:make_trades_source` |
 | EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is validated with a deprecation warning on load and never read for acquisition (legacy WebSocket handler deleted in PR #255). | `config.py`, `pipeline_components.py` |
-| EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8080` | With `docker compose --profile tools up`, Adminer holds host port 8080 and the tracker's health server cannot bind on the same default. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
+| EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8081` | Resolved: default host ports are distinct. Explicitly choosing Adminer port 8080 requires a different health port. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
 | EA-U7 | `DETECTOR_SIZE_VOLUME_THRESHOLD` accepts values `> 1.0` | Not a default, and allowed on purpose (spec 004 research R03: no invented maximum of 1). A value above 1.0 requires a trade larger than the whole 24h volume. Listed because the README claims the range is `(0.0, 1.0]`. | `config.py:DetectorSettings.size_volume_threshold`, `tests/test_config.py:test_detector_settings_size_volume_threshold_ratio_above_one_allowed` |

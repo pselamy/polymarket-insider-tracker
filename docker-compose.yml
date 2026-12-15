@@ -39,7 +39,7 @@ services:
     image: adminer:latest
     container_name: polymarket-adminer
     ports:
-      - "${ADMINER_PORT:-8080}:8080"
+      - "${ADMINER_PORT:-8081}:8080"
     depends_on:
       postgres:
         condition: service_healthy

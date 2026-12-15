@@ -1,12 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 23,
+    "revision": 24,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "issue-293-config-docs",
+    "command": "issue-295-adminer-port",
     "changed": [
       "meta",
+      "stories",
       "tasks"
     ]
   },
@@ -5027,7 +5028,7 @@
       "id": "S3.7",
       "parent": "E3",
       "title": "Eliminate default local port 8080 collision by moving ADMINER_PORT default to 8081 (NFR-014)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Independently reviewable Compose-port slice closing NFR-014.",
       "size": "S",
@@ -5047,7 +5048,8 @@
         "C13",
         "C32"
       ],
-      "existing_id": "#295"
+      "existing_id": "#295",
+      "status_reason": "Implemented on bot/295-adminer-port; draft PR awaits supervisor review and merge."
     },
     {
       "id": "S3.8",
@@ -6745,7 +6747,7 @@
       "id": "T3.7.1",
       "parent": "S3.7",
       "title": "Change optional Compose ADMINER_PORT default from 8080 to 8081 with migration note and port-uniqueness test (NFR-014)",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P1",
       "priority_rationale": "Eliminates default port 8080 collision with HEALTH_PORT when running docker compose --profile tools.",
       "size": "S",
@@ -6755,7 +6757,8 @@
       "verification": "docker-compose.yml, .env.example, README.md, and CHANGELOG.md updated to 8081 with Principle V note; pytest asserts 5432, 6379, 8080, 8081, 5540 are pairwise distinct.",
       "evidence": [
         "C13"
-      ]
+      ],
+      "status_reason": "Implemented on bot/295-adminer-port; draft PR awaits supervisor review and merge."
     },
     {
       "id": "T3.8.1",
