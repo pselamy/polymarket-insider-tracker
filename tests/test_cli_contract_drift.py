@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
+from pydantic_settings import BaseSettings
 
 import polymarket_insider_tracker
 import polymarket_insider_tracker.__main__ as cli_main_module
@@ -1229,3 +1230,30 @@ def test_readme_outbound_alert_data_discloses_never_sent_fields() -> None:
 
     # Assert
     assert missing == []
+
+
+def _runtime_settings_aliases() -> set[str]:
+    nested = [
+        field.annotation
+        for field in Settings.model_fields.values()
+        if isinstance(field.annotation, type) and issubclass(field.annotation, BaseSettings)
+    ]
+    models: list[type[BaseSettings]] = [Settings, *nested]
+    return {alias for model in models for alias in _model_aliases(model)}
+
+
+def _model_aliases(model: type[BaseSettings]) -> set[str]:
+    return {field.alias for field in model.model_fields.values() if field.alias}
+
+
+def test_runtime_settings_aliases_are_in_readme_environment_table() -> None:
+    aliases = _runtime_settings_aliases()
+    rows = _tables_by_heading(_read_text(README_PATH))["Environment Variables"]
+    documented = {_strip_markdown_code(row["Variable"]) for row in rows}
+    assert aliases <= documented
+
+
+def test_runtime_settings_aliases_are_in_env_example() -> None:
+    aliases = _runtime_settings_aliases()
+    documented = set(re.findall(r"\b[A-Z][A-Z0-9_]+\b", _read_text(ENV_EXAMPLE_PATH)))
+    assert aliases <= documented

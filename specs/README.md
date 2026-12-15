@@ -34,10 +34,11 @@ after another command runs, set the intended directory explicitly before every p
 command:
 
 ```bash
-SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime <speckit command>
+SPECIFY_FEATURE_NO_PERSIST=1 SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime <speckit command>
 ```
 
-Replace the value for the active slice. Never rely on the ignored pointer when reviewing or
+Replace the directory value for the active slice. The no-persist setting prevents feature selection
+from updating the local pointer. Never rely on the ignored pointer when reviewing or
 executing a different feature, and never run two feature-writing commands concurrently in the same
 checkout.
 
