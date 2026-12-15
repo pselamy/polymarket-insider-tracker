@@ -282,14 +282,14 @@ class AlertFormatter:
         market_title = trade.event_title or trade.market_slug or "Unknown Market"
         escaped_title = self._escape_telegram_markdown(market_title)
         if "market" in links:
-            return f"*Market:* [{escaped_title}]({links['market']})"
+            return f"*Market:* [{escaped_title}]({self._escape_telegram_url(links['market'])})"
         return f"*Market:* {escaped_title}"
 
     @staticmethod
     def _build_telegram_link_lines(links: dict[str, str]) -> list[str]:
-        lines = [f"[View Wallet]({links['wallet']})"]
+        lines = [f"[View Wallet]({AlertFormatter._escape_telegram_url(links['wallet'])})"]
         if "market" in links:
-            lines.append(f"[View Market]({links['market']})")
+            lines.append(f"[View Market]({AlertFormatter._escape_telegram_url(links['market'])})")
         return lines
 
     def _build_telegram_markdown(
@@ -315,7 +315,7 @@ class AlertFormatter:
         lines = [
             "🚨 *Suspicious Activity Detected*",
             "",
-            f"*Wallet:* `{wallet_short}`{wallet_suffix}",
+            f"*Wallet:* `{self._escape_telegram_code(wallet_short)}`{wallet_suffix}",
             f"*Risk Score:* {score_str} \\({risk_level}\\)",
             self._build_telegram_market_line(trade, links),
             f"*Trade:* {side_escaped} {outcome_escaped} @ \\${price_str} \\| {usdc_value}",
@@ -358,9 +358,20 @@ class AlertFormatter:
             ".",
             "!",
         )
+        text = text.replace("\\", "\\\\")
         for char in special_chars:
             text = text.replace(char, f"\\{char}")
         return text
+
+    @staticmethod
+    def _escape_telegram_code(text: str) -> str:
+        """Escape characters special inside a MarkdownV2 code entity."""
+        return text.replace("\\", "\\\\").replace("`", "\\`")
+
+    @staticmethod
+    def _escape_telegram_url(text: str) -> str:
+        """Escape characters special inside a MarkdownV2 link destination."""
+        return text.replace("\\", "\\\\").replace(")", "\\)")
 
     @staticmethod
     def _build_plain_links(links: dict[str, str]) -> list[str]:
