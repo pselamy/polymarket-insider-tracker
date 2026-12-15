@@ -727,11 +727,12 @@ class HealthMonitor:
         app.router.add_get("/live", self._handle_live)
         return app
 
-    async def start_http_server(self, port: int = DEFAULT_HTTP_PORT) -> None:
+    async def start_http_server(self, port: int = DEFAULT_HTTP_PORT, host: str = "0.0.0.0") -> None:
         """Start the HTTP server for health and metrics endpoints.
 
         Args:
             port: Port to listen on.
+            host: Interface to bind.
         """
         if self._runner:
             logger.warning("HTTP server already running")
@@ -743,10 +744,10 @@ class HealthMonitor:
 
         # reuse_address only: SO_REUSEPORT would let a second process bind the same port
         # silently instead of failing actionably when the health port is already in use.
-        site = web.TCPSite(self._runner, "0.0.0.0", port, reuse_address=True)
+        site = web.TCPSite(self._runner, host, port, reuse_address=True)
         await site.start()
 
-        logger.info("Health HTTP server started on port %d", port)
+        logger.info("Health HTTP server started on port %d, host %s", port, redact_text(host))
 
     @property
     def http_addresses(self) -> list[tuple[str, int]]:

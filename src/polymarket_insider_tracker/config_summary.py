@@ -20,6 +20,7 @@ def print_config_summary(settings: Settings) -> None:
     print(f"  Redis: {summary['redis_url']}")
     print_trades_source_summary(settings)
     print(f"  Log Level: {summary['log_level']}")
+    print(f"  Health Host: {summary['health_host']}")
     print(f"  Health Port: {summary['health_port']}")
     print_alerting_summary(settings, summary)
     print()
