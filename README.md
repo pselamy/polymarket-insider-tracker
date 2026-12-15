@@ -188,14 +188,35 @@ counted in `callback_errors` (or surfaced as a processing error in `/health` `la
 Coverage defaults to all public participant observations (`taker_only=false`); several wallet rows per
 transaction are legitimate and distinct, while exact repeats are suppressed.
 
-A durable complete-through boundary, the recent identity window, and loss events live in Redis. After each
-page of the bounded cursor walk, the poller checks cumulative continuity back to the saved boundary: the
-walk advances the boundary only when the collected pages provably reach the previous boundary (the oldest
-row is older than the boundary and every retained newer identity reappears). If the walk stops without
-proof—because pagination is exhausted or hits the 20-page (20,000-row) cap—the tracker enters the visible
-`possible-data-loss` state with a frozen boundary while new observations keep flowing. A gap that ages
-past the recovery horizon, or a restart older than it, is written as a durable, logged loss event
-(`horizon-expired`, `restart-beyond-horizon`, `continuity-mismatch`) before the boundary re-anchors.
+A durable complete-through boundary, the recent identity window, and loss events live in Redis. How a cycle
+updates that boundary depends on the cycle's starting state and result:
+
+- **First start (no saved boundary)**: the walk stops after the first page without checking continuity
+  proof; on the first cycle with eligible observations, the poller anchors the boundary at the newest
+  eligible row (`first-start`), retains recent identities within the recovery horizon, emits nothing
+  downstream, and marks healthy (`running`).
+- **Restart older than the recovery horizon**: the walk stops after the first page without checking
+  continuity proof; on the first cycle with eligible observations, the poller writes a durable, logged
+  `restart-beyond-horizon` loss event, re-anchors the boundary at the newest eligible row (`re-anchored`)
+  without emitting pre-anchor rows, and marks healthy (`running`).
+- **Empty response** (zero eligible observations at or before the cycle cutoff): does not advance the
+  boundary or open a new gap; an empty page with a continuation cursor keeps walking, and a terminal empty
+  cycle increments `empty_responses`, updates `last_success_at`, resets transient failure counters, and
+  marks healthy (`running`, or preserves an already-open `possible-data-loss` gap and frozen boundary).
+- **Walk that proves continuity** (steady state, or a restart within the recovery horizon): after each
+  cursor page, the poller checks cumulative continuity back to the saved boundary (the oldest eligible row
+  is strictly older than the saved boundary and every retained identity newer than that oldest row
+  reappears); once proven, the walk stops, closes any open provisional gap, delivers new eligible
+  observations oldest first, atomically advances the boundary to the newest eligible row (`proven`), trims
+  identities older than the horizon, and marks healthy (`running`).
+- **Walk that exhausts pagination or hits the 20-page (20,000-row) cap without proof** (with eligible
+  observations): enters (or stays in) the visible `possible-data-loss` state with a frozen durable
+  boundary while new eligible observations keep flowing and their identities are retained provisionally. A
+  later cycle that proves back to the frozen boundary closes the gap and resumes proven advances; once the
+  frozen boundary ages past the recovery horizon, every open gap is written as a durable, logged loss
+  event (`horizon-expired` or `continuity-mismatch`) and the boundary re-anchors (`re-anchored`) before
+  returning to `running`.
+
 The 10-minute horizon is a retention and loss-detection bound: reachable depth per cycle is bounded to
 up to 20 cursor pages of 1,000 rows (20,000 raw observations total), so the wall-clock span covered
 depends on live trade rate and an outage or high-volume burst can produce a recorded loss event before it
@@ -349,10 +370,12 @@ confirm reachability and schema compatibility.
 
 **`possible-data-loss` in the logs**
 The bounded Data API v2 cursor walk (up to 20 pages of 1,000 rows, or 20,000 raw observations total)
-could not prove continuity to the durable boundary—for example because more than 20,000 rows were
-published since the last checkpoint or pagination stopped before reaching it. Monitoring continues behind
-a frozen boundary; once the gap ages past the recovery horizon it is recorded as a loss event and the
-boundary re-anchors. Investigate the recorded interval rather than assuming coverage.
+returned eligible observations but could not prove continuity to the durable boundary—for example because
+more than 20,000 rows were published since the last checkpoint or pagination stopped before reaching it
+(empty terminal responses stay healthy and do not open a new gap). Monitoring continues behind a frozen
+boundary; if a later cycle proves back to it the gap closes, and once the frozen boundary ages past the
+recovery horizon every open gap is recorded as a loss event and the boundary re-anchors. Investigate the
+recorded interval rather than assuming coverage.
 
 **`POLYMARKET_WS_URL` deprecation warning**
 The WebSocket setting is no longer used. Remove it and configure the `POLYMARKET_TRADES_*` settings.

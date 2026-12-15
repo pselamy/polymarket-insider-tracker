@@ -734,13 +734,30 @@ default, accepted range, and behavior:
 
 - **FR-035** *(Durable Redis boundary, continuity proof, and `possible-data-loss` state)*: The
   tracker MUST store a durable complete-through boundary, recent identity window, and loss events in
-  Redis. A page advances the boundary only when it provably reaches the previous boundary (oldest
-  row older than the boundary AND every retained newer identity reappears). When continuity still
-  cannot be proven, the tracker MUST enter the visible `possible-data-loss` state with a frozen
-  boundary while new observations keep flowing.
-  Source: `README:L157-L161, L308-L312`. INV: FR-04. State: delivered;
-  `src/polymarket_insider_tracker/ingestor/observation_boundary.py:259-292,304-352` and
-  `src/polymarket_insider_tracker/ingestor/trade_poller.py:558-652`, *verified*.
+  Redis, with five distinct cycle outcomes:
+  (1) on a first start with no saved boundary, the walk stops after the first page without a
+  continuity proof and anchors at the newest eligible row (`first-start`) without emitting
+  pre-start rows;
+  (2) on a restart when the saved boundary is older than the recovery horizon, the walk stops after
+  the first page without a continuity proof, writes a durable `restart-beyond-horizon` loss event,
+  and re-anchors (`re-anchored`) without emitting pre-anchor rows;
+  (3) on an empty response (zero eligible rows at or before the cycle cutoff), the poller updates
+  `last_success_at`, increments `empty_responses`, and marks healthy without advancing the boundary
+  or opening a new gap (preserving any already-open `possible-data-loss` gap and frozen boundary);
+  (4) on a steady-state or within-horizon walk that proves cumulative continuity (oldest eligible
+  row strictly older than the saved boundary AND every retained newer identity reappears), the walk
+  stops, closes any open provisional gap, delivers new eligible observations oldest first, and
+  atomically advances the boundary (`proven`);
+  (5) on a non-empty walk that exhausts pagination or hits the 20-page (`20,000`-row) cap without
+  proof, the tracker MUST enter (or remain in) the visible `possible-data-loss` state with a frozen
+  durable boundary while new observations keep flowing provisionally until a later cycle proves
+  continuity or the frozen boundary ages past the recovery horizon and writes durable loss events
+  before re-anchoring.
+  Source: `README.md` (`Trade Ingestion` and `Troubleshooting`). INV: FR-04. State: delivered;
+  `src/polymarket_insider_tracker/ingestor/observation_boundary.py:259-292,304-352`,
+  `src/polymarket_insider_tracker/ingestor/v2_cursor_walk.py:99-110,162-167,200-237`, and
+  `src/polymarket_insider_tracker/ingestor/trade_poller.py:473-498,519-672,684-740,838-842`,
+  *verified*.
 
 - **FR-036** *(Durable loss-event recording and re-anchoring)*: A gap that ages past the recovery
   horizon, or a restart older than it, MUST be written as a durable, logged loss event

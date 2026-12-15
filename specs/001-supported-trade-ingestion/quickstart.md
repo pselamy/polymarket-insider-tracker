@@ -26,7 +26,9 @@ Expected result:
   terminal-failure, first-start, restart-inside-horizon, restart-beyond-horizon, saturation with
   recovery page, saturation without recovery, continuity mismatch, and graceful-stop scenarios pass;
 - every distinct fixture observation reaches the pipeline callback once and every exact repeat is
-  suppressed (SC-001, SC-004);
+  suppressed (SC-001, SC-004); *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes "once" with
+  at-most-once delivery on callback failure — a trade whose downstream callback fails is logged,
+  counted, recorded as observed, and is not retried without stalling the boundary.)*
 - the pipeline starts the poller before the metadata crawl completes (SC-002);
 - the seven named smoke cases produce the documented verdicts with `retained_wallet_identifiers: false`
   (SC-005);

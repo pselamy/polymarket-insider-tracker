@@ -25,8 +25,18 @@ is an entry point to those authorities, not a replacement for them.
   callback is at-most-once (`PIT-DEC-008`): exact repeats are suppressed, while a trade
   whose downstream callback fails is logged, counted, recorded as observed, and is not
   retried without stalling the boundary. A durable complete-through boundary lives in
-  Redis, with a visible `possible-data-loss` state plus durable loss events when
-  continuity cannot be proven. The 10-minute recovery horizon is a retention and
+  Redis: first starts (no saved boundary) and restarts older than the recovery horizon
+  stop after the first page and anchor (`first-start`) or re-anchor (`re-anchored`, after
+  writing a durable `restart-beyond-horizon` loss event) on the first non-empty cycle
+  without continuity proof or emitting pre-anchor rows; empty responses (no eligible rows)
+  update reachability and stay healthy without advancing the boundary or opening a new gap
+  (preserving any already-open gap); steady-state or within-horizon walks advance the
+  boundary (`proven`) when cumulative pages prove continuity, whereas non-empty walks that
+  exhaust pagination or hit the 20-page / `20,000`-row cap without proof enter
+  `possible-data-loss` with a frozen boundary while keeping new observations flowing until
+  a later cycle proves continuity or the frozen boundary ages past the recovery horizon
+  and writes durable loss events (`horizon-expired` or `continuity-mismatch`) before
+  re-anchoring. The 10-minute recovery horizon is a retention and
   loss-detection bound, not a completeness guarantee. `POLYMARKET_WS_URL` is in a
   deprecation window: warned, never used, never reinterpreted. No Polymarket credential
   is required or sent to the trades endpoint.
