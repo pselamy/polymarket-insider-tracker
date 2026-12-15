@@ -89,14 +89,14 @@ Apply the [Telegram MarkdownV2 rules](https://core.telegram.org/bots/api#markdow
 for each position used by the formatter, escaping each listed character with a preceding
 backslash:
 
-| Position                       | Characters escaped                                                           |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| Normal text                    | `\`, `_`, `*`, `[`, `]`, `(`, `)`, `~`, `` ` ``, `>`, `#`, `+`, `-`, `=`, \` |
-| Inline code (shortened wallet) | `\`, `` ` ``                                                                 |
-| Link text                      | `\`, `_`, `*`, `[`, `]`, `(`, `)`, `~`, `` ` ``, `>`, `#`, `+`, `-`, `=`, \` |
-| Link URL                       | `\`, `)`                                                                     |
+| Position                       | Characters escaped                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Normal text                    | `\`, `_`, `*`, `[`, `]`, `(`, `)`, `~`, `` ` ``, `>`, `#`, `+`, `-`, `=`, `\|`, `{`, `}`, `.`, `!` |
+| Inline code (shortened wallet) | `\`, `` ` ``                                                                                       |
+| Link text                      | `\`, `_`, `*`, `[`, `]`, `(`, `)`, `~`, `` ` ``, `>`, `#`, `+`, `-`, `=`, `\|`, `{`, `}`, `.`, `!` |
+| Link URL                       | `\`, `)`                                                                                           |
 
-Telegram messages MUST fit 4,096 characters after entity parsing. Discord embeds MUST
+**Length handling is implemented in #331.** Telegram messages MUST fit 4,096 characters after entity parsing. Discord embeds MUST
 fit the [documented limits](https://discord.com/developers/docs/resources/message#embed-object-embed-limits):
 field values 1,024, title 256, footer 2,048, and combined embed text 6,000 characters.
 Keep the disclaimer intact and unaltered. Shorten only upstream free text, in order:
@@ -105,3 +105,7 @@ Never shorten the disclaimer, scores, amounts, or link targets. If a link target
 cannot fit after visible free text has been shortened, omit that link while retaining
 visible market text, the other fields, and the intact disclaimer; this also applies to
 the wallet link. Never refuse to format because a link is too long.
+
+The length guarantee applies to notional and size below 10^15, price from 0 to 1,
+and score from 0 to 1. Outside this numeric domain, preserve existing behavior:
+do not add validation, refusal, or fallback wording.
