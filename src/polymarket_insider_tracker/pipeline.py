@@ -409,12 +409,15 @@ class Pipeline:
         self._wire_health_monitor()
         await self._health_monitor.start()
         try:
-            await self._health_monitor.start_http_server(port=self._settings.health_port)
+            await self._health_monitor.start_http_server(
+                port=self._settings.health_port, host=self._settings.health_host
+            )
         except OSError as exc:
             logger.error(
-                "Failed to bind health server on port %d: %s",
+                "Failed to bind health server on port %d, host %s: %s",
                 self._settings.health_port,
-                exc,
+                self._settings.redacted_summary()["health_host"],
+                redact_exception_message(exc),
             )
             raise
 

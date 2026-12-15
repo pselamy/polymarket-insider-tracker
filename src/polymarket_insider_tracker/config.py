@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from polymarket_insider_tracker.deprecated_api_key import DeprecatedApiKey
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL, reject_v1_trades_url
-from polymarket_insider_tracker.redaction import is_scannable_url_text, redact_url
+from polymarket_insider_tracker.redaction import is_scannable_url_text, redact_text, redact_url
 from polymarket_insider_tracker.storage.database_url import normalize_database_url
 
 
@@ -427,6 +427,12 @@ class DetectorSettings(BaseSettings):
     )
 
 
+def _nonblank_health_host(value: str) -> str:
+    if not value.strip():
+        raise ValueError("HEALTH_HOST must not be blank")
+    return value
+
+
 class Settings(BaseSettings):
     """Main application settings.
 
@@ -464,6 +470,9 @@ class Settings(BaseSettings):
         default="INFO",
         alias="LOG_LEVEL",
         description="Logging level",
+    )
+    health_host: Annotated[str, AfterValidator(_nonblank_health_host)] = Field(
+        default="0.0.0.0", alias="HEALTH_HOST", description="Health HTTP bind interface"
     )
     health_port: int = Field(
         default=8080,
@@ -510,6 +519,7 @@ class Settings(BaseSettings):
             "discord_enabled": str(self.discord.enabled),
             "telegram_enabled": str(self.telegram.enabled),
             "log_level": self.log_level,
+            "health_host": redact_text(self.health_host),
             "health_port": str(self.health_port),
             "dry_run": str(self.dry_run),
         }
