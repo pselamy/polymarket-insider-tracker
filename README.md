@@ -383,8 +383,12 @@ visible in verifier output and `--help`.
 |---------|------|-------------|
 | PostgreSQL 15 | 5432 | Primary database |
 | Redis 7 | 6379 | Caching, ingestion boundary and alert deduplication state |
-| Adminer | 8080 | Database admin UI (optional, `--profile tools`) |
+| Adminer | 8081 | Database admin UI (optional, `--profile tools`) |
 | RedisInsight | 5540 | Redis admin UI (optional, `--profile tools`) |
+
+**Migration:** Adminer now defaults to `http://localhost:8081` instead of port `8080`.
+To retain port `8080`, set `ADMINER_PORT=8080` in `.env` and set `HEALTH_PORT` (or
+`--health-port`) to a different port when running the tracker.
 
 ---
 

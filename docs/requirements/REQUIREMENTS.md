@@ -78,7 +78,7 @@ Status values:
 | NFR-17 | Test quality | No `unittest.mock`; Redis fakes are checked against real Redis by a shared contract. | RP-20, RP-78 | DELIVERED |
 | NFR-18 | Code quality gates | Lock check, Black, Ruff, strict mypy, strict Pyright, Vulture, Complexipy (max 5) via `scripts/verify.py --profile static`. | RP-13, RP-77, EA-09, EA-12 | DELIVERED |
 | NFR-19 | Usability | Foundation quick start completes in under 5 minutes, excluding first image download. Individual steps are timed; the full sequence has no recorded timing. | RP-14 | OPEN |
-| NFR-20 | Usability | Default local ports must not collide. Compose `ADMINER_PORT` (8080, `--profile tools`) equals the default `HEALTH_PORT` (8080). | RP-79, EA-37, EA-39, EA-U6 | OPEN |
+| NFR-20 | Usability | Default local ports must not collide. Compose `ADMINER_PORT` defaults to 8081; `HEALTH_PORT` defaults to 8080. | RP-79, EA-37, EA-39, EA-U6 | DELIVERED |
 | NFR-21 | Scope | Read-only research and monitoring; no order placement or trade execution code. | RP-83 | DELIVERED |
 
 ## Open items
@@ -96,7 +96,7 @@ Status values:
 | NFR-09 | Health server binds all interfaces without authentication; undocumented (proposed) |
 | NFR-10 | No statement of what data is sent to Discord/Telegram (proposed) |
 | NFR-19 | "Under 5 minutes" quick start not measured end to end |
-| NFR-20 | Default port collision between Adminer and the health server |
+| NFR-20 | Resolved: Adminer and the health server have distinct default ports |
 
 ## Test-suite state
 
