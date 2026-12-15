@@ -10,6 +10,9 @@ is an entry point to those authorities, not a replacement for them.
 
 - This is read-only research and monitoring, not trading execution or advice.
   Detection signals are evidence for investigation, not proof of wrongdoing.
+- Operational scoring uses the size group, including niche-market context. Before T027,
+  fresh-wallet observations do not score; funding traces are enrichment only. Sniper clustering
+  is removed; executable backtesting and calibration and wallet-group scoring are deferred.
 - Preserve public APIs, CLI/configuration, schemas, thresholds, and behavior unless
   an approved specification explicitly authorizes a change and migration path. Per
   Constitution v2.1.0 (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`), the command-line

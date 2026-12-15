@@ -1,7 +1,8 @@
-"""Composite risk scorer combining all detector signals.
+"""Composite risk scorer for detector evidence.
 
 This module provides the RiskScorer class that aggregates signals from
-multiple detectors into a unified risk assessment with weighted scoring.
+the size group into a weighted risk assessment. Before T027, wallet observations
+are recorded as evidence but do not contribute to the score.
 """
 
 import logging

@@ -138,7 +138,7 @@ When running, the tracker serves HTTP health and metrics endpoints on `--health-
 
 - **`--dry-run`**: Skips notification sends and Redis alert deduplication and ambiguity-claim writes. When `DETECTOR_PERSIST_ASSESSMENTS=true` (default), the pipeline attempts to write signal-bearing and detector-failure assessments to PostgreSQL; qualifying alerts have `delivery_disposition="dry_run"`, below-threshold assessments have `below_threshold`, and detector-failure-only assessments have `detector_failure`. When false, those assessment writes are skipped. Fresh-wallet profiles, funding transfers, and terminal errors may still be written to PostgreSQL, and ingestion checkpoints, observed identities, loss events, and market and enrichment caches may still be written to Redis.
 - **Channel-Scoped Deduplication**: Delivery history is tracked per channel (`alert:dedup:<channel>:<wallet>:<market>`). If delivery fails for one channel, it remains eligible for retry while successful channels are deduplicated.
-- **Ambiguity Suppression Window**: On channel delivery timeout, a 60-second window (`alert:ambiguous:<channel>:<wallet>:<market>`) suppresses immediate duplicate alerts while downstream delivery is indeterminate. The same key is acquired atomically before every send attempt (and released on a confirmed outcome), so two concurrent dispatches of one wallet/market identity cannot both deliver. A send that exceeds its 45s logical deadline is classified ambiguous regardless of any late result, and if it resists cancellation the claim is renewed until the send truly terminates — the claim can never expire while a send is still in flight.
+- **Ambiguity Suppression Window**: On channel delivery timeout, a 60-second window (`alert:ambiguous:<channel>:<wallet>:<market>`) suppresses immediate duplicate alerts while downstream delivery is indeterminate. The dispatcher attempts to acquire the same key atomically before each send and releases it on a confirmed outcome, so concurrent dispatches of one wallet/market identity are normally suppressed; claim errors favor delivery. A send that exceeds its 45s logical deadline is classified ambiguous regardless of any late result, and if it resists cancellation the guard attempts to renew the claim while the send remains in flight. A duplicate alert remains possible after an ambiguous timeout once the suppression window expires.
 
 #### Outbound Alert Data
 
@@ -339,7 +339,7 @@ uv run --env-file .env python scripts/verify.py --profile all
 ```
 
 The `static` profile checks the lock, Black formatting across the repository, Ruff lint/import rules,
-strict mypy, strict Pyright, Vulture dead code detection, and Complexipy cognitive complexity analysis.
+strict mypy, strict Pyright, Vulture dead code detection, Complexipy cognitive complexity analysis, and Ruff C901/E902 cyclomatic and missing-path checks.
 Unit tests use working fakes and real values instead of `unittest.mock`; an AST policy test rejects any
 spelling of that framework, Redis is `fakeredis` verified by the services-profile contract, and only
 external boundaries (alert channels, the CLOB SDK, the Polygon RPC, webhook servers) are faked. Pyright is an additional checker, not a mypy replacement. Its canonical
@@ -351,27 +351,29 @@ uv run --isolated --locked --all-extras --python 3.11 pyright
 
 `pyproject.toml` keeps that scope in strict mode with no exclusions or baseline. The local stubs under
 `typings/` describe only the external `py-clob-client` APIs consumed by the package.
-Vulture runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`, and
-`conftest.py`, which together hold every tracked repository Python file. It runs at its default confidence
+Vulture runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`,
+`conftest.py`, and `quality`. It runs at its default confidence
 with no baseline, allowlist, ignore list, decorator exemption, or path exclusion:
 
 ```bash
-uv run --isolated --locked --all-extras --python 3.11 vulture src tests scripts alembic conftest.py
+uv run --isolated --locked --all-extras --python 3.11 vulture src tests scripts alembic conftest.py quality
 ```
 
-Complexipy runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`, and
-`conftest.py`, which together hold every tracked repository Python file. It enforces a strict maximum cognitive
+Complexipy runs as its own required CI job and verifier gate over `src`, `tests`, `scripts`, `alembic`,
+`conftest.py`, and `quality`. It enforces a strict maximum cognitive
 complexity of 5 for functions and module-level control flow. Explicit flags disable inline suppression,
 report-only mode, automatic snapshots, snapshot creation, and cwd-config exclusions:
 
 ```bash
-uv run --isolated --locked --all-extras --python 3.11 python scripts/complexipy_gate.py src tests scripts alembic conftest.py --max-complexity-allowed 5 --no-ignore --ignore-complexity=false --snapshot-ignore=true --snapshot-create=false --exclude=. --check-script=true
+uv run --isolated --locked --all-extras --python 3.11 python scripts/complexipy_gate.py src tests scripts alembic conftest.py quality --max-complexity-allowed 5 --no-ignore --ignore-complexity=false --snapshot-ignore=true --snapshot-create=false --exclude=. --check-script=true
 ```
 
-The launcher validates the exact visible arguments, resolves only the five scope paths to absolute paths,
+The launcher validates the exact visible arguments, resolves only the six scope paths to absolute paths,
 and invokes the pinned CLI from a fresh temporary working directory. That prevents any repository-working-
 directory TOML—including `[diff]` settings—from changing success semantics. `--exclude=.` is a non-matching
 CLI pattern and does not exclude repository files.
+
+The static profile also runs Ruff C901 with a maximum per-function cyclomatic complexity of 10 and E902 for missing paths over `src`, `tests`, `scripts`, `alembic`, and `conftest.py`, with inline suppression, Git ignores, and path exclusions disabled.
 
 The `compatibility` profile checks locked imports and the deterministic test suite. The `services`
 profile performs real local probes and the disposable migration cycle. Individual commands remain
@@ -397,7 +399,7 @@ To retain port `8080`, set `ADMINER_PORT=8080` in `.env` and set `HEALTH_PORT` (
 **No trades received**
 Check the ingestion state in the logs. `degraded` means transient provider failures are being retried
 with bounded backoff; `failed` means a terminal response (HTTP 400/401/403/404/410 or an incompatible
-body) stopped acquisition and needs a configuration or provider-contract fix. A quiet interval shows
+body) stopped acquisition and needs a configuration or provider-contract fix. A terminal ingestion worker failure stops the pipeline with exit code `1`. A quiet interval shows
 `last_success_at` advancing while `last_trade_at` does not. Run the live-safe smoke check above to
 confirm reachability and schema compatibility.
 

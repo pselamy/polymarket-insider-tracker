@@ -1,7 +1,8 @@
 """Fresh wallet detection algorithm.
 
 This module provides the FreshWalletDetector class that identifies trades
-from fresh wallets and generates alert signals with confidence scores.
+from fresh wallets and produces observations with confidence scores. Before T027,
+wallet observations do not contribute to live risk scoring.
 """
 
 import logging
