@@ -105,7 +105,7 @@ python -m polymarket_insider_tracker [OPTIONS]
 | `--dry-run`, `--nodry-run` | `false` | `DRY_RUN` | Run pipeline without sending alerts or writing Redis deduplication keys. Use `--nodry-run` (or `--dry-run=false`) to override `DRY_RUN=true`. |
 | `--health-port <1-65535>` | `8080` | `HEALTH_PORT` | Override HTTP port for `/live`, `/ready`, `/health`, and `/metrics` (base-10 integer in `1`–`65535`). |
 
-**Precedence**: `CLI flag > environment variable (process environment > .env) > default`. A valid CLI flag overrides an invalid environment variable or `.env` value before settings validation runs, and a valid process environment variable overrides an invalid `.env` value. Value flags (`--log-level`, `--health-port`) accept `--flag VALUE` or `--flag=VALUE`. Boolean flags accept `--flag`, `--no<flag>`, or `--flag=true|false` (no space-separated value; `true`, `false`, `t`, `f`, `1`, `0` case-insensitive). Repeated flags follow last-wins semantics. No sub-commands, positional arguments, `--` separator, or Abseil `--flagfile`/`--undefok` directives are accepted.
+**Precedence**: `CLI flag > environment variable (process environment > .env) > default`. A valid CLI flag overrides an invalid environment variable or `.env` value before settings validation runs, and a valid process environment variable overrides an invalid `.env` value. Value flags (`--log-level`, `--health-port`) accept `--flag VALUE` or `--flag=VALUE`. Long boolean flags accept `--flag`, `--no<flag>`, or `--flag=true|false` (no space-separated value; `true`, `false`, `t`, `f`, `1`, `0` case-insensitive); `-h` is accepted only as a bare short alias for `--help`. Repeated occurrences of `--config-check`, `--log-level`, `--dry-run`, and `--health-port` follow last-wins semantics (provided each occurrence parses cleanly), whereas `-h`/`--help` and `--version` are eager and exit immediately on their first true occurrence left-to-right (before any later negation or other eager flag, unless an earlier known-flag parse error occurs or a preceding `--` terminates option parsing). No sub-commands, positional arguments, `--` separator, or Abseil `--flagfile`/`--undefok` directives are accepted (rejected with exit `2` when no eager help or version fires; `--flagfile` never opens a file).
 
 #### Exit Codes
 
@@ -113,7 +113,7 @@ python -m polymarket_insider_tracker [OPTIONS]
 |------|---------|
 | `0` | Success (graceful shutdown, `--config-check` passed, `--help`, `--version`) |
 | `1` | Runtime error (unhandled exception, worker crash, health bind failure, or shutdown timeout) |
-| `2` | Configuration or CLI usage error (invalid/unknown flag, unexpected positional argument or `--` separator, or failed settings validation) |
+| `2` | Configuration or CLI usage error (invalid/unknown flag, unexpected positional argument, or failed settings validation) |
 | `130` | Interrupted by user (`SIGINT` / `KeyboardInterrupt` before graceful shutdown, or second `SIGINT` during shutdown) |
 | `141` | Broken output pipe (downstream `stdout` closed early; `128 + SIGPIPE`) |
 | `143` | Terminated by `SIGTERM` (second `SIGTERM` during shutdown, or `SIGTERM` before signal handlers are installed) |

@@ -63,7 +63,8 @@ EXPECTED_REGISTERED_FLAGS: frozenset[str] = frozenset(
 EXPECTED_EXIT_CODES: tuple[str, ...] = ("0", "1", "2", "130", "141", "143", "128+N")
 CLI_CONFIGURABLE_ENV_VARS: tuple[str, ...] = ("LOG_LEVEL", "DRY_RUN", "HEALTH_PORT")
 
-_FLAG_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9-])--?[a-z][a-z-]*")
+_CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+_PORT_RANGE_RE = re.compile(r"Integer in `(\d+)`[–-]`(\d+)`")
 _HELP_ENV_DEFAULT_RE = re.compile(r"^\s+Env:\s+(\S+)\s+\|\s+Default:\s+(\S+)\s*$")
 _HELP_EXIT_CODE_RE = re.compile(r"^\s{2}(\d+(?:\+N)?)\s{2,}")
 
@@ -244,9 +245,36 @@ def _strip_markdown_code(text: str) -> str:
     return text.replace("`", "").strip()
 
 
-def _normalize_flag_cell(cell: str) -> frozenset[str]:
-    without_placeholders = re.sub(r"<[^>]+>", "", cell)
-    return frozenset(_FLAG_TOKEN_RE.findall(without_placeholders))
+def _normalize_wrapped_text(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _normalize_markdown_text(text: str) -> str:
+    tokens = MarkdownIt("commonmark").parseInline(text, {})
+    parts = [child.content for token in tokens for child in (token.children or []) if child.content]
+    return _normalize_wrapped_text("".join(parts))
+
+
+def _normalize_option_spelling(cell: str) -> str:
+    return _normalize_wrapped_text(_strip_markdown_code(cell))
+
+
+def _contract_port_placeholder(allowed: str) -> str:
+    match = _PORT_RANGE_RE.search(allowed)
+    if match is None:
+        raise ValueError(f"Missing integer range in contract Allowed Values: {allowed!r}")
+    return f"<{match.group(1)}-{match.group(2)}>"
+
+
+def _contract_row_option_spelling(row: dict[str, str]) -> str:
+    aliases = _normalize_option_spelling(row["Flag & Aliases"]).replace(" / ", ", ")
+    flag_type = row["Type"].lower()
+    if flag_type.startswith("string enum"):
+        enum_values = _CODE_SPAN_RE.findall(row["Allowed Values"])
+        return f"{aliases} <{'|'.join(enum_values)}>"
+    if "integer" in flag_type:
+        return f"{aliases} {_contract_port_placeholder(row['Allowed Values'])}"
+    return aliases
 
 
 def _normalize_default_cell(cell: str) -> str:
@@ -279,33 +307,41 @@ def _help_section_lines(help_text: str, start_header: str, end_header: str) -> l
     return lines[start:end]
 
 
-def _parse_help_option_specs(help_text: str) -> list[tuple[frozenset[str], str, str]]:
-    specs: list[tuple[frozenset[str], str, str]] = []
-    current_flags: frozenset[str] = frozenset()
+def _parse_help_option_specs(help_text: str) -> list[tuple[str, str, str]]:
+    specs: list[tuple[str, str, str]] = []
+    current_option = ""
     for line in _help_section_lines(help_text, "Options:", "Precedence:"):
         if line.startswith("  -"):
-            current_flags = _normalize_flag_cell(line)
+            current_option = _normalize_option_spelling(line)
             continue
         match = _HELP_ENV_DEFAULT_RE.match(line)
         if match is not None:
-            specs.append((current_flags, _normalize_env_cell(match.group(1)), match.group(2)))
+            specs.append((current_option, _normalize_env_cell(match.group(1)), match.group(2)))
     return specs
 
 
-def _parse_help_exit_codes(help_text: str) -> tuple[str, ...]:
-    codes: list[str] = []
+def _append_help_exit_line(entries: list[tuple[str, list[str]]], line: str) -> None:
+    match = _HELP_EXIT_CODE_RE.match(line)
+    if match is not None:
+        entries.append((match.group(1), [line[match.end() :].strip()]))
+        return
+    stripped = line.strip()
+    if stripped and entries:
+        entries[-1][1].append(stripped)
+
+
+def _parse_help_exit_entries(help_text: str) -> tuple[tuple[str, str], ...]:
+    entries: list[tuple[str, list[str]]] = []
     for line in _help_section_lines(help_text, "Exit Codes:", "Examples:"):
-        match = _HELP_EXIT_CODE_RE.match(line)
-        if match is not None:
-            codes.append(match.group(1))
-    return tuple(codes)
+        _append_help_exit_line(entries, line)
+    return tuple((code, _normalize_wrapped_text(" ".join(parts))) for code, parts in entries)
 
 
-def _readme_cli_option_specs() -> list[tuple[frozenset[str], str, str]]:
+def _readme_cli_option_specs() -> list[tuple[str, str, str]]:
     rows = _tables_by_heading(_read_text(README_PATH))["CLI Options"]
     return [
         (
-            _normalize_flag_cell(row["Option"]),
+            _normalize_option_spelling(row["Option"]),
             _normalize_env_cell(row["Environment Variable"]),
             _normalize_default_cell(row["Default"]),
         )
@@ -313,11 +349,11 @@ def _readme_cli_option_specs() -> list[tuple[frozenset[str], str, str]]:
     ]
 
 
-def _contract_cli_option_specs() -> list[tuple[frozenset[str], str, str]]:
+def _contract_cli_option_specs() -> list[tuple[str, str, str]]:
     rows = _tables_by_heading(_read_text(CLI_CONTRACT_PATH))["2.2 Flag Reference Table"]
     return [
         (
-            _normalize_flag_cell(row["Flag & Aliases"]),
+            _contract_row_option_spelling(row),
             _normalize_env_cell(row["Env Fallback"]),
             _normalize_default_cell(row["Default"]),
         )
@@ -325,9 +361,20 @@ def _contract_cli_option_specs() -> list[tuple[frozenset[str], str, str]]:
     ]
 
 
-def _readme_exit_codes() -> tuple[str, ...]:
+def _contract_help_option_specs() -> list[tuple[str, str, str]]:
+    return _parse_help_option_specs(_extract_contract_block("cli-help").decode("utf-8"))
+
+
+def _readme_exit_entries() -> tuple[tuple[str, str], ...]:
     rows = _tables_by_heading(_read_text(README_PATH))["Exit Codes"]
-    return tuple(_normalize_exit_code_cell(row["Code"]) for row in rows)
+    return tuple(
+        (_normalize_exit_code_cell(row["Code"]), _normalize_markdown_text(row["Meaning"]))
+        for row in rows
+    )
+
+
+def _contract_help_exit_entries() -> tuple[tuple[str, str], ...]:
+    return _parse_help_exit_entries(_extract_contract_block("cli-help").decode("utf-8"))
 
 
 def _contract_exit_codes() -> tuple[str, ...]:
@@ -351,7 +398,7 @@ def _settings_cli_defaults() -> dict[str, str]:
     return defaults
 
 
-def _env_defaults_from_specs(specs: Sequence[tuple[frozenset[str], str, str]]) -> dict[str, str]:
+def _env_defaults_from_specs(specs: Sequence[tuple[str, str, str]]) -> dict[str, str]:
     return {env: default for _, env, default in specs if env != "none"}
 
 
@@ -640,8 +687,12 @@ def test_pyproject_mit_license_metadata_matches_contract() -> None:
     assert metadata == ("MIT", ["LICENSE"])
 
 
-def _union_flags(specs: Sequence[tuple[frozenset[str], str, str]]) -> frozenset[str]:
-    return frozenset(flag for flags, _, _ in specs for flag in flags)
+def _option_flag_names(option_spelling: str) -> tuple[str, ...]:
+    return tuple(part.strip().split(" ", 1)[0] for part in option_spelling.split(","))
+
+
+def _union_flags(specs: Sequence[tuple[str, str, str]]) -> frozenset[str]:
+    return frozenset(flag for option, _, _ in specs for flag in _option_flag_names(option))
 
 
 def test_readme_cli_option_flags_match_registered_flags_help_and_contract() -> None:
@@ -659,14 +710,19 @@ def test_readme_cli_option_flags_match_registered_flags_help_and_contract() -> N
 
 def test_readme_cli_option_specs_match_help_and_contract() -> None:
     # Arrange
-    contract_specs = _contract_cli_option_specs()
+    contract_help_specs = _contract_help_option_specs()
 
     # Act
     readme_specs = _readme_cli_option_specs()
     help_specs = _parse_help_option_specs(render_help_text())
+    contract_table_specs = _contract_cli_option_specs()
 
     # Assert
-    assert (readme_specs, help_specs) == (contract_specs, contract_specs)
+    assert (readme_specs, help_specs, contract_table_specs) == (
+        contract_help_specs,
+        contract_help_specs,
+        contract_help_specs,
+    )
 
 
 def test_cli_configurable_defaults_match_settings_and_readme_env_table() -> None:
@@ -717,15 +773,26 @@ def test_readme_precedence_rule_matches_help_and_contract() -> None:
 
 def test_readme_exit_codes_match_help_and_contract() -> None:
     # Arrange
-    expected = EXPECTED_EXIT_CODES
+    contract_help_entries = _contract_help_exit_entries()
+    expected_codes = EXPECTED_EXIT_CODES
 
     # Act
-    readme_codes = _readme_exit_codes()
-    help_codes = _parse_help_exit_codes(render_help_text())
-    contract_codes = _contract_exit_codes()
+    readme_entries = _readme_exit_entries()
+    help_entries = _parse_help_exit_entries(render_help_text())
+    contract_table_codes = _contract_exit_codes()
 
     # Assert
-    assert (readme_codes, help_codes, contract_codes) == (expected, expected, expected)
+    assert (
+        readme_entries,
+        help_entries,
+        tuple(code for code, _ in contract_help_entries),
+        contract_table_codes,
+    ) == (
+        contract_help_entries,
+        contract_help_entries,
+        expected_codes,
+        expected_codes,
+    )
 
 
 def test_main_exit_code_constants_match_contract_and_readme() -> None:
@@ -740,9 +807,10 @@ def test_main_exit_code_constants_match_contract_and_readme() -> None:
     runtime_code_strs = {str(code) for code in runtime_codes}
 
     # Act
+    readme_codes = {code for code, _ in _readme_exit_entries()}
     documented_match = (
         runtime_codes == (0, 1, 2, 130, 141)
-        and runtime_code_strs.issubset(set(_readme_exit_codes()))
+        and runtime_code_strs.issubset(readme_codes)
         and runtime_code_strs.issubset(set(_contract_exit_codes()))
     )
 
