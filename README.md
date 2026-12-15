@@ -98,6 +98,12 @@ polymarket-insider-tracker --help  # or: python -m polymarket_insider_tracker --
   --health-port 8080 Override health check HTTP port
 ```
 
+#### CLI Migration Notes (`absl-py` parser, `PIT-DEC-007`)
+
+- **No prefix abbreviations (`PIT-DEC-007` `#1`)**: Undocumented `argparse` prefix abbreviations (such as `--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) are rejected as unknown flags (exit `2`). Pass full canonical flag names (`--dry-run`, `--nodry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`) or `-h`.
+- **Typed `cli_flags` Python API replaces `create_parser()` (`PIT-DEC-007` `#3`)**: `polymarket_insider_tracker.__main__.main(argv)` is unchanged. Callers that imported `create_parser()` or passed an `argparse.Namespace` to `apply_cli_overrides()` should migrate to `polymarket_insider_tracker.cli_flags` (`parse_cli_flags(argv)` returning `ParsedCliFlags` with tri-state `dry_run: bool | None`, `registered_flag_names()`, `render_help_text()`, `CliUsageError`) and pass `ParsedCliFlags` to `apply_cli_overrides(settings, parsed)`.
+- **No `argparse.ArgumentParser` return value or shim (`PIT-DEC-007` `#4`)**: `create_parser()` and `import argparse` are removed from `__main__.py` with no compatibility shim; callers that previously checked `isinstance(create_parser(), argparse.ArgumentParser)` or called `.add_argument(...)` should construct their own `argparse.ArgumentParser` or wrap `main(argv)` / `parse_cli_flags(argv)` directly.
+
 ### Health & Observability Endpoints
 
 When running, the tracker serves HTTP health and metrics endpoints on `--health-port` (default `8080` or `HEALTH_PORT`):
