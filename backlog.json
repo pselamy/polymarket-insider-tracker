@@ -1,16 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 22,
+    "revision": 23,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-15",
-    "command": "record-decisions-dec15",
+    "command": "issue-293-config-docs",
     "changed": [
       "meta",
-      "stories",
-      "tasks",
-      "decisions",
-      "story_review"
+      "tasks"
     ]
   },
   "project": {
@@ -6685,7 +6682,7 @@
       "covers": [
         "AC1"
       ],
-      "verification": "README.md and .env.example document DETECTOR_DEDUP_WINDOW_SECONDS, POLYMARKET_API_KEY deprecation, DETECTOR_SIZE_VOLUME_THRESHOLD > 0.0, and DETECTOR_PERSIST_ASSESSMENTS condition on dry-run.",
+      "verification": "Draft documentation updates README.md and .env.example; register rows PIT-FR-048, PIT-FR-123 and PIT-FR-136 record citations. Pending review and merge.",
       "evidence": [
         "C13"
       ]
@@ -6704,7 +6701,7 @@
       "depends_on": [
         "T3.5.1"
       ],
-      "verification": "Pytest verifies 100% of BaseSettings aliases appear in README.md and .env.example with matching validation bounds.",
+      "verification": "Draft pytest checks runtime alias presence in both documents; validation-range parity across all settings is not yet enforced. Pending review and merge.",
       "evidence": [
         "C13"
       ]

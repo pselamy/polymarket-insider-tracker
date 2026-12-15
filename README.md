@@ -102,7 +102,7 @@ python -m polymarket_insider_tracker [OPTIONS]
 | `--version` | `false` | None | Show program version (`polymarket-insider-tracker 0.1.0`) and exit without loading configuration. |
 | `--config-check` | `false` | None | Validate offline configuration syntax, print a redacted summary, and exit without starting the pipeline or contacting external services. |
 | `--log-level <DEBUG\|INFO\|WARNING\|ERROR\|CRITICAL>` | `INFO` | `LOG_LEVEL` | Override logging level (case-sensitive). |
-| `--dry-run`, `--nodry-run` | `false` | `DRY_RUN` | Run pipeline without sending alerts or writing Redis deduplication keys. Use `--nodry-run` (or `--dry-run=false`) to override `DRY_RUN=true`. |
+| `--dry-run`, `--nodry-run` | `false` | `DRY_RUN` | Run pipeline without sending alerts or writing Redis alert deduplication or ambiguity-claim keys. Use `--nodry-run` (or `--dry-run=false`) to override `DRY_RUN=true`. |
 | `--health-port <1-65535>` | `8080` | `HEALTH_PORT` | Override HTTP port for `/live`, `/ready`, `/health`, and `/metrics` (base-10 integer in `1`–`65535`). |
 
 **Precedence**: `CLI flag > environment variable (process environment > .env) > default`. A valid CLI flag overrides an invalid environment variable or `.env` value before settings validation runs, and a valid process environment variable overrides an invalid `.env` value. Value flags (`--log-level`, `--health-port`) accept `--flag VALUE` or `--flag=VALUE`. Long boolean flags accept `--flag`, `--no<flag>`, or `--flag=true|false` (no space-separated value; `true`, `false`, `t`, `f`, `1`, `0` case-insensitive); `-h` is accepted only as a bare short alias for `--help`. Repeated occurrences of `--config-check`, `--log-level`, `--dry-run`, and `--health-port` follow last-wins semantics (provided each occurrence parses cleanly), whereas `-h`/`--help` and `--version` are eager and exit immediately on their first true occurrence left-to-right (before any later negation or other eager flag, unless an earlier known-flag parse error occurs or a preceding `--` terminates option parsing). No sub-commands, positional arguments, `--` separator, or Abseil `--flagfile`/`--undefok` directives are accepted (rejected with exit `2` when no eager help or version fires; `--flagfile` never opens a file).
@@ -136,7 +136,7 @@ When running, the tracker serves HTTP health and metrics endpoints on `--health-
 
 ### Safe Alert Delivery & Deduplication
 
-- **`--dry-run`**: Processes all trades and persists risk assessments with `delivery_disposition="dry_run"` while making zero external notification calls and writing zero deduplication keys to Redis.
+- **`--dry-run`**: Skips notification sends and Redis alert deduplication and ambiguity-claim writes. When `DETECTOR_PERSIST_ASSESSMENTS=true` (default), the pipeline attempts to write signal-bearing and detector-failure assessments to PostgreSQL; qualifying alerts have `delivery_disposition="dry_run"`, below-threshold assessments have `below_threshold`, and detector-failure-only assessments have `detector_failure`. When false, those assessment writes are skipped. Fresh-wallet profiles, funding transfers, and terminal errors may still be written to PostgreSQL, and ingestion checkpoints, observed identities, loss events, and market and enrichment caches may still be written to Redis.
 - **Channel-Scoped Deduplication**: Delivery history is tracked per channel (`alert:dedup:<channel>:<wallet>:<market>`). If delivery fails for one channel, it remains eligible for retry while successful channels are deduplicated.
 - **Ambiguity Suppression Window**: On channel delivery timeout, a 60-second window (`alert:ambiguous:<channel>:<wallet>:<market>`) suppresses immediate duplicate alerts while downstream delivery is indeterminate. The same key is acquired atomically before every send attempt (and released on a confirmed outcome), so two concurrent dispatches of one wallet/market identity cannot both deliver. A send that exceeds its 45s logical deadline is classified ambiguous regardless of any late result, and if it resists cancellation the claim is renewed until the send truly terminates — the claim can never expire while a send is still in flight.
 
@@ -185,11 +185,12 @@ The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` o
 | `TELEGRAM_BOT_TOKEN` | No | — | Telegram alerts (needs `TELEGRAM_CHAT_ID` too) |
 | `TELEGRAM_CHAT_ID` | No | — | Telegram chat for alerts |
 | `DETECTOR_ALERT_THRESHOLD` | No | `0.80` | Minimum weighted risk score [0.0, 1.0] required to trigger an alert (inclusive >=, 0.001 quantum). In the default pre-T027 posture the highest attainable score is 0.450, so the default alert path is disclosed as unreachable unless lowered (e.g. 0.40) |
+| `DETECTOR_DEDUP_WINDOW_SECONDS` | No | `3600` | Nonnegative integer seconds for channel/wallet/market delivery deduplication TTL; negative values produce a settings validation error (`Input should be greater than or equal to 0`); non-integral values also fail validation. Zero is accepted by settings but Redis rejects a zero expiry when recording a delivery. |
 | `DETECTOR_FRESH_TRANSACTION_BOUNDARY` | No | `5` | Exclusive Polygon transaction-count boundary B (> 0) for proxy-wallet low-activity classification (nonce < B) |
-| `DETECTOR_SIZE_VOLUME_THRESHOLD` | No | `0.02` | Minimum trade-notional / 24h-volume ratio (0.0, 1.0] required for volume-impact scoring (strict >) |
-| `DETECTOR_PERSIST_ASSESSMENTS` | No | `true` | Persist signal-bearing and detector-failure risk assessment rows to PostgreSQL |
+| `DETECTOR_SIZE_VOLUME_THRESHOLD` | No | `0.02` | Finite non-boolean float > 0.0 (no upper bound); zero or negative values produce `Input should be greater than 0`; non-finite values produce `Input should be a finite number`. Trade-notional / 24h-volume ratio must strictly exceed this threshold for volume-impact scoring |
+| `DETECTOR_PERSIST_ASSESSMENTS` | No | `true` | Boolean; invalid values produce a boolean parsing validation error. Controls PostgreSQL writes of signal-bearing and detector-failure assessments, including in dry-run mode (see Safe Alert Delivery & Deduplication) |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
-| `DRY_RUN` | No | `false` | Skip sending alerts |
+| `DRY_RUN` | No | `false` | Boolean; invalid values produce a boolean parsing validation error. Skip notification sends and Redis alert deduplication and ambiguity-claim writes; other persistence continues as described above |
 | `HEALTH_PORT` | No | `8080` | Health check HTTP port |
 
 No API keys are needed for basic operation — the Polymarket public trades query and CLOB REST APIs are
