@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import logging
 import logging.config
+import os
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -25,6 +27,7 @@ from polymarket_insider_tracker import __version__
 from polymarket_insider_tracker.cli_flags import (
     PROG_NAME,
     CliUsageError,
+    LogLevelName,
     ParsedCliFlags,
     parse_cli_flags,
     render_help_text,
@@ -54,6 +57,7 @@ EXIT_SUCCESS = 0
 EXIT_ERROR = 1
 EXIT_CONFIG_ERROR = 2
 EXIT_INTERRUPTED = 130
+EXIT_BROKEN_PIPE = 141
 
 
 def configure_logging(level: str) -> None:
@@ -220,11 +224,49 @@ def _validate_health_port(health_port: int | None) -> bool:
     return 1 <= health_port <= 65535
 
 
-def validate_config(health_port: int | None = None) -> Settings | None:
+def _build_settings_loader(
+    health_port: int | None,
+    log_level: LogLevelName | None,
+    dry_run: bool | None,
+) -> functools.partial[Settings]:
+    loader: functools.partial[Settings] = functools.partial(Settings)
+    if health_port is not None:
+        loader = functools.partial(loader, HEALTH_PORT=health_port)
+    if log_level is not None:
+        loader = functools.partial(loader, LOG_LEVEL=log_level)
+    if dry_run is not None:
+        loader = functools.partial(loader, DRY_RUN=dry_run)
+    return loader
+
+
+def _load_settings(
+    health_port: int | None,
+    log_level: LogLevelName | None,
+    dry_run: bool | None,
+) -> Settings:
+    clear_settings_cache()
+    loader = _build_settings_loader(health_port, log_level, dry_run)
+    if loader.keywords:
+        return loader()
+    return get_settings()
+
+
+def validate_config(
+    health_port: int | None = None,
+    *,
+    log_level: LogLevelName | None = None,
+    dry_run: bool | None = None,
+) -> Settings | None:
     """Validate and load configuration.
+
+    CLI overrides are passed directly into ``Settings(**overrides)`` so valid
+    flags take precedence over invalid process-environment or ``.env`` values
+    before field validation runs.
 
     Args:
         health_port: Optional CLI override for health port.
+        log_level: Optional CLI override for logging level.
+        dry_run: Optional CLI override for dry-run mode.
 
     Returns:
         Settings instance if valid, None if invalid.
@@ -237,12 +279,7 @@ def validate_config(health_port: int | None = None) -> Settings | None:
         )
         return None
     try:
-        # Clear cache to force reload
-        clear_settings_cache()
-        settings = get_settings()
-        if health_port is not None:
-            settings.health_port = health_port
-        return settings
+        return _load_settings(health_port, log_level, dry_run)
     except ValidationError as e:
         _print_validation_errors(e)
         return None
@@ -722,6 +759,43 @@ def apply_cli_overrides(settings: Settings, parsed: ParsedCliFlags) -> None:
         settings.health_port = parsed.health_port
 
 
+def _redirect_stdout_to_devnull() -> None:
+    """Redirect stdout's OS descriptor to os.devnull so shutdown flush stays silent."""
+    try:
+        stdout_fd = sys.stdout.fileno()
+    except (AttributeError, OSError, ValueError):
+        return
+    devnull_fd = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull_fd, stdout_fd)
+    finally:
+        os.close(devnull_fd)
+
+
+def _exit_broken_pipe() -> NoReturn:
+    _redirect_stdout_to_devnull()
+    sys.exit(EXIT_BROKEN_PIPE)
+
+
+def _write_stdout_and_exit(text: str) -> NoReturn:
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        _exit_broken_pipe()
+    sys.exit(EXIT_SUCCESS)
+
+
+def _run_config_check_and_exit(settings: Settings) -> NoReturn:
+    try:
+        print_banner()
+        exit_code = run_config_check(settings)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        _exit_broken_pipe()
+    sys.exit(exit_code)
+
+
 def _parse_or_exit(argv: Sequence[str] | None) -> ParsedCliFlags:
     raw_argv: Sequence[str] = sys.argv[1:] if argv is None else argv
     try:
@@ -731,12 +805,38 @@ def _parse_or_exit(argv: Sequence[str] | None) -> ParsedCliFlags:
         print(f"Run '{PROG_NAME} --help' for usage.", file=sys.stderr)
         sys.exit(EXIT_CONFIG_ERROR)
     if parsed.help:
-        sys.stdout.write(render_help_text())
-        sys.exit(EXIT_SUCCESS)
+        _write_stdout_and_exit(render_help_text())
     if parsed.version:
-        sys.stdout.write(f"{PROG_NAME} {APP_VERSION}\n")
-        sys.exit(EXIT_SUCCESS)
+        _write_stdout_and_exit(f"{PROG_NAME} {APP_VERSION}\n")
     return parsed
+
+
+def _run_main(argv: Sequence[str] | None) -> NoReturn:
+    parsed = _parse_or_exit(argv)
+
+    # Validate configuration with CLI overrides taking precedence over env/.env
+    settings = validate_config(
+        health_port=parsed.health_port,
+        log_level=parsed.log_level,
+        dry_run=parsed.dry_run,
+    )
+    if settings is None:
+        sys.exit(EXIT_CONFIG_ERROR)
+
+    apply_cli_overrides(settings, parsed)
+    configure_logging(settings.log_level)
+
+    # Config check mode
+    if parsed.config_check:
+        _run_config_check_and_exit(settings)
+
+    # Print banner and config summary
+    print_banner()
+    print_config_summary(settings)
+
+    # Run pipeline
+    exit_code = asyncio.run(run_pipeline(settings, settings.dry_run))
+    sys.exit(exit_code)
 
 
 def main(argv: Sequence[str] | None = None) -> NoReturn:
@@ -745,29 +845,10 @@ def main(argv: Sequence[str] | None = None) -> NoReturn:
     Args:
         argv: Command line arguments (defaults to sys.argv[1:]).
     """
-    parsed = _parse_or_exit(argv)
-
-    # Validate configuration first with CLI health port override
-    settings = validate_config(health_port=parsed.health_port)
-    if settings is None:
-        sys.exit(EXIT_CONFIG_ERROR)
-
-    apply_cli_overrides(settings, parsed)
-    configure_logging(settings.log_level)
-
-    # Print banner
-    print_banner()
-
-    # Config check mode
-    if parsed.config_check:
-        sys.exit(run_config_check(settings))
-
-    # Print config summary
-    print_config_summary(settings)
-
-    # Run pipeline
-    exit_code = asyncio.run(run_pipeline(settings, settings.dry_run))
-    sys.exit(exit_code)
+    try:
+        _run_main(argv)
+    except KeyboardInterrupt:
+        sys.exit(EXIT_INTERRUPTED)
 
 
 if __name__ == "__main__":
