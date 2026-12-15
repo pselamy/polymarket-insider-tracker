@@ -38,7 +38,7 @@ non-default path is noted.
 |---|---|---|---|---|
 | RP-09 | "CPython 3.11, 3.12, and 3.13 are supported. Python 3.10 and 3.14+ are intentionally rejected" (l.15) | `pyproject.toml` `requires-python = ">=3.11,<3.14"`; `.github/workflows/ci.yml` compatibility matrix | DELIVERED | CI matrix job `compatibility` (3.11/3.12/3.13). No unit test reads `requires-python`. |
 | RP-10 | "Ubuntu 24.04 x86_64 is the blocking Linux reference environment" (l.17) | `.github/workflows/ci.yml` (`runs-on: ubuntu-24.04`) | DELIVERED | `tests/tooling/test_ci_workflow.py` |
-| RP-11 | "Apple Silicon macOS (`arm64`) is supported and receives advisory compatibility automation" (l.19) | `.github/workflows/ci.yml` job on `macos-14` | DELIVERED | CI job only; NONE in pytest |
+| RP-11 | "Apple Silicon macOS (`arm64`) is supported with local release evidence" (l.19) | Local compatibility and service profiles | DELIVERED | See `specs/002-reproducible-runtime/evidence/verification.md` |
 | RP-12 | "uv `>=0.11,<0.12` and the checked-in `uv.lock` define reproducible installation. CI installs uv 0.11.26 exactly" (l.21) | `pyproject.toml` `[tool.uv] required-version`; `ci.yml` `version: "0.11.26"`; `mise.toml` | DELIVERED | `tests/tooling/test_ci_workflow.py` (partial: job shape) |
 | RP-13 | "Run `... scripts/verify.py --profile all` for the complete local gate, or select `static`, `compatibility`, or `services`" (l.24) | `scripts/verify.py:main`, `scripts/_verify_policy.py:PROFILE_NAMES` | DELIVERED | `tests/tooling/test_verify.py` |
 

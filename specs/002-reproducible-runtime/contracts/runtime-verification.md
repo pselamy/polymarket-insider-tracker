@@ -13,7 +13,7 @@ uv run python scripts/verify.py --profile PROFILE [--json]
 | Profile | Required gates | Intended caller |
 |---|---|---|
 | `static` | lock freshness, Black formatting, Ruff lint/import rules, strict mypy, strict Pyright, Vulture dead code detection, Complexipy cognitive complexity verification, Ruff cyclomatic complexity verification | Contributor and Linux quality job |
-| `compatibility` | lock freshness, dependency/import smoke, full deterministic pytest suite | Linux version matrix and advisory Apple job |
+| `compatibility` | lock freshness, dependency/import smoke, full deterministic pytest suite | Linux version matrix and local Apple release evidence |
 | `services` | `services` connectivity/async-query gate, then the `redis-contract` shared fake/real Redis behavioral suite against the loopback service, then the independent `migrations` disposable-cycle gate | Linux service job and local release evidence |
 | `all` | Every gate above, without duplicate execution | Contributor pre-review/release evidence |
 
