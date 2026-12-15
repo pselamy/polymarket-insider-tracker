@@ -32,7 +32,7 @@ Deliver an unambiguous, truthful, fully verified flat command-line product (`pol
 
 **Testing**: `pytest` + `pytest-asyncio` + `hypothesis` (property-based CLI parsing, unconditional precedence, value-free secret non-echo, and error invariants) + ordinary byte-level drift tests (`tests/test_cli_contract_drift.py`, `tests/test_cli_properties.py`) + deterministic newcomer walkthrough test (`tests/integration/test_newcomer_walkthrough.py`). Strict AST policy forbidding `unittest.mock` (`tests/tooling/test_test_quality.py`). No new homemade checker or gate scripts.
 
-**Target Platform**: Ubuntu 24.04 `x86_64` (blocking Linux reference environment) and Apple Silicon macOS `arm64` (advisory CI + local release evidence).
+**Target Platform**: Ubuntu 24.04 `x86_64` (blocking Linux reference environment) and Apple Silicon macOS `arm64` (local release evidence; advisory CI removed by owner decision in issue #324).
 
 **Project Type**: Installed flat CLI monitoring service (`polymarket-insider-tracker` / `python -m polymarket_insider_tracker`) plus existing repository operational scripts (`scripts/runtime_services.py`, `scripts/trades_smoke.py`, `scripts/verify.py`).
 

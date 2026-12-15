@@ -16,7 +16,7 @@ Near-real-time monitoring of suspicious Polymarket trading patterns (size anomal
   project metadata until their complete locked matrices are approved.
 - Ubuntu 24.04 x86_64 is the blocking Linux reference environment. This does not certify every Linux
   distribution, libc, or architecture.
-- Apple Silicon macOS (`arm64`) is supported and receives advisory compatibility automation plus local
+- Apple Silicon macOS (`arm64`) is supported with local
   release evidence with Docker services.
 - uv `>=0.11,<0.12` and the checked-in `uv.lock` define reproducible installation. CI installs uv
   0.11.26 exactly; later uv versions must first be admitted by an approved support change.
