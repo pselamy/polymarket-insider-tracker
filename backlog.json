@@ -1,13 +1,14 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 27,
+    "revision": 28,
     "created_at": "2026-12-14",
-    "updated_at": "2026-12-15",
-    "command": "issue-298-cross-slice-docs",
+    "updated_at": "2026-12-16",
+    "command": "backlog-catchup-dec16",
     "changed": [
       "meta",
-      "stories"
+      "stories",
+      "tasks"
     ]
   },
   "project": {
@@ -4370,7 +4371,7 @@
       "parent": "E1",
       "existing_id": "#251",
       "title": "Clear PR #252 read gate via direct owner review and publish decision register with pre-commit Holotype double-check",
-      "status": "done",
+      "status": "open",
       "priority": "P0",
       "priority_rationale": "PR #252 holds docs/decisions/README.md (tracking #251) needed to record December 2026 decisions and open decisions D1-D14 prior to milestone S1.5.",
       "size": "S",
@@ -4393,7 +4394,7 @@
         "C21",
         "C28"
       ],
-      "status_reason": "PR #252 (7bb23bbe020880f27489a4604c2089a8df4f6eba, 7bb23bb, PIT-DEC-001) and PR #265 (bdae9efd097f8c7be4e2f0fb85e3a39fb2242bf7, bdae9ef, PIT-DEC-002..PIT-DEC-021 + Open decisions) merged to origin/main on 2026-12-14 after owner clearance (D10/PIT-DEC-016) and different-model review (Codex gpt-6.1-terra, APPROVE) with review disposition posted on PR #265."
+      "status_reason": "PR #252 (7bb23bbe020880f27489a4604c2089a8df4f6eba, 7bb23bb, PIT-DEC-001) and PR #265 (bdae9efd097f8c7be4e2f0fb85e3a39fb2242bf7, bdae9ef, PIT-DEC-002..PIT-DEC-021 + Open decisions) merged to origin/main on 2026-12-14 after owner clearance (D10/PIT-DEC-016) and different-model review (Codex gpt-6.1-terra, APPROVE) with review disposition posted on PR #265. The tracked issue #251 remains open; the records milestone described above has merged."
     },
     {
       "id": "S1.4a",
@@ -4826,7 +4827,7 @@
       "id": "S3.1",
       "parent": "E3",
       "title": "Enforce Data API v2 envelope across every accepted custom POLYMARKET_TRADES_URL (FR-021)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes FR-021 code-vs-README defect clarified by PIT-DEC-006, sequenced after design PR #262 (S2.1).",
       "size": "M",
@@ -4855,7 +4856,7 @@
         "C32"
       ],
       "existing_id": "#289",
-      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): routed every accepted HTTP(S) POLYMARKET_TRADES_URL through V2TradesSource and (V2SmokeSource, V2_PAGE_LIMIT) regardless of path, proved fail-closed incompatible-schema without boundary advancement or trade delivery via single-assertion and Hypothesis property tests in tests/ingestor/test_custom_trades_url_v2.py, published Principle V custom-proxy migration notes in README.md and CHANGELOG.md, and closed PIT-FR-006 and PIT-FR-067 in docs/requirements/REGISTER.md."
+      "status_reason": "Earlier record: Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): routed every accepted HTTP(S) POLYMARKET_TRADES_URL through V2TradesSource and (V2SmokeSource, V2_PAGE_LIMIT) regardless of path, proved fail-closed incompatible-schema without boundary advancement or trade delivery via single-assertion and Hypothesis property tests in tests/ingestor/test_custom_trades_url_v2.py, published Principle V custom-proxy migration notes in README.md and CHANGELOG.md, and closed PIT-FR-006 and PIT-FR-067 in docs/requirements/REGISTER.md. Update (2026-12-16): Issue #289 closed; PR #316 merged as db9ecf562aec8237e4bcf4507a53fbdcc2ca3b26."
     },
     {
       "id": "S3.2",
@@ -4991,7 +4992,8 @@
         "C13",
         "C32"
       ],
-      "existing_id": "#293"
+      "existing_id": "#293",
+      "status_reason": "Issue #293 remains open. PR #329 merged as 8bb88aff6fb930ffd50f566862174cde6cb6687c: AC1 is delivered and alias-presence tests were added; AC2 matching documented ranges remains outstanding."
     },
     {
       "id": "S3.6",
@@ -5021,13 +5023,14 @@
         "C13",
         "C32"
       ],
-      "existing_id": "#294"
+      "existing_id": "#294",
+      "status_reason": "Issue #294 closed; PR #333 merged as 901b7208877e74dc4af645f4b5b383c03de0bc74."
     },
     {
       "id": "S3.7",
       "parent": "E3",
       "title": "Eliminate default local port 8080 collision by moving ADMINER_PORT default to 8081 (NFR-014)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Independently reviewable Compose-port slice closing NFR-014.",
       "size": "S",
@@ -5048,13 +5051,13 @@
         "C32"
       ],
       "existing_id": "#295",
-      "status_reason": "Implemented on bot/295-adminer-port; draft PR awaits supervisor review and merge."
+      "status_reason": "Earlier record: Implemented on bot/295-adminer-port; draft PR awaits supervisor review and merge. Update (2026-12-16): Issue #295 closed; PR #334 merged as 527cc8ac0c13009467d7a560de3fafe566e897f3."
     },
     {
       "id": "S3.8",
       "parent": "E3",
       "title": "Publish newcomer walkthrough (0.80 disclosure + 0.40 dry run) with deterministic offline test (FR-046)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Independently reviewable walkthrough slice (separated from clean-checkout timing S3.9) closing FR-046.",
       "size": "M",
@@ -5083,7 +5086,7 @@
         "C32"
       ],
       "existing_id": "#296",
-      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
+      "status_reason": "Earlier record: Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge. Update (2026-12-16): Issue #296 closed; PR #336 merged as dacbe38f3f5c5799f5c79e3478c7edad18ad3b27."
     },
     {
       "id": "S3.9",
@@ -5121,7 +5124,7 @@
       "id": "S3.10",
       "parent": "E3",
       "title": "Close cross-slice operational, metrics, environment, static-gate, and contributor documentation gaps",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Six cross-slice documentation and configuration-text gaps identified in issue #298.",
       "size": "S",
@@ -5148,7 +5151,8 @@
         "C26",
         "C32"
       ],
-      "existing_id": "#298"
+      "existing_id": "#298",
+      "status_reason": "Issue #298 closed; PR #337 merged as 84ae1b3af6284d3e107568b0b9a99fc7b8ec9542."
     },
     {
       "id": "S3.11",
@@ -5248,7 +5252,7 @@
         "C15",
         "C16"
       ],
-      "status_reason": "PIT-DEC-026: PR #237 is to be merged as a record; the gate is not passed. Fresh pre-registered run #325 requires prior written budget authorization."
+      "status_reason": "Earlier record: PIT-DEC-026: PR #237 is to be merged as a record; the gate is not passed. Fresh pre-registered run #325 requires prior written budget authorization. Update (2026-12-16): Issue #248 remains open. PR #237 merged as b5c12e662bdb73a2489f790cc615224e35380dcd as a record under PIT-DEC-026; the gate has not passed. A fresh pre-registered run #325 requires prior written budget authorization."
     },
     {
       "id": "S4.3",
@@ -5467,7 +5471,7 @@
       "id": "S1.10",
       "parent": "E1",
       "title": "Upgrade Spec Kit from v1.0.4 to v1.4.2 for the existing Codex integration in its own pull request (PIT-DEC-024)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Unblocked by owner decisions PIT-DEC-024 (D20) and PIT-DEC-025 (D17-D19, amending PIT-DEC-012); narrowed to upgrading the existing Codex integration from v1.0.4 to v1.4.2 in its own pull request.",
       "size": "S",
@@ -5492,7 +5496,7 @@
         "C37"
       ],
       "existing_id": "#283",
-      "status_reason": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19, amending PIT-DEC-012) to upgrading Spec Kit from v1.0.4 to v1.4.2 for the existing Codex integration only in its own PR; no further Spec Kit agent integration is installed."
+      "status_reason": "Earlier record: Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19, amending PIT-DEC-012) to upgrading Spec Kit from v1.0.4 to v1.4.2 for the existing Codex integration only in its own PR; no further Spec Kit agent integration is installed. Update (2026-12-16): Issue #283 closed; PR #328 merged as 0776173f60ea2263362591f0a2d28f77f25aa1f7."
     },
     {
       "id": "S2.3a",
@@ -5559,7 +5563,7 @@
       "id": "S3.11a",
       "parent": "E3",
       "title": "Remove unused redis and key_prefix parameters from RiskScorer (PIT-DEC-014)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Authorized dead-code cleanup (PIT-DEC-014) in detector/scorer.py independent of custom-URL v2 ingestion work.",
       "size": "S",
@@ -5578,13 +5582,14 @@
         "C28",
         "C32"
       ],
-      "existing_id": "#299"
+      "existing_id": "#299",
+      "status_reason": "Issue #299 closed; PR #338 merged as 7e277b44a9904d58256d2038160f76bf6bc43889."
     },
     {
       "id": "S3.11b",
       "parent": "E3",
       "title": "Remove legacy v1 TradesSourceClient after custom-URL v2 alignment (PIT-DEC-014)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Authorized dead-code cleanup (PIT-DEC-014) strictly dependent on S3.1 refactoring custom URLs off v1.",
       "size": "M",
@@ -5603,7 +5608,8 @@
         "C28",
         "C32"
       ],
-      "existing_id": "#300"
+      "existing_id": "#300",
+      "status_reason": "Issue #300 closed; PR #339 merged as 553b574763a11b1235b2921f54ebd26ea3e48bc3."
     },
     {
       "id": "S4.1a",
@@ -5825,7 +5831,7 @@
       "parent": "E1",
       "existing_id": "#324",
       "title": "Remove the Apple Silicon advisory job from per-change CI",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Owner decision of 2026-12-15.",
       "size": "S",
@@ -5846,7 +5852,8 @@
       ],
       "evidence": [
         "C32"
-      ]
+      ],
+      "status_reason": "Issue #324 closed; PR #326 merged as e1ca9d9ada30e1db5b8dda4c40667ea13a5f8735. Main CI succeeded at merge commit e1ca9d9ada30e1db5b8dda4c40667ea13a5f8735."
     },
     {
       "id": "S4.6",
@@ -5879,6 +5886,81 @@
       "evidence": [
         "C32"
       ]
+    },
+    {
+      "id": "S3.13",
+      "parent": "E3",
+      "existing_id": "#321",
+      "title": "Telegram MarkdownV2 escaping and alert length contract",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the GitHub issue under its parent epic #270.",
+      "size": "M",
+      "benefit": "Telegram MarkdownV2 escaping and alert length contract.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Specify context-aware escaping and the alert length rule."
+        },
+        {
+          "id": "AC2",
+          "text": "Escape Telegram MarkdownV2 by context with property-based coverage; length implementation is tracked in #331."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #332 merged as b06c6f5afa40e010e0494aa22442cf72144ebaf1; the length implementation was split to #331 and delivered by PR #335 (d5f8de91c7e4236c5469ad87d38ccb5603bc804c)."
+    },
+    {
+      "id": "S3.14",
+      "parent": "E3",
+      "existing_id": "#330",
+      "title": "Resolve zero deduplication window configuration failure",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track the GitHub issue under its parent epic #270.",
+      "size": "S",
+      "benefit": "Resolve zero deduplication window configuration failure.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Choose and document the configuration contract, including any migration note."
+        },
+        {
+          "id": "AC2",
+          "text": "Ensure zero never reaches Redis as an expiry; update README and .env.example and cover the boundary."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #330 remains open; zero passes configuration validation but Redis rejects zero expiry."
+    },
+    {
+      "id": "S3.15",
+      "parent": "E3",
+      "existing_id": "#331",
+      "title": "Bound Telegram and Discord alert lengths",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the GitHub issue under its parent epic #270.",
+      "size": "M",
+      "benefit": "Bound Telegram and Discord alert lengths.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Keep Telegram and Discord alerts within platform limits while preserving the exact disclaimer and protected fields under the documented numeric domain."
+        },
+        {
+          "id": "AC2",
+          "text": "Use property-based coverage for arbitrary Unicode and preserve unchanged output when shortening is unnecessary."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #331 closed; PR #335 merged as d5f8de91c7e4236c5469ad87d38ccb5603bc804c."
     }
   ],
   "tasks": [
@@ -6512,7 +6594,7 @@
       "id": "T3.1.1",
       "parent": "S3.1",
       "title": "Route all accepted HTTP(S) POLYMARKET_TRADES_URL values to V2TradesSource and V2SmokeSource",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Removes /v2/trades path gate in acquisition.py and v2_smoke.py per FR-021.",
       "size": "S",
@@ -6523,13 +6605,13 @@
       "evidence": [
         "C09"
       ],
-      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): removed /v2/trades path gate (V2_TRADES_PATH and uses_v2_envelope) in src/polymarket_insider_tracker/ingestor/acquisition.py and src/polymarket_insider_tracker/ingestor/v2_smoke.py so make_trades_source and make_smoke_source always construct V2TradesSource and (V2SmokeSource, V2_PAGE_LIMIT) while reject_v1_trades_url still blocks the retired official v1 route."
+      "status_reason": "Issue #289 closed; PR #316 merged as db9ecf562aec8237e4bcf4507a53fbdcc2ca3b26."
     },
     {
       "id": "T3.1.2",
       "parent": "S3.1",
       "title": "Add custom-proxy v1-array fail-closed tests and publish FR-021 Principle V migration note",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Proves fail-closed incompatible-schema behavior without boundary advancement and documents custom proxy migration.",
       "size": "S",
@@ -6544,7 +6626,7 @@
       "evidence": [
         "C09"
       ],
-      "status_reason": "Implemented on branch bot/289-custom-url-v2 (PR #316 awaiting review and merge for #289): added 20 single-assertion and Hypothesis property tests in tests/ingestor/test_custom_trades_url_v2.py proving v2 routing and fail-closed incompatible-schema with untouched whole Redis state and zero trade deliveries, updated existing custom-path test fakes off v1 arrays with full assertion parity, published the Principle V migration note in README.md and CHANGELOG.md, and updated REGISTER.md (PIT-FR-006, PIT-FR-067)."
+      "status_reason": "Issue #289 closed; PR #316 merged as db9ecf562aec8237e4bcf4507a53fbdcc2ca3b26."
     },
     {
       "id": "T3.2.1",
@@ -6677,7 +6759,7 @@
       "id": "T3.5.1",
       "parent": "S3.5",
       "title": "Document DETECTOR_DEDUP_WINDOW_SECONDS, POLYMARKET_API_KEY deprecation, threshold range > 0.0, and dry-run persistence condition",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes FR-059, FR-030, and FR-014 configuration documentation gaps.",
       "size": "S",
@@ -6687,7 +6769,8 @@
       "verification": "Draft documentation updates README.md and .env.example; register rows PIT-FR-048, PIT-FR-123 and PIT-FR-136 record citations. Pending review and merge.",
       "evidence": [
         "C13"
-      ]
+      ],
+      "status_reason": "Issue #293 remains open. PR #329 merged as 8bb88aff6fb930ffd50f566862174cde6cb6687c: AC1 is delivered and alias-presence tests were added; AC2 matching documented ranges remains outstanding."
     },
     {
       "id": "T3.5.2",
@@ -6706,7 +6789,8 @@
       "verification": "Draft pytest checks runtime alias presence in both documents; validation-range parity across all settings is not yet enforced. Pending review and merge.",
       "evidence": [
         "C13"
-      ]
+      ],
+      "status_reason": "PR #329 (8bb88aff6fb930ffd50f566862174cde6cb6687c) added alias-presence checks; range parity remains outstanding."
     },
     {
       "id": "T3.6.1",
@@ -6722,7 +6806,8 @@
       "verification": "tests/test_config.py and tests/ingestor/test_health_server.py prove default 0.0.0.0 and 127.0.0.1 binds and reject blank HEALTH_HOST.",
       "evidence": [
         "C13"
-      ]
+      ],
+      "status_reason": "Issue #294 closed; PR #333 merged as 901b7208877e74dc4af645f4b5b383c03de0bc74."
     },
     {
       "id": "T3.6.2",
@@ -6741,13 +6826,14 @@
       "verification": "README.md and .env.example document HEALTH_HOST default, exposure risk, and 127.0.0.1 local hardening.",
       "evidence": [
         "C13"
-      ]
+      ],
+      "status_reason": "Issue #294 closed; PR #333 merged as 901b7208877e74dc4af645f4b5b383c03de0bc74."
     },
     {
       "id": "T3.7.1",
       "parent": "S3.7",
       "title": "Change optional Compose ADMINER_PORT default from 8080 to 8081 with migration note and port-uniqueness test (NFR-014)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Eliminates default port 8080 collision with HEALTH_PORT when running docker compose --profile tools.",
       "size": "S",
@@ -6758,13 +6844,13 @@
       "evidence": [
         "C13"
       ],
-      "status_reason": "Implemented on bot/295-adminer-port; draft PR awaits supervisor review and merge."
+      "status_reason": "Issue #295 closed; PR #334 merged as 527cc8ac0c13009467d7a560de3fafe566e897f3."
     },
     {
       "id": "T3.8.1",
       "parent": "S3.8",
       "title": "Author README newcomer walkthrough demonstrating 0.80 unreachable disclosure and 0.40 dry-run output (FR-046)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes FR-046 README newcomer story while keeping default 0.80 and slice 004 D2=R0 intact.",
       "size": "S",
@@ -6775,13 +6861,13 @@
       "evidence": [
         "C14"
       ],
-      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
+      "status_reason": "Issue #296 closed; PR #336 merged as dacbe38f3f5c5799f5c79e3478c7edad18ad3b27."
     },
     {
       "id": "T3.8.2",
       "parent": "S3.8",
       "title": "Implement deterministic offline tests/integration/test_newcomer_walkthrough.py",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Provides executable verification of FR-046 walkthrough without external calls.",
       "size": "M",
@@ -6795,7 +6881,7 @@
       "evidence": [
         "C14"
       ],
-      "status_reason": "Implemented on bot/296-newcomer-walkthrough; draft PR awaits supervisor review and merge."
+      "status_reason": "Issue #296 closed; PR #336 merged as dacbe38f3f5c5799f5c79e3478c7edad18ad3b27."
     },
     {
       "id": "T3.9.1",
@@ -6818,7 +6904,7 @@
       "id": "T3.10.1",
       "parent": "S3.10",
       "title": "Document 003:FR-018 ambiguous-duplicate risk, NFR-11 polymarket_event_latency_seconds, and 003:FR-016 nonzero terminal exit in README.md",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes Slice 003 and NFR-11 README gaps surfaced by S1.1 REGISTER.md.",
       "size": "S",
@@ -6829,13 +6915,14 @@
       "evidence": [
         "C25",
         "C26"
-      ]
+      ],
+      "status_reason": "Issue #298 closed; PR #337 merged as 84ae1b3af6284d3e107568b0b9a99fc7b8ec9542."
     },
     {
       "id": "T3.10.2",
       "parent": "S3.10",
       "title": "Align README.md static-gate scope (quality + Ruff C901/E902) and clean up unread POSTGRES_HOST/REDIS_HOST in .env.example",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes Slice 002 README and .env.example drift surfaced by S1.1 REGISTER.md.",
       "size": "S",
@@ -6846,13 +6933,14 @@
       "evidence": [
         "C25",
         "C26"
-      ]
+      ],
+      "status_reason": "Issue #298 closed; PR #337 merged as 84ae1b3af6284d3e107568b0b9a99fc7b8ec9542."
     },
     {
       "id": "T3.10.3",
       "parent": "S3.10",
       "title": "Align developer/contributor doc capability-tier descriptions across detector/profiler docstrings and AGENTS.md (004:FR-018, PIT-FR-152)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes developer and contributor doc capability-tier drift surfaced by REGISTER.md PIT-FR-152.",
       "size": "S",
@@ -6863,7 +6951,8 @@
       "evidence": [
         "C25",
         "C26"
-      ]
+      ],
+      "status_reason": "Issue #298 closed; PR #337 merged as 84ae1b3af6284d3e107568b0b9a99fc7b8ec9542."
     },
     {
       "id": "T3.11.1",
@@ -6971,7 +7060,8 @@
       "evidence": [
         "C15",
         "C16"
-      ]
+      ],
+      "status_reason": "Issue #248 remains open. PR #237 merged as b5c12e662bdb73a2489f790cc615224e35380dcd as a record under PIT-DEC-026; the gate has not passed. A fresh pre-registered run #325 requires prior written budget authorization."
     },
     {
       "id": "T4.3.1",
@@ -7247,7 +7337,7 @@
       "id": "T1.10.1",
       "parent": "S1.10",
       "title": "Execute Spec Kit v1.0.4 -> v1.4.2 manifest-aware upgrade for the existing Codex integration in its own PR (PIT-DEC-024)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Unblocked by owner decision PIT-DEC-024 (D20); scoped solely to the existing Codex integration per PIT-DEC-025 (D17-D19).",
       "size": "S",
@@ -7260,7 +7350,8 @@
         "C30",
         "C36",
         "C37"
-      ]
+      ],
+      "status_reason": "Issue #283 closed; PR #328 merged as 0776173f60ea2263362591f0a2d28f77f25aa1f7."
     },
     {
       "id": "T1.10.2",
@@ -7361,7 +7452,7 @@
       "id": "T3.11a.1",
       "parent": "S3.11a",
       "title": "Remove unused redis and key_prefix parameters (and DEFAULT_REDIS_KEY_PREFIX) from RiskScorer",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Authorized dead-code cleanup per PIT-DEC-014.",
       "size": "S",
@@ -7372,13 +7463,14 @@
       "evidence": [
         "C24",
         "C28"
-      ]
+      ],
+      "status_reason": "Issue #299 closed; PR #338 merged as 7e277b44a9904d58256d2038160f76bf6bc43889."
     },
     {
       "id": "T3.11b.1",
       "parent": "S3.11b",
       "title": "Remove legacy v1 TradesSourceClient and v1-only helpers/tests after S3.1",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Authorized dead-code cleanup per PIT-DEC-014 strictly after S3.1.",
       "size": "M",
@@ -7389,7 +7481,8 @@
       "evidence": [
         "C24",
         "C28"
-      ]
+      ],
+      "status_reason": "Issue #300 closed; PR #339 merged as 553b574763a11b1235b2921f54ebd26ea3e48bc3."
     },
     {
       "id": "T4.1a.1",
@@ -7600,7 +7693,7 @@
       "id": "T1.12.1",
       "parent": "S1.12",
       "title": "Remove the Apple Silicon advisory job from per-change CI",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Complete the owner-approved issue.",
       "size": "S",
@@ -7612,7 +7705,8 @@
       "verification": "Verify the acceptance criteria of #324.",
       "evidence": [
         "C32"
-      ]
+      ],
+      "status_reason": "Issue #324 closed; PR #326 merged as e1ca9d9ada30e1db5b8dda4c40667ea13a5f8735."
     },
     {
       "id": "T4.6.1",
@@ -7632,6 +7726,60 @@
       "evidence": [
         "C32"
       ]
+    },
+    {
+      "id": "T3.13.1",
+      "parent": "S3.13",
+      "title": "Telegram MarkdownV2 escaping and alert length contract",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Complete the tracked issue.",
+      "size": "M",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Verify the acceptance criteria of #321.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #332 merged as b06c6f5afa40e010e0494aa22442cf72144ebaf1; the length implementation was split to #331 and delivered by PR #335 (d5f8de91c7e4236c5469ad87d38ccb5603bc804c)."
+    },
+    {
+      "id": "T3.14.1",
+      "parent": "S3.14",
+      "title": "Resolve zero deduplication window configuration failure",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Complete the tracked issue.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Verify the acceptance criteria of #330.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #330 remains open; zero passes configuration validation but Redis rejects zero expiry."
+    },
+    {
+      "id": "T3.15.1",
+      "parent": "S3.15",
+      "title": "Bound Telegram and Discord alert lengths",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Complete the tracked issue.",
+      "size": "M",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Verify the acceptance criteria of #331.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #331 closed; PR #335 merged as d5f8de91c7e4236c5469ad87d38ccb5603bc804c."
     }
   ],
   "decisions": [
