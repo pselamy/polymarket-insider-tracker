@@ -231,22 +231,22 @@ The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` o
 | `POLYGON_FALLBACK_RPC_URL` | No | — | Fallback RPC endpoint |
 | `POLYMARKET_TRADES_URL` | No | `https://data-api.polymarket.com/v2/trades` | Documented anonymous public trades query (official Data API v2). The official v1 URL is retired on 2026-10-24 and is rejected at validation with a migration message; custom HTTP(S) proxies must serve the documented v2 envelope |
 | `POLYMARKET_TRADES_COVERAGE` | No | `all` | `all` public participant observations, or the provider's `taker-only` subset |
-| `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS` | No | `5` | Seconds between acquisition cycles (1–60) |
-| `POLYMARKET_TRADES_RECOVERY_HORIZON_SECONDS` | No | `600` | Identity retention and loss-detection horizon (60–3600) |
+| `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS` | No | `5` | Seconds between acquisition cycles. Accepted range: integer 1..60. |
+| `POLYMARKET_TRADES_RECOVERY_HORIZON_SECONDS` | No | `600` | Identity retention and loss-detection horizon. Accepted range: integer 60..3600. |
 | `POLYMARKET_WS_URL` | No | — | **Deprecated.** Accepted only with `ws://`/`wss://`, warns, never used |
 | `POLYMARKET_API_KEY` | No | — | **Deprecated.** Accepted with a warning and ignored: every CLOB and trades request is public and anonymous, so no credential is sent. Will be dropped in a later release |
 | `DISCORD_WEBHOOK_URL` | No | — | Discord alerts |
 | `TELEGRAM_BOT_TOKEN` | No | — | Telegram alerts (needs `TELEGRAM_CHAT_ID` too) |
 | `TELEGRAM_CHAT_ID` | No | — | Telegram chat for alerts |
-| `DETECTOR_ALERT_THRESHOLD` | No | `0.80` | Minimum weighted risk score [0.0, 1.0] required to trigger an alert (inclusive >=, 0.001 quantum). In the default pre-T027 posture the highest attainable score is 0.450, so the default alert path is disclosed as unreachable unless lowered (e.g. 0.40) |
-| `DETECTOR_DEDUP_WINDOW_SECONDS` | No | `3600` | Nonnegative integer seconds for channel/wallet/market delivery deduplication TTL; negative values produce a settings validation error (`Input should be greater than or equal to 0`); non-integral values also fail validation. Zero is accepted by settings but Redis rejects a zero expiry when recording a delivery. |
-| `DETECTOR_FRESH_TRANSACTION_BOUNDARY` | No | `5` | Exclusive Polygon transaction-count boundary B (> 0) for proxy-wallet low-activity classification (nonce < B) |
-| `DETECTOR_SIZE_VOLUME_THRESHOLD` | No | `0.02` | Finite non-boolean float > 0.0 (no upper bound); zero or negative values produce `Input should be greater than 0`; non-finite values produce `Input should be a finite number`. Trade-notional / 24h-volume ratio must strictly exceed this threshold for volume-impact scoring |
+| `DETECTOR_ALERT_THRESHOLD` | No | `0.80` | Minimum weighted risk score [0.0, 1.0] required to trigger an alert (inclusive >=, 0.001 quantum). In the default pre-T027 posture the highest attainable score is 0.450, so the default alert path is disclosed as unreachable unless lowered (e.g. 0.40). Accepted range: float 0..1 inclusive. |
+| `DETECTOR_DEDUP_WINDOW_SECONDS` | No | `3600` | Nonnegative integer seconds for channel/wallet/market delivery deduplication TTL; negative values produce a settings validation error (`Input should be greater than or equal to 0`); non-integral values also fail validation. Zero is accepted by settings but Redis rejects a zero expiry when recording a delivery. Accepted range: integer >= 0. |
+| `DETECTOR_FRESH_TRANSACTION_BOUNDARY` | No | `5` | Exclusive Polygon transaction-count boundary B (> 0) for proxy-wallet low-activity classification (nonce < B). Accepted range: integer 1..9007199254740991. |
+| `DETECTOR_SIZE_VOLUME_THRESHOLD` | No | `0.02` | Finite non-boolean float > 0.0 (no upper bound); zero or negative values produce `Input should be greater than 0`; non-finite values produce `Input should be a finite number`. Trade-notional / 24h-volume ratio must strictly exceed this threshold for volume-impact scoring. Accepted range: finite float > 0. |
 | `DETECTOR_PERSIST_ASSESSMENTS` | No | `true` | Boolean; invalid values produce a boolean parsing validation error. Controls PostgreSQL writes of signal-bearing and detector-failure assessments, including in dry-run mode (see Safe Alert Delivery & Deduplication) |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
 | `DRY_RUN` | No | `false` | Boolean; invalid values produce a boolean parsing validation error. Skip notification sends and Redis alert deduplication and ambiguity-claim writes; other persistence continues as described above |
 | `HEALTH_HOST` | No | `0.0.0.0` | Non-blank health HTTP bind interface; unauthenticated endpoints are exposed on all interfaces by default. Set `127.0.0.1` for local-only access. |
-| `HEALTH_PORT` | No | `8080` | Health check HTTP port |
+| `HEALTH_PORT` | No | `8080` | Health check HTTP port. Accepted range: integer 1..65535. |
 
 No API keys are needed for basic operation — the Polymarket public trades query and CLOB REST APIs are
 public, and no credential is ever sent to the trades endpoint.
