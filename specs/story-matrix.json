@@ -6,7 +6,7 @@
     "audit": "pselamy/polymarket-insider-tracker#256 docs/testing/story-coverage.md (API-01..16, OPS-01..04, OPEN-1..5)",
     "adversarial_review": "Codex story-coverage review of #256 (findings 1-9)",
     "approach": "Row 131 story-coverage approach \u00a73.1, \u00a73.6, \u00a73.7, \u00a73.8, \u00a74A, \u00a74B #5 (Codex round 6)",
-    "requirements": "docs/requirements/REQUIREMENTS.md",
+    "requirements": "docs/requirements/REGISTER.md",
     "health_contract": "specs/003-safe-observable-operation/contracts/health-endpoints.md",
     "spec_003": "specs/003-safe-observable-operation/spec.md"
   },
@@ -58,7 +58,7 @@
         "specs/003-safe-observable-operation/contracts/health-endpoints.md"
       ],
       "requirements": [
-        "FR-28"
+        "PIT-FR-054"
       ],
       "clauses": [
         {
@@ -89,8 +89,8 @@
         "specs/003-safe-observable-operation/spec.md US1 AS1"
       ],
       "requirements": [
-        "FR-28",
-        "NFR-02"
+        "PIT-FR-055",
+        "PIT-FR-142"
       ],
       "clauses": [
         {
@@ -122,8 +122,8 @@
         "src/polymarket_insider_tracker/ingestor/health.py HealthMonitor.first_failure_reason"
       ],
       "requirements": [
-        "FR-28",
-        "NFR-02"
+        "PIT-FR-141",
+        "PIT-FR-142"
       ],
       "clauses": [
         {
@@ -206,7 +206,7 @@
         "#254"
       ],
       "requirements": [
-        "FR-28"
+        "PIT-FR-141"
       ],
       "clauses": [
         {
@@ -253,8 +253,8 @@
         "specs/003-safe-observable-operation/contracts/health-endpoints.md"
       ],
       "requirements": [
-        "FR-01",
-        "NFR-02"
+        "PIT-FR-004",
+        "PIT-FR-142"
       ],
       "clauses": [
         {
@@ -302,8 +302,8 @@
         "specs/003-safe-observable-operation/spec.md US1 AS3"
       ],
       "requirements": [
-        "NFR-02",
-        "NFR-06"
+        "PIT-FR-142",
+        "PIT-NFR-006"
       ],
       "clauses": [
         {
@@ -351,7 +351,7 @@
         "specs/003-safe-observable-operation/spec.md US1 AS1-AS2, FR-003"
       ],
       "requirements": [
-        "NFR-02"
+        "PIT-NFR-004"
       ],
       "clauses": [
         {
@@ -416,7 +416,7 @@
         "specs/003-safe-observable-operation/contracts/health-endpoints.md"
       ],
       "requirements": [
-        "FR-28"
+        "PIT-FR-056"
       ],
       "clauses": [
         {
@@ -447,7 +447,7 @@
         "specs/003-safe-observable-operation/contracts/health-endpoints.md"
       ],
       "requirements": [
-        "NFR-06"
+        "PIT-NFR-029"
       ],
       "clauses": [
         {
@@ -510,7 +510,7 @@
         "README.md:193"
       ],
       "requirements": [
-        "FR-15"
+        "PIT-FR-107"
       ],
       "clauses": [
         {
@@ -557,7 +557,7 @@
         "README.md:107"
       ],
       "requirements": [
-        "NFR-08"
+        "PIT-NFR-010"
       ],
       "clauses": [
         {
@@ -587,7 +587,7 @@
         "README.md:108"
       ],
       "requirements": [
-        "NFR-11"
+        "PIT-FR-057"
       ],
       "clauses": [
         {
@@ -617,7 +617,7 @@
         "README.md:108"
       ],
       "requirements": [
-        "NFR-12"
+        "PIT-NFR-013"
       ],
       "clauses": [
         {
@@ -682,8 +682,8 @@
         "specs/003-safe-observable-operation/spec.md US1 AS5, FR-004, SC-006"
       ],
       "requirements": [
-        "FR-24",
-        "FR-28"
+        "PIT-FR-127",
+        "PIT-FR-053"
       ],
       "clauses": [
         {
@@ -764,7 +764,7 @@
         "README.md:171"
       ],
       "requirements": [
-        "NFR-11"
+        "PIT-FR-083"
       ],
       "clauses": [
         {
@@ -794,7 +794,7 @@
         "specs/003-safe-observable-operation/spec.md FR-005"
       ],
       "requirements": [
-        "NFR-02"
+        "PIT-FR-142"
       ],
       "clauses": [
         {
@@ -825,7 +825,7 @@
         "specs/003-safe-observable-operation/spec.md US2, FR-009"
       ],
       "requirements": [
-        "FR-21"
+        "PIT-FR-037"
       ],
       "clauses": [
         {
@@ -873,8 +873,8 @@
         "specs/003-safe-observable-operation/spec.md SC-004"
       ],
       "requirements": [
-        "FR-18",
-        "FR-19"
+        "PIT-FR-034",
+        "PIT-FR-036"
       ],
       "clauses": [
         {
@@ -956,7 +956,7 @@
         "README.md:107"
       ],
       "requirements": [
-        "NFR-06"
+        "PIT-NFR-008"
       ],
       "clauses": [
         {
@@ -1021,7 +1021,7 @@
         "specs/003-safe-observable-operation/spec.md US1 AS4, SC-002"
       ],
       "requirements": [
-        "FR-24"
+        "PIT-FR-041"
       ],
       "clauses": [
         {
@@ -1068,9 +1068,9 @@
         "README.md (RP-68)"
       ],
       "requirements": [
-        "FR-01",
-        "FR-04",
-        "NFR-03"
+        "PIT-FR-004",
+        "PIT-FR-011",
+        "PIT-NFR-005"
       ],
       "clauses": [
         {
@@ -1117,8 +1117,8 @@
         "README.md (RP-69)"
       ],
       "requirements": [
-        "FR-03",
-        "FR-04"
+        "PIT-FR-072",
+        "PIT-FR-011"
       ],
       "clauses": [
         {
@@ -1174,8 +1174,8 @@
         "README.md (RP-70)"
       ],
       "requirements": [
-        "FR-04",
-        "NFR-03"
+        "PIT-FR-080",
+        "PIT-NFR-005"
       ],
       "clauses": [
         {
@@ -1240,9 +1240,9 @@
         "README.md"
       ],
       "requirements": [
-        "FR-11",
-        "FR-14",
-        "FR-17"
+        "PIT-FR-023",
+        "PIT-FR-029",
+        "PIT-FR-032"
       ],
       "clauses": [
         {
@@ -1272,10 +1272,10 @@
         "README.md"
       ],
       "requirements": [
-        "FR-09",
-        "FR-11",
-        "FR-14",
-        "FR-17"
+        "PIT-FR-019",
+        "PIT-FR-023",
+        "PIT-FR-029",
+        "PIT-FR-032"
       ],
       "clauses": [
         {
@@ -1332,8 +1332,8 @@
         "README.md"
       ],
       "requirements": [
-        "FR-17",
-        "FR-19"
+        "PIT-FR-032",
+        "PIT-FR-036"
       ],
       "clauses": [
         {
@@ -1397,8 +1397,8 @@
         "specs/004-truthful-detection-contract"
       ],
       "requirements": [
-        "FR-12",
-        "FR-14"
+        "PIT-FR-024",
+        "PIT-FR-089"
       ],
       "clauses": [
         {
@@ -1429,8 +1429,8 @@
         "specs/003-safe-observable-operation/spec.md"
       ],
       "requirements": [
-        "FR-24",
-        "FR-29"
+        "PIT-FR-041",
+        "PIT-FR-060"
       ],
       "clauses": [
         {
@@ -1512,7 +1512,7 @@
         "specs/003-safe-observable-operation/spec.md SC-002"
       ],
       "requirements": [
-        "FR-24"
+        "PIT-FR-041"
       ],
       "clauses": [
         {
@@ -1551,8 +1551,8 @@
         "specs/003-safe-observable-operation/spec.md"
       ],
       "requirements": [
-        "FR-24",
-        "NFR-06"
+        "PIT-FR-041",
+        "PIT-NFR-029"
       ],
       "clauses": [
         {
@@ -1582,7 +1582,7 @@
         "specs/003-safe-observable-operation/spec.md"
       ],
       "requirements": [
-        "FR-29"
+        "PIT-FR-060"
       ],
       "clauses": [
         {
@@ -1621,8 +1621,8 @@
         "README.md:141"
       ],
       "requirements": [
-        "FR-24",
-        "FR-28"
+        "PIT-FR-041",
+        "PIT-FR-053"
       ],
       "clauses": [
         {
@@ -1652,8 +1652,8 @@
         "README.md"
       ],
       "requirements": [
-        "FR-24",
-        "FR-25"
+        "PIT-FR-041",
+        "PIT-FR-045"
       ],
       "clauses": [
         {
@@ -1683,7 +1683,7 @@
         "approach \u00a73.6(4), \u00a73.7"
       ],
       "requirements": [
-        "NFR-17"
+        "PIT-NFR-019"
       ],
       "clauses": [
         {
@@ -1744,8 +1744,8 @@
         "approach \u00a73.1"
       ],
       "requirements": [
-        "NFR-17",
-        "NFR-18"
+        "PIT-NFR-019",
+        "PIT-NFR-021"
       ],
       "clauses": [
         {
@@ -1945,20 +1945,29 @@
       "goal": "Know which surface README 'Status' means",
       "sources": [
         "README.md:169-171",
-        "pr256 story-coverage OPEN-1"
+        "pr256 story-coverage OPEN-1",
+        "docs/requirements/REGISTER.md: PIT-FR-084"
       ],
       "requirements": [
-        "NFR-11"
+        "PIT-FR-084"
       ],
       "clauses": [
         {
           "id": "OPEN-01.AC-1",
-          "statement": "README 'Status' (lifecycle state, duplicate/invalid counts, recent loss events) maps to an operator surface",
-          "status": "blocked",
-          "witnesses": [],
-          "owner": "Patrick / repo owner (pselamy)",
-          "target_date": "2027-01-15",
-          "note": "OPEN-1: no HTTP route returns these; owner decides README fix or new surface."
+          "statement": "README identifies ingestion status as the Python snapshot, not top-level health fields",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_open_docs.py::test_open_01",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "route",
+              "assertion_summary": "Documented resolved surface matches the approved contract"
+            }
+          ]
         }
       ]
     },
@@ -1968,20 +1977,39 @@
       "goal": "Read /health fields where EXPOSED-API says they are",
       "sources": [
         "docs/requirements/EXPOSED-API.md EA-52",
-        "pr256 story-coverage OPEN-2"
+        "pr256 story-coverage OPEN-2",
+        "docs/requirements/REGISTER.md: PIT-FR-056"
       ],
       "requirements": [
-        "NFR-11"
+        "PIT-FR-056"
       ],
       "clauses": [
         {
           "id": "OPEN-02.AC-1",
-          "statement": "EA-52 names top-level ingestion/trades; the body serves components.ingestion and streams.trades",
-          "status": "blocked",
-          "witnesses": [],
-          "owner": "Patrick / repo owner (pselamy)",
-          "target_date": "2027-01-15",
-          "note": "OPEN-2: appended correction exists; original row not rewritten."
+          "statement": "EA-52 identifies ingestion and trades under components and streams, matching /health",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_open_docs.py::test_open_02",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "route",
+              "assertion_summary": "Documented resolved surface matches the approved contract"
+            },
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_health_nests_ingestion_and_trades",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "Health body places ingestion and trades in their documented containers"
+            }
+          ]
         }
       ]
     },
@@ -1991,20 +2019,39 @@
       "goal": "Read the documented /ready success body",
       "sources": [
         "README.md:106",
-        "pr256 story-coverage OPEN-3"
+        "pr256 story-coverage OPEN-3",
+        "docs/requirements/REGISTER.md: PIT-FR-143"
       ],
       "requirements": [
-        "FR-28"
+        "PIT-FR-143"
       ],
       "clauses": [
         {
           "id": "OPEN-03.AC-1",
-          "statement": "README documents {\"ready\": true}; production also returns components",
-          "status": "blocked",
-          "witnesses": [],
-          "owner": "Patrick / repo owner (pselamy)",
-          "target_date": "2027-01-15",
-          "note": "OPEN-3: legacy components-free body is unreachable in production."
+          "statement": "README documents the components in the /ready success response",
+          "status": "active",
+          "witnesses": [
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_open_docs.py::test_open_03",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "route",
+              "assertion_summary": "Documented resolved surface matches the approved contract"
+            },
+            {
+              "layer": "api",
+              "test_id": "tests/stories/test_api_http.py::test_ready_lists_every_component_up_after_a_successful_acquisition",
+              "required_configs": [
+                "hermetic",
+                "services"
+              ],
+              "config_mode": "production-assembly",
+              "assertion_summary": "Production readiness response includes component statuses"
+            }
+          ]
         }
       ]
     },
@@ -2015,10 +2062,11 @@
       "sources": [
         "docs/requirements/REQUIREMENTS.md FR-16",
         "pr256 story-coverage OPEN-4",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-FR-030"
       ],
       "requirements": [
-        "FR-16"
+        "PIT-FR-030"
       ],
       "clauses": [
         {
@@ -2039,10 +2087,11 @@
       "sources": [
         "docs/requirements/REQUIREMENTS.md NFR-09",
         "pr256 story-coverage OPEN-5",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-NFR-011"
       ],
       "requirements": [
-        "NFR-09"
+        "PIT-NFR-011"
       ],
       "clauses": [
         {
@@ -2062,10 +2111,15 @@
       "goal": "Read acquisition figures that match the default v2 client",
       "sources": [
         "docs/requirements/REQUIREMENTS.md FR-06",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-FR-008",
+        "docs/requirements/REGISTER.md: PIT-FR-069",
+        "docs/requirements/REGISTER.md: PIT-FR-153"
       ],
       "requirements": [
-        "FR-06"
+        "PIT-FR-008",
+        "PIT-FR-069",
+        "PIT-FR-153"
       ],
       "clauses": [
         {
@@ -2084,10 +2138,13 @@
       "goal": "Know which client a custom trades URL gets",
       "sources": [
         "docs/requirements/REQUIREMENTS.md FR-07",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-FR-006",
+        "docs/requirements/REGISTER.md: PIT-FR-067"
       ],
       "requirements": [
-        "FR-07"
+        "PIT-FR-006",
+        "PIT-FR-067"
       ],
       "clauses": [
         {
@@ -2106,10 +2163,11 @@
       "goal": "Know what data is sent to Discord/Telegram",
       "sources": [
         "docs/requirements/REQUIREMENTS.md NFR-10",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-NFR-012"
       ],
       "requirements": [
-        "NFR-10"
+        "PIT-NFR-012"
       ],
       "clauses": [
         {
@@ -2129,10 +2187,11 @@
       "goal": "Run the quick start without a port collision",
       "sources": [
         "docs/requirements/REQUIREMENTS.md NFR-20",
-        "approach \u00a74B #5"
+        "approach \u00a74B #5",
+        "docs/requirements/REGISTER.md: PIT-NFR-017"
       ],
       "requirements": [
-        "NFR-20"
+        "PIT-NFR-017"
       ],
       "clauses": [
         {
@@ -2147,263 +2206,732 @@
     }
   ],
   "requirement_reconciliation": {
-    "FR-01": {
+    "PIT-FR-004": {
       "stories": [
         "API-05",
         "PIPE-01"
       ]
     },
-    "FR-02": {
-      "out_of_story_scope": "Coverage selection is configuration; proven by tests/ingestor and tests/test_trades_v2_config.py."
+    "PIT-FR-066": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-03": {
-      "stories": [
-        "PIPE-02"
-      ]
+    "PIT-FR-005": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-04": {
-      "stories": [
-        "PIPE-01",
-        "PIPE-02",
-        "PIPE-03"
-      ]
-    },
-    "FR-05": {
-      "out_of_story_scope": "Configuration-load rejection; proven by tests/test_config*.py."
-    },
-    "FR-06": {
-      "stories": [
-        "OPEN-06"
-      ]
-    },
-    "FR-07": {
+    "PIT-FR-006": {
       "stories": [
         "OPEN-07"
       ]
     },
-    "FR-08": {
-      "out_of_story_scope": "Startup ordering; proven by tests/test_pipeline.py ingestion wiring."
+    "PIT-FR-067": {
+      "stories": [
+        "OPEN-07"
+      ]
     },
-    "FR-09": {
+    "PIT-FR-007": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-068": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-008": {
+      "stories": [
+        "OPEN-06"
+      ]
+    },
+    "PIT-FR-069": {
+      "stories": [
+        "OPEN-06"
+      ]
+    },
+    "PIT-FR-153": {
+      "stories": [
+        "OPEN-06"
+      ]
+    },
+    "PIT-FR-070": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-154": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-009": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-071": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-072": {
+      "stories": [
+        "PIPE-02"
+      ]
+    },
+    "PIT-FR-073": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-074": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-075": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-010": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-076": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-077": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-011": {
+      "stories": [
+        "PIPE-01",
+        "PIPE-02"
+      ]
+    },
+    "PIT-FR-078": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-079": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-080": {
+      "stories": [
+        "PIPE-03"
+      ]
+    },
+    "PIT-FR-081": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-012": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-013": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-014": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-082": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-015": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-083": {
+      "stories": [
+        "API-15"
+      ]
+    },
+    "PIT-FR-084": {
+      "stories": [
+        "OPEN-01"
+      ]
+    },
+    "PIT-FR-016": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-085": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-086": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-088": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-050": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-003": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-025": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-005": {
+      "stories": [
+        "PIPE-01",
+        "PIPE-03"
+      ]
+    },
+    "PIT-NFR-006": {
+      "stories": [
+        "API-06"
+      ]
+    },
+    "PIT-NFR-027": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-009": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-045": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-046": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-047": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-018": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-019": {
       "stories": [
         "ASSESS-02"
       ]
     },
-    "FR-10": {
-      "out_of_story_scope": "README documentation fix only (OPEN)."
+    "PIT-FR-090": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-11": {
+    "PIT-FR-020": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-091": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-021": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-093": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-094": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-022": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-023": {
       "stories": [
         "ASSESS-01",
         "ASSESS-02"
       ]
     },
-    "FR-12": {
+    "PIT-FR-095": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-096": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-024": {
       "stories": [
         "ASSESS-04"
       ]
     },
-    "FR-13": {
-      "out_of_story_scope": "Funding tracing research context; proven by tests/profiler and test_end_to_end."
+    "PIT-FR-097": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-14": {
+    "PIT-FR-098": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-099": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-026": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-027": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-089": {
+      "stories": [
+        "ASSESS-04"
+      ]
+    },
+    "PIT-FR-029": {
       "stories": [
         "ASSESS-01",
-        "ASSESS-02",
-        "ASSESS-04"
+        "ASSESS-02"
       ]
     },
-    "FR-15": {
-      "stories": [
-        "API-10"
-      ]
+    "PIT-FR-104": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-16": {
+    "PIT-FR-105": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-106": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-025": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-101": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-102": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-030": {
       "stories": [
         "OPEN-04"
       ]
     },
-    "FR-17": {
+    "PIT-FR-031": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-035": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-125": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-034": {
+      "stories": [
+        "OPS-02"
+      ]
+    },
+    "PIT-FR-114": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-115": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-116": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-117": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-036": {
+      "stories": [
+        "OPS-02",
+        "ASSESS-03"
+      ]
+    },
+    "PIT-FR-118": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-119": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-037": {
+      "stories": [
+        "OPS-01"
+      ]
+    },
+    "PIT-FR-121": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-100": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-038": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-039": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-026": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-007": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-030": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-046": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-132": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-133": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-047": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-134": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-138": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-137": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-049": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-139": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-051": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-052": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-010": {
+      "stories": [
+        "API-11"
+      ]
+    },
+    "PIT-NFR-017": {
+      "stories": [
+        "OPEN-09"
+      ]
+    },
+    "PIT-FR-040": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-126": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-127": {
+      "stories": [
+        "API-14"
+      ]
+    },
+    "PIT-FR-128": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-041": {
+      "stories": [
+        "OPS-04",
+        "CLI-01",
+        "CLI-02",
+        "CLI-03",
+        "CLI-05",
+        "CLI-06"
+      ]
+    },
+    "PIT-FR-042": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-043": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-044": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-045": {
+      "stories": [
+        "CLI-06"
+      ]
+    },
+    "PIT-FR-131": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-023": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-053": {
+      "stories": [
+        "API-14",
+        "CLI-05"
+      ]
+    },
+    "PIT-FR-140": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-054": {
+      "stories": [
+        "API-01"
+      ]
+    },
+    "PIT-FR-055": {
+      "stories": [
+        "API-02"
+      ]
+    },
+    "PIT-FR-141": {
+      "stories": [
+        "API-03",
+        "API-04"
+      ]
+    },
+    "PIT-FR-142": {
+      "stories": [
+        "API-02",
+        "API-03",
+        "API-05",
+        "API-06",
+        "API-16"
+      ]
+    },
+    "PIT-FR-056": {
+      "stories": [
+        "API-08",
+        "OPEN-02"
+      ]
+    },
+    "PIT-FR-107": {
+      "stories": [
+        "API-10"
+      ]
+    },
+    "PIT-FR-057": {
+      "stories": [
+        "API-12"
+      ]
+    },
+    "PIT-FR-058": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-059": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-060": {
+      "stories": [
+        "CLI-01",
+        "CLI-04"
+      ]
+    },
+    "PIT-FR-061": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-147": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-062": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-148": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-001": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-004": {
+      "stories": [
+        "API-07"
+      ]
+    },
+    "PIT-NFR-008": {
+      "stories": [
+        "OPS-03"
+      ]
+    },
+    "PIT-NFR-028": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-029": {
+      "stories": [
+        "API-09",
+        "CLI-03"
+      ]
+    },
+    "PIT-NFR-011": {
+      "stories": [
+        "OPEN-05"
+      ]
+    },
+    "PIT-NFR-013": {
+      "stories": [
+        "API-13"
+      ]
+    },
+    "PIT-NFR-016": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-064": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-150": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-087": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-108": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-024": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-014": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-031": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-032": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-015": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-033": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-018": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-034": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-019": {
+      "stories": [
+        "PRES-01",
+        "GATE-01"
+      ]
+    },
+    "PIT-NFR-020": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-035": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-021": {
+      "stories": [
+        "GATE-01"
+      ]
+    },
+    "PIT-NFR-036": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-037": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-038": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-039": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-040": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-041": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-022": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-042": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-043": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-NFR-044": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-001": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-065": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-002": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-003": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-152": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-103": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-017": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-092": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-028": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-155": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-156": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-032": {
       "stories": [
         "ASSESS-01",
         "ASSESS-02",
         "ASSESS-03"
       ]
     },
-    "FR-18": {
+    "PIT-FR-157": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-110": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-111": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-112": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-122": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-123": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-145": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-149": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-033": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-113": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-124": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-109": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-120": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-129": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-130": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-135": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-048": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-136": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
+    },
+    "PIT-FR-143": {
       "stories": [
-        "OPS-02"
-      ]
-    },
-    "FR-19": {
-      "stories": [
-        "ASSESS-03",
-        "OPS-02"
-      ]
-    },
-    "FR-20": {
-      "out_of_story_scope": "Documentation of DETECTOR_DEDUP_WINDOW_SECONDS (OPEN, README)."
-    },
-    "FR-21": {
-      "stories": [
-        "OPS-01"
-      ]
-    },
-    "FR-22": {
-      "out_of_story_scope": "Proposed alert disclaimer (spec 004 FR-017); no approved behaviour to witness yet."
-    },
-    "FR-23": {
-      "out_of_story_scope": "README sample equality; proven by tests/test_readme_sample.py."
-    },
-    "FR-24": {
-      "stories": [
-        "API-14",
-        "CLI-01",
-        "CLI-02",
-        "CLI-03",
-        "CLI-05",
-        "CLI-06",
-        "OPS-04"
-      ]
-    },
-    "FR-25": {
-      "stories": [
-        "CLI-06"
-      ]
-    },
-    "FR-26": {
-      "out_of_story_scope": "Deprecation warnings; proven by tests/test_websocket_url_validation.py and tests/test_api_key_deprecation.py."
-    },
-    "FR-27": {
-      "out_of_story_scope": "URL normalization at configuration load; proven by tests/test_config*.py."
-    },
-    "FR-28": {
-      "stories": [
-        "API-01",
-        "API-02",
-        "API-03",
-        "API-04",
-        "API-08",
-        "API-14",
-        "CLI-05",
         "OPEN-03"
       ]
     },
-    "FR-29": {
-      "stories": [
-        "CLI-01",
-        "CLI-04"
-      ]
+    "PIT-FR-144": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-30": {
-      "out_of_story_scope": "scripts/runtime_services.py is exercised by the services and migrations gates."
+    "PIT-FR-146": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-31": {
-      "out_of_story_scope": "Live smoke check is opt-in and must not run in CI; proven by tests/tooling/test_trades_smoke*.py."
+    "PIT-FR-063": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-32": {
-      "out_of_story_scope": "Unmeasured README headline (OPEN); no observable story without a recall study."
+    "PIT-FR-151": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "FR-33": {
-      "out_of_story_scope": "Deferred by the README."
+    "PIT-NFR-002": {
+      "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
-    "NFR-01": {
-      "out_of_story_scope": "Request-rate budget; proven by tests/ingestor cadence tests."
-    },
-    "NFR-02": {
-      "stories": [
-        "API-02",
-        "API-03",
-        "API-05",
-        "API-06",
-        "API-07",
-        "API-16"
-      ]
-    },
-    "NFR-03": {
-      "stories": [
-        "PIPE-01",
-        "PIPE-03"
-      ]
-    },
-    "NFR-04": {
-      "out_of_story_scope": "Provider failure handling; proven by tests/ingestor retry tests."
-    },
-    "NFR-05": {
-      "out_of_story_scope": "Channel rate limiting; proven by tests/alerter/test_channel_pacing.py."
-    },
-    "NFR-06": {
-      "stories": [
-        "API-06",
-        "API-09",
-        "CLI-03",
-        "OPS-03"
-      ]
-    },
-    "NFR-07": {
-      "out_of_story_scope": "No credential sent to the trades endpoint; proven by tests/ingestor request tests."
-    },
-    "NFR-08": {
-      "stories": [
-        "API-11"
-      ]
-    },
-    "NFR-09": {
-      "stories": [
-        "OPEN-05"
-      ]
-    },
-    "NFR-10": {
+    "PIT-NFR-012": {
       "stories": [
         "OPEN-08"
       ]
-    },
-    "NFR-11": {
-      "stories": [
-        "API-12",
-        "API-15",
-        "OPEN-01",
-        "OPEN-02"
-      ]
-    },
-    "NFR-12": {
-      "stories": [
-        "API-13"
-      ]
-    },
-    "NFR-13": {
-      "out_of_story_scope": "Packaging; proven by tests/test_setup.py."
-    },
-    "NFR-14": {
-      "out_of_story_scope": "Python 3.11-3.13 matrix of the compatibility job."
-    },
-    "NFR-15": {
-      "out_of_story_scope": "Licence file."
-    },
-    "NFR-16": {
-      "out_of_story_scope": "Test isolation is enforced by the scrubbed tests gate and tests/test_harness_isolation.py."
-    },
-    "NFR-17": {
-      "stories": [
-        "GATE-01",
-        "PRES-01"
-      ]
-    },
-    "NFR-18": {
-      "stories": [
-        "GATE-01"
-      ]
-    },
-    "NFR-19": {
-      "out_of_story_scope": "Quick-start timing is unmeasured (OPEN)."
-    },
-    "NFR-20": {
-      "stories": [
-        "OPEN-09"
-      ]
-    },
-    "NFR-21": {
-      "out_of_story_scope": "Scope statement; no runtime behaviour."
     }
   }
 }
