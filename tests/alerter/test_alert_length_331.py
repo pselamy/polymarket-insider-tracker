@@ -3,10 +3,11 @@
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import cast
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from polymarket_insider_tracker.alerter.formatter import (
@@ -55,9 +56,29 @@ def assessments(draw: st.DrawFn, *, long: bool = True) -> RiskAssessment:
 
 
 def parsed_length(message: str) -> int:
-    links = re.sub(r"\[((?:\\.|[^]\\])*)\]\((?:\\.|[^)\\])*\)", r"\1", message)
+    links = re.sub(
+        r"(\\.)|\[((?:\\.|[^]\\])*)\]\((?:\\.|[^)\\])*\)",
+        lambda match: match.group(1) or match.group(2),
+        message,
+        flags=re.DOTALL,
+    )
     visible = re.sub(r"\\(.)|[*_`]", lambda match: match.group(1) or "", links, flags=re.DOTALL)
     return len(visible.encode("utf-16-le")) // 2
+
+
+def test_parsed_length_escaped_bracket_before_link() -> None:
+    message = r"\[\. [wallet](url)"
+    assert parsed_length(message) == 9  # "[. wallet"
+
+
+def test_parsed_length_link_after_escaped_backslash() -> None:
+    message = r"\\[text](url)"
+    assert parsed_length(message) == 5  # "\text"
+
+
+def test_parsed_length_astral_link_text() -> None:
+    message = "[A😀🛰](url)"
+    assert parsed_length(message) == 5  # A and two astral characters
 
 
 class OriginalFormatter(AlertFormatter):
@@ -150,23 +171,89 @@ def test_discord_limits(assessment: RiskAssessment) -> None:
     )
 
 
+def emoji_alert(assessment: RiskAssessment) -> FormattedAlert:
+    trade = replace(assessment.trade_event, event_title="😀" * 4000, market_slug="market")
+    return AlertFormatter().format(replace(assessment, trade_event=trade))
+
+
 @given(assessment=assessments(long=False))
 def test_emoji_title_is_shortened_to_fit(assessment: RiskAssessment) -> None:
-    # Arrange
-    trade = replace(assessment.trade_event, event_title="😀" * 4000, market_slug="market")
-    assessment = replace(assessment, trade_event=trade)
-    # Act
-    alert = AlertFormatter().format(assessment)
-    fields = cast(list[dict[str, object]], alert.discord_embed["fields"])
-    market = cast(str, fields[2]["value"])
+    # Arrange and act
+    alert = emoji_alert(assessment)
+    market = cast(str, cast(list[dict[str, object]], alert.discord_embed["fields"])[2]["value"])
     # Assert
-    assert (
-        "…" in market
-        and len(market.encode("utf-16-le")) // 2 <= 1024
-        and valid_markdown(alert.telegram_markdown)
-        and parsed_length(alert.telegram_markdown) <= 4096
-        and "…" in alert.telegram_markdown
+    assert "…" in market
+
+
+@given(assessment=assessments(long=False))
+def test_emoji_title_discord_market_fits(assessment: RiskAssessment) -> None:
+    # Arrange and act
+    alert = emoji_alert(assessment)
+    market = cast(str, cast(list[dict[str, object]], alert.discord_embed["fields"])[2]["value"])
+    # Assert
+    assert len(market.encode("utf-16-le")) // 2 <= 1024
+
+
+@given(assessment=assessments(long=False))
+def test_emoji_title_telegram_markdown_is_valid(assessment: RiskAssessment) -> None:
+    # Arrange and act
+    message = emoji_alert(assessment).telegram_markdown
+    # Assert
+    assert valid_markdown(message)
+
+
+@given(assessment=assessments(long=False))
+def test_emoji_title_telegram_fits(assessment: RiskAssessment) -> None:
+    # Arrange and act
+    message = emoji_alert(assessment).telegram_markdown
+    # Assert
+    assert parsed_length(message) <= 4096
+
+
+@given(assessment=assessments(long=False))
+def test_emoji_title_telegram_has_ellipsis(assessment: RiskAssessment) -> None:
+    # Arrange and act
+    message = emoji_alert(assessment).telegram_markdown
+    # Assert
+    assert "…" in message
+
+
+@settings(max_examples=500, deadline=None)
+@example(title="😀" * 4000, outcome="[.00000000", wallet="", score=1.0, slug="market")
+@given(
+    title=st.sampled_from(["😀", "🛰", "[", ".", "\\", "😀["]).flatmap(
+        lambda char: st.integers(1800, 4100).map(lambda count: char * count)
+    ),
+    outcome=st.sampled_from(["", "[.00000000", "😀" * 2000, "[" * 2000, "." * 2000]),
+    wallet=st.sampled_from(["", "😀" * 5000, "[" * 5000, "0x1234"]),
+    score=st.sampled_from([0.0, 1.0]),
+    slug=st.sampled_from(["", "market", "😀" * 2000, "[" * 2000]),
+)
+def test_telegram_near_limit(
+    title: str, outcome: str, wallet: str, score: float, slug: str
+) -> None:
+    # Arrange
+    trade = TradeEvent(
+        market_id="m",
+        trade_id="t",
+        wallet_address=wallet,
+        side="BUY",
+        outcome=outcome,
+        outcome_index=0,
+        price=Decimal("0"),
+        size=Decimal("0"),
+        timestamp=datetime(2026, 1, 1, tzinfo=UTC),
+        asset_id="a",
+        event_title=title,
+        market_slug=slug,
     )
+    assessment = RiskAssessment(
+        trade_event=trade, wallet_address=wallet, market_id="m", weighted_score=score
+    )
+    # Act
+    message = AlertFormatter().format(assessment).telegram_markdown
+    # Assert
+    assert parsed_length(message) <= 4096
 
 
 @settings(max_examples=100, deadline=None)
