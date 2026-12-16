@@ -1,6 +1,6 @@
 # API and operator story coverage audit
 
-This audit is reconciled to `upstream/main` at `4380f247412bed9b3f4404c345eb57be7216d7c7`.
+This audit is reconciled to `upstream/main` at `cd47438c85a8d7739da5213f6057184385b723c3`.
 It is documentation only. The authoritative clause status and witness configuration are in
 `specs/story-matrix.json`; `active` means registered for certification, not a claim that this
 revision ran its gates. `blocked` and `gap` are not covered. The table below reproduces each
@@ -105,9 +105,9 @@ here **registered** means active, not independently certified by this audit.
 | OPEN-08.AC-1 | blocked | The notification-data disclosure is decided and documented. No witness registered |
 | OPEN-09.AC-1 | blocked | The default Adminer and health-server ports do not collide. No witness registered |
 
-The registry lists nine blocked operator decisions, OPEN-01 through OPEN-09, including the EA-52
+The registry still lists nine blocked clauses, OPEN-01 through OPEN-09, including the EA-52
 correction, readiness body, default threshold, bind authentication, v2 acquisition figures, custom
-URL selection, notification disclosure, and default port collision. Owners and target dates are
+URL selection, notification disclosure, and default port collision. Registry status is not a current assessment of each underlying documentation gap: `/ready` already documents components (`README.md:187`), and the default port collision is resolved (`docs/requirements/EXPOSED-API.md` EA-U6, `tests/test_default_ports.py`). PIT-DEC-017 and PIT-DEC-018 decide the documentation approach; #280 tracks registry reconciliation. Owners and target dates are
 recorded in `specs/story-matrix.json`; see also `docs/requirements/REQUIREMENTS.md` and the appended
 correction in `docs/requirements/EXPOSED-API.md`. API-08 describes a down dependency; it is not an
 exhaustive explanation of unhealthy status, which also includes stream state
@@ -115,6 +115,10 @@ exhaustive explanation of unhealthy status, which also includes stream state
 includes printed configuration matching the effective port. OPS-03 distinguishes assessment-insert
 errors from wallet and funding persistence warnings. OPS-02 separates successful delivery,
 deduplication, failed-channel eligibility, and the ambiguity window in its four clauses above.
+
+Since the earlier audit, `tests/stories/test_pipeline_http.py` uses `FakeV2TradesServer`, and the
+possible-data-loss story substitutes an available database checker (`tests/stories/_harness.py` and
+`tests/stories/test_pipeline_continuity.py`). That story does not prove a real database probe.
 
 ## Current gate and evidence limits
 

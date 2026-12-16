@@ -92,7 +92,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 | EA-49 | HTTP server on `0.0.0.0:<HEALTH_PORT>` (all interfaces, no authentication) | aiohttp `TCPSite` | `ingestor/health.py:HealthMonitor.start_http_server` | `tests/ingestor/test_health_server.py` | RP-28 (bind address not documented) |
 | EA-50 | `GET /live` → 200 `{"live": true}` | | `ingestor/health.py:HealthMonitor._handle_live` | `tests/ingestor/test_health_server.py` | RP-29 |
 | EA-51 | `GET /ready` → 200/503 `{"ready": …, "components": …, "reason"?}` | | `ingestor/health.py:HealthMonitor._handle_ready` | `tests/ingestor/test_health_server.py`, `tests/ingestor/test_readiness.py` | RP-30 |
-| EA-52 | `GET /health` → JSON with `status`, `timestamp`, `uptime_seconds`, `components`, `streams`, `ingestion`, `trades`, `last_error`, `alert_path` and freshness fields | | `ingestor/health.py:HealthMonitor._handle_health`, `ingestor/alert_path_health.py` | `tests/ingestor/test_health_server.py`, `tests/detector/test_alert_path.py` | RP-31 |
+| EA-52 | `GET /health` → JSON with `status`, `timestamp`, `uptime_seconds`, `components` (including `ingestion`), `streams` (including `trades`), `last_error`, `alert_path` and freshness fields | | `ingestor/health.py:HealthMonitor._handle_health`, `ingestor/alert_path_health.py` | `tests/ingestor/test_health_server.py`, `tests/detector/test_alert_path.py` | RP-31 |
 | EA-53 | `GET /metrics` (Prometheus text): `polymarket_events_total`, `polymarket_events_per_second`, `polymarket_stream_status`, `polymarket_last_event_timestamp`, `polymarket_event_latency_seconds`, `polymarket_health_status`, `polymarket_ingest_state`, `polymarket_ingest_requests_total`, `polymarket_ingest_rows_total`, `polymarket_ingest_boundary_timestamp_seconds`, `polymarket_ingest_provider_lag_seconds`, `polymarket_ingest_page_span_seconds`, `polymarket_ingest_loss_events_total`, `polymarket_ingest_request_duration_seconds` | | `ingestor/health.py:115-150`, `ingestor/trade_poller.py:111-134` | `tests/ingestor/test_health_server.py`, `tests/ingestor/test_trade_poller.py` | RP-33, RP-72 (latency histogram not listed) |
 | EA-54 | Outbound: Polymarket Data API `GET /v2/trades` (anonymous; cursor walk, `limit=1000`, ≤20 pages/20,000 rows per cycle) | client | `ingestor/acquisition.py:V2TradesSource`, `ingestor/v2_cursor_walk.py` | `tests/ingestor/test_v2_acquisition.py`, `tests/ingestor/test_v2_cursor_walk.py` | RP-65, RP-66 |
 | EA-55 | Outbound: v1-envelope trades client (`limit=10000`, recovery `offset=10000`), used only for a custom non-`/v2/trades` URL | client | `ingestor/trades_source.py:TradesSourceClient` | `tests/ingestor/test_trades_source.py` | RP-66 |
@@ -151,11 +151,11 @@ them, and the package is not published to PyPI, but they are importable and ther
 | EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8081` | Resolved: default host ports are distinct. Explicitly choosing Adminer port 8080 requires a different health port. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
 | EA-U7 | `DETECTOR_SIZE_VOLUME_THRESHOLD` accepts values `> 1.0` | Not a default, and allowed on purpose (spec 004 research R03: no invented maximum of 1). A value above 1.0 requires a trade larger than the whole 24h volume. Listed because the README claims the range is `(0.0, 1.0]`. | `config.py:DetectorSettings.size_volume_threshold`, `tests/test_config.py:test_detector_settings_size_volume_threshold_ratio_above_one_allowed` |
 
-### Correction (2026-12-11, appended; the EA-52 row is left as originally written)
+### Correction (originally appended 2026-12-11; EA-52 row now aligned)
 
-EA-52 lists top-level `/health` fields `ingestion` and `trades`. The served body has neither:
+EA-52 previously listed top-level `/health` fields `ingestion` and `trades`. The served body has neither:
 per-component status is under `components` (`components.ingestion`) and stream status under
-`streams` (`streams.trades`). See `ingestor/health.py:_build_health_body` and
-`ingestor/alert_path_health.py:_build_health_body`. Story-level HTTP coverage of EA-49 to EA-53,
-including the routes whose behaviour no test checks at the HTTP boundary, is audited in
+`streams` (`streams.trades`). See `src/polymarket_insider_tracker/ingestor/health.py:674` and
+`src/polymarket_insider_tracker/ingestor/alert_path_health.py:54`. Story-level HTTP coverage of EA-49 to EA-53
+is audited in
 [`docs/testing/story-coverage.md`](../testing/story-coverage.md).
