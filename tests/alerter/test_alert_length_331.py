@@ -67,17 +67,26 @@ def parsed_length(message: str) -> int:
 
 
 def test_parsed_length_escaped_bracket_before_link() -> None:
+    # Arrange
     message = r"\[\. [wallet](url)"
+    # Act
+    # Assert
     assert parsed_length(message) == 9  # "[. wallet"
 
 
 def test_parsed_length_link_after_escaped_backslash() -> None:
+    # Arrange
     message = r"\\[text](url)"
+    # Act
+    # Assert
     assert parsed_length(message) == 5  # "\text"
 
 
 def test_parsed_length_astral_link_text() -> None:
+    # Arrange
     message = "[A😀🛰](url)"
+    # Act
+    # Assert
     assert parsed_length(message) == 5  # A and two astral characters
 
 
