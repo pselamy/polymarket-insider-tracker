@@ -269,8 +269,9 @@ owned gaps, and hand off for review.
 - [x] T028 Prepare the pull request only after T024–T027 converge; verify required checks at the exact
   head; merge only after independent review and required checks pass, then verify the resulting commit/tree and main CI [Constitution §Development Workflow 9]
   Evidence (2026-09-10): PR #121 opened only after local convergence; all required push and pull
-  checks passed at the exact final head. The implementation PR remains unmerged pending Patrick's
-  separate approval.
+  checks passed at the exact final head. At that checkpoint the implementation PR was unmerged.
+  Reconciliation: [PR #121](https://github.com/pselamy/polymarket-insider-tracker/pull/121)
+  merged as `0d5033c`; [main CI](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/34492083953) passed. The approved identity correction and final reviews are recorded in [verification.md:76](evidence/verification.md#L76).
 
 ---
 

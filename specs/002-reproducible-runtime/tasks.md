@@ -416,8 +416,10 @@ The AG prefix isolates this documentation ledger from the fakes ledger above.
 - [X] AG004 Run existing static and compatibility profiles; results are in `evidence/agent-guidance.md`.
 - [X] AG005 Reconcile against merged PR117 and independently review the guidance diff;
   reviewer returned SHIP and fresh all-profile / Python 3.11–3.12 compatibility passed.
-- [ ] AG006 Open the separate PR and verify required checks at its exact head.
-- [ ] AG007 Merge after independent review and required checks pass, and verify resulting main CI.
+- [x] AG006 Open the separate PR and verify required checks at its exact head.
+- [x] AG007 Merge after independent review and required checks pass, and verify resulting main CI.
+
+  Reconciliation: [PR #118](https://github.com/pselamy/polymarket-insider-tracker/pull/118) merged as `98a9caa`; [main CI](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/34315053532) passed. The prior review and local-profile evidence is in [agent-guidance.md:65](evidence/agent-guidance.md#L65); the PR checks passed.
 
 ### T5 receipt-binding correction (2026-09-12)
 
@@ -468,7 +470,9 @@ checks, publication, approval or merge is asserted.
   the corrected control initializes real Git, proves a nested file is ignored, and checks that removing
   only the ignore-protection flag passes while the actual command fails. Prove missing-root failure
   through E902; C901 alone had warned with exit zero and did not satisfy this control.
-- [ ] CX004 Run complete static, supported compatibility and real disposable service profiles on
+- [x] CX004 Run complete static, supported compatibility and real disposable service profiles on
   the candidate; retain actual source-bound receipts and any environment limitations.
-- [ ] CX005 Obtain independent exact-candidate review; publish only after required local checks.
-- [ ] CX006 Verify required hosted checks, independently reviewed authorized merge and resulting-main success.
+- [x] CX005 Obtain independent exact-candidate review; publish only after required local checks.
+- [x] CX006 Verify required hosted checks, independently reviewed authorized merge and resulting-main success.
+
+  Reconciliation: [PR #135](https://github.com/pselamy/polymarket-insider-tracker/pull/135) records static and 3.11–3.13 compatibility, independent review, and passing hosted disposable services; local services were unavailable. It merged as `d61618d`; [main CI](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/39069732974) passed. The enrolled command is recorded in [runtime-verification.md:68](contracts/runtime-verification.md#L68).

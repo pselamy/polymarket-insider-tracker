@@ -8,19 +8,27 @@ planning contract only, not a shippable increment.
 
 ## Phase 1: Setup (planning receipts — done in this packet)
 
-- [ ] T001 Record base/allocations and hydrate prior Phase0 artifacts byte-identically in packet scope
-- [ ] T002 Verify scoring runtime unchanged (no `src/` diff) before reusing replay conclusions.
+- [x] T001 Record base/allocations and hydrate prior Phase0 artifacts byte-identically in packet scope
+- [x] T002 Verify scoring runtime unchanged (no `src/` diff) before reusing replay conclusions.
   Re-run 2026-10-19 against `f2e2167`: `scorer.py`/`pipeline.py` byte-identical; three detector files
   changed by refactors only (`evidence/source-refresh-f2e2167.md`, `scripts/spec004_evidence/check_source_hashes.py`)
 
 ## Phase 2: Foundational (contract pins — proposed in this packet)
 
-- [ ] T003 R01 monetary-volume disposition with claim limits in `research.md` (FR-004/005)
-- [ ] T004 Acquisition-provenance + operator-surface + wallet/size + evidence + storage-amendment + compatibility decisions in `research.md`/`plan.md` (FR-003–011, FR-020)
-- [ ] T005 `data-model.md` raw/usable volume, effective-boundary classification, canonical freshness, envelope amendment (FR-003–010, SC-002/003)
-- [ ] T006 `contracts/scoring-config.md` versioned envelope amendment (FR-003, FR-020, SC-006)
-- [ ] T007 `contracts/detector-api.md` exclusive-boundary table + additive nullable-impact migration (FR-005, FR-009)
-- [ ] T008 Reviewer-owned `checklists/domain-requirements.md`, unchecked (all FR/SC)
+- [x] T003 R01 monetary-volume disposition with claim limits in `research.md` (FR-004/005)
+- [x] T004 Acquisition-provenance + operator-surface + wallet/size + evidence + storage-amendment + compatibility decisions in `research.md`/`plan.md` (FR-003–011, FR-020)
+- [x] T005 `data-model.md` raw/usable volume, effective-boundary classification, canonical freshness, envelope amendment (FR-003–010, SC-002/003)
+- [x] T006 `contracts/scoring-config.md` versioned envelope amendment (FR-003, FR-020, SC-006)
+- [x] T007 `contracts/detector-api.md` exclusive-boundary table + additive nullable-impact migration (FR-005, FR-009)
+- [x] T008 Reviewer-owned `checklists/domain-requirements.md`, unchecked (all FR/SC)
+
+Planning reconciliation: [PR #140](https://github.com/pselamy/polymarket-insider-tracker/pull/140)
+merged the packet as `b051972`: base artifacts and replay qualification ([implementation-validation.md:8](evidence/implementation-validation.md#L8)),
+R01 ([research.md:14](research.md#L14)), decisions ([plan.md:63](plan.md#L63)),
+[data model](data-model.md#L1), [scoring contract](contracts/scoring-config.md#L1),
+[detector contract](contracts/detector-api.md#L1), and the [reviewer-owned checklist](checklists/domain-requirements.md#L1).
+T002 records the planning-time comparison, not a claim that scoring remains unchanged today.
+T008 records creation of the checklist only; its human-owned criteria remain unchecked.
 
 ## Phase 3: US1 Explainable core assessment [US1] (future implementation)
 
