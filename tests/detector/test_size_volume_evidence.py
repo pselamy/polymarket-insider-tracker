@@ -8,7 +8,6 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from fakeredis import FakeAsyncRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -275,9 +274,7 @@ async def _replay_observed(spec: dict[str, JsonValue]) -> dict[str, object]:
     size_eval = await SizeAnomalyDetector(source, clock=lambda: NOW).evaluate(
         trade, evaluated_at=NOW, daily_volume=explicit_dec
     )
-    assessment = await RiskScorer(FakeAsyncRedis()).assess(
-        SignalBundle(trade, None, size_eval.signal, None)
-    )
+    assessment = await RiskScorer().assess(SignalBundle(trade, None, size_eval.signal, None))
     signal = size_eval.signal
     return {
         "volume_state": size_eval.volume.verdict.state.value,
@@ -410,7 +407,7 @@ async def _size_only_assessment(threshold: float) -> RiskAssessment:
     size_eval = await SizeAnomalyDetector(source, clock=lambda: NOW).evaluate(
         TRADE, evaluated_at=NOW
     )
-    return await RiskScorer(FakeAsyncRedis(), alert_threshold=threshold).assess(
+    return await RiskScorer(alert_threshold=threshold).assess(
         SignalBundle(TRADE, None, size_eval.signal, None)
     )
 

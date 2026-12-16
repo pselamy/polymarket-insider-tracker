@@ -153,9 +153,7 @@ async def _one_book_view(
     """Book impact, evidence document and persisted book impact for one size evaluation."""
     measured = evaluation.signal.book_impact_measured if evaluation.signal else "signal"
     evidence = TradeEvidence(now, default_detector_config(), size=evaluation)
-    assessment = await RiskScorer(FakeAsyncRedis()).assess(
-        SignalBundle(trade, None, evaluation.signal, evidence)
-    )
+    assessment = await RiskScorer().assess(SignalBundle(trade, None, evaluation.signal, evidence))
     doc = compose_document(assessment, assessment.scoring_config or "{}", evidence)
     size_doc = doc.evaluation_evidence.get("size") if doc.evaluation_evidence else None
     dto = assessment_dto(assessment, alert_threshold=0.8, detector_config=default_detector_config())
@@ -179,20 +177,16 @@ async def _trigger_views(
     trade: TradeEvent, now: datetime
 ) -> tuple[list[str], list[str], list[str], list[str]]:
     """Triggered signal names for an empty bundle, a large non-niche trade and a niche trade."""
-    empty = await RiskScorer(FakeAsyncRedis()).assess(SignalBundle(trade, None, None, None))
+    empty = await RiskScorer().assess(SignalBundle(trade, None, None, None))
     non_niche_trade = create_trade_event(size=Decimal("5000"), price=Decimal("1"))
     meta_large = FakeMetadataSync()
     meta_large.fallback = stamped_volume_market(non_niche_trade, volume="100000")
     eval_large = await SizeAnomalyDetector(meta_large).evaluate(non_niche_trade, evaluated_at=now)
-    large = await RiskScorer(FakeAsyncRedis()).assess(
-        SignalBundle(non_niche_trade, None, eval_large.signal, None)
-    )
+    large = await RiskScorer().assess(SignalBundle(non_niche_trade, None, eval_large.signal, None))
     meta_niche = FakeMetadataSync()
     meta_niche.fallback = stamped_volume_market(trade, volume="10000")
     eval_niche = await SizeAnomalyDetector(meta_niche).evaluate(trade, evaluated_at=now)
-    niche = await RiskScorer(FakeAsyncRedis()).assess(
-        SignalBundle(trade, None, eval_niche.signal, None)
-    )
+    niche = await RiskScorer().assess(SignalBundle(trade, None, eval_niche.signal, None))
     prohibited = [
         name
         for assessed in (empty, large, niche)

@@ -302,3 +302,11 @@ Resulting `detector/fresh_wallet.py` sha256 after this change (merged with main)
 ## Twenty-fifth refresh: configurable health bind (2026-12-15)
 
 `base_commit` stays 3aafd0b. `pipeline.py` passes the configured health host to the HTTP server and reports the redacted host on bind failure. The default remains `0.0.0.0`; no detector, scoring, persistence or delivery behavior changes. The current-base `pipeline.py` hash is refreshed; the historical replay receipt remains unchanged.
+
+## Twenty-sixth refresh: unused scorer Redis parameters (#299)
+
+`base_commit` stays 3aafd0b. `detector/scorer.py` removes the unused `redis` and
+`key_prefix` constructor parameters, their stored fields, and the unused default prefix.
+The constructor, example, and callers change; scoring rules, thresholds, ordering, and
+persisted values do not. The `detector/scorer.py` hash is re-pinned; all other source
+hashes and the historical replay receipt remain unchanged.

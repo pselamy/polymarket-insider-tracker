@@ -21,6 +21,10 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **RiskScorer constructor migration (PIT-DEC-014, Principle V):** Remove the positional or
+  keyword `redis` argument and the `key_prefix` keyword when constructing `RiskScorer`; use
+  `RiskScorer()` or retain only supported `weights` and `alert_threshold` keywords. These
+  arguments and `detector.scorer.DEFAULT_REDIS_KEY_PREFIX` were unused; scoring is unchanged.
 - **Adminer port migration (Principle V):** Compose Adminer now defaults to host port `8081`
   instead of `8080`. To keep `8080`, set `ADMINER_PORT=8080` in `.env` and use a different
   `HEALTH_PORT` or `--health-port` for the tracker. The health port still defaults to `8080`.
