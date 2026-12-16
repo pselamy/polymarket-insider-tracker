@@ -1,7 +1,6 @@
 """G1 (DECISION D1b): the wallet group is non-scoring until a T027 PASS receipt (FR-007c)."""
 
 import pytest
-from fakeredis import FakeAsyncRedis
 
 from polymarket_insider_tracker.detector.models import FreshWalletSignal, SizeAnomalySignal
 from polymarket_insider_tracker.detector.scorer import (
@@ -19,7 +18,7 @@ from polymarket_insider_tracker.profiler.models import WalletProfile
 
 @pytest.fixture
 def scorer() -> RiskScorer:
-    return RiskScorer(FakeAsyncRedis())
+    return RiskScorer()
 
 
 def _size_signal(trade: TradeEvent, confidence: float, *, niche: bool) -> SizeAnomalySignal:

@@ -2423,7 +2423,7 @@ class TestPositionalMappingArgumentRedaction:
         """The rendering correction is observed at a real application callsite:
         ``RiskScorer.set_weights`` logs its weights mapping positionally, and
         the console printed the literal ``%s`` before N-R27-2 was closed."""
-        scorer = RiskScorer(FakeAsyncRedis())
+        scorer = RiskScorer()
 
         def update() -> None:
             with pytest.warns(DeprecationWarning, match="set_weights"):

@@ -14,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from fakeredis import FakeAsyncRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from scripts.spec004_evidence.check_envelope import reconstruct, schema_for, validate
@@ -110,7 +109,7 @@ async def _evaluate_and_score(
     config = capture_detector_config(wallet_detector, size_detector)
     evidence = TradeEvidence(evaluated_at, config, wallet_eval, size_eval)
     bundle = SignalBundle(trade, wallet_eval.signal, size_eval.signal, evidence)
-    assessment = await RiskScorer(FakeAsyncRedis()).assess(bundle)
+    assessment = await RiskScorer().assess(bundle)
     return wallet_detector, evidence, assessment, config
 
 

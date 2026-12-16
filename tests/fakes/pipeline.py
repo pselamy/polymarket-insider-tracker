@@ -223,8 +223,8 @@ def _dispatcher(
     return AlertDispatcher(list(channels), history=history, dry_run=dry_run)
 
 
-def _scorer(settings: Settings, redis: Redis) -> RiskScorer:
-    return RiskScorer(redis, alert_threshold=settings.detector.alert_threshold)
+def _scorer(settings: Settings) -> RiskScorer:
+    return RiskScorer(alert_threshold=settings.detector.alert_threshold)
 
 
 async def wire_pipeline(
@@ -289,7 +289,7 @@ async def wire_pipeline(
         fresh_wallet_detector=fresh_detector,
         size_anomaly_detector=size_detector,
         detector_config=default_detector_config(),
-        risk_scorer=_scorer(settings, redis),
+        risk_scorer=_scorer(settings),
         alert_formatter=substitutes.formatter or AlertFormatter(verbosity="detailed"),
         alert_dispatcher=_dispatcher(settings, redis, channels, pipeline.dry_run),
         trade_poller=substitutes.poller or pipeline.poller,
