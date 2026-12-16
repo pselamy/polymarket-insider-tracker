@@ -24,8 +24,10 @@ Current work follows fork-based branch and pull-request discipline:
   draft pull requests against `main` on the upstream repository.
 - Before merge, each pull request is reviewed by a different model than the author alongside
   required automated verification gates.
-- Merge into `main` happens on the owner side after review and required checks pass; the bot
-  implementer never approves or merges pull requests.
+- Merge into `main` happens on the owner side after review and required checks pass, as required by
+  [constitution workflow rule 9](../.specify/memory/constitution.md#development-workflow-and-quality-gates)
+  (lines 125–129);
+  the bot implementer never approves or merges pull requests.
 
 ## Activate One Slice Explicitly
 
