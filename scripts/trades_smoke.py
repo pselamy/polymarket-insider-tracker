@@ -3,8 +3,8 @@
 
 The deterministic core, ``run_smoke``, takes an injected ``httpx.AsyncClient`` and classifies each
 response into exactly one of seven named cases; ``--live`` performs one bounded anonymous request
-per selected coverage mode (the v2 ``{data, pagination}`` envelope for the official v2 endpoint,
-the default, the v1 list body otherwise). Records are aggregate-only — no wallet, name, pseudonym,
+per selected coverage mode using the Data API v2 ``{data, pagination}`` envelope for every
+accepted HTTP(S) ``POLYMARKET_TRADES_URL``. Records are aggregate-only — no wallet, name, pseudonym,
 profile value, or raw row is retained and the body is hashed and discarded — and the command never
 opens Redis or PostgreSQL, never sends a credential, and is in no verifier profile or CI job; see
 ``contracts/live-smoke.md``. Exit status: ``0`` all passed and reachable; ``1`` any failed record
@@ -28,14 +28,14 @@ from typing import Literal, NoReturn
 import httpx
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL, reject_v1_trades_url
-from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, parse_trade_row
-from polymarket_insider_tracker.ingestor.trades_source import (
-    RETRY_AFTER_CAP_SECONDS,
+from polymarket_insider_tracker.ingestor._http_attempt import redacted_url
+from polymarket_insider_tracker.ingestor._retry import RETRY_AFTER_CAP_SECONDS
+from polymarket_insider_tracker.ingestor.source_types import (
     TradesPage,
     TradesTerminalError,
     TradesTransientError,
-    redacted_url,
 )
+from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, parse_trade_row
 from polymarket_insider_tracker.ingestor.v2_smoke import make_smoke_source
 
 DEFAULT_TRADES_URL = OFFICIAL_V2_TRADES_URL

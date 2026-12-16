@@ -1,9 +1,9 @@
 """Select and drive the documented trades acquisition path from the configured URL.
 
-When the configured URL is explicitly the documented v2 route (``/v2/trades``, the official v2
-endpoint, or a proxy mounted there), acquisition runs as one bounded cursor walk per cycle over the
-``{data, pagination}`` envelope. Every other URL — including the default official v1 ``/trades``
-endpoint — keeps the existing v1 page client unchanged.
+Every accepted HTTP(S) ``POLYMARKET_TRADES_URL`` runs as one bounded cursor walk per cycle over
+the Data API v2 ``{data, pagination}`` envelope (the retired official v1 route is rejected at
+configuration load). Any custom proxy returning a v1 JSON array or non-envelope body fails closed
+with terminal ``incompatible-schema`` without advancing the durable boundary.
 
 The v2 path reuses the merged pieces rather than re-implementing them: :class:`CursorWalk` for the
 bounded walk, the injected :class:`AttemptBudget` for the rolling request ceiling, and the poller's
@@ -27,8 +27,6 @@ import random
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import Final
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -40,19 +38,19 @@ from polymarket_insider_tracker.ingestor._http_attempt import (
     AttemptTransientError,
     HttpAttempts,
     RequestAttempt,
+    redacted_url,
 )
 from polymarket_insider_tracker.ingestor._retry import MAX_RETRIES, RandomSource
-from polymarket_insider_tracker.ingestor.trade_row_v2 import translate_v2_row
-from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
-from polymarket_insider_tracker.ingestor.trades_source import (
+from polymarket_insider_tracker.ingestor.source_types import (
     ResponseHeaders,
     TradesPage,
     TradesRequest,
-    TradesSourceClient,
     TradesTerminalError,
     TradesTransientError,
     start_for,
 )
+from polymarket_insider_tracker.ingestor.trade_row_v2 import translate_v2_row
+from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
 from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, CursorWalk
 from polymarket_insider_tracker.ingestor.v2_page import (
     V2Page,
@@ -65,26 +63,17 @@ from polymarket_insider_tracker.ingestor.v2_page import (
 
 __all__ = [
     "OFFICIAL_V2_TRADES_URL",
-    "V2_TRADES_PATH",
     "V2PageHttpTransport",
     "V2TradesSource",
     "V2UnparseableBodyError",
     "make_trades_source",
-    "uses_v2_envelope",
 ]
-
-V2_TRADES_PATH: Final[str] = "/v2/trades"
 
 Clock = Callable[[], float]
 Sleeper = Callable[[float], Awaitable[None]]
 ProofCheck = Callable[[Sequence[TradeObservation]], bool]
 ProofFactory = Callable[[int], ProofCheck]
 AttemptsCallback = Callable[[RequestAttempt], None]
-
-
-def uses_v2_envelope(url: str) -> bool:
-    """Whether ``url`` is explicitly the documented v2 route (path ``/v2/trades``)."""
-    return urlsplit(url).path.rstrip("/") == V2_TRADES_PATH
 
 
 class V2UnparseableBodyError(V2TransientError):
@@ -204,6 +193,7 @@ class V2TradesSource:
         max_pages: int = MAX_WALK_PAGES,
         max_retries: int = MAX_RETRIES,
     ) -> None:
+        self._url = url
         self._taker_only = coverage == "taker-only"
         self._clock = clock
         self._sleeper = sleeper
@@ -277,7 +267,9 @@ class V2TradesSource:
             return result.pages
         except V2SourceError as exc:
             raise TradesTerminalError(
-                f"incompatible-schema: {exc}", status=None, reason="incompatible-schema"
+                f"incompatible-schema: {exc} from {redacted_url(self._url)}",
+                status=None,
+                reason="incompatible-schema",
             ) from exc
         except V2UnparseableBodyError as exc:
             raise TradesTerminalError(
@@ -355,19 +347,9 @@ def make_trades_source(
     sleeper: Sleeper = asyncio.sleep,
     random_source: RandomSource = random.random,
     on_attempt: AttemptsCallback | None = None,
-) -> TradesSourceClient | V2TradesSource:
-    """Select the acquisition client from the configured URL (v2 only for the documented route)."""
-    if uses_v2_envelope(url):
-        return V2TradesSource(
-            client,
-            url=url,
-            coverage=coverage,
-            clock=clock,
-            sleeper=sleeper,
-            random_source=random_source,
-            on_attempt=on_attempt,
-        )
-    return TradesSourceClient(
+) -> V2TradesSource:
+    """Construct the Data API v2 acquisition client for any accepted HTTP(S) trades URL."""
+    return V2TradesSource(
         client,
         url=url,
         coverage=coverage,

@@ -1,5 +1,6 @@
 """Tests for composite risk scorer."""
 
+import inspect
 import json
 from collections.abc import MutableMapping
 from dataclasses import replace
@@ -211,15 +212,22 @@ class TestRiskAssessment:
 class TestRiskScorerInit:
     """Tests for RiskScorer initialization."""
 
-    def test_default_initialization(self, fake_redis: FakeAsyncRedis) -> None:
+    def test_constructor_excludes_redis_parameters(self) -> None:
+        removed = {"redis", "key_prefix"}
+
+        parameters = inspect.signature(RiskScorer).parameters
+
+        assert removed.isdisjoint(parameters)
+
+    def test_default_initialization(self) -> None:
         """Test scorer initializes with default values."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
 
         assert scorer.alert_threshold == DEFAULT_ALERT_THRESHOLD
 
-    def test_custom_configuration(self, fake_redis: FakeAsyncRedis) -> None:
+    def test_custom_configuration(self) -> None:
         """Test scorer with a custom threshold."""
-        scorer = RiskScorer(fake_redis, alert_threshold=0.7)
+        scorer = RiskScorer(alert_threshold=0.7)
 
         assert scorer.alert_threshold == 0.7
 
@@ -232,11 +240,9 @@ class TestRiskScorerInit:
 class TestWeightedScoreCalculation:
     """Tests for weighted score calculation."""
 
-    def test_no_signals_zero_score(
-        self, fake_redis: FakeAsyncRedis, sample_trade: TradeEvent
-    ) -> None:
+    def test_no_signals_zero_score(self, sample_trade: TradeEvent) -> None:
         """Test score is zero when no signals present."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(trade_event=sample_trade)
 
         score, count = scorer.calculate_weighted_score(bundle)
@@ -246,12 +252,11 @@ class TestWeightedScoreCalculation:
 
     def test_fresh_wallet_only(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
     ) -> None:
         """G1: a wallet signal alone is recorded evidence and scores nothing (was 0.32)."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -264,12 +269,11 @@ class TestWeightedScoreCalculation:
 
     def test_size_anomaly_only(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         """Test score with only size anomaly signal."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             size_anomaly_signal=size_anomaly_signal,
@@ -284,7 +288,6 @@ class TestWeightedScoreCalculation:
 
     def test_size_anomaly_non_niche(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         sample_metadata: MarketMetadata,
     ) -> None:
@@ -298,7 +301,7 @@ class TestWeightedScoreCalculation:
             confidence=0.7,
             factors={},
         )
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             size_anomaly_signal=signal,
@@ -312,13 +315,12 @@ class TestWeightedScoreCalculation:
 
     def test_wallet_signal_adds_no_bonus_while_the_group_is_non_scoring(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         """G1: a wallet signal beside a size signal changes nothing (was 0.888, bonus 1.2)."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -333,7 +335,6 @@ class TestWeightedScoreCalculation:
 
     def test_full_confidence_size_score_is_the_size_ceiling_without_wallet_inflation(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         sample_wallet_profile: WalletProfile,
         sample_metadata: MarketMetadata,
@@ -356,7 +357,7 @@ class TestWeightedScoreCalculation:
             factors={},
         )
 
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_signal,
@@ -380,13 +381,12 @@ class TestAssessMethod:
     @pytest.mark.asyncio
     async def test_assess_triggers_alert(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         """An operator override at or below the size ceiling still alerts (D2 R0)."""
-        scorer = RiskScorer(fake_redis, alert_threshold=0.4)
+        scorer = RiskScorer(alert_threshold=0.4)
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -398,14 +398,12 @@ class TestAssessMethod:
         assert assessment.should_alert is True
         assert assessment.signals_triggered == 1
         assert assessment.weighted_score == 0.42
-        assert RiskScorer(fake_redis).scoring_config != scorer.scoring_config
+        assert RiskScorer().scoring_config != scorer.scoring_config
 
     @pytest.mark.asyncio
-    async def test_assess_no_alert_below_threshold(
-        self, fake_redis: FakeAsyncRedis, sample_trade: TradeEvent
-    ) -> None:
+    async def test_assess_no_alert_below_threshold(self, sample_trade: TradeEvent) -> None:
         """Test assess does not alert for low-risk trades."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(trade_event=sample_trade)
 
         assessment = await scorer.assess(bundle)
@@ -437,7 +435,7 @@ class TestAssessMethod:
             ),
         )
 
-        assessment = await RiskScorer(fake_redis, alert_threshold=0.4).assess(bundle)
+        assessment = await RiskScorer(alert_threshold=0.4).assess(bundle)
 
         assert assessment.weighted_score == 0.4
         assert assessment.should_alert is True
@@ -449,7 +447,6 @@ class TestAssessMethod:
     @pytest.mark.asyncio
     async def test_assessment_replays_exactly_from_persisted_precision_inputs(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
         size_anomaly_signal: SizeAnomalySignal,
@@ -465,7 +462,7 @@ class TestAssessMethod:
             ),
         )
 
-        assessment = await RiskScorer(fake_redis).assess(bundle)
+        assessment = await RiskScorer().assess(bundle)
 
         quantum = Decimal("0.001")
         stored_size = quantize_score_value(size_conf)
@@ -485,7 +482,7 @@ class TestAssessMethod:
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         """Test that RiskScorer evaluates risk only, does not deduplicate, and writes zero Redis keys."""
-        scorer = RiskScorer(fake_redis, alert_threshold=0.4)
+        scorer = RiskScorer(alert_threshold=0.4)
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -502,12 +499,11 @@ class TestAssessMethod:
     @pytest.mark.asyncio
     async def test_assess_preserves_signals(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
     ) -> None:
         """Test assess preserves original signals in assessment."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -530,11 +526,10 @@ class TestBatchAnalysis:
     @pytest.mark.asyncio
     async def test_assess_batch(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_wallet_profile: WalletProfile,
     ) -> None:
         """Test batch assessment returns assessments for all bundles."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
 
         bundles: list[SignalBundle] = []
         for trade in indexed_trades(3):
@@ -552,9 +547,9 @@ class TestBatchAnalysis:
         assert all(isinstance(a, RiskAssessment) for a in assessments)
 
     @pytest.mark.asyncio
-    async def test_assess_batch_empty(self, fake_redis: FakeAsyncRedis) -> None:
+    async def test_assess_batch_empty(self) -> None:
         """Test batch assessment with empty list."""
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
 
         assessments = await scorer.assess_batch([])
 
@@ -575,8 +570,8 @@ class TestScoringIdentityAndCompatibility:
         assert not isinstance(DEFAULT_WEIGHTS, MutableMapping)
         assert not hasattr(DEFAULT_WEIGHTS, "__setitem__")
 
-    def test_get_weights_returns_defensive_copy(self, fake_redis: FakeAsyncRedis) -> None:
-        scorer = RiskScorer(fake_redis)
+    def test_get_weights_returns_defensive_copy(self) -> None:
+        scorer = RiskScorer()
 
         weights = scorer.get_weights()
 
@@ -588,21 +583,19 @@ class TestScoringIdentityAndCompatibility:
     def test_algorithm_version_is_pinned(self) -> None:
         assert SCORING_ALGORITHM_VERSION == "004.1"
 
-    def test_weights_constructor_argument_works_with_deprecation_warning(
-        self, fake_redis: FakeAsyncRedis
-    ) -> None:
+    def test_weights_constructor_argument_works_with_deprecation_warning(self) -> None:
         custom = {"fresh_wallet": 0.5, "size_anomaly": 0.3, "niche_market": 0.2}
 
         with pytest.warns(DeprecationWarning, match="weights constructor argument"):
-            scorer = RiskScorer(fake_redis, weights=custom)
+            scorer = RiskScorer(weights=custom)
 
         assert scorer.get_weights() == custom
         # The caller's dictionary is copied, not aliased.
         custom["fresh_wallet"] = 0.99
         assert scorer.get_weights()["fresh_wallet"] == 0.5
 
-    def test_set_weights_works_with_deprecation_warning(self, fake_redis: FakeAsyncRedis) -> None:
-        scorer = RiskScorer(fake_redis)
+    def test_set_weights_works_with_deprecation_warning(self) -> None:
+        scorer = RiskScorer()
 
         with pytest.warns(DeprecationWarning, match="set_weights"):
             scorer.set_weights({"fresh_wallet": 0.6, "size_anomaly": 0.25, "niche_market": 0.15})
@@ -613,11 +606,10 @@ class TestScoringIdentityAndCompatibility:
     @pytest.mark.asyncio
     async def test_assessment_records_version_and_canonical_config(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
     ) -> None:
-        scorer = RiskScorer(fake_redis, alert_threshold=0.8)
+        scorer = RiskScorer(alert_threshold=0.8)
         bundle = SignalBundle(trade_event=sample_trade, fresh_wallet_signal=fresh_wallet_signal)
 
         assessment = await scorer.assess(bundle)
@@ -638,14 +630,11 @@ class TestScoringIdentityAndCompatibility:
         assert assessment.scoring_config == json.dumps(
             config, sort_keys=True, separators=(",", ":")
         )
-        assert (
-            assessment.scoring_config == RiskScorer(fake_redis, alert_threshold=0.8).scoring_config
-        )
+        assert assessment.scoring_config == RiskScorer(alert_threshold=0.8).scoring_config
 
     @pytest.mark.asyncio
     async def test_custom_weight_assessment_replays_from_its_own_config(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
         size_anomaly_signal: SizeAnomalySignal,
@@ -654,7 +643,7 @@ class TestScoringIdentityAndCompatibility:
         weights recorded in its own scoring_config — nothing else is needed."""
         custom = {"fresh_wallet": 0.7, "size_anomaly": 0.2, "niche_market": 0.1}
         with pytest.warns(DeprecationWarning):
-            scorer = RiskScorer(fake_redis, weights=custom)
+            scorer = RiskScorer(weights=custom)
         bundle = SignalBundle(
             trade_event=sample_trade,
             fresh_wallet_signal=fresh_wallet_signal,
@@ -679,7 +668,6 @@ class TestScoringIdentityAndCompatibility:
     @pytest.mark.asyncio
     async def test_persisted_record_replays_with_pinned_algorithm_only(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         fresh_wallet_signal: FreshWalletSignal,
         size_anomaly_signal: SizeAnomalySignal,
@@ -696,7 +684,7 @@ class TestScoringIdentityAndCompatibility:
             size_anomaly_signal=size_anomaly_signal,
         )
 
-        assessment = await RiskScorer(fake_redis, alert_threshold=0.8).assess(bundle)
+        assessment = await RiskScorer(alert_threshold=0.8).assess(bundle)
 
         # The "persisted row": quantized confidences, score, threshold, and decision.
         stored_size = quantize_score_value(size_anomaly_signal.confidence)
@@ -730,12 +718,11 @@ class TestDeprecatedWeightCompatibilityInputs:
 
     def test_empty_constructor_weights_fall_back_to_defaults(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         with pytest.warns(DeprecationWarning, match="weights constructor argument"):
-            scorer = RiskScorer(fake_redis, weights={})
+            scorer = RiskScorer(weights={})
 
         score, count = scorer.calculate_weighted_score(
             self._single_signal_bundle(sample_trade, size_anomaly_signal)
@@ -747,12 +734,11 @@ class TestDeprecatedWeightCompatibilityInputs:
 
     def test_partial_constructor_weights_score_missing_signals_as_zero(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
         with pytest.warns(DeprecationWarning, match="weights constructor argument"):
-            scorer = RiskScorer(fake_redis, weights={"size_anomaly": 1.0})
+            scorer = RiskScorer(weights={"size_anomaly": 1.0})
 
         score, count = scorer.calculate_weighted_score(
             self._single_signal_bundle(sample_trade, size_anomaly_signal)
@@ -764,11 +750,10 @@ class TestDeprecatedWeightCompatibilityInputs:
 
     def test_partial_set_weights_scores_missing_signals_as_zero(
         self,
-        fake_redis: FakeAsyncRedis,
         sample_trade: TradeEvent,
         size_anomaly_signal: SizeAnomalySignal,
     ) -> None:
-        scorer = RiskScorer(fake_redis)
+        scorer = RiskScorer()
         with pytest.warns(DeprecationWarning, match="set_weights"):
             scorer.set_weights({"size_anomaly": 1.0})
 
@@ -781,12 +766,11 @@ class TestDeprecatedWeightCompatibilityInputs:
 
     def test_partial_weights_record_effective_zero_contributions(
         self,
-        fake_redis: FakeAsyncRedis,
     ) -> None:
         """A stored row must replay from its own config without knowing the
         missing-key rule, so the implied zeros are recorded explicitly."""
         with pytest.warns(DeprecationWarning, match="weights constructor argument"):
-            scorer = RiskScorer(fake_redis, weights={"size_anomaly": 1.0})
+            scorer = RiskScorer(weights={"size_anomaly": 1.0})
 
         config = json.loads(scorer.scoring_config)
 

@@ -1,6 +1,7 @@
 """Funding chain tracer for wallet analysis.
 
-Provides FundingTracer for best-effort Polygon USDC/MATIC transfer tracing,
+Provides FundingTracer for best-effort Polygon ERC20 USDC transfer tracing only
+(bridged USDC.e and native USDC; native MATIC transfers are not traced),
 persisted for research context without affecting live risk scores, signal counts,
 or alert wording.
 """

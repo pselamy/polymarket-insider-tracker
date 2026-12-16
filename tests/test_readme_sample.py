@@ -13,7 +13,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-from polymarket_insider_tracker.alerter.formatter import AlertFormatter
+from polymarket_insider_tracker.alerter.formatter import RESEARCH_DISCLAIMER, AlertFormatter
 from polymarket_insider_tracker.detector.models import RiskAssessment, SizeAnomalySignal
 from polymarket_insider_tracker.detector.volume_state import (
     SizeVolumeEvidence,
@@ -31,27 +31,31 @@ SAMPLE_END_MARKER = "<!-- sample-alert:end -->"
 ARCHITECTURE_HEADING = "Architecture"
 
 
+README_WALKTHROUGH_TRADE = TradeEvent(
+    market_id="market_abc123",
+    trade_id="tx_001",
+    wallet_address="0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d",
+    side="BUY",
+    outcome="Yes",
+    outcome_index=0,
+    price=Decimal("0.65"),
+    size=Decimal("5000"),
+    timestamp=datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
+    asset_id="token_123",
+    event_title="Will X announce Y by March 2026?",
+)
+README_WALKTHROUGH_MARKET = MarketMetadata(
+    condition_id="market_abc123",
+    question="Will X announce Y by March 2026?",
+    description="",
+    tokens=(),
+    category="science",
+)
+
+
 def _fixture_assessment() -> RiskAssessment:
-    trade = TradeEvent(
-        market_id="market_abc123",
-        trade_id="tx_001",
-        wallet_address="0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d",
-        side="BUY",
-        outcome="Yes",
-        outcome_index=0,
-        price=Decimal("0.65"),
-        size=Decimal("5000"),
-        timestamp=datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
-        asset_id="token_123",
-        event_title="Will X announce Y by March 2026?",
-    )
-    metadata = MarketMetadata(
-        condition_id="market_abc123",
-        question="Will X announce Y by March 2026?",
-        description="",
-        tokens=(),
-        category="science",
-    )
+    trade = README_WALKTHROUGH_TRADE
+    metadata = README_WALKTHROUGH_MARKET
     verdict = VolumeVerdict(
         state=VolumeState.AVAILABLE,
         reason="gamma",
@@ -96,10 +100,13 @@ def _rendered_fixture() -> str:
     return AlertFormatter(verbosity="detailed").format(_fixture_assessment()).plain_text
 
 
-def _readme_sample() -> str:
-    text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    match = SAMPLE_BLOCK.search(text)
+def _extract_sample_alert(readme_text: str) -> str:
+    match = SAMPLE_BLOCK.search(readme_text)
     return "" if match is None else match.group(1)
+
+
+def _readme_sample() -> str:
+    return _extract_sample_alert(_readme_text())
 
 
 def _readme_text() -> str:
@@ -161,3 +168,38 @@ def test_the_architecture_heading_is_parsed_as_a_heading_outside_any_code_block(
 
     # Assert
     assert ARCHITECTURE_HEADING in headings
+
+
+def test_readme_sample_alert_ends_with_canonical_research_disclaimer() -> None:
+    # Arrange
+    expected_suffix = f"\n\nNote: {RESEARCH_DISCLAIMER}"
+
+    # Act
+    sample = _readme_sample()
+
+    # Assert
+    assert sample.endswith(expected_suffix)
+
+
+def test_readme_sample_parity_fails_when_disclaimer_is_missing() -> None:
+    # Arrange
+    rendered = _rendered_fixture()
+    drifted_readme = _readme_text().replace(f"\n\nNote: {RESEARCH_DISCLAIMER}", "", 1)
+
+    # Act
+    extracted = _extract_sample_alert(drifted_readme)
+
+    # Assert
+    assert extracted != rendered
+
+
+def test_readme_sample_parity_fails_when_sample_differs_from_formatter() -> None:
+    # Arrange
+    rendered = _rendered_fixture()
+    drifted_readme = _readme_text().replace("Risk Score: 0.45 (LOW)", "Risk Score: 0.46 (LOW)", 1)
+
+    # Act
+    extracted = _extract_sample_alert(drifted_readme)
+
+    # Assert
+    assert extracted != rendered

@@ -71,8 +71,8 @@ uv run --isolated --locked --all-extras --python 3.12 python scripts/verify.py -
 uv run --isolated --locked --all-extras --python 3.13 python scripts/verify.py --profile compatibility
 ```
 
-On Apple Silicon, record `uname -m` with release evidence and require `arm64`. The repository's advisory
-`macos-14` job must use the same compatibility profile. Full Apple release evidence additionally runs the
+On Apple Silicon, record `uname -m` with release evidence and require `arm64`. Full Apple release
+evidence runs the compatibility profile locally and additionally runs the
 `services` profile locally with Docker Desktop.
 
 ## Expected Failure Examples

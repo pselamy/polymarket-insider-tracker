@@ -27,17 +27,17 @@ from polymarket_insider_tracker.ingestor.models import (
     TradeEvent,
     derive_category,
 )
+from polymarket_insider_tracker.ingestor.source_types import (
+    TradesSourceError,
+    TradesTerminalError,
+    TradesTransientError,
+)
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     IngestionStatus,
     TradePoller,
 )
 from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
-from polymarket_insider_tracker.ingestor.trades_source import (
-    TradesSourceError,
-    TradesTerminalError,
-    TradesTransientError,
-)
 
 __all__ = [
     # CLOB Client

@@ -17,7 +17,6 @@ from polymarket_insider_tracker.ingestor.observation_boundary import BoundaryOri
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
 from tests.fakes import (
     FakeClock,
-    FakeTradesServer,
     FakeV2TradesServer,
     make_test_settings,
     trade_row,
@@ -50,11 +49,6 @@ def _legacy_v1_polymarket() -> PolymarketSettings:
     return PolymarketSettings.model_construct(trades_url=OFFICIAL_V1)
 
 
-def _seed_history(server: FakeTradesServer, *, count: int, newest: int = T0 - 1) -> None:
-    for offset in range(count):
-        server.publish(trade_row(timestamp=newest - offset * 60, transaction=offset, wallet=offset))
-
-
 def _seed_v2_history(server: FakeV2TradesServer, *, count: int, newest: int = T0 - 1) -> None:
     for offset in range(count):
         server.publish(
@@ -63,10 +57,12 @@ def _seed_v2_history(server: FakeV2TradesServer, *, count: int, newest: int = T0
 
 
 async def _run_v1_cycle(clock: FakeClock, redis: FakeAsyncRedis) -> TradePoller:
-    """Run one cycle under the legacy v1 configuration against two seeded trades."""
-    v1_server = FakeTradesServer(clock=FakeClock(NOW))
-    _seed_history(v1_server, count=2)
-    first = _poller(v1_server, clock, redis, _legacy_v1_polymarket(), RecordingTradeCallback())
+    """Run one cycle under the legacy v1 URL namespace against two seeded trades."""
+    v1_namespace_server = FakeV2TradesServer(clock=FakeClock(NOW))
+    _seed_v2_history(v1_namespace_server, count=2)
+    first = _poller(
+        v1_namespace_server, clock, redis, _legacy_v1_polymarket(), RecordingTradeCallback()
+    )
     await first.run_cycle()
     return first
 

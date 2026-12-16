@@ -9,6 +9,11 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal
 
+from polymarket_insider_tracker.alerter._alert_limits import (
+    bound_alert,
+    discord_fits,
+    telegram_length,
+)
 from polymarket_insider_tracker.alerter._volume_comparison import (
     format_discord_volume_field,
     format_volume_comparison_line,
@@ -30,6 +35,12 @@ COLOR_LOW_RISK = 16776960  # Yellow (#FFFF00)
 # Risk level thresholds
 HIGH_RISK_THRESHOLD = 0.7
 MEDIUM_RISK_THRESHOLD = 0.5
+
+# Canonical research-only, non-accusatory, non-financial-advice disclaimer (FR-060 / PIT-FR-038)
+RESEARCH_DISCLAIMER = (
+    "Heuristic research signals are evidence for investigation, "
+    "not proof of illegal activity or financial advice."
+)
 
 
 def truncate_address(address: str, chars: int = 4) -> str:
@@ -117,11 +128,23 @@ class AlertFormatter:
         body = self._build_body(assessment, wallet_short, risk_level, signals)
 
         # Build channel-specific formats
-        discord_embed = self._build_discord_embed(
-            assessment, wallet_short, risk_level, signals, links
+        discord_embed = bound_alert(
+            assessment,
+            links,
+            lambda candidate, channel_links: self._build_discord_embed(
+                candidate, wallet_short, risk_level, signals, channel_links
+            ),
+            discord_fits,
+            {"market": 1019, "wallet": 6000},
         )
-        telegram_md = self._build_telegram_markdown(
-            assessment, wallet_short, risk_level, signals, links
+        telegram_md = bound_alert(
+            assessment,
+            links,
+            lambda candidate, channel_links: self._build_telegram_markdown(
+                candidate, wallet_short, risk_level, signals, channel_links
+            ),
+            lambda message: telegram_length(message) <= 4096,
+            {"market": 4096, "wallet": 4096},
         )
         plain_text = self._build_plain_text(assessment, wallet_short, risk_level, signals, links)
 
@@ -161,7 +184,8 @@ class AlertFormatter:
             return (
                 f"Wallet {wallet_short} made a {trade.side} trade "
                 f"({format_usdc(trade.notional_value)}) with risk score "
-                f"{assessment.weighted_score:.2f} ({risk_level})"
+                f"{assessment.weighted_score:.2f} ({risk_level})\n"
+                f"Note: {RESEARCH_DISCLAIMER}"
             )
 
         # Detailed body
@@ -180,6 +204,9 @@ class AlertFormatter:
 
         if trade.event_title:
             lines.append(f"Market: {trade.event_title}")
+
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)
 
@@ -261,25 +288,32 @@ class AlertFormatter:
             "title": "🚨 Suspicious Activity Detected",
             "color": color,
             "fields": fields,
-            "footer": {"text": "Polymarket Insider Tracker"},
+            "footer": {"text": f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"},
         }
 
-        embed["url"] = links["wallet"]
+        self._add_discord_wallet_url(embed, links)
 
         return embed
+
+    @staticmethod
+    def _add_discord_wallet_url(embed: dict[str, object], links: dict[str, str]) -> None:
+        if "wallet" in links:
+            embed["url"] = links["wallet"]
 
     def _build_telegram_market_line(self, trade: TradeEvent, links: dict[str, str]) -> str:
         market_title = trade.event_title or trade.market_slug or "Unknown Market"
         escaped_title = self._escape_telegram_markdown(market_title)
         if "market" in links:
-            return f"*Market:* [{escaped_title}]({links['market']})"
+            return f"*Market:* [{escaped_title}]({self._escape_telegram_url(links['market'])})"
         return f"*Market:* {escaped_title}"
 
     @staticmethod
     def _build_telegram_link_lines(links: dict[str, str]) -> list[str]:
-        lines = [f"[View Wallet]({links['wallet']})"]
+        lines: list[str] = []
+        if "wallet" in links:
+            lines.append(f"[View Wallet]({AlertFormatter._escape_telegram_url(links['wallet'])})")
         if "market" in links:
-            lines.append(f"[View Market]({links['market']})")
+            lines.append(f"[View Market]({AlertFormatter._escape_telegram_url(links['market'])})")
         return lines
 
     def _build_telegram_markdown(
@@ -305,7 +339,7 @@ class AlertFormatter:
         lines = [
             "🚨 *Suspicious Activity Detected*",
             "",
-            f"*Wallet:* `{wallet_short}`{wallet_suffix}",
+            f"*Wallet:* `{self._escape_telegram_code(wallet_short)}`{wallet_suffix}",
             f"*Risk Score:* {score_str} \\({risk_level}\\)",
             self._build_telegram_market_line(trade, links),
             f"*Trade:* {side_escaped} {outcome_escaped} @ \\${price_str} \\| {usdc_value}",
@@ -321,6 +355,8 @@ class AlertFormatter:
 
         lines.append("")
         lines.extend(self._build_telegram_link_lines(links))
+        lines.append("")
+        lines.append(f"_{self._escape_telegram_markdown(RESEARCH_DISCLAIMER)}_")
 
         return "\n".join(lines)
 
@@ -346,9 +382,20 @@ class AlertFormatter:
             ".",
             "!",
         )
+        text = text.replace("\\", "\\\\")
         for char in special_chars:
             text = text.replace(char, f"\\{char}")
         return text
+
+    @staticmethod
+    def _escape_telegram_code(text: str) -> str:
+        """Escape characters special inside a MarkdownV2 code entity."""
+        return text.replace("\\", "\\\\").replace("`", "\\`")
+
+    @staticmethod
+    def _escape_telegram_url(text: str) -> str:
+        """Escape characters special inside a MarkdownV2 link destination."""
+        return text.replace("\\", "\\\\").replace(")", "\\)")
 
     @staticmethod
     def _build_plain_links(links: dict[str, str]) -> list[str]:
@@ -389,5 +436,7 @@ class AlertFormatter:
 
         lines.append("")
         lines.extend(self._build_plain_links(links))
+        lines.append("")
+        lines.append(f"Note: {RESEARCH_DISCLAIMER}")
 
         return "\n".join(lines)

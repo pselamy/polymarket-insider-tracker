@@ -1,5 +1,7 @@
 # Exposed API
 
+> **Register of record:** [REGISTER.md](REGISTER.md) is now the single reconciled requirement register of record; this file remains as the surface inventory of exposed CLI, configuration, HTTP, storage, and Python APIs.
+
 Every surface the repository already exposes to a user, an operator, or other code. Audited against
 `origin/main` at `49f8770` on 2026-12-10. Paths are relative to `src/polymarket_insider_tracker/`
 unless they start with another top-level directory.
@@ -35,7 +37,7 @@ only appears in `--help` and `--version` output. The only entry point is `python
 | EA-13 | `scripts/mutation_gate.py`, `scripts/traceability.py` (maintainer gates) | n/a | `scripts/mutation_gate.py`, `scripts/traceability.py` | `tests/tooling/test_mutation_gate.py`, `tests/tooling/test_traceability.py` | not documented |
 | EA-14 | `scripts/spec004_evidence/t027_cli.py {sample,plan,walk,judge}` and `t027_capture.py --out --hours --redis` (research evidence tools; `walk` and `t027_capture` contact the live API) | input/output paths required; `walk --prior/--plan/--raw-dir` and `judge --provenance` optional | `scripts/spec004_evidence/` | `tests/spec004_evidence/test_t027_cli.py`, `tests/spec004_evidence/test_t027_capture.py`, `tests/spec004_evidence/test_t027_walk.py` | not documented |
 | EA-15 | `python -m quality.verify` (vendored Relentless CI gates from `quality/checks.json`) | n/a | `quality/` | `tests/quality/` | not documented (AGENTS.md only) |
-| EA-16 | `alembic upgrade head` / `downgrade` using `alembic.ini` and `DATABASE_URL` | n/a | `alembic/env.py`, `alembic/versions/` (4 revisions) | `tests/integration/test_migration_backfill.py`, `tests/integration/test_runtime_services.py` | RP-21 |
+| EA-16 | `alembic upgrade head` / `downgrade` using `alembic.ini` and `DATABASE_URL` | n/a | `alembic/env.py`, `alembic/versions/` (5 revisions) | `tests/integration/test_migration_backfill.py`, `tests/integration/test_runtime_services.py` | RP-21 |
 
 ## 2. Configuration keys and environment variables
 
@@ -67,7 +69,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 | EA-36 | `DRY_RUN` | `false` | bool | `config.py:Settings.dry_run` | `tests/test_main.py` | RP-63 |
 | EA-37 | `HEALTH_PORT` | `8080` | int, 1-65535 | `config.py:Settings.health_port` | `tests/test_main.py` | RP-28 |
 | EA-38 | `.env` file in the working directory, loaded by every settings class | read if present | `config.py` (`env_file=".env"`) | `tests/test_config.py` | RP-16 (step 2) |
-| EA-39 | Docker Compose variables `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_PORT`, `ADMINER_PORT`, `REDIS_INSIGHT_PORT` | `5432`, `polymarket_tracker`, `tracker`, `dev_password`, `6379`, `8080`, `5540` | compose interpolation | `docker-compose.yml` | NONE | RP-79 |
+| EA-39 | Docker Compose variables `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_PORT`, `ADMINER_PORT`, `REDIS_INSIGHT_PORT` | `5432`, `polymarket_tracker`, `tracker`, `dev_password`, `6379`, `8081`, `5540` | compose interpolation | `docker-compose.yml` | NONE | RP-79 |
 | EA-40 | `.env.example` keys `POSTGRES_HOST`, `REDIS_HOST` | `localhost` | none; **read by nothing** (no code or compose reference) | `.env.example` | NONE | no |
 | EA-41 | `RUN_SERVICE_TESTS=1` enables real-service integration tests | unset | test-only | `tests/integration/test_runtime_services.py` | itself | no |
 
@@ -98,7 +100,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 | EA-57 | Outbound: CLOB REST via `py-clob-client` with a token-bucket rate limiter | client | `ingestor/clob_client.py:ClobClient`, `RateLimiter` | `tests/ingestor/test_clob_client.py` | RP-75 |
 | EA-58 | Outbound: Polygon JSON-RPC (nonce, balances, transfer logs) with fallback | client | `profiler/chain.py:PolygonClient`, `profiler/_funding_rpc.py` | `tests/profiler/test_chain.py`, `tests/profiler/test_chain_failover.py` | RP-52 |
 | EA-59 | Outbound: Discord webhook and Telegram Bot API (see EA-45, EA-46) | client | `alerter/channels/` | `tests/alerter/test_dispatcher.py` | RP-08 |
-| EA-60 | WebSocket client `TradeStreamHandler` (deprecated, not used by the pipeline) | client, unwired | `ingestor/websocket.py` | `tests/ingestor/test_websocket*.py` | RP-75 |
+| EA-60 | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Legacy WebSocket client | removed; no WebSocket client remains in `src/` | removed (PR #255) | none | RP-75 (removed) |
 
 The tracker exposes no inbound webhook and no WebSocket server.
 
@@ -111,7 +113,7 @@ handler. Persistent state lives in PostgreSQL and Redis.
 |---|---|---|---|---|---|
 | EA-61 | PostgreSQL table `risk_assessments` (scores, signal fields, `threshold_at_eval`, `scoring_algorithm_version`, `scoring_config` holding the 004.1 evidence document, `delivery_disposition`, `delivery_channels`, `dry_run`, volume and wallet companions) | rows | `storage/models.py`, `assessment_row.py`, `alembic/versions/rev_20260522_1130_risk_assessments.py`, `rev_20260910_0000_safe_observable_operation.py` | `tests/storage/test_risk_assessments_schema.py`, `tests/test_persist_assessment.py` | RP-48, RP-62 |
 | EA-62 | PostgreSQL tables `wallet_profiles`, `funding_transfers` | rows | `storage/models.py`, `storage/repos.py` | `tests/storage/test_repos.py` | RP-45 |
-| EA-63 | PostgreSQL table `wallet_relationships` (model and repository exist; no runtime writer in `pipeline.py`) | rows | `storage/models.py`, `storage/repos.py:RelationshipRepository` | `tests/storage/test_repos.py` | no |
+| EA-63 | Retired `wallet_relationships` storage (PIT-DEC-027, #323) | removed | Alembic `005_drop_wallet_relationships` | `tests/integration/test_wallet_relationships_migration.py` | no |
 | EA-64 | PostgreSQL table `pipeline_terminal_errors` (`reason`, `worker`, `recorded_at`) | rows | `storage/models.py`, `terminal_errors.py`, `alembic/versions/rev_20260920_0000_terminal_errors.py` | `tests/test_terminal_error_durable.py` | not documented |
 | EA-65 | Redis `polymarket:ingest:<source-id>:{checkpoint,identities,loss-events}` | boundary, identity window, loss events | `ingestor/observation_boundary.py` | `tests/ingestor/test_observation_boundary.py`, `tests/integration/test_redis_contract.py` | RP-68 |
 | EA-66 | Redis `alert:dedup:<channel>:<wallet>:<market>` (TTL `DETECTOR_DEDUP_WINDOW_SECONDS`), `alert:ambiguous:<channel>:<wallet>:<market>` (60 s), `alert:record:<id>`, `alert:index:time`, `alert:index:wallet:<w>`, `alert:index:market:<m>` | dedup and history | `alerter/history.py:AlertHistory` | `tests/alerter/test_history.py`, `tests/alerter/test_deduplication.py` | RP-36, RP-37 |
@@ -129,10 +131,10 @@ them, and the package is not published to PyPI, but they are importable and ther
 |---|---|---|---|---|
 | EA-71 | `polymarket_insider_tracker` | `__version__` | yes | `tests/test_main.py` |
 | EA-72 | `polymarket_insider_tracker.ingestor` | `ClobClient`, `ClobClientError`, `RetryError`, `HealthMonitor`, `HealthReport`, `HealthStatus`, `StreamHealth`, `StreamStatus`, `MarketMetadataSync`, `MetadataSyncError`, `SyncState`, `SyncStats`, `Market`, `MarketMetadata`, `Orderbook`, `OrderbookLevel`, `Token`, `TradeEvent`, `derive_category`, `IngestionState`, `IngestionStatus`, `TradePoller`, `TradeObservation`, `TradesSourceError`, `TradesTerminalError`, `TradesTransientError` | yes | `tests/ingestor/` |
-| EA-73 | `polymarket_insider_tracker.ingestor` (unwired names) | `ConsumerGroupExistsError`, `EventPublisher`, `PublisherError`, `StreamEntry` (Redis Streams publisher); `ConnectionState`, `WebSocketStreamStats`, `TradeStreamError`, `TradeStreamHandler` (WebSocket) | **no** | `tests/ingestor/test_publisher*.py`, `tests/ingestor/test_websocket*.py` |
+| EA-73 | `polymarket_insider_tracker.ingestor` (former unwired names) | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Redis Streams publisher and WebSocket exports removed from `ingestor/__init__.py` and modules deleted | removed (PR #255) | none |
 | EA-74 | `polymarket_insider_tracker.profiler` | `WalletAnalyzer`, `EntityRegistry`, `EntityType`, `FundingChain`, `FundingTracer`, `FundingTransfer`, `PolygonClient`, `PolygonClientError`, `RateLimitError`, `RPCError`, `Transaction`, `WalletInfo`, `WalletProfile` | yes (`EntityRegistry` through `WalletAnalyzer`/`FundingTracer`) | `tests/profiler/` |
 | EA-75 | `polymarket_insider_tracker.detector` | `FreshWalletDetector`, `FreshWalletSignal`, `RiskAssessment`, `RiskScorer`, `SignalBundle`, `SizeAnomalyDetector`, `SizeAnomalySignal` | yes | `tests/detector/` |
-| EA-76 | `polymarket_insider_tracker.detector` (unwired names) | `SniperDetector`, `SniperClusterSignal` | **no** | `tests/detector/test_sniper*.py` |
+| EA-76 | `polymarket_insider_tracker.detector` (former unwired names) | *(Removed in PR #255, `be89ffb`, 2026-12-10)* Sniper clustering exports removed from `detector/__init__.py` and `detector/models.py` and module deleted | removed (PR #255) | none |
 | EA-77 | `polymarket_insider_tracker.alerter` | `AlertChannel`, `AlertDispatcher`, `AlertFormatter`, `AlertHistory`, `AlertRecord`, `CircuitBreakerState`, `DiscordChannel`, `DispatchResult`, `FormattedAlert`, `TelegramChannel` | yes | `tests/alerter/` |
 | EA-78 | `polymarket_insider_tracker.storage` | `Base`, `DatabaseManager`, `FundingRepository`, `FundingTransferDTO`, `FundingTransferModel`, `PipelineTerminalErrorModel`, `RelationshipRepository`, `WalletProfileDTO`, `WalletProfileModel`, `WalletRelationshipDTO`, `WalletRelationshipModel`, `WalletRepository`, `create_async_db_engine`, `create_async_session_factory`, `create_sync_engine`, `create_sync_session_factory`, `init_async_db`, `init_db` | yes (except `RelationshipRepository`) | `tests/storage/` |
 | EA-79 | Top-level modules without `__all__` that other code imports: `config` (`Settings`, `get_settings`), `pipeline` (`Pipeline`, `PipelineState`), `shutdown` (`GracefulShutdown`), `redaction`, `endpoints`, `deprecated_api_key` | as named | yes | `tests/test_config.py`, `tests/test_pipeline.py`, `tests/test_shutdown.py`, `tests/test_redaction.py`, `tests/test_endpoints.py`, `tests/test_api_key_deprecation.py` |
@@ -145,8 +147,8 @@ them, and the package is not published to PyPI, but they are importable and ther
 | EA-U2 | `DEFAULT_WEIGHTS["fresh_wallet"] = 0.40` | Unreachable on every configuration: `calculate_weighted_score` reads only the size signal while `wallet_group_status = unqualified_pre_T027`, a code constant, not a setting. | `detector/scorer.py:calculate_weighted_score`, `detector/alert_path.py:LIVE_CAPABILITY` |
 | EA-U3 | `MULTI_SIGNAL_BONUS_2 = 1.2` | Unreachable for the same reason (needs two scoring groups). | `detector/scorer.py:apply_multi_signal_bonus` |
 | EA-U4 | `POLYMARKET_TRADES_URL` default `/v2/trades` | The 10,000-row page and `offset=10000` recovery client (EA-55) is unreachable on the default URL. | `ingestor/acquisition.py:make_trades_source` |
-| EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is never read for acquisition, so `TradeStreamHandler` never runs. | `config.py`, `pipeline_components.py` |
-| EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8080` | With `docker compose --profile tools up`, Adminer holds host port 8080 and the tracker's health server cannot bind on the same default. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
+| EA-U5 | `POLYMARKET_WS_URL` | Unreachable by design: the setting is validated with a deprecation warning on load and never read for acquisition (legacy WebSocket handler deleted in PR #255). | `config.py`, `pipeline_components.py` |
+| EA-U6 | `HEALTH_PORT=8080` and Compose `ADMINER_PORT=8081` | Resolved: default host ports are distinct. Explicitly choosing Adminer port 8080 requires a different health port. | `docker-compose.yml:42`, `config.py:Settings.health_port` |
 | EA-U7 | `DETECTOR_SIZE_VOLUME_THRESHOLD` accepts values `> 1.0` | Not a default, and allowed on purpose (spec 004 research R03: no invented maximum of 1). A value above 1.0 requires a trade larger than the whole 24h volume. Listed because the README claims the range is `(0.0, 1.0]`. | `config.py:DetectorSettings.size_volume_threshold`, `tests/test_config.py:test_detector_settings_size_volume_threshold_ratio_above_one_allowed` |
 
 ### Correction (2026-12-11, appended; the EA-52 row is left as originally written)

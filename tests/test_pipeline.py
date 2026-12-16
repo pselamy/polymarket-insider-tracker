@@ -20,6 +20,7 @@ from polymarket_insider_tracker.alerter.formatter import AlertFormatter
 from polymarket_insider_tracker.alerter.models import FormattedAlert
 from polymarket_insider_tracker.config import Settings
 from polymarket_insider_tracker.detector.models import RiskAssessment
+from polymarket_insider_tracker.ingestor.health import ComponentStatus
 from polymarket_insider_tracker.ingestor.metadata_sync import SyncState
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
@@ -36,7 +37,7 @@ from tests.fakes import (
     FakeAlertChannel,
     FakeClock,
     FakeEth,
-    FakeTradesServer,
+    FakeV2TradesServer,
     Substitutes,
     WiredPipeline,
     ingestion_component,
@@ -45,6 +46,7 @@ from tests.fakes import (
     run_until,
     stubbed_pipeline,
     trade_row,
+    v2_row,
     wire_pipeline,
 )
 from tests.integration._journey_harness import (
@@ -541,7 +543,7 @@ class TestIngestionWiring:
 
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
             assert pipeline.metadata_sync.state in {SyncState.STARTING, SyncState.SYNCING}
@@ -581,7 +583,7 @@ class TestIngestionWiring:
         )
 
         async with running_pipeline(pipeline):
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
@@ -601,7 +603,7 @@ class TestIngestionWiring:
         fake_redis: FakeAsyncRedis,
     ) -> None:
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             test_settings, redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
@@ -646,7 +648,7 @@ class TestIngestionRestart:
         )
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
-            await publish_after_first_poll(server, pipeline_row(sample_trade_event, clock))
+            await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
@@ -660,9 +662,9 @@ class TestIngestionRestart:
         ]
         for index, row in enumerate(missed):
             row["transactionHash"] = "0x" + f"{100 + index:064x}"
-        server.publish(missed[2])
-        server.publish(missed[0])
-        server.publish(missed[1])
+        server.publish(v2_row(missed[2]))
+        server.publish(v2_row(missed[0]))
+        server.publish(v2_row(missed[1]))
         second_channel = FakeAlertChannel("discord")
         second = await wire_pipeline(
             make_test_settings(alert_threshold=0.4, health_port=unused_tcp_port),
@@ -709,7 +711,7 @@ class TestWorkerSupervision:
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         server.fail_next(terminal(401))
 
         settings = make_test_settings(health_port=unused_tcp_port)
@@ -762,6 +764,20 @@ class _FailsDuringStartup(WiredPipeline):
         )
 
 
+async def _degraded_readiness_pipeline(
+    redis: FakeAsyncRedis, db_manager: DatabaseManager
+) -> Pipeline:
+    pipeline = await stubbed_pipeline(
+        redis, IngestionState.DEGRADED, "acquisition cycle failed: 503", db_manager=db_manager
+    )
+    pipeline.health_monitor.set_component_checker("database", _available_database)
+    return pipeline
+
+
+async def _available_database() -> ComponentStatus:
+    return ComponentStatus(status="up")
+
+
 class TestIngestionComponentTruthfulness:
     """Readiness gates on proven, recent successful acquisition; degraded and
     possible-data-loss states stay visible instead of being reported "up" (FR-002/003)."""
@@ -792,18 +808,33 @@ class TestIngestionComponentTruthfulness:
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
-        pipeline = await stubbed_pipeline(
-            fake_redis,
-            IngestionState.DEGRADED,
-            "acquisition cycle failed: 503",
-            db_manager=db_manager,
-        )
+        pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
         ready_status, reason, components = await pipeline.check_readiness()
 
         assert ready_status is True
         assert reason is None
         assert components["ingestion"] == "degraded"
+
+    async def test_degraded_readiness_setup_does_not_depend_on_database_latency(
+        self,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Arrange
+        async def stalled_database(_pipeline: Pipeline) -> ComponentStatus:
+            await asyncio.Event().wait()
+            return ComponentStatus(status="up")
+
+        monkeypatch.setattr(Pipeline, "_check_database", stalled_database)
+        pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
+
+        # Act
+        ready, _, _ = await pipeline.check_readiness()
+
+        # Assert
+        assert ready is True
 
     async def test_running_poller_with_recent_success_still_reports_up(
         self, fake_redis: FakeAsyncRedis
@@ -820,7 +851,7 @@ class TestIngestionComponentTruthfulness:
     ) -> None:
         """A quiet market's empty page proves reachability; the source is up."""
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port),
             redis=fake_redis,
@@ -848,7 +879,7 @@ class TestIngestionComponentTruthfulness:
         from tests.fakes import server_error
 
         clock = FakeClock(POLL_START)
-        server = FakeTradesServer(clock=clock)
+        server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
         pipeline = await wire_pipeline(
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock

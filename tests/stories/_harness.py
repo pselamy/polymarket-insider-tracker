@@ -25,6 +25,7 @@ from tests.stories._backends import StoryBackends
 from tests.stories._boundaries import Boundaries
 
 from polymarket_insider_tracker.config import DatabaseSettings, RedisSettings, Settings
+from polymarket_insider_tracker.ingestor.health import ComponentStatus
 from polymarket_insider_tracker.ingestor.metadata_sync import (
     DEFAULT_CACHE_TTL_SECONDS,
     DEFAULT_REDIS_KEY_PREFIX,
@@ -159,6 +160,10 @@ class StoryClient:
         return await self.get("/metrics")
 
 
+async def available_database() -> ComponentStatus:
+    return ComponentStatus(status="up")
+
+
 @dataclass
 class StoryApp:
     """A started production pipeline, its boundaries, its backends and an HTTP client."""
@@ -167,6 +172,10 @@ class StoryApp:
     boundaries: Boundaries
     backends: StoryBackends
     client: StoryClient
+
+    def use_available_database_checker(self) -> None:
+        """Isolate a story from incidental database health-probe latency."""
+        self.pipeline.health_monitor.set_component_checker("database", available_database)
 
     async def is_ready(self) -> bool:
         return (await self.client.ready()).status == 200

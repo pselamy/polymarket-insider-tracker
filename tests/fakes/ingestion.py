@@ -18,8 +18,9 @@ from polymarket_insider_tracker.ingestor.trade_poller import (
 )
 from polymarket_insider_tracker.pipeline import Pipeline
 from polymarket_insider_tracker.storage.database import DatabaseManager
-from tests.fakes.pipeline import Substitutes, make_test_settings, wire_pipeline
-from tests.fakes.trades import FakeClock, FakeTradesServer
+from tests.fakes.pipeline import Substitutes, TradesServer, make_test_settings, wire_pipeline
+from tests.fakes.trades import FakeClock
+from tests.fakes.trades_v2 import FakeV2TradesServer
 from tests.fakes.web3 import FakeEth
 
 
@@ -47,7 +48,7 @@ class StubPoller(TradePoller):
             _ignore_trade,
             redis=redis,
             settings=make_test_settings().polymarket,
-            http_client=FakeTradesServer(clock=clock).client(),
+            http_client=FakeV2TradesServer(clock=clock).client(),
             clock=clock,
             sleeper=clock.sleep,
         )
@@ -109,7 +110,7 @@ async def stubbed_pipeline(
     )
 
 
-async def publish_after_first_poll(server: FakeTradesServer, row: dict[str, object]) -> None:
+async def publish_after_first_poll(server: TradesServer, row: dict[str, object]) -> None:
     """Publish ``row`` once the poller has made its first request, so it is a new observation."""
     await run_until(lambda: len(server.requests) >= 1)
     server.publish(row)

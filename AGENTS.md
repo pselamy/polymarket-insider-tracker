@@ -10,15 +10,39 @@ is an entry point to those authorities, not a replacement for them.
 
 - This is read-only research and monitoring, not trading execution or advice.
   Detection signals are evidence for investigation, not proof of wrongdoing.
+- Operational scoring uses the size group, including niche-market context. Before T027,
+  fresh-wallet observations do not score; funding traces are enrichment only. Sniper clustering
+  is removed; executable backtesting and calibration and wallet-group scoring are deferred.
 - Preserve public APIs, CLI/configuration, schemas, thresholds, and behavior unless
-  an approved specification explicitly authorizes a change and migration path.
-- Supported ingestion is near-real-time polling of the documented anonymous public trades
-  query with all-participant coverage by default, a 5-second cadence (about 1% of the
-  published limit), a durable complete-through boundary in Redis, and a visible
-  `possible-data-loss` state plus durable loss events when a page cannot be proven. The
-  10-minute recovery horizon is a retention and loss-detection bound, not a completeness
-  guarantee. `POLYMARKET_WS_URL` is in a deprecation window: warned, never used, never
-  reinterpreted. No Polymarket credential is required or sent to the trades endpoint.
+  an approved specification explicitly authorizes a change and migration path. Per
+  Constitution v2.1.0 (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`), the command-line
+  interface is built on `absl-py` (migrating from `argparse` in Feature 005 under the
+  owner-approved Principle V migration notes).
+- Supported ingestion is near-real-time polling of the documented anonymous Data API v2
+  public trades query (`1,000`-row pages, bounded cursor walk up to 20 pages / `20,000`
+  raw observations per cycle, `taker_only=false` all-participant coverage by default, no
+  `offset` recovery page). Steady-state single-page polling uses 0.67% at the 5-second
+  default cadence (3.33% at the 1-second minimum) of the published `300/10 s` limit, and
+  every physical attempt (cursor pages and retries) is bounded by a local rolling ceiling
+  of 30 attempt starts per 10 seconds (10% of `300/10 s`). Delivery to the detection
+  callback is at-most-once (`PIT-DEC-008`): exact repeats are suppressed, while a trade
+  whose downstream callback fails is logged, counted, recorded as observed, and is not
+  retried without stalling the boundary. A durable complete-through boundary lives in
+  Redis: first starts (no saved boundary) and restarts older than the recovery horizon
+  stop after the first page and anchor (`first-start`) or re-anchor (`re-anchored`, after
+  writing a durable `restart-beyond-horizon` loss event) on the first non-empty cycle
+  without continuity proof or emitting pre-anchor rows; empty responses (no eligible rows)
+  update reachability and stay healthy without advancing the boundary or opening a new gap
+  (preserving any already-open gap); steady-state or within-horizon walks advance the
+  boundary (`proven`) when cumulative pages prove continuity, whereas non-empty walks that
+  exhaust pagination or hit the 20-page / `20,000`-row cap without proof enter
+  `possible-data-loss` with a frozen boundary while keeping new observations flowing until
+  a later cycle proves continuity or the frozen boundary ages past the recovery horizon
+  and writes durable loss events (`horizon-expired` or `continuity-mismatch`) before
+  re-anchoring. The 10-minute recovery horizon is a retention and
+  loss-detection bound, not a completeness guarantee. `POLYMARKET_WS_URL` is in a
+  deprecation window: warned, never used, never reinterpreted. No Polymarket credential
+  is required or sent to the trades endpoint.
 - Tests and verification must not accidentally contact market, chain, or notification
   services. Real Discord/Telegram delivery requires explicit authorization. Dry runs
   must neither deliver nor poison later real-delivery deduplication state.
@@ -45,9 +69,10 @@ Explicitly activate the intended feature before every per-slice command. For
 slice 002, from the repository root (choose the actual slice, not this example blindly):
 
 ```bash
-SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
+SPECIFY_FEATURE_NO_PERSIST=1 SPECIFY_FEATURE_DIRECTORY=specs/002-reproducible-runtime .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
 ```
 
+The no-persist setting prevents feature selection from updating the local pointer.
 Do not let ignored local pointer state silently choose a slice. The built-in
 `checklists/requirements.md` is author-owned; domain requirements-quality checklists
 are human-reviewer-owned. Agents must not mark human criteria satisfied.
@@ -96,7 +121,10 @@ functional HTTP transport remains a fake despite an upstream “Mock” name.
 
 Preserve applicable ingest → enrich → detect/score → persist → deliver/suppress
 coverage, including failure, retry, deduplication, restart, and degraded dependencies.
-Test counts and line coverage alone are not completion evidence. Redis fakes do not
+Test counts and line coverage alone are not completion evidence. Follow the
+constitutional `#240` test standard: arrange-act-assert structure, one assertion per
+test case, property-based tests where an invariant fits, and mutation testing; never
+weaken or delete tests to make a change pass. Redis fakes do not
 replace real Redis parity, and SQLite does not establish PostgreSQL driver/migration
 correctness. These are acceptance requirements, not claims that every existing test
 already meets them; consult the active slice's tasks and evidence.
@@ -133,7 +161,12 @@ Fix underlying issues. Do not introduce baselines, grandfathering, allowlists,
 exclusions, suppressions, reduced confidence, raised thresholds, non-blocking status,
 or weaker types to make checks green. Do not replace full-tree enforcement with
 diff/staged checks or use snapshots, report-only success, or cwd configuration to
-evade the launcher. Low scores do not by themselves prove low cognitive load.
+evade the launcher. Low scores do not by themselves prove low cognitive load. Per
+Constitution v2.1.0 (`PIT-DEC-003`, `PIT-DEC-015`), do not add bespoke ratchet or
+checker scripts and do not extend existing scripts with new bespoke ratchet logic:
+enforce standards through a standard tool's own configuration set at the target value,
+or through review backed by mutation testing where no standard tool can enforce the
+standard.
 
 The static profile separately enforces per-function cyclomatic complexity **10** with native Ruff
 C901 and missing-path E902 across the source scope `src tests scripts alembic conftest.py`. Its

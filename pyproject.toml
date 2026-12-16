@@ -1,10 +1,13 @@
 [project]
 name = "polymarket-insider-tracker"
 version = "0.1.0"
-description = "Detect insider activity on Polymarket"
+description = "Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.14"
 dependencies = [
+    "absl-py==2.5.1",
     "py-clob-client>=0.1.0",
     "web3>=6.0.0",
     "httpx>=0.25.0",
@@ -18,6 +21,9 @@ dependencies = [
     "prometheus-client>=0.19.0",
     "aiohttp>=3.9.0",
 ]
+
+[project.scripts]
+polymarket-insider-tracker = "polymarket_insider_tracker.__main__:main"
 
 [project.optional-dependencies]
 dev = [
@@ -57,7 +63,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [tool.uv]
@@ -236,7 +242,7 @@ pytest_add_cli_args_test_selection = [
     "tests/ingestor/test_attempt_budget_validation.py",
     "tests/ingestor/test_attempt_budget.py",
     "tests/ingestor/test_attempt_budget_properties.py",
-    "tests/ingestor/test_trades_source.py",
+    "tests/ingestor/test_v2_smoke_transport.py",
     "tests/ingestor/test_v2_cursor_walk.py",
     "tests/ingestor/test_trade_row_v2.py",
     "tests/alerter/test_channel_pacing.py",

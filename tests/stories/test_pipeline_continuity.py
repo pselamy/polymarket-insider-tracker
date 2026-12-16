@@ -130,6 +130,7 @@ async def test_an_unprovable_page_freezes_the_boundary_and_is_visible_as_degrade
     boundaries.seed_history()
     boundaries.pacer.pause()
     async with story_app(make_test_settings(trades_url=None, dry_run=True)) as app:
+        app.use_available_database_checker()
         await held(app)
         before = Checkpoint.from_mapping(await redis_hash(app.backends, CHECKPOINT_KEY))
         boundaries.clock.advance(UNPROVABLE_ROWS + 5)
@@ -148,6 +149,7 @@ async def test_an_unprovable_page_freezes_the_boundary_and_is_visible_as_degrade
     assert frozen.boundary_time == before.boundary_time
     assert ready.status == 200
     assert ready.json()["components"] == {"database": "up", "redis": "up", "ingestion": "degraded"}
+    assert health.json()["components"]["database"]["status"] == "up"
     assert health.json()["status"] == "degraded"
     assert ingestion["status"] == "degraded"
     assert "possible-data-loss" in ingestion["last_error"]

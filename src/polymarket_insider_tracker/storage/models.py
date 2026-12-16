@@ -18,7 +18,6 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
-    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -88,33 +87,6 @@ class FundingTransferModel(Base):
         Index("idx_funding_transfers_to", "to_address"),
         Index("idx_funding_transfers_from", "from_address"),
         Index("idx_funding_transfers_block", "block_number"),
-    )
-
-
-class WalletRelationshipModel(Base):
-    """SQLAlchemy model for wallet relationships.
-
-    Stores graph edges between wallets representing funding relationships
-    or entity linkages.
-    """
-
-    __tablename__ = "wallet_relationships"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    wallet_a: Mapped[str] = mapped_column(String(42), nullable=False)
-    wallet_b: Mapped[str] = mapped_column(String(42), nullable=False)
-    relationship_type: Mapped[str] = mapped_column(String(20), nullable=False)
-    confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
-    )
-
-    __table_args__ = (
-        UniqueConstraint(
-            "wallet_a", "wallet_b", "relationship_type", name="uq_wallet_relationship"
-        ),
-        Index("idx_wallet_relationships_a", "wallet_a"),
-        Index("idx_wallet_relationships_b", "wallet_b"),
     )
 
 

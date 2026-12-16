@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 import pytest
-from fakeredis import FakeAsyncRedis
 
 from polymarket_insider_tracker.config_summary import print_config_summary
 from polymarket_insider_tracker.detector.alert_path import (
@@ -71,9 +70,7 @@ def test_the_boundary_uses_the_scorers_inclusive_comparison(threshold: float, st
 
 
 def test_the_ceiling_is_what_the_real_scorer_gives_the_best_case(sample_trade: TradeEvent) -> None:
-    score, groups = RiskScorer(FakeAsyncRedis()).calculate_weighted_score(
-        _best_case_bundle(sample_trade)
-    )
+    score, groups = RiskScorer().calculate_weighted_score(_best_case_bundle(sample_trade))
 
     assert (Decimal(str(score)), groups) == (alert_path_report(0.8).ceiling, 1)
 
@@ -83,8 +80,8 @@ async def test_no_default_configuration_assessment_alerts_but_an_override_does(
 ) -> None:
     bundle = _best_case_bundle(sample_trade)
 
-    default = await RiskScorer(FakeAsyncRedis()).assess(bundle)
-    override = await RiskScorer(FakeAsyncRedis(), alert_threshold=0.45).assess(bundle)
+    default = await RiskScorer().assess(bundle)
+    override = await RiskScorer(alert_threshold=0.45).assess(bundle)
 
     assert (default.weighted_score, default.should_alert) == (0.45, False)
     assert (override.weighted_score, override.should_alert) == (0.45, True)
@@ -95,7 +92,7 @@ OPERATOR_WEIGHTS = {"size_anomaly": 0.7, "niche_market": 0.5}
 
 async def test_operator_weights_change_the_ceiling_and_status(sample_trade: TradeEvent) -> None:
     with pytest.warns(DeprecationWarning):
-        scorer = RiskScorer(FakeAsyncRedis(), weights=OPERATOR_WEIGHTS)
+        scorer = RiskScorer(weights=OPERATOR_WEIGHTS)
     assessment = await scorer.assess(_best_case_bundle(sample_trade))
 
     report = scorer_alert_path_report(scorer)
@@ -111,7 +108,7 @@ async def test_a_bound_monitor_reports_from_the_scorers_current_weights(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monitor = AlertPathHealthMonitor(0.8)
-    scorer = RiskScorer(FakeAsyncRedis())
+    scorer = RiskScorer()
     logger = logging.getLogger("alert-path-bind-test")
     with caplog.at_level(logging.INFO, logger=logger.name):
         monitor.bind_scorer(scorer, logger)

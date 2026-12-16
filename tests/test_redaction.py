@@ -61,7 +61,7 @@ from tests.fakes.redis_faults import fail_commands, fail_pipeline
 if TYPE_CHECKING:
     from polymarket_insider_tracker.config import PolymarketSettings, Settings
     from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync
-    from tests.fakes import FailingDetector, FakeTradesServer, WiredPipeline
+    from tests.fakes import FailingDetector, FakeV2TradesServer, WiredPipeline
 
 DB_SECRET = "db-userinfo-secret"
 QUERY_SECRET = "query-string-secret"
@@ -99,17 +99,17 @@ def _poller_of(pipeline: WiredPipeline) -> TradePoller:
     return pipeline.poller
 
 
-async def _primed_poller(settings: Settings) -> tuple[TradePoller, FakeTradesServer]:
+async def _primed_poller(settings: Settings) -> tuple[TradePoller, FakeV2TradesServer]:
     """Wire the fake-stack pipeline, publish one trade and run the priming poll cycle."""
-    from tests.fakes import FakeClock, FakeEth, FakeTradesServer, trade_row, wire_pipeline
+    from tests.fakes import FakeClock, FakeEth, FakeV2TradesServer, trade_row, v2_row, wire_pipeline
 
     clock = FakeClock(1_788_983_720.0)
-    server = FakeTradesServer(clock=clock)
+    server = FakeV2TradesServer(clock=clock)
     pipeline = await wire_pipeline(
         settings, redis=FakeAsyncRedis(), eth=FakeEth(), trades=server, poll_clock=clock
     )
     poller = _poller_of(pipeline)
-    server.publish(trade_row(timestamp=1_788_983_719, transaction=1))
+    server.publish(v2_row(trade_row(timestamp=1_788_983_719, transaction=1)))
     await poller.run_cycle()
     return poller, server
 
@@ -119,15 +119,15 @@ def _standalone_poller(
     *,
     on_trade: TradeCallback | None = None,
     metadata: CachedMarketLookup | None = None,
-) -> tuple[TradePoller, FakeTradesServer]:
+) -> tuple[TradePoller, FakeV2TradesServer]:
     """A real poller over a fresh Redis and an empty trades server, with chosen collaborators."""
-    from tests.fakes import FakeClock, FakeTradesServer
+    from tests.fakes import FakeClock, FakeV2TradesServer
 
     async def discard(event: TradeEvent) -> None:
         _ = event
 
     clock = FakeClock(1_788_983_720.0)
-    server = FakeTradesServer(clock=clock)
+    server = FakeV2TradesServer(clock=clock)
     poller = TradePoller(
         on_trade or discard,
         redis=FakeAsyncRedis(),
@@ -143,7 +143,13 @@ def _standalone_poller(
 
 async def _idle_pipeline() -> tuple[WiredPipeline, FakeAsyncRedis]:
     """Wire the fake-stack pipeline over an empty trades server and a caller-visible Redis."""
-    from tests.fakes import FakeClock, FakeEth, FakeTradesServer, make_test_settings, wire_pipeline
+    from tests.fakes import (
+        FakeClock,
+        FakeEth,
+        FakeV2TradesServer,
+        make_test_settings,
+        wire_pipeline,
+    )
 
     clock = FakeClock(1_788_983_720.0)
     redis = FakeAsyncRedis()
@@ -151,7 +157,7 @@ async def _idle_pipeline() -> tuple[WiredPipeline, FakeAsyncRedis]:
         make_test_settings(),
         redis=redis,
         eth=FakeEth(),
-        trades=FakeTradesServer(clock=clock),
+        trades=FakeV2TradesServer(clock=clock),
         poll_clock=clock,
     )
     return pipeline, redis
@@ -449,16 +455,18 @@ class TestAmbiguousUrlShapes:
     async def test_runtime_url_untouched_only_diagnostics_change(self) -> None:
         import httpx
 
-        from polymarket_insider_tracker.ingestor.trades_source import TradesSourceClient
+        from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource
 
         secret_url = "https://proxy.example/v2/at-path-secret-r12/trades"
         seen: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
             seen.append(str(request.url))
-            return httpx.Response(200, json=[])
+            return httpx.Response(
+                200, json={"data": [], "pagination": {"next_cursor": None, "has_more": False}}
+            )
 
-        client = TradesSourceClient(
+        client = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(handler)),
             url=secret_url,
             coverage="all",
@@ -1052,7 +1060,7 @@ class TestDetectorFailureRedaction:
 class TestTradesBoundaryRedaction:
     """Round-12 N1: a path-credential trades URL never survives poller logs or errors.
 
-    The real ``Settings`` value flows into the real ``TradesSourceClient`` error
+    The real ``Settings`` value flows into the real v2 source error
     construction and the real poller ``_degrade``/``_fail`` logging path; only
     the HTTP transport is a narrow explicit fake (``FakeTradesServer`` faults).
     """
@@ -1065,22 +1073,23 @@ class TestTradesBoundaryRedaction:
         from tests.fakes import (
             FakeClock,
             FakeEth,
-            FakeTradesServer,
+            FakeV2TradesServer,
             make_test_settings,
             terminal,
             trade_row,
+            v2_row,
             wire_pipeline,
         )
 
         secret_url = f"https://proxy.example/v2/{TRADE_PATH_SECRET}/trades"
         settings = make_test_settings(trades_url=secret_url)
         assert settings.polymarket.trades_url == secret_url
-        server = FakeTradesServer(clock=FakeClock(1_788_983_720.0))
+        server = FakeV2TradesServer(clock=FakeClock(1_788_983_720.0))
         pipeline = await wire_pipeline(
             settings, redis=FakeAsyncRedis(), eth=FakeEth(), trades=server
         )
         poller = _poller_of(pipeline)
-        server.publish(trade_row(timestamp=1_788_983_719, transaction=1))
+        server.publish(v2_row(trade_row(timestamp=1_788_983_719, transaction=1)))
         await poller.run_cycle()
         assert poller.status.state is not None
         server.fail_next(terminal(403))
@@ -1128,7 +1137,7 @@ class TestTradesBoundaryRedaction:
         assert "proxy.example" in last_error
 
     def test_source_error_construction_masks_path_credential(self) -> None:
-        from polymarket_insider_tracker.ingestor.trades_source import redacted_url
+        from polymarket_insider_tracker.ingestor._http_attempt import redacted_url
 
         url = f"https://proxy.example/v2/{TRADE_PATH_SECRET}/trades?k={TRADE_QUERY_SECRET}"
 
@@ -1147,7 +1156,7 @@ class TestTradesBoundaryRedaction:
         import httpx
 
         from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
-        from polymarket_insider_tracker.ingestor.trades_source import TradesSourceClient
+        from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource
         from polymarket_insider_tracker.redaction import redact_text as central_redact
         from tests.fakes import (
             FakeClock,
@@ -1167,7 +1176,7 @@ class TestTradesBoundaryRedaction:
             seen.append(str(request.url))
             return httpx.Response(403, text="forbidden")
 
-        source = TradesSourceClient(
+        source = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(handler)),
             url=nested_url,
             coverage="all",
@@ -1823,7 +1832,7 @@ class TestAdjacentSinkRedaction:
     async def test_poller_callback_and_repair_failures_are_redacted(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        from tests.fakes import make_test_settings, trade_row
+        from tests.fakes import make_test_settings, trade_row, v2_row
 
         polymarket = make_test_settings(trades_url="https://trades.invalid/trades").polymarket
 
@@ -1834,9 +1843,9 @@ class TestAdjacentSinkRedaction:
             )
 
         poller, server = _standalone_poller(polymarket, on_trade=leaky_callback)
-        server.publish(trade_row(timestamp=1_788_983_719, transaction=1))
+        server.publish(v2_row(trade_row(timestamp=1_788_983_719, transaction=1)))
         await poller.run_cycle()
-        server.publish(trade_row(timestamp=1_788_983_719, transaction=2))
+        server.publish(v2_row(trade_row(timestamp=1_788_983_719, transaction=2)))
         with caplog.at_level(logging.ERROR):
             caplog.clear()
             await poller.run_cycle()
@@ -1855,7 +1864,9 @@ class TestAdjacentSinkRedaction:
         repairing, repair_server = _standalone_poller(polymarket, metadata=LeakyLookup())
         # A row without an outcome sends the poller to the metadata lookup to repair it.
         repair_server.publish(
-            trade_row(timestamp=1_788_983_719, transaction=3, outcome=None, outcome_index=None)
+            v2_row(
+                trade_row(timestamp=1_788_983_719, transaction=3, outcome=None, outcome_index=None)
+            )
         )
         with caplog.at_level(logging.WARNING):
             caplog.clear()
@@ -2414,7 +2425,7 @@ class TestPositionalMappingArgumentRedaction:
         """The rendering correction is observed at a real application callsite:
         ``RiskScorer.set_weights`` logs its weights mapping positionally, and
         the console printed the literal ``%s`` before N-R27-2 was closed."""
-        scorer = RiskScorer(FakeAsyncRedis())
+        scorer = RiskScorer()
 
         def update() -> None:
             with pytest.warns(DeprecationWarning, match="set_weights"):

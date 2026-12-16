@@ -1,5 +1,7 @@
 # Requirements
 
+> **Register of record:** [REGISTER.md](REGISTER.md) is now the single reconciled requirement register of record; this file remains as the 54-row legacy inventory reconciled by `specs/story-matrix.json` and `tests/stories/test_story_index.py`.
+
 Functional (FR) and non-functional (NFR) requirements of `polymarket-insider-tracker`, derived from
 the [README promises](README-PROMISES.md) (RP) and the [exposed API](EXPOSED-API.md) (EA).
 Rows marked *(proposed)* are not README promises: they come from a gap the RP/EA audit exposed
@@ -21,7 +23,7 @@ Status values:
 |---|---|---|---|
 | FR-01 | Acquire public Polymarket trades by polling the anonymous Data API trades query every `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS` (default 5, range 1-60) without sending any credential. | RP-02, RP-64, RP-65, EA-21, EA-23, EA-54 | DELIVERED |
 | FR-02 | Support `all` (default) and `taker-only` participant coverage. | RP-54, EA-22 | DELIVERED |
-| FR-03 | Validate and sort rows, drop exact repeats by a composite observation identity, and pass each new observation to detection once, oldest first. | RP-67 | DELIVERED |
+| FR-03 | Validate and sort rows, drop exact repeats by a composite observation identity, and pass each new observation to detection once, oldest first. *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes "once" with at-most-once delivery on callback failure — a trade whose downstream callback fails is logged, counted, recorded as observed, and is not retried without stalling the boundary.)* | RP-67 | DELIVERED |
 | FR-04 | Keep a durable complete-through boundary, a recent identity window and loss events in Redis; enter `possible-data-loss` with a frozen boundary when continuity cannot be proven; record `horizon-expired`, `restart-beyond-horizon` and `continuity-mismatch` loss events before re-anchoring. | RP-68, RP-69, RP-70, EA-24, EA-65 | DELIVERED |
 | FR-05 | Reject the retired official v1 trades URL at configuration load with a migration message. | RP-53, EA-21 | DELIVERED |
 | FR-06 | The README description of acquisition (page size, recovery request, reachable depth, request-rate figures) must match what runs on the default URL. Today it describes the v1 client (10,000-row page, `offset=10000`); the default `/v2/trades` URL runs a cursor walk of 1,000-row pages, up to 20 pages / 20,000 rows. | RP-65, RP-66, RP-66a, EA-54, EA-55, EA-U4 | OPEN |
@@ -32,7 +34,7 @@ Status values:
 | FR-11 | Apply the niche-market modifier (1.5× size confidence, or 0.20 base) when 24-hour volume is below $50,000, or by category only when no volume was observed. | RP-04, RP-43 | DELIVERED |
 | FR-12 | Record low-activity proxy-wallet observations (Polygon nonce below `DETECTOR_FRESH_TRANSACTION_BOUNDARY`, default 5, on trades ≥ $1,000) in the evidence envelope with null confidence and zero score contribution. | RP-05, RP-44, EA-32 | DELIVERED |
 | FR-13 | Trace funding transfers for wallets with a fresh-wallet signal and persist them as research context that never changes score, signal count or alert text. | RP-06, RP-45, EA-58, EA-62 | DELIVERED |
-| FR-14 | Compute a risk score from the documented weights (size 0.35, niche 0.25, fresh wallet 0.40 when qualified, 1.2× two-group bonus), quantized to 0.001, and decide alerts with inclusive `>=` against `DETECTOR_ALERT_THRESHOLD`. | RP-07, RP-40, RP-59, EA-30 | DELIVERED |
+| FR-14 | Compute a risk score from the documented immutable weights (size 0.35, niche 0.25, pre-T027 ceiling 0.450; fresh wallet 0.40 and 1.2× two-group bonus apply only post-T027 once qualified), quantized to 0.001, and decide alerts with inclusive `>=` against `DETECTOR_ALERT_THRESHOLD`. | RP-07, RP-40, RP-59, EA-30 | DELIVERED (pre-T027 single-group scoring; post-T027 two-group 1.2× scoring gated on T027 qualification — see `REGISTER.md` `PIT-FR-025`, `PIT-FR-029`, `PIT-FR-101`) |
 | FR-15 | Report whether the configured threshold is reachable (`reachable`/`unreachable`, threshold, ceiling) in the startup log, `--config-check` and `/health`. | RP-38, RP-39, EA-43, EA-48, EA-52 | DELIVERED |
 | FR-16 | With default configuration, a qualifying trade must be able to produce an alert. Today the default threshold 0.80 is above the attainable ceiling 0.450, so no alert is ever sent on defaults. Meeting this needs an owner decision: lower the default threshold, or qualify the wallet group (T027). | RP-01, RP-08, RP-38, EA-U1, EA-U2, EA-U3 | OPEN |
 | FR-17 | Persist every signal-bearing and detector-failure assessment (when `DETECTOR_PERSIST_ASSESSMENTS=true`, the default) with `scoring_algorithm_version = "004.1"` and its evidence document; label older rows `legacy-unversioned`. | RP-48, RP-62, EA-34, EA-61 | DELIVERED |
@@ -76,7 +78,7 @@ Status values:
 | NFR-17 | Test quality | No `unittest.mock`; Redis fakes are checked against real Redis by a shared contract. | RP-20, RP-78 | DELIVERED |
 | NFR-18 | Code quality gates | Lock check, Black, Ruff, strict mypy, strict Pyright, Vulture, Complexipy (max 5) via `scripts/verify.py --profile static`. | RP-13, RP-77, EA-09, EA-12 | DELIVERED |
 | NFR-19 | Usability | Foundation quick start completes in under 5 minutes, excluding first image download. Individual steps are timed; the full sequence has no recorded timing. | RP-14 | OPEN |
-| NFR-20 | Usability | Default local ports must not collide. Compose `ADMINER_PORT` (8080, `--profile tools`) equals the default `HEALTH_PORT` (8080). | RP-79, EA-37, EA-39, EA-U6 | OPEN |
+| NFR-20 | Usability | Default local ports must not collide. Compose `ADMINER_PORT` defaults to 8081; `HEALTH_PORT` defaults to 8080. | RP-79, EA-37, EA-39, EA-U6 | DELIVERED |
 | NFR-21 | Scope | Read-only research and monitoring; no order placement or trade execution code. | RP-83 | DELIVERED |
 
 ## Open items
@@ -94,7 +96,7 @@ Status values:
 | NFR-09 | Health server binds all interfaces without authentication; undocumented (proposed) |
 | NFR-10 | No statement of what data is sent to Discord/Telegram (proposed) |
 | NFR-19 | "Under 5 minutes" quick start not measured end to end |
-| NFR-20 | Default port collision between Adminer and the health server |
+| NFR-20 | Resolved: Adminer and the health server have distinct default ports |
 
 ## Test-suite state
 

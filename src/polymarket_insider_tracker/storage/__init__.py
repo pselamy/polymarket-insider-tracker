@@ -14,14 +14,11 @@ from polymarket_insider_tracker.storage.models import (
     FundingTransferModel,
     PipelineTerminalErrorModel,
     WalletProfileModel,
-    WalletRelationshipModel,
 )
 from polymarket_insider_tracker.storage.repos import (
     FundingRepository,
     FundingTransferDTO,
-    RelationshipRepository,
     WalletProfileDTO,
-    WalletRelationshipDTO,
     WalletRepository,
 )
 
@@ -32,11 +29,8 @@ __all__ = [
     "FundingTransferDTO",
     "FundingTransferModel",
     "PipelineTerminalErrorModel",
-    "RelationshipRepository",
     "WalletProfileDTO",
     "WalletProfileModel",
-    "WalletRelationshipDTO",
-    "WalletRelationshipModel",
     "WalletRepository",
     "create_async_db_engine",
     "create_async_session_factory",

@@ -6,7 +6,7 @@ from fakeredis import FakeAsyncRedis
 from tests.fakes import (
     FakeClock,
     FakeEth,
-    FakeTradesServer,
+    FakeV2TradesServer,
     make_test_settings,
     terminal,
     wire_pipeline,
@@ -24,7 +24,7 @@ async def test_worker_failure_outranks_unreachable_database_over_http(
     unused_tcp_port: int, fake_redis: FakeAsyncRedis
 ) -> None:
     clock = FakeClock(POLL_START)
-    server = FakeTradesServer(clock=clock)
+    server = FakeV2TradesServer(clock=clock)
     database = DatabaseManager("postgresql+psycopg://tracker@127.0.0.1:1/unreachable")
     pipeline = await wire_pipeline(
         make_test_settings(health_port=unused_tcp_port),

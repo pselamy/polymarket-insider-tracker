@@ -1,11 +1,78 @@
 # Changelog
 
+## Unreleased — legacy trades client migration (#300)
+
+`ingestor.trades_source` and its v1 `TradesSourceClient` have been removed under
+PIT-DEC-014. Integrations constructing that client should use `V2TradesSource` or
+`make_trades_source` from `ingestor.acquisition`, supplying a v2 envelope endpoint.
+The old 10,000-row/offset recovery protocol is no longer available. Shared
+`TradesPage`, `TradesRequest`, `ResponseHeaders`, source errors, `Clock`, `Sleeper`,
+and `start_for` move to `ingestor.source_types`; source errors remain exported by
+`ingestor`. HTTP attempt helpers and constants move to `ingestor._http_attempt`;
+retry constants move to `ingestor._retry`. `TradesRequest.params`, `PAGE_LIMIT`,
+`RECOVERY_OFFSET`, and the inherited `V2SmokeSource.fetch_recovery` are removed;
+use v2 page requests and the bounded cursor walk instead. The smoke constructor
+continues accepting its existing arguments. Configuration still rejects the retired
+official v1 URL.
+
 All notable changes to this project are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
 ### Changed
+- **Wallet relationships migration (PIT-DEC-027, Principle V):** The migration drops
+  `wallet_relationships` and permanently deletes its rows. External writers and readers must
+  export any needed data before upgrading and move to their own storage; the ORM model,
+  DTO, and `RelationshipRepository` are removed. Downgrading recreates the empty schema,
+  not its former data. Remain on the previous revision until external integrations migrate.
+- **RiskScorer constructor migration (PIT-DEC-014, Principle V):** Remove the positional or
+  keyword `redis` argument and the `key_prefix` keyword when constructing `RiskScorer`; use
+  `RiskScorer()` or retain only supported `weights` and `alert_threshold` keywords. These
+  arguments and `detector.scorer.DEFAULT_REDIS_KEY_PREFIX` were unused; scoring is unchanged.
+- **Adminer port migration (Principle V):** Compose Adminer now defaults to host port `8081`
+  instead of `8080`. To keep `8080`, set `ADMINER_PORT=8080` in `.env` and use a different
+  `HEALTH_PORT` or `--health-port` for the tracker. The health port still defaults to `8080`.
+- **Data API v2 envelope for every accepted custom `POLYMARKET_TRADES_URL` (`FR-021`, `PIT-DEC-006`)**:
+  routed every accepted HTTP(S) `POLYMARKET_TRADES_URL` regardless of URL path through
+  `V2TradesSource` in `src/polymarket_insider_tracker/ingestor/acquisition.py` and
+  `(V2SmokeSource, V2_PAGE_LIMIT)` in `src/polymarket_insider_tracker/ingestor/v2_smoke.py`, while
+  keeping `reject_v1_trades_url` rejecting the retired official v1 route at configuration load.
+  - **Migration note — breaking change for private v1-format proxies (`PIT-DEC-006`, Constitution
+    Principle V)**: previously, setting `POLYMARKET_TRADES_URL` to a custom HTTP(S) proxy whose path
+    was not `/v2/trades` (for example `https://proxy.example.com/trades` or
+    `http://localhost:8080/trades`) fell back to the legacy v1 JSON-array client. Now every accepted
+    `POLYMARKET_TRADES_URL` requires the Data API v2 `{data, pagination}` envelope. A private proxy
+    still returning a v1 JSON array or non-`{data, pagination}` body fails closed on the first
+    acquisition cycle with terminal `incompatible-schema`, transitions ingestion to `failed`, leaves
+    the durable Redis observation boundary untouched, delivers zero trades, marks `/ready` HTTP
+    `503`, and exits with code `1`. Upgrade the proxy to serve the documented Data API v2
+    `{data, pagination}` envelope (`taker_only`, `limit`, `start`, `end`, `cursor`), or point
+    `POLYMARKET_TRADES_URL` at `https://data-api.polymarket.com/v2/trades` (the default); if your
+    proxy cannot yet be upgraded, remain on the prior revision until it is.
+- **Isolated `absl-py` CLI parser (`PIT-DEC-004`, `PIT-DEC-006`, `PIT-DEC-007`)**: replaced
+  `argparse` in `src/polymarket_insider_tracker/__main__.py` with an isolated
+  `absl.flags.FlagValues` parser in `src/polymarket_insider_tracker/cli_flags.py` (never importing
+  `absl.app` or `absl.logging`, neutralizing `--flagfile`/`--undefok` before parsing with zero file
+  opens, emitting value-free CLI usage diagnostics on `stderr` with exit `2`, preserving eager
+  left-to-right `--help`/`-h`/`--version` ordering per `PIT-DEC-007` `#2`, preserving Python
+  `int()` base-10 parsing and the out-of-range `--health-port` configuration message per
+  `PIT-DEC-007` `#5`, and adding `--nodry-run`/`--dry-run=false` boolean negation).
+  - **Migration note — prefix abbreviations rejected (`PIT-DEC-007` `#1`)**: undocumented
+    `argparse` prefix abbreviations (`--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`,
+    `--h`) now fail closed as unknown flags (exit `2`). Switch scripts and operators to full
+    canonical flag names (`--dry-run`, `--nodry-run`, `--config-check`, `--version`, `--log-level`,
+    `--health-port`, `--help`) or `-h`.
+  - **Migration note — `cli_flags` Python API (`PIT-DEC-007` `#3`)**: `main(argv)` is unchanged;
+    callers previously using `create_parser().parse_args(argv)`, `parser._actions`,
+    `parser.format_help()`, or `apply_cli_overrides(settings, argparse.Namespace)` must migrate to
+    `polymarket_insider_tracker.cli_flags` (`parse_cli_flags(argv) -> ParsedCliFlags` with
+    tri-state `dry_run: bool | None`, `registered_flag_names()`, `render_help_text()`,
+    `CliUsageError`) and `apply_cli_overrides(settings, parsed: ParsedCliFlags)`.
+  - **Migration note — no `argparse.ArgumentParser` shim (`PIT-DEC-007` `#4`)**: `create_parser()`
+    and `import argparse` are removed completely from `__main__.py`; callers previously checking
+    `isinstance(create_parser(), argparse.ArgumentParser)` or calling `.add_argument(...)` must
+    construct their own `argparse.ArgumentParser` or wrap `main(argv)` / `parse_cli_flags(argv)`.
 - **Truthful detection contract (slice 004)**: establishes calibrated, source-backed
   detection boundaries, reproducible scoring contracts, and truthful capability claims.
   - Versioned `004.1` assessment evidence envelope (`detector_config` + `evaluation_evidence`)
@@ -30,14 +97,21 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
   accept the variable for one release, emit `ApiKeySettingDeprecationWarning` at load and in
   `--config-check`, and never print the value.
 - **Supported trade ingestion (slice 001)**: trades are now acquired by
-  near-real-time polling of the documented anonymous public trades query
-  (now the official v2 endpoint, `https://data-api.polymarket.com/v2/trades`)
-  through the new `TradePoller`,
-  replacing the withdrawn WebSocket activity feed. Every cycle requests one
-  full page with a strictly increasing `end` cutoff, parses rows strictly,
-  de-duplicates by a composite observation identity, proves that the page
-  reached the durable complete-through boundary (or uses the single documented
-  recovery page), and delivers new observations oldest-first exactly once.
+  near-real-time polling of the documented anonymous Data API v2 public trades
+  query (`https://data-api.polymarket.com/v2/trades`) through the new
+  `TradePoller`, replacing the withdrawn WebSocket activity feed. Every cycle
+  starts with one 1,000-row page (`limit=1000`) using a strictly increasing,
+  clock-safe `end` cutoff; first starts (no saved boundary) and restarts older
+  than the recovery horizon stop after the first page to anchor or re-anchor
+  without a continuity proof, while steady-state and within-horizon cycles walk
+  returned continuation cursors up to 20 pages (20,000 raw observations per
+  cycle, checking cumulative continuity back to the durable complete-through
+  boundary after each page with no `offset`-based recovery page), parse rows
+  strictly, de-duplicate by a composite observation identity, and deliver new
+  observations oldest-first with at-most-once semantics (`PIT-DEC-008`): exact
+  repeats are suppressed, while a trade whose downstream callback fails is
+  logged, counted, recorded as observed, and is not retried without stalling
+  the boundary.
   - The default `POLYMARKET_TRADES_URL` is now the official Data API **v2**
     endpoint (`https://data-api.polymarket.com/v2/trades`); the environment
     variable name is unchanged. An explicitly configured official v1 URL
@@ -49,19 +123,34 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
     proxy URLs remain accepted and must serve the documented v2 envelope. No
     fallback or credentials are added.
   - Coverage defaults to all public participant observations
-    (`takerOnly=false`); `POLYMARKET_TRADES_COVERAGE=taker-only` is an explicit
+    (`taker_only=false`); `POLYMARKET_TRADES_COVERAGE=taker-only` is an explicit
     operator choice.
-  - The default 5-second cadence uses about 1% of the published 200 requests
-    per 10 seconds; the configurable minimum of 1 second keeps it at 5%.
+  - Steady-state single-page polling at the default 5-second cadence uses 0.67%
+    (2/300) of the published 300 requests per 10 seconds limit, and the
+    configurable 1-second minimum uses 3.33% (10/300); multi-page cursor walks
+    and transient retries are bounded by a local rolling ceiling of 30 physical
+    attempt starts per 10 seconds (10% of 300/10 s).
   - Acquisition starts before the market-metadata crawl completes; metadata is
     enrichment for outcome repair and detection, never a startup gate.
   - The durable boundary, identity window, and loss events live in Redis under
     `polymarket:ingest:<source-id>:` with `fakeredis`/real-Redis parity.
-  - Unproven pages enter a visible `possible-data-loss` state with a frozen
-    boundary; gaps that age past the recovery horizon become durable, logged
-    loss events (`horizon-expired`, `restart-beyond-horizon`,
-    `continuity-mismatch`). The 10-minute horizon is a retention and
-    loss-detection bound, not a completeness guarantee.
+  - Boundary transitions follow five explicit cases: (1) first starts (no saved
+    boundary) stop after the first page and anchor at the newest eligible row
+    (`first-start`) without emitting pre-start rows; (2) restarts older than the
+    recovery horizon stop after the first page, write a durable
+    `restart-beyond-horizon` loss event, and re-anchor (`re-anchored`) without
+    emitting pre-anchor rows; (3) empty responses (zero eligible rows) update
+    `last_success_at`, increment `empty_responses`, and stay healthy without
+    advancing the boundary or opening a new gap (preserving any already-open
+    gap); (4) steady-state or within-horizon walks that prove cumulative
+    continuity close any open gap and atomically advance the boundary
+    (`proven`); (5) non-empty walks that exhaust pagination or hit the 20-page /
+    20,000-row cap without proof enter `possible-data-loss` with a frozen
+    boundary while new observations keep flowing, and once the frozen boundary
+    ages past the recovery horizon every open gap becomes a durable, logged loss
+    event (`horizon-expired` or `continuity-mismatch`) before re-anchoring. The
+    10-minute horizon is a retention and loss-detection bound, not a
+    completeness guarantee.
   - New settings: `POLYMARKET_TRADES_URL`, `POLYMARKET_TRADES_COVERAGE`,
     `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS`,
     `POLYMARKET_TRADES_RECOVERY_HORIZON_SECONDS`; new status fields, metrics

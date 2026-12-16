@@ -8,27 +8,28 @@ import httpx
 import pytest
 
 from polymarket_insider_tracker import __version__
-from polymarket_insider_tracker.ingestor.trades_source import (
+from polymarket_insider_tracker.ingestor._http_attempt import (
+    REQUEST_TIMEOUT_SECONDS,
+    RequestAttempt,
+    parse_retry_after,
+    redacted_url,
+)
+from polymarket_insider_tracker.ingestor._retry import (
     BACKOFF_CAP_SECONDS,
     MAX_RETRIES,
-    PAGE_LIMIT,
-    RECOVERY_OFFSET,
-    REQUEST_TIMEOUT_SECONDS,
     RETRY_AFTER_CAP_SECONDS,
-    RequestAttempt,
+)
+from polymarket_insider_tracker.ingestor.source_types import (
     TradesPage,
-    TradesRequest,
-    TradesSourceClient,
     TradesSourceError,
     TradesTerminalError,
     TradesTransientError,
-    parse_retry_after,
-    redacted_url,
     start_for,
 )
+from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource
 from tests.fakes import (
     FakeClock,
-    FakeTradesServer,
+    FakeV2TradesServer,
     invalid_json,
     non_list_body,
     server_error,
@@ -36,6 +37,7 @@ from tests.fakes import (
     throttled,
     timeout,
     trade_row,
+    v2_row,
 )
 
 URL = "https://trades.invalid/trades"
@@ -43,14 +45,14 @@ NOW = 1_788_983_720.4
 
 
 def _client(
-    server: FakeTradesServer,
+    server: FakeV2TradesServer,
     clock: FakeClock,
     *,
     coverage: str = "all",
     random_value: float = 1.0,
     max_retries: int = MAX_RETRIES,
-) -> TradesSourceClient:
-    return TradesSourceClient(
+) -> V2SmokeSource:
+    return V2SmokeSource(
         server.client(),
         url=URL,
         coverage=coverage,
@@ -67,11 +69,11 @@ def clock() -> FakeClock:
 
 
 @pytest.fixture
-def server(clock: FakeClock) -> FakeTradesServer:
-    return FakeTradesServer(clock=clock)
+def server(clock: FakeClock) -> FakeV2TradesServer:
+    return FakeV2TradesServer(clock=clock)
 
 
-def _query(server: FakeTradesServer, index: int = -1) -> dict[str, str]:
+def _query(server: FakeV2TradesServer, index: int = -1) -> dict[str, str]:
     parsed = parse_qs(urlsplit(server.requests[index].url).query)
     return {key: values[0] for key, values in parsed.items()}
 
@@ -91,10 +93,10 @@ class TestRequestShape:
         assert redacted == "https://proxy.example/***path***"
 
     def test_source_rejects_url_credentials(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         with pytest.raises(ValueError, match="must not contain credentials"):
-            TradesSourceClient(
+            V2SmokeSource(
                 server.client(),
                 url="https://user:secret@trades.invalid/trades",
                 coverage="all",
@@ -102,7 +104,7 @@ class TestRequestShape:
             )
 
     async def test_request_ignores_inherited_auth_and_cookies(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         client = httpx.AsyncClient(
             transport=server.transport(),
@@ -110,7 +112,7 @@ class TestRequestShape:
             cookies={"session": "secret"},
             headers={"X-API-Key": "secret"},
         )
-        source = TradesSourceClient(client, url=URL, coverage="all", clock=clock)
+        source = V2SmokeSource(client, url=URL, coverage="all", clock=clock)
 
         await source.fetch_primary(boundary_time=None, horizon_seconds=600)
 
@@ -127,10 +129,15 @@ class TestRequestShape:
         def respond(request: httpx.Request) -> httpx.Response:
             seen.append(request.headers)
             headers = {"Set-Cookie": "session=provider-secret"} if len(seen) == 1 else {}
-            return httpx.Response(200, json=[], headers=headers, request=request)
+            return httpx.Response(
+                200,
+                json={"data": [], "pagination": {"next_cursor": None, "has_more": False}},
+                headers=headers,
+                request=request,
+            )
 
         client = httpx.AsyncClient(transport=httpx.MockTransport(respond), auth=("user", "secret"))
-        source = TradesSourceClient(client, url=URL, coverage="all", clock=clock)
+        source = V2SmokeSource(client, url=URL, coverage="all", clock=clock)
 
         await source.fetch_primary(boundary_time=None, horizon_seconds=600)
         await source.fetch_primary(boundary_time=None, horizon_seconds=600)
@@ -156,7 +163,7 @@ class TestRequestShape:
             )
 
         client = httpx.AsyncClient(transport=httpx.MockTransport(redirect), follow_redirects=True)
-        source = TradesSourceClient(client, url=URL, coverage="all", clock=clock)
+        source = V2SmokeSource(client, url=URL, coverage="all", clock=clock)
 
         with pytest.raises(TradesTerminalError) as excinfo:
             await source.fetch_primary(boundary_time=None, horizon_seconds=600)
@@ -167,7 +174,7 @@ class TestRequestShape:
         await client.aclose()
 
     async def test_primary_request_sends_exactly_the_documented_parameters(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         page = await _client(server, clock).fetch_primary(
             boundary_time=1_788_983_000, horizon_seconds=600
@@ -176,9 +183,8 @@ class TestRequestShape:
         recorded = server.requests[-1]
         assert urlsplit(recorded.url)._replace(query="").geturl() == URL
         assert _query(server) == {
-            "limit": str(PAGE_LIMIT),
-            "offset": "0",
-            "takerOnly": "false",
+            "limit": "1000",
+            "taker_only": "false",
             "start": str(1_788_983_000 - 600),
             "end": str(int(NOW)),
         }
@@ -192,18 +198,21 @@ class TestRequestShape:
             "write": REQUEST_TIMEOUT_SECONDS,
             "pool": REQUEST_TIMEOUT_SECONDS,
         }
-        assert page.request == TradesRequest(
-            offset=0, taker_only=False, start=1_788_983_000 - 600, end=int(NOW)
-        )
+        assert (
+            page.request.offset,
+            page.request.taker_only,
+            page.request.start,
+            page.request.end,
+        ) == (0, False, 1_788_983_000 - 600, int(NOW))
 
     async def test_taker_only_coverage_is_sent_explicitly(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         await _client(server, clock, coverage="taker-only").fetch_primary(
             boundary_time=None, horizon_seconds=600
         )
 
-        assert _query(server)["takerOnly"] == "true"
+        assert _query(server)["taker_only"] == "true"
         assert _query(server)["start"] == "0"
 
     def test_start_is_the_boundary_minus_the_horizon_or_zero(self) -> None:
@@ -212,7 +221,7 @@ class TestRequestShape:
         assert start_for(100, 600) == 0
 
     async def test_end_is_strictly_increasing_even_when_the_clock_stalls(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         client = _client(server, clock)
 
@@ -233,7 +242,7 @@ class TestRequestShape:
         assert len({request.url for request in server.requests}) == 4
 
     async def test_restored_last_end_keeps_the_cache_key_moving_after_restart(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         client = _client(server, clock)
         client.restore_last_end(int(NOW) + 5)
@@ -243,33 +252,13 @@ class TestRequestShape:
         assert page.request.end == int(NOW) + 6
         assert [round(delay, 6) for delay in clock.sleeps] == [round(int(NOW) + 6 - NOW, 6)]
 
-    async def test_recovery_request_reuses_the_window_at_the_documented_offset(
-        self, server: FakeTradesServer, clock: FakeClock
-    ) -> None:
-        client = _client(server, clock, coverage="taker-only")
-        primary = await client.fetch_primary(boundary_time=5_000, horizon_seconds=600)
-
-        recovery = await client.fetch_recovery(primary.request)
-
-        assert _query(server) == {
-            "limit": str(PAGE_LIMIT),
-            "offset": str(RECOVERY_OFFSET),
-            "takerOnly": "true",
-            "start": "4400",
-            "end": str(int(NOW)),
-        }
-        assert recovery.request == TradesRequest(
-            offset=RECOVERY_OFFSET, taker_only=True, start=4_400, end=int(NOW)
-        )
-        assert client.last_request_end == int(NOW)
-
 
 class TestResponses:
     async def test_successful_page_carries_rows_status_digest_and_headers(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
-        server.publish(trade_row(timestamp=100))
-        server.publish(trade_row(timestamp=200))
+        server.publish(v2_row(trade_row(timestamp=100)))
+        server.publish(v2_row(trade_row(timestamp=200)))
 
         page = await _client(server, clock).fetch_primary(boundary_time=None, horizon_seconds=600)
 
@@ -281,37 +270,18 @@ class TestResponses:
         assert page.body_sha256 == server.body_sha256(server.requests[-1].params)
         assert page.headers.cache_control == "public, max-age=300"
         assert page.headers.cf_cache_status == "MISS"
-        assert page.headers.age is None
+        assert page.headers.age == "1"
 
-    async def test_empty_list_is_a_successful_empty_acquisition(
-        self, server: FakeTradesServer, clock: FakeClock
+    async def test_empty_envelope_is_a_successful_empty_acquisition(
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         page = await _client(server, clock).fetch_primary(boundary_time=None, horizon_seconds=600)
 
         assert page.rows == ()
         assert page.http_status == 200
 
-    async def test_identical_url_is_served_from_the_fake_cache_until_the_ledger_changes(
-        self, server: FakeTradesServer
-    ) -> None:
-        server.publish(trade_row(timestamp=100))
-        async with server.client() as client:
-            first = await client.get(URL, params={"limit": 10, "end": 5})
-            second = await client.get(URL, params={"limit": 10, "end": 5})
-            server.publish(trade_row(timestamp=101))
-            third = await client.get(URL, params={"limit": 10, "end": 5})
-            moved = await client.get(URL, params={"limit": 10, "end": 6})
-
-        assert first.headers["cf-cache-status"] == "MISS"
-        assert second.headers["cf-cache-status"] == "HIT"
-        assert second.content == first.content
-        assert second.headers["age"] == "2"
-        assert third.headers["cf-cache-status"] == "MISS"
-        assert third.content != first.content
-        assert moved.headers["cf-cache-status"] == "MISS"
-
-    async def test_non_list_body_is_terminal_without_retry(
-        self, server: FakeTradesServer, clock: FakeClock
+    async def test_invalid_envelope_is_terminal_without_retry(
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(non_list_body())
 
@@ -324,7 +294,7 @@ class TestResponses:
         assert isinstance(excinfo.value, TradesSourceError)
 
     async def test_unparseable_body_is_retried_then_terminal(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(invalid_json(), times=MAX_RETRIES + 1)
 
@@ -335,7 +305,7 @@ class TestResponses:
         assert len(server.requests) == MAX_RETRIES + 1
 
     async def test_unparseable_body_recovers_when_a_retry_succeeds(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(invalid_json())
 
@@ -344,7 +314,7 @@ class TestResponses:
         assert page.attempts == 2
 
     async def test_the_final_permitted_attempt_can_still_succeed(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(server_error(503), times=MAX_RETRIES)
 
@@ -357,7 +327,7 @@ class TestResponses:
 class TestClassification:
     @pytest.mark.parametrize("status", [408, 425, 429, 500, 502, 503, 599])
     async def test_transient_statuses_are_retried_then_raised(
-        self, server: FakeTradesServer, clock: FakeClock, status: int
+        self, server: FakeV2TradesServer, clock: FakeClock, status: int
     ) -> None:
         fault = throttled(None) if status == 429 else server_error(status)
         server.fail_next(fault, times=MAX_RETRIES + 1)
@@ -371,7 +341,7 @@ class TestClassification:
 
     @pytest.mark.parametrize("status", [400, 401, 403, 404, 410, 418, 300])
     async def test_terminal_statuses_fail_immediately_with_a_redacted_url(
-        self, server: FakeTradesServer, clock: FakeClock, status: int
+        self, server: FakeV2TradesServer, clock: FakeClock, status: int
     ) -> None:
         server.fail_next(terminal(status))
 
@@ -388,10 +358,10 @@ class TestClassification:
         assert len(server.requests) == 1
 
     async def test_timeouts_are_transient_and_recover_within_the_retry_budget(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(timeout(), times=2)
-        server.publish(trade_row(timestamp=100))
+        server.publish(v2_row(trade_row(timestamp=100)))
 
         page = await _client(server, clock).fetch_primary(boundary_time=None, horizon_seconds=600)
 
@@ -399,7 +369,7 @@ class TestClassification:
         assert len(page.rows) == 1
 
     async def test_exhausted_timeouts_raise_a_timeout_transient_error(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(timeout(), times=MAX_RETRIES + 1)
 
@@ -413,7 +383,7 @@ class TestClassification:
         def refuse(request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("connection refused", request=request)
 
-        client = TradesSourceClient(
+        client = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(refuse)),
             url=URL,
             coverage="all",
@@ -437,7 +407,7 @@ class TestClassification:
                 request=request,
             )
 
-        client = TradesSourceClient(
+        client = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(refuse)),
             url=URL,
             coverage="all",
@@ -455,7 +425,7 @@ class TestClassification:
 
 class TestBackoff:
     async def test_full_jitter_backoff_doubles_from_one_second(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(server_error(), times=MAX_RETRIES + 1)
 
@@ -467,7 +437,7 @@ class TestBackoff:
         assert clock.sleeps == [1.0, 2.0, 4.0, 8.0]
 
     async def test_zero_jitter_yields_zero_delays(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(server_error(), times=MAX_RETRIES + 1)
 
@@ -478,7 +448,7 @@ class TestBackoff:
 
         assert clock.sleeps == [0.0, 0.0, 0.0, 0.0]
 
-    async def test_backoff_is_capped(self, server: FakeTradesServer, clock: FakeClock) -> None:
+    async def test_backoff_is_capped(self, server: FakeV2TradesServer, clock: FakeClock) -> None:
         server.fail_next(server_error(), times=8)
 
         with pytest.raises(TradesTransientError):
@@ -489,11 +459,11 @@ class TestBackoff:
         assert clock.sleeps == [1.0, 2.0, 4.0, 8.0, 16.0, BACKOFF_CAP_SECONDS, BACKOFF_CAP_SECONDS]
 
     async def test_retry_after_is_added_and_capped(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(throttled("3"))
         server.fail_next(throttled("120"))
-        server.publish(trade_row(timestamp=100))
+        server.publish(v2_row(trade_row(timestamp=100)))
 
         page = await _client(server, clock, random_value=1.0).fetch_primary(
             boundary_time=None, horizon_seconds=600
@@ -513,7 +483,7 @@ class TestBackoff:
 
 class TestAccounting:
     async def test_every_attempt_is_recorded_and_counted_in_the_budget_window(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(server_error(), times=2)
         client = _client(server, clock, random_value=1.0)
@@ -535,7 +505,7 @@ class TestAccounting:
         assert client.requests_in_window() == 0
 
     async def test_terminal_attempts_are_recorded_too(
-        self, server: FakeTradesServer, clock: FakeClock
+        self, server: FakeV2TradesServer, clock: FakeClock
     ) -> None:
         server.fail_next(terminal(404))
         client = _client(server, clock)

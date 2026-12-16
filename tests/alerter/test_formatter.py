@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TypeGuard
+from typing import Literal, TypeGuard
 
 import pytest
 
@@ -15,6 +15,7 @@ from polymarket_insider_tracker.alerter.formatter import (
     COLOR_HIGH_RISK,
     COLOR_LOW_RISK,
     COLOR_MEDIUM_RISK,
+    RESEARCH_DISCLAIMER,
     AlertFormatter,
     format_usdc,
     get_risk_color,
@@ -35,6 +36,7 @@ from polymarket_insider_tracker.detector.volume_state import (
 )
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, Token, TradeEvent
 from polymarket_insider_tracker.profiler.models import WalletProfile
+from polymarket_insider_tracker.shapes import object_mapping
 
 
 def _is_field_list(value: object) -> TypeGuard[list[dict[str, str]]]:
@@ -624,7 +626,7 @@ class TestWalletAgeSuffix:
 
 
 class TestLinkSection:
-    """Links always sit in their own block, separated from the body by one blank line."""
+    """Links always sit in their own block, separated from the body and disclaimer by blank lines."""
 
     def test_plain_text_links_follow_a_blank_line(
         self, high_risk_assessment: RiskAssessment
@@ -633,15 +635,18 @@ class TestLinkSection:
         assert plain.endswith(
             "\n\nWallet: https://polygonscan.com/address/"
             "0x1234567890abcdef1234567890abcdef12345678\n"
-            "Market: https://polymarket.com/event/will-x-happen"
+            "Market: https://polymarket.com/event/will-x-happen\n\n"
+            f"Note: {RESEARCH_DISCLAIMER}"
         )
 
     def test_telegram_links_follow_a_blank_line(self, high_risk_assessment: RiskAssessment) -> None:
         markdown = AlertFormatter().format(high_risk_assessment).telegram_markdown
+        escaped_disclaimer = RESEARCH_DISCLAIMER.replace(".", "\\.")
         assert markdown.endswith(
             "\n\n[View Wallet](https://polygonscan.com/address/"
             "0x1234567890abcdef1234567890abcdef12345678)\n"
-            "[View Market](https://polymarket.com/event/will-x-happen)"
+            "[View Market](https://polymarket.com/event/will-x-happen)\n\n"
+            f"_{escaped_disclaimer}_"
         )
 
     def test_market_link_is_omitted_without_a_slug(self, sample_trade: TradeEvent) -> None:
@@ -660,7 +665,9 @@ class TestLinkSection:
         result = AlertFormatter().format(assessment)
 
         assert result.plain_text.endswith(
-            "\n\nWallet: https://polygonscan.com/address/" + trade.wallet_address
+            "\n\nWallet: https://polygonscan.com/address/"
+            + trade.wallet_address
+            + f"\n\nNote: {RESEARCH_DISCLAIMER}"
         )
         assert "[View Market]" not in result.telegram_markdown
         assert "*Market:* Title only" in result.telegram_markdown
@@ -1083,3 +1090,128 @@ class TestSizeVs24hVolumeLine:
 
         # Assert
         assert field is None
+
+
+def _discord_footer_text(alert: FormattedAlert) -> object:
+    footer = object_mapping(alert.discord_embed.get("footer"))
+    if footer is not None:
+        return footer.get("text")
+    return None
+
+
+class TestResearchDisclaimer:
+    """Tests for FR-060 / PIT-FR-038 research-only disclaimer on every alert surface."""
+
+    def test_canonical_research_disclaimer_constant_matches_contract(self) -> None:
+        # Arrange
+        expected = (
+            "Heuristic research signals are evidence for investigation, "
+            "not proof of illegal activity or financial advice."
+        )
+
+        # Act
+        actual = RESEARCH_DISCLAIMER
+
+        # Assert
+        assert actual == expected
+
+    @pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+    def test_plain_text_ends_with_note_disclaimer_after_blank_line(
+        self,
+        verbosity: Literal["compact", "detailed"],
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity=verbosity)
+
+        # Act
+        plain_text = formatter.format(high_risk_assessment).plain_text
+
+        # Assert
+        assert plain_text.endswith(f"\n\nNote: {RESEARCH_DISCLAIMER}")
+
+    @pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+    def test_discord_embed_footer_renders_canonical_disclaimer(
+        self,
+        verbosity: Literal["compact", "detailed"],
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity=verbosity)
+
+        # Act
+        footer_text = _discord_footer_text(formatter.format(high_risk_assessment))
+
+        # Assert
+        assert footer_text == f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"
+
+    @pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+    def test_telegram_markdown_ends_with_italic_escaped_disclaimer(
+        self,
+        verbosity: Literal["compact", "detailed"],
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity=verbosity)
+        escaped_disclaimer = RESEARCH_DISCLAIMER.replace(".", "\\.")
+        expected_line = f"_{escaped_disclaimer}_"
+
+        # Act
+        telegram_md = formatter.format(high_risk_assessment).telegram_markdown
+
+        # Assert
+        assert telegram_md.endswith(f"\n\n{expected_line}")
+
+    @pytest.mark.parametrize("verbosity", ["detailed", "compact"])
+    def test_telegram_markdown_omits_unescaped_disclaimer_period(
+        self,
+        verbosity: Literal["compact", "detailed"],
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity=verbosity)
+
+        # Act
+        telegram_md = formatter.format(high_risk_assessment).telegram_markdown
+
+        # Assert
+        assert RESEARCH_DISCLAIMER not in telegram_md
+
+    def test_detailed_body_ends_with_note_disclaimer_after_blank_line(
+        self,
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity="detailed")
+
+        # Act
+        body = formatter.format(high_risk_assessment).body
+
+        # Assert
+        assert body.endswith(f"\n\nNote: {RESEARCH_DISCLAIMER}")
+
+    def test_compact_body_ends_with_note_disclaimer_after_single_newline(
+        self,
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity="compact")
+
+        # Act
+        body = formatter.format(high_risk_assessment).body
+
+        # Assert
+        assert body.endswith(f"\nNote: {RESEARCH_DISCLAIMER}")
+
+    def test_compact_body_has_no_blank_line_before_note_disclaimer(
+        self,
+        high_risk_assessment: RiskAssessment,
+    ) -> None:
+        # Arrange
+        formatter = AlertFormatter(verbosity="compact")
+
+        # Act
+        body = formatter.format(high_risk_assessment).body
+
+        # Assert
+        assert not body.endswith(f"\n\nNote: {RESEARCH_DISCLAIMER}")

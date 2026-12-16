@@ -298,3 +298,15 @@ Resulting `detector/fresh_wallet.py` sha256 after this change (merged with main)
 ## Twenty-fourth refresh: SniperClusterSignal deleted with dead-code cut C1 (2026-12-10)
 
 `base_commit` stays 3aafd0b. The dead-code cut C1 (`docs/requirements/DEAD-CODE.md`, owner direction to cut dead code) deletes the experimental `SniperDetector` (`detector/sniper.py`) and its signal dataclass `SniperClusterSignal` from `detector/models.py`. No product path constructed or consumed the signal: `RiskScorer`, `SignalBundle`, `pipeline.py`, `assessment_row.py` and the alert formatter never referenced it (FR-012, FR-018), and the remaining classes in the file are byte-identical. No scoring rule, threshold, literal, ordering or persisted value changes. The `detector/models.py` entry in `source-hashes.json` is re-pinned to `9039e6e6…fda322` from the output of `check_source_hashes`; the other six entries are unchanged.
+
+## Twenty-fifth refresh: configurable health bind (2026-12-15)
+
+`base_commit` stays 3aafd0b. `pipeline.py` passes the configured health host to the HTTP server and reports the redacted host on bind failure. The default remains `0.0.0.0`; no detector, scoring, persistence or delivery behavior changes. The current-base `pipeline.py` hash is refreshed; the historical replay receipt remains unchanged.
+
+## Twenty-sixth refresh: unused scorer Redis parameters (#299)
+
+`base_commit` stays 3aafd0b. `detector/scorer.py` removes the unused `redis` and
+`key_prefix` constructor parameters, their stored fields, and the unused default prefix.
+The constructor, example, and callers change; scoring rules, thresholds, ordering, and
+persisted values do not. The `detector/scorer.py` hash is re-pinned; all other source
+hashes and the historical replay receipt remain unchanged.
