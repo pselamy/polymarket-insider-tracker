@@ -105,6 +105,10 @@ jobs:
         run: uv python install 3.13
       - name: Sync locked dependencies
         run: uv sync --locked --all-extras --python 3.13
+      - name: Test relationships migration round trip
+        env:
+          RUN_SERVICE_TESTS: "1"
+        run: uv run pytest tests/integration/test_wallet_relationships_migration.py
       - name: Run service profile
         env:
           # The services-stories gate writes its redacted JUnit diagnostics here, unbuffered.
