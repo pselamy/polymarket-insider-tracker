@@ -15,6 +15,7 @@ from markdown_it import MarkdownIt
 
 from polymarket_insider_tracker.alerter.formatter import RESEARCH_DISCLAIMER, AlertFormatter
 from polymarket_insider_tracker.detector.models import RiskAssessment, SizeAnomalySignal
+from polymarket_insider_tracker.detector.scorer import RiskScorer
 from polymarket_insider_tracker.detector.volume_state import (
     SizeVolumeEvidence,
     VolumeState,
@@ -93,6 +94,7 @@ def _fixture_assessment() -> RiskAssessment:
         signals_triggered=1,
         weighted_score=0.45,
         should_alert=True,
+        scoring_config=RiskScorer(alert_threshold=0.4).scoring_config,
     )
 
 
