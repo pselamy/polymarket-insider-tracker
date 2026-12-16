@@ -128,35 +128,85 @@ def test_an_assessment_without_a_recorded_config_shows_no_numeric_threshold(chan
     assert occurrences == 1
 
 
+def _long_alert(thousandths: int, char: str) -> FormattedAlert:
+    assessment = _assessment(thousandths / 1000)
+    trade = replace(assessment.trade_event, event_title=char * 5000, outcome=char * 5000)
+    assessment = replace(assessment, trade_event=trade)
+    return AlertFormatter().format(assessment)
+
+
 @pytest.mark.parametrize("channel", ("discord", "telegram"))
 @settings(max_examples=50, deadline=None)
 @given(
     thousandths=st.integers(min_value=0, max_value=1000),
     char=st.sampled_from(["x", ".", "😀", "["]),
 )
-def test_threshold_and_disclaimer_survive_long_inputs(
-    channel: str, thousandths: int, char: str
-) -> None:
+def test_threshold_survives_long_inputs(channel: str, thousandths: int, char: str) -> None:
     # Arrange
-    assessment = _assessment(thousandths / 1000)
-    trade = replace(assessment.trade_event, event_title=char * 5000, outcome=char * 5000)
-    assessment = replace(assessment, trade_event=trade)
     expected = _expected_in_channel(channel, _expected_text(thousandths))
 
     # Act
-    alert = AlertFormatter().format(assessment)
+    alert = _long_alert(thousandths, char)
     output = str(alert.discord_embed) if channel == "discord" else alert.telegram_markdown
+
+    # Assert
+    assert expected in output
+
+
+@pytest.mark.parametrize("channel", ("discord", "telegram"))
+@settings(max_examples=50, deadline=None)
+@given(
+    thousandths=st.integers(min_value=0, max_value=1000),
+    char=st.sampled_from(["x", ".", "😀", "["]),
+)
+def test_disclaimer_survives_long_inputs(channel: str, thousandths: int, char: str) -> None:
+    # Arrange
     disclaimer = (
         RESEARCH_DISCLAIMER if channel == "discord" else RESEARCH_DISCLAIMER.replace(".", "\\.")
     )
 
+    # Act
+    alert = _long_alert(thousandths, char)
+    output = str(alert.discord_embed) if channel == "discord" else alert.telegram_markdown
+
     # Assert
-    assert (
-        expected in output
-        and disclaimer in output
-        and (
-            discord_fits(alert.discord_embed)
-            if channel == "discord"
-            else valid_markdown(output) and parsed_length(output) <= 4096
-        )
-    )
+    assert disclaimer in output
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    thousandths=st.integers(min_value=0, max_value=1000),
+    char=st.sampled_from(["x", ".", "😀", "["]),
+)
+def test_discord_embed_fits_long_inputs(thousandths: int, char: str) -> None:
+    # Act
+    alert = _long_alert(thousandths, char)
+
+    # Assert
+    assert discord_fits(alert.discord_embed)
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    thousandths=st.integers(min_value=0, max_value=1000),
+    char=st.sampled_from(["x", ".", "😀", "["]),
+)
+def test_telegram_markdown_valid_with_long_inputs(thousandths: int, char: str) -> None:
+    # Act
+    alert = _long_alert(thousandths, char)
+
+    # Assert
+    assert valid_markdown(alert.telegram_markdown)
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    thousandths=st.integers(min_value=0, max_value=1000),
+    char=st.sampled_from(["x", ".", "😀", "["]),
+)
+def test_telegram_parsed_length_fits_long_inputs(thousandths: int, char: str) -> None:
+    # Act
+    alert = _long_alert(thousandths, char)
+
+    # Assert
+    assert parsed_length(alert.telegram_markdown) <= 4096
