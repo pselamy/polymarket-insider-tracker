@@ -32,11 +32,15 @@ from scripts._story_registry import (
 story = pytest.mark.story
 ROOT = Path(__file__).resolve().parents[2]
 MATRIX = load_matrix(ROOT / "specs" / "story-matrix.json")
-REQUIREMENT_ROW = re.compile(r"^\| ((?:FR|NFR)-\d{2}) \|", re.MULTILINE)
+REQUIREMENT_ROW = re.compile(r"^\| (PIT-(?:FR|NFR)-\d{3}) \|", re.MULTILINE)
 
 
 def story_ids(matrix: Matrix) -> set[str]:
     return {item.id for item in matrix.stories}
+
+
+def active_clause_ids() -> set[str]:
+    return {clause.id for clause in MATRIX.clauses if clause.status == "active"}
 
 
 @story("GATE-01.AC-1")
@@ -46,13 +50,15 @@ def test_the_matrix_registers_every_source_story_and_open_item() -> None:
     assert len(MATRIX.audited_source_stories) == 20
     assert set(MATRIX.audited_source_stories) <= story_ids(MATRIX)
     assert set(MATRIX.audited_open_items) == {f"OPEN-{n}" for n in range(1, 6)}
-    assert set(MATRIX.audited_open_items.values()) <= blocked
+    resolved = {"OPEN-01", "OPEN-02", "OPEN-03"}
+    assert set(MATRIX.audited_open_items.values()) <= blocked | resolved
+    assert {"OPEN-01.AC-1", "OPEN-02.AC-1", "OPEN-03.AC-1"} <= active_clause_ids()
     assert {clause.id.split(".")[0] for clause in MATRIX.clauses} == story_ids(MATRIX)
     assert structural_problems(MATRIX) == []
 
 
 def requirement_ids() -> set[str]:
-    text = (ROOT / "docs" / "requirements" / "REQUIREMENTS.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs" / "requirements" / "REGISTER.md").read_text(encoding="utf-8")
     return set(REQUIREMENT_ROW.findall(text))
 
 
@@ -60,7 +66,7 @@ def requirement_ids() -> set[str]:
 def test_every_requirement_is_reconciled_both_ways() -> None:
     requirements = requirement_ids()
 
-    assert len(requirements) == 54
+    assert len(requirements) == 204
     assert set(MATRIX.requirement_ids) == requirements
     assert reconciliation_problems(MATRIX, requirements) == []
     assert story_edges() == requirement_edges()
@@ -97,15 +103,15 @@ def _without_story_edge(story_id: str, requirement: str) -> Matrix:
 @story("GATE-01.AC-2")
 def test_a_one_way_requirement_edge_fails_reconciliation() -> None:
     requirements = requirement_ids()
-    assert "FR-15" not in _story("API-01").requirements
+    assert "PIT-FR-107" not in _story("API-01").requirements
 
-    spurious = reconciliation_problems(_with_edge("FR-15", "API-01"), requirements)
-    dropped = reconciliation_problems(_without_story_edge("API-01", "FR-28"), requirements)
-    unknown = reconciliation_problems(MATRIX, {*requirements, "FR-99"})
+    spurious = reconciliation_problems(_with_edge("PIT-FR-107", "API-01"), requirements)
+    dropped = reconciliation_problems(_without_story_edge("API-01", "PIT-FR-054"), requirements)
+    unknown = reconciliation_problems(MATRIX, {*requirements, "PIT-FR-999"})
 
-    assert spurious == ["FR-15 -> API-01: not mirrored by API-01"]
-    assert dropped == ["API-01 -> FR-28: not mirrored by FR-28"]
-    assert unknown == ["requirement FR-99 is not reconciled"]
+    assert spurious == ["PIT-FR-107 -> API-01: not mirrored by API-01"]
+    assert dropped == ["API-01 -> PIT-FR-054: not mirrored by PIT-FR-054"]
+    assert unknown == ["requirement PIT-FR-999 is not reconciled"]
 
 
 def _marker_clauses(decorator: ast.expr) -> list[str]:

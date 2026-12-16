@@ -56,7 +56,7 @@ async def test_live_answers_while_the_pipeline_runs(
     assert answer.json() == {"live": True}
 
 
-@story("API-02.AC-1", "API-09.AC-1")
+@story("API-02.AC-1", "API-09.AC-1", "OPEN-03.AC-1")
 async def test_ready_lists_every_component_up_after_a_successful_acquisition(
     story_app: StoryAppFactory, boundaries: Boundaries
 ) -> None:
@@ -406,3 +406,25 @@ async def test_a_hung_redis_probe_is_answered_down_within_one_bounded_budget(
     assert ready.status == 503
     assert ready.json()["reason"] == "redis_unreachable"
     assert "timed out" in health.json()["components"]["redis"]["last_error"]
+
+
+@story("OPEN-02.AC-1")
+async def test_health_nests_ingestion_and_trades(
+    story_app: StoryAppFactory, boundaries: Boundaries
+) -> None:
+    boundaries.seed_history()
+    boundaries.pacer.pause()
+    async with story_app(settings()) as app:
+        await wait_for(app.held_between_cycles)
+        boundaries.trades.publish(
+            v2_row(trade_row(timestamp=int(boundaries.clock()), transaction=7))
+        )
+        await app.next_cycle()
+        body = (await app.client.health()).json()
+
+    assert (
+        "ingestion" in body["components"],
+        "trades" in body["streams"],
+        "ingestion" in body,
+        "trades" in body,
+    ) == (True, True, False, False)

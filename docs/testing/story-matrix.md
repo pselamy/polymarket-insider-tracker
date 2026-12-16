@@ -74,10 +74,75 @@ or other artifacts are published.
 
 Adding a story test means adding its `@pytest.mark.story("ID.AC-N")` marker **and** a witness
 entry. `tests/stories/test_story_index.py` (GATE-01) fails until the two agree in both directions.
-It also reconciles every FR/NFR ID in `docs/requirements/REQUIREMENTS.md` against the matrix in
+It also reconciles every canonical PIT-FR/PIT-NFR row in `docs/requirements/REGISTER.md` against the matrix in
 both directions: each story->requirement edge must be mirrored by the requirement's `stories` list,
 and each requirement->story edge by the story's `requirements`.
 
 ## Verification records
 
 - [Row 135 Phase 2 Wave 2: story gate hardening and remaining gap clauses](story-gate-verification.md)
+
+## Canonical ID reconciliation
+
+The table identifies the [register rows](../requirements/REGISTER.md) used for each former
+requirement key. Entries without story edges list the canonical rows in the register’s legacy
+crosswalk. Other canonical rows are explicitly recorded as outside story-level mapping; their
+status and evidence remain in the register. `OPEN-02` uses `PIT-FR-056`, the health-response
+row, because EA-52 describes that response.
+
+| Former key | Canonical register row(s) |
+|---|---|
+| `FR-01` | `PIT-FR-004` |
+| `FR-02` | `PIT-FR-007` |
+| `FR-03` | `PIT-FR-072` |
+| `FR-04` | `PIT-FR-011`, `PIT-FR-080` |
+| `FR-05` | `PIT-FR-005` |
+| `FR-06` | `PIT-FR-008`, `PIT-FR-069`, `PIT-FR-153` |
+| `FR-07` | `PIT-FR-006`, `PIT-FR-067` |
+| `FR-08` | `PIT-FR-014`, `PIT-FR-082` |
+| `FR-09` | `PIT-FR-019` |
+| `FR-10` | `PIT-FR-136` |
+| `FR-11` | `PIT-FR-023` |
+| `FR-12` | `PIT-FR-024` |
+| `FR-13` | `PIT-FR-026`, `PIT-FR-102`, `PIT-FR-103` |
+| `FR-14` | `PIT-FR-029`, `PIT-FR-089` |
+| `FR-15` | `PIT-FR-107` |
+| `FR-16` | `PIT-FR-030` |
+| `FR-17` | `PIT-FR-032` |
+| `FR-18` | `PIT-FR-034` |
+| `FR-19` | `PIT-FR-036` |
+| `FR-20` | `PIT-FR-048` |
+| `FR-21` | `PIT-FR-037` |
+| `FR-22` | `PIT-FR-038` |
+| `FR-23` | `PIT-FR-124` |
+| `FR-24` | `PIT-FR-041`, `PIT-FR-127` |
+| `FR-25` | `PIT-FR-045` |
+| `FR-26` | `PIT-FR-049`, `PIT-FR-051`, `PIT-FR-139` |
+| `FR-27` | `PIT-FR-046`, `PIT-FR-132`, `PIT-FR-133` |
+| `FR-28` | `PIT-FR-053`, `PIT-FR-054`, `PIT-FR-055`, `PIT-FR-056`, `PIT-FR-141`, `PIT-FR-143` |
+| `FR-29` | `PIT-FR-060` |
+| `FR-30` | `PIT-FR-062`, `PIT-FR-148` |
+| `FR-31` | `PIT-FR-016`, `PIT-FR-085`, `PIT-FR-086` |
+| `FR-32` | `PIT-FR-001` |
+| `FR-33` | `PIT-FR-028`, `PIT-FR-155`, `PIT-FR-156` |
+| `NFR-01` | `PIT-FR-069`, `PIT-NFR-003`, `PIT-NFR-025`, `PIT-NFR-026` |
+| `NFR-02` | `PIT-FR-142`, `PIT-NFR-004` |
+| `NFR-03` | `PIT-NFR-005` |
+| `NFR-04` | `PIT-NFR-006`, `PIT-NFR-027` |
+| `NFR-05` | `PIT-NFR-007` |
+| `NFR-06` | `PIT-NFR-006`, `PIT-NFR-008`, `PIT-NFR-029` |
+| `NFR-07` | `PIT-NFR-009`, `PIT-NFR-045`, `PIT-NFR-046`, `PIT-NFR-047` |
+| `NFR-08` | `PIT-NFR-010` |
+| `NFR-09` | `PIT-NFR-011` |
+| `NFR-10` | `PIT-NFR-012` |
+| `NFR-11` | `PIT-FR-056`, `PIT-FR-057`, `PIT-FR-083`, `PIT-FR-084` |
+| `NFR-12` | `PIT-NFR-013` |
+| `NFR-13` | `PIT-NFR-015` |
+| `NFR-14` | `PIT-NFR-014`, `PIT-NFR-031`, `PIT-NFR-032` |
+| `NFR-15` | `PIT-NFR-002`, `PIT-NFR-024` |
+| `NFR-16` | `PIT-FR-087`, `PIT-NFR-018` |
+| `NFR-17` | `PIT-NFR-019` |
+| `NFR-18` | `PIT-NFR-021` |
+| `NFR-19` | `PIT-NFR-016` |
+| `NFR-20` | `PIT-NFR-017` |
+| `NFR-21` | `PIT-NFR-001` |
