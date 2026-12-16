@@ -21,6 +21,11 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Wallet relationships migration (PIT-DEC-027, Principle V):** The migration drops
+  `wallet_relationships` and permanently deletes its rows. External writers and readers must
+  export any needed data before upgrading and move to their own storage; the ORM model,
+  DTO, and `RelationshipRepository` are removed. Downgrading recreates the empty schema,
+  not its former data. Remain on the previous revision until external integrations migrate.
 - **RiskScorer constructor migration (PIT-DEC-014, Principle V):** Remove the positional or
   keyword `redis` argument and the `key_prefix` keyword when constructing `RiskScorer`; use
   `RiskScorer()` or retain only supported `weights` and `alert_threshold` keywords. These

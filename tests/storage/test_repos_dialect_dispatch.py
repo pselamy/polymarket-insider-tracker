@@ -23,9 +23,7 @@ from sqlalchemy.sql.base import Executable
 
 from polymarket_insider_tracker.storage.models import Base
 from polymarket_insider_tracker.storage.repos import (
-    RelationshipRepository,
     WalletProfileDTO,
-    WalletRelationshipDTO,
     WalletRepository,
 )
 
@@ -41,13 +39,6 @@ WALLET = WalletProfileDTO(
     usdc_balance=Decimal("2"),
     analyzed_at=datetime(2026, 1, 2, tzinfo=UTC),
 )
-RELATIONSHIP = WalletRelationshipDTO(
-    wallet_a="0x" + "a" * 40,
-    wallet_b="0x" + "b" * 40,
-    relationship_type="funded_by",
-    confidence=Decimal("0.9"),
-)
-
 Upsert = Callable[[AsyncSession], Awaitable[object]]
 
 
@@ -55,14 +46,9 @@ async def upsert_wallet(session: AsyncSession) -> object:
     return await WalletRepository(session).upsert(WALLET)
 
 
-async def upsert_relationship(session: AsyncSession) -> object:
-    return await RelationshipRepository(session).upsert(RELATIONSHIP)
-
-
 # Each upsert and the PostgreSQL relation its statement targets.
 UPSERTS: dict[str, tuple[Upsert, str]] = {
     "wallet_profiles": (upsert_wallet, "wallet_profiles"),
-    "wallet_relationships": (upsert_relationship, "wallet_relationships"),
 }
 
 

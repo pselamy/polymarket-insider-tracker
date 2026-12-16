@@ -35,6 +35,8 @@ This document is the single reconciled register of record for every atomic funct
 | By lifecycle state | **204** | `delivered`: **192**; `open`: **4**; `deferred`: **5** (`PIT-FR-025`, `PIT-FR-028`, `PIT-FR-052`, `PIT-FR-101`, `PIT-FR-155`); `dropped`: **1** (`PIT-FR-031`); `superseded`: **2** (`PIT-FR-027`, `PIT-FR-050`) |
 | By topic | **204** | Ingestion: **47**; Detection: **18**; Scoring: **12**; Alerts: **16**; Configuration: **13**; Command Line: **11**; Operations: **24**; Quality: **26**; Records: **37** |
 
+PIT-DEC-027 (#323) removes the unused EA-63 relationship storage surface; it has no canonical requirement row. See `DEAD-CODE.md` and the Principle V migration note in `CHANGELOG.md`.
+
 ## Conflicts Identified
 
 **2026-12-15 correction (#293):** The historical configuration conflicts 6, 7 (`PIT-FR-048` only), and 11 below are resolved by the documentation and evidence in their current register rows. `PIT-FR-137` remains open.
