@@ -1,7 +1,7 @@
 """Repository pattern implementations for data access.
 
 This module provides clean data access abstractions for wallet profiles,
-funding transfers, and wallet relationships.
+and funding transfers.
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ from polymarket_insider_tracker.storage.models import (
     FundingTransferModel,
     RiskAssessmentModel,
     WalletProfileModel,
-    WalletRelationshipModel,
 )
 
 if TYPE_CHECKING:
@@ -114,28 +113,6 @@ class FundingTransferDTO:
             tx_hash=model.tx_hash,
             block_number=model.block_number,
             timestamp=model.timestamp,
-            created_at=model.created_at,
-        )
-
-
-@dataclass
-class WalletRelationshipDTO:
-    """Data transfer object for wallet relationships."""
-
-    wallet_a: str
-    wallet_b: str
-    relationship_type: str
-    confidence: Decimal
-    created_at: datetime | None = None
-
-    @classmethod
-    def from_model(cls, model: WalletRelationshipModel) -> WalletRelationshipDTO:
-        """Create DTO from SQLAlchemy model."""
-        return cls(
-            wallet_a=model.wallet_a,
-            wallet_b=model.wallet_b,
-            relationship_type=model.relationship_type,
-            confidence=model.confidence,
             created_at=model.created_at,
         )
 
@@ -418,122 +395,6 @@ class FundingRepository:
             if await self._try_insert_single(dto):
                 inserted += 1
         return inserted
-
-
-class RelationshipRepository:
-    """Repository for wallet relationship data access.
-
-    Provides CRUD operations for wallet relationships with async support.
-    """
-
-    def __init__(self, session: AsyncSession) -> None:
-        """Initialize repository with database session.
-
-        Args:
-            session: SQLAlchemy async session.
-        """
-        self.session = session
-
-    async def get_relationships(
-        self, wallet: str, relationship_type: str | None = None
-    ) -> list[WalletRelationshipDTO]:
-        """Get relationships for a wallet.
-
-        Args:
-            wallet: Wallet address.
-            relationship_type: Optional filter by type.
-
-        Returns:
-            List of WalletRelationshipDTOs.
-        """
-        stmt = select(WalletRelationshipModel).where(
-            (WalletRelationshipModel.wallet_a == wallet.lower())
-            | (WalletRelationshipModel.wallet_b == wallet.lower())
-        )
-        if relationship_type:
-            stmt = stmt.where(WalletRelationshipModel.relationship_type == relationship_type)
-
-        result = await self.session.execute(stmt)
-        return [WalletRelationshipDTO.from_model(m) for m in result.scalars().all()]
-
-    async def get_related_wallets(
-        self, wallet: str, relationship_type: str | None = None
-    ) -> list[str]:
-        """Get addresses of related wallets.
-
-        Args:
-            wallet: Wallet address.
-            relationship_type: Optional filter by type.
-
-        Returns:
-            List of related wallet addresses.
-        """
-        relationships = await self.get_relationships(wallet, relationship_type)
-        related: set[str] = set()
-        normalized = wallet.lower()
-        for rel in relationships:
-            if rel.wallet_a == normalized:
-                related.add(rel.wallet_b)
-            else:
-                related.add(rel.wallet_a)
-        return list(related)
-
-    def _upsert_statement(self, values: dict[str, object]) -> PostgresInsert | SqliteInsert:
-        """Build the relationship upsert for the session's dialect (no error fallback)."""
-        if _is_sqlite(self.session):
-            sqlite_stmt = sqlite_insert(WalletRelationshipModel).values(**values)
-            return sqlite_stmt.on_conflict_do_update(
-                index_elements=["wallet_a", "wallet_b", "relationship_type"],
-                set_={"confidence": sqlite_stmt.excluded.confidence},
-            )
-        stmt = pg_insert(WalletRelationshipModel).values(**values)
-        return stmt.on_conflict_do_update(
-            constraint="uq_wallet_relationship",
-            set_={"confidence": stmt.excluded.confidence},
-        )
-
-    async def upsert(self, dto: WalletRelationshipDTO) -> WalletRelationshipDTO:
-        """Insert or update wallet relationship.
-
-        Args:
-            dto: Wallet relationship data.
-
-        Returns:
-            Updated WalletRelationshipDTO.
-        """
-        now = datetime.now(UTC)
-        values: dict[str, object] = {
-            "wallet_a": dto.wallet_a.lower(),
-            "wallet_b": dto.wallet_b.lower(),
-            "relationship_type": dto.relationship_type,
-            "confidence": dto.confidence,
-            "created_at": now,
-        }
-
-        await self.session.execute(self._upsert_statement(values))
-
-        await self.session.flush()
-        return dto
-
-    async def delete(self, wallet_a: str, wallet_b: str, relationship_type: str) -> bool:
-        """Delete a specific relationship.
-
-        Args:
-            wallet_a: First wallet address.
-            wallet_b: Second wallet address.
-            relationship_type: Type of relationship.
-
-        Returns:
-            True if deleted, False if not found.
-        """
-        result = await self.session.execute(
-            delete(WalletRelationshipModel).where(
-                WalletRelationshipModel.wallet_a == wallet_a.lower(),
-                WalletRelationshipModel.wallet_b == wallet_b.lower(),
-                WalletRelationshipModel.relationship_type == relationship_type,
-            )
-        )
-        return rows_affected(result)
 
 
 @dataclass

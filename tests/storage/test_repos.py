@@ -7,9 +7,6 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
-from sqlalchemy import event
-from sqlalchemy.dialects.postgresql import Insert as PostgresInsert
-from sqlalchemy.dialects.sqlite import Insert as SqliteInsert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -17,16 +14,12 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import ORMExecuteState
-from sqlalchemy.sql.base import Executable
 
 from polymarket_insider_tracker.storage.models import Base
 from polymarket_insider_tracker.storage.repos import (
     FundingRepository,
     FundingTransferDTO,
-    RelationshipRepository,
     WalletProfileDTO,
-    WalletRelationshipDTO,
     WalletRepository,
     rows_affected,
 )
@@ -82,17 +75,6 @@ def sample_transfer_dto() -> FundingTransferDTO:
         tx_hash="0x" + "a" * 64,
         block_number=12345678,
         timestamp=datetime.now(UTC),
-    )
-
-
-@pytest.fixture
-def sample_relationship_dto() -> WalletRelationshipDTO:
-    """Create a sample wallet relationship DTO."""
-    return WalletRelationshipDTO(
-        wallet_a="0x1234567890abcdef1234567890abcdef12345678",
-        wallet_b="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        relationship_type="funded_by",
-        confidence=Decimal("0.95"),
     )
 
 
@@ -396,143 +378,6 @@ class TestFundingRepository:
 
 
 # ============================================================================
-# RelationshipRepository Tests
-# ============================================================================
-
-
-class TestRelationshipRepository:
-    """Tests for RelationshipRepository."""
-
-    @pytest.mark.asyncio
-    async def test_upsert(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Test upserting a relationship."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await async_session.commit()
-
-        results = await repo.get_relationships(sample_relationship_dto.wallet_a)
-        assert len(results) == 1
-        assert results[0].confidence == sample_relationship_dto.confidence
-
-    @pytest.mark.asyncio
-    async def test_get_relationships_filter_type(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Test getting relationships with type filter."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-
-        same_entity = WalletRelationshipDTO(
-            wallet_a=sample_relationship_dto.wallet_a,
-            wallet_b="0xdddddddddddddddddddddddddddddddddddddddd",
-            relationship_type="same_entity",
-            confidence=Decimal("0.80"),
-        )
-        await repo.upsert(same_entity)
-        await async_session.commit()
-
-        funded_results = await repo.get_relationships(
-            sample_relationship_dto.wallet_a, relationship_type="funded_by"
-        )
-        assert len(funded_results) == 1
-        assert funded_results[0].relationship_type == "funded_by"
-
-    @pytest.mark.asyncio
-    async def test_get_related_wallets(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Test getting related wallet addresses."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await async_session.commit()
-
-        related = await repo.get_related_wallets(sample_relationship_dto.wallet_a)
-        assert len(related) == 1
-        assert sample_relationship_dto.wallet_b.lower() in related
-
-    @pytest.mark.asyncio
-    async def test_delete_relationship(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Test deleting a relationship."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await async_session.commit()
-
-        deleted = await repo.delete(
-            sample_relationship_dto.wallet_a,
-            sample_relationship_dto.wallet_b,
-            sample_relationship_dto.relationship_type,
-        )
-        await async_session.commit()
-        assert deleted is True
-
-        results = await repo.get_relationships(sample_relationship_dto.wallet_a)
-        assert len(results) == 0
-
-    @pytest.mark.asyncio
-    async def test_upsert_updates_confidence(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Test that upserting updates the confidence."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await async_session.commit()
-
-        updated = WalletRelationshipDTO(
-            wallet_a=sample_relationship_dto.wallet_a,
-            wallet_b=sample_relationship_dto.wallet_b,
-            relationship_type=sample_relationship_dto.relationship_type,
-            confidence=Decimal("0.99"),
-        )
-        await repo.upsert(updated)
-        await async_session.commit()
-
-        results = await repo.get_relationships(sample_relationship_dto.wallet_a)
-        assert len(results) == 1
-        assert results[0].confidence == Decimal("0.99")
-
-    @pytest.mark.asyncio
-    async def test_get_related_wallets_from_the_second_wallet_side(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """Querying by wallet_b returns wallet_a as the related address."""
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await async_session.commit()
-
-        related = await repo.get_related_wallets(sample_relationship_dto.wallet_b)
-        assert related == [sample_relationship_dto.wallet_a.lower()]
-
-    @pytest.mark.asyncio
-    async def test_upsert_falls_back_when_the_primary_upsert_is_rejected(
-        self, async_session: AsyncSession, sample_relationship_dto: WalletRelationshipDTO
-    ) -> None:
-        """A SQLite session dispatches straight to the SQLite upsert, never via PostgreSQL.
-
-        Replaces the former fallback test: retrying a failed PostgreSQL upsert as SQLite
-        masked real PostgreSQL errors, so the dialect now selects the statement.
-        """
-        statements: list[Executable] = []
-
-        def record(state: ORMExecuteState) -> None:
-            statements.append(state.statement)
-
-        event.listen(async_session.sync_session, "do_orm_execute", record)
-        repo = RelationshipRepository(async_session)
-        await repo.upsert(sample_relationship_dto)
-        await repo.upsert(replace(sample_relationship_dto, confidence=Decimal("0.42")))
-        await async_session.commit()
-
-        results = await repo.get_relationships(sample_relationship_dto.wallet_a)
-        assert not any(isinstance(s, PostgresInsert) for s in statements)
-        assert sum(isinstance(s, SqliteInsert) for s in statements) == 2
-        assert [r.confidence for r in results] == [Decimal("0.42")]
-
-
-# ============================================================================
 # DTO Tests
 # ============================================================================
 
@@ -583,25 +428,6 @@ class TestDTOs:
         dto = FundingTransferDTO.from_model(model)
         assert dto.from_address == "0xaaa"
         assert dto.amount == Decimal("100.00")
-
-    def test_wallet_relationship_dto_from_model(self) -> None:
-        """Test WalletRelationshipDTO.from_model works correctly."""
-        from polymarket_insider_tracker.storage.models import WalletRelationshipModel
-
-        now = datetime.now(UTC)
-        model = WalletRelationshipModel(
-            id=1,
-            wallet_a="0xaaa",
-            wallet_b="0xbbb",
-            relationship_type="funded_by",
-            confidence=Decimal("0.95"),
-            created_at=now,
-        )
-
-        dto = WalletRelationshipDTO.from_model(model)
-        assert dto.wallet_a == "0xaaa"
-        assert dto.relationship_type == "funded_by"
-        assert dto.confidence == Decimal("0.95")
 
 
 def test_rows_affected_rejects_a_result_that_is_not_a_cursor() -> None:
