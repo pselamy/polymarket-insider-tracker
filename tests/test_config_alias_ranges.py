@@ -90,14 +90,20 @@ def load_value(model: type[BaseSettings], name: str, alias: str, value: str) -> 
         return getattr(instance, name)
 
 
-@pytest.mark.parametrize("model,name,field", numeric_fields())
-def test_numeric_setting_has_range(model: type[BaseSettings], name: str, field: FieldInfo) -> None:
-    # Arrange
-    key = model.model_fields[name]
-    # Act
-    covered = name in RANGES and key is field and bool(aliases(field))
+@pytest.mark.parametrize("name", [name for _, name, _ in numeric_fields()])
+def test_numeric_setting_has_range(name: str) -> None:
+    # Arrange / Act
+    covered = name in RANGES
     # Assert
     assert covered
+
+
+@pytest.mark.parametrize("field", [field for _, _, field in numeric_fields()])
+def test_numeric_setting_has_alias(field: FieldInfo) -> None:
+    # Arrange / Act
+    names = aliases(field)
+    # Assert
+    assert names
 
 
 def boundary_cases(kind: str) -> list[tuple[type[BaseSettings], str, str, str]]:
@@ -175,6 +181,16 @@ def numeric_aliases() -> list[tuple[str, str]]:
     return [(name, alias) for _, name, field in numeric_fields() for alias in aliases(field)]
 
 
+@pytest.mark.parametrize("alias", [alias for _, alias in numeric_aliases()])
+def test_readme_has_one_row_for_numeric_alias(alias: str) -> None:
+    # Arrange
+    lines = (Path(__file__).resolve().parents[1] / "README.md").read_text().splitlines()
+    # Act
+    rows = [line for line in lines if line.startswith(f"| `{alias}` |")]
+    # Assert
+    assert len(rows) == 1
+
+
 @pytest.mark.parametrize("name,alias", numeric_aliases())
 def test_readme_documents_numeric_alias_range(name: str, alias: str) -> None:
     # Arrange
@@ -182,7 +198,17 @@ def test_readme_documents_numeric_alias_range(name: str, alias: str) -> None:
     # Act
     rows = [line for line in lines if line.startswith(f"| `{alias}` |")]
     # Assert
-    assert len(rows) == 1 and f"Accepted range: {DOCUMENTED_RANGES[name]}." in rows[0]
+    assert any(f"Accepted range: {DOCUMENTED_RANGES[name]}." in row for row in rows)
+
+
+@pytest.mark.parametrize("alias", [alias for _, alias in numeric_aliases()])
+def test_env_example_has_one_entry_for_numeric_alias(alias: str) -> None:
+    # Arrange
+    lines = (Path(__file__).resolve().parents[1] / ".env.example").read_text().splitlines()
+    # Act
+    indices = [index for index, line in enumerate(lines) if line.startswith(f"{alias}=")]
+    # Assert
+    assert len(indices) == 1
 
 
 @pytest.mark.parametrize("name,alias", numeric_aliases())
@@ -192,7 +218,7 @@ def test_env_example_documents_numeric_alias_range(name: str, alias: str) -> Non
     # Act
     indices = [index for index, line in enumerate(lines) if line.startswith(f"{alias}=")]
     # Assert
-    assert (
-        len(indices) == 1
-        and lines[indices[0] - 1] == f"# Accepted range: {DOCUMENTED_RANGES[name]}."
+    assert any(
+        index > 0 and lines[index - 1] == f"# Accepted range: {DOCUMENTED_RANGES[name]}."
+        for index in indices
     )
