@@ -13,13 +13,13 @@ import pytest
 from fakeredis import FakeAsyncRedis
 
 from polymarket_insider_tracker.config import PolymarketSettings
+from polymarket_insider_tracker.ingestor._retry import MAX_RETRIES
 from polymarket_insider_tracker.ingestor.observation_boundary import (
     BoundaryOrigin,
     LossReason,
     ObservationBoundary,
 )
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
-from polymarket_insider_tracker.ingestor.trades_source import MAX_RETRIES
 from tests.fakes import (
     FakeClock,
     FakeTradesServer,

@@ -41,9 +41,7 @@ from polymarket_insider_tracker.ingestor._http_attempt import (
     redacted_url,
 )
 from polymarket_insider_tracker.ingestor._retry import MAX_RETRIES, RandomSource
-from polymarket_insider_tracker.ingestor.trade_row_v2 import translate_v2_row
-from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
-from polymarket_insider_tracker.ingestor.trades_source import (
+from polymarket_insider_tracker.ingestor.source_types import (
     ResponseHeaders,
     TradesPage,
     TradesRequest,
@@ -51,6 +49,8 @@ from polymarket_insider_tracker.ingestor.trades_source import (
     TradesTransientError,
     start_for,
 )
+from polymarket_insider_tracker.ingestor.trade_row_v2 import translate_v2_row
+from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
 from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, CursorWalk
 from polymarket_insider_tracker.ingestor.v2_page import (
     V2Page,

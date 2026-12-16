@@ -1,6 +1,6 @@
 """Shared retry policy for acquisition clients: documented caps plus full jitter.
 
-The v1 ``TradesSourceClient`` and the v2 bounded cursor walk retry transient failures with one
+The v2 smoke source and bounded cursor walk retry transient failures with one
 policy: an exponential backoff capped at ``BACKOFF_CAP_SECONDS``, multiplied by an injected random
 source (full jitter), plus any ``Retry-After`` delay capped at ``RETRY_AFTER_CAP_SECONDS``. The
 constants and the delay formula live here so

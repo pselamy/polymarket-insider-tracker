@@ -455,16 +455,18 @@ class TestAmbiguousUrlShapes:
     async def test_runtime_url_untouched_only_diagnostics_change(self) -> None:
         import httpx
 
-        from polymarket_insider_tracker.ingestor.trades_source import TradesSourceClient
+        from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource
 
         secret_url = "https://proxy.example/v2/at-path-secret-r12/trades"
         seen: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
             seen.append(str(request.url))
-            return httpx.Response(200, json=[])
+            return httpx.Response(
+                200, json={"data": [], "pagination": {"next_cursor": None, "has_more": False}}
+            )
 
-        client = TradesSourceClient(
+        client = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(handler)),
             url=secret_url,
             coverage="all",
@@ -1058,7 +1060,7 @@ class TestDetectorFailureRedaction:
 class TestTradesBoundaryRedaction:
     """Round-12 N1: a path-credential trades URL never survives poller logs or errors.
 
-    The real ``Settings`` value flows into the real ``TradesSourceClient`` error
+    The real ``Settings`` value flows into the real v2 source error
     construction and the real poller ``_degrade``/``_fail`` logging path; only
     the HTTP transport is a narrow explicit fake (``FakeTradesServer`` faults).
     """
@@ -1135,7 +1137,7 @@ class TestTradesBoundaryRedaction:
         assert "proxy.example" in last_error
 
     def test_source_error_construction_masks_path_credential(self) -> None:
-        from polymarket_insider_tracker.ingestor.trades_source import redacted_url
+        from polymarket_insider_tracker.ingestor._http_attempt import redacted_url
 
         url = f"https://proxy.example/v2/{TRADE_PATH_SECRET}/trades?k={TRADE_QUERY_SECRET}"
 
@@ -1154,7 +1156,7 @@ class TestTradesBoundaryRedaction:
         import httpx
 
         from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
-        from polymarket_insider_tracker.ingestor.trades_source import TradesSourceClient
+        from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource
         from polymarket_insider_tracker.redaction import redact_text as central_redact
         from tests.fakes import (
             FakeClock,
@@ -1174,7 +1176,7 @@ class TestTradesBoundaryRedaction:
             seen.append(str(request.url))
             return httpx.Response(403, text="forbidden")
 
-        source = TradesSourceClient(
+        source = V2SmokeSource(
             httpx.AsyncClient(transport=httpx.MockTransport(handler)),
             url=nested_url,
             coverage="all",

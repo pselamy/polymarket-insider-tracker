@@ -22,8 +22,8 @@ from polymarket_insider_tracker.config import PolymarketSettings
 from polymarket_insider_tracker.endpoints import OFFICIAL_V1_TRADES_URL
 from polymarket_insider_tracker.ingestor.acquisition import V2TradesSource, make_trades_source
 from polymarket_insider_tracker.ingestor.observation_boundary import Checkpoint
+from polymarket_insider_tracker.ingestor.source_types import TradesTerminalError
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
-from polymarket_insider_tracker.ingestor.trades_source import TradesTerminalError
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 from polymarket_insider_tracker.ingestor.v2_smoke import V2SmokeSource, make_smoke_source
 from polymarket_insider_tracker.pipeline import PipelineState

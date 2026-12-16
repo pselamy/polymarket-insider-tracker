@@ -68,3 +68,11 @@ These are not part of C1-C4. The following records preserve the audit findings a
 | `detector/scorer.py:RiskScorer` `redis` and `key_prefix` parameters, `DEFAULT_REDIS_KEY_PREFIX = "polymarket:dedup:"` | Removed under `PIT-DEC-014` (#299): the constructor accepts neither parameter (`src/polymarket_insider_tracker/detector/scorer.py:173-195`); the signature regression is `tests/detector/test_scorer.py:215-220`. The historical audit found the stored fields were never read and no key with this prefix was written. | EA-69 only |
 | `storage/repos.py:RelationshipRepository`, table `wallet_relationships` | Model, repository and migration exist; nothing in `pipeline.py` writes the table. | EA-63 only |
 | `ingestor/trades_source.py:TradesSourceClient` (v1 envelope, 10,000-row page, `offset=10000`) | Not dead: reached for any `POLYMARKET_TRADES_URL` whose path is not `/v2/trades`. Unreachable on the default URL. The README says custom proxies "must serve the documented v2 envelope", but such a proxy at a different path is sent to this v1 client, so the README and code disagree. | RP-66, EA-55, EA-U4 |
+
+
+### Issue #300 follow-up
+
+The candidate above was assessed before #289. Every accepted custom URL now uses the v2
+envelope, and issue #300 removes `TradesSourceClient` and its v1-only page protocol under
+PIT-DEC-014. The smoke source retains its v2 behavior; shared types move to `source_types`.
+See `CHANGELOG.md` for the public Python migration.

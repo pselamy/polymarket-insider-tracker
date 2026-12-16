@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from polymarket_insider_tracker.ingestor.acquisition import V2TradesSource
-from polymarket_insider_tracker.ingestor.trades_source import (
+from polymarket_insider_tracker.ingestor.source_types import (
     TradesTerminalError,
     TradesTransientError,
 )

@@ -28,14 +28,14 @@ from typing import Literal, NoReturn
 import httpx
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL, reject_v1_trades_url
-from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, parse_trade_row
-from polymarket_insider_tracker.ingestor.trades_source import (
-    RETRY_AFTER_CAP_SECONDS,
+from polymarket_insider_tracker.ingestor._http_attempt import redacted_url
+from polymarket_insider_tracker.ingestor._retry import RETRY_AFTER_CAP_SECONDS
+from polymarket_insider_tracker.ingestor.source_types import (
     TradesPage,
     TradesTerminalError,
     TradesTransientError,
-    redacted_url,
 )
+from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, parse_trade_row
 from polymarket_insider_tracker.ingestor.v2_smoke import make_smoke_source
 
 DEFAULT_TRADES_URL = OFFICIAL_V2_TRADES_URL
