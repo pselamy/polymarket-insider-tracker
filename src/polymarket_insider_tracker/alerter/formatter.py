@@ -137,13 +137,14 @@ class AlertFormatter:
             discord_fits,
             {"market": 1019, "wallet": 6000},
         )
+        # Reserve one unit for ambiguous escaped opening brackets in downstream counters.
         telegram_md = bound_alert(
             assessment,
             links,
             lambda candidate, channel_links: self._build_telegram_markdown(
                 candidate, wallet_short, risk_level, signals, channel_links
             ),
-            lambda message: telegram_length(message) <= 4096,
+            lambda message: telegram_length(message) + (r"\[" in message) <= 4096,
             {"market": 4096, "wallet": 4096},
         )
         plain_text = self._build_plain_text(assessment, wallet_short, risk_level, signals, links)
