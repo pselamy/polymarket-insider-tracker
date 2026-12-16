@@ -56,9 +56,29 @@ def assessments(draw: st.DrawFn, *, long: bool = True) -> RiskAssessment:
 
 
 def parsed_length(message: str) -> int:
-    links = re.sub(r"\[((?:\\.|[^]\\])*)\]\((?:\\.|[^)\\])*\)", r"\1", message)
+    links = re.sub(
+        r"(\\.)|\[((?:\\.|[^]\\])*)\]\((?:\\.|[^)\\])*\)",
+        lambda match: match.group(1) or match.group(2),
+        message,
+        flags=re.DOTALL,
+    )
     visible = re.sub(r"\\(.)|[*_`]", lambda match: match.group(1) or "", links, flags=re.DOTALL)
     return len(visible.encode("utf-16-le")) // 2
+
+
+def test_parsed_length_escaped_bracket_before_link() -> None:
+    message = r"\[\. [wallet](url)"
+    assert parsed_length(message) == 9  # "[. wallet"
+
+
+def test_parsed_length_link_after_escaped_backslash() -> None:
+    message = r"\\[text](url)"
+    assert parsed_length(message) == 5  # "\text"
+
+
+def test_parsed_length_astral_link_text() -> None:
+    message = "[A😀🛰](url)"
+    assert parsed_length(message) == 5  # A and two astral characters
 
 
 class OriginalFormatter(AlertFormatter):
