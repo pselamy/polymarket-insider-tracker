@@ -822,6 +822,7 @@ class TestIngestionComponentTruthfulness:
         db_manager: DatabaseManager,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        # Arrange
         async def stalled_database(_pipeline: Pipeline) -> ComponentStatus:
             await asyncio.Event().wait()
             return ComponentStatus(status="up")
@@ -829,8 +830,10 @@ class TestIngestionComponentTruthfulness:
         monkeypatch.setattr(Pipeline, "_check_database", stalled_database)
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
+        # Act
         ready, _, _ = await pipeline.check_readiness()
 
+        # Assert
         assert ready is True
 
     async def test_running_poller_with_recent_success_still_reports_up(
