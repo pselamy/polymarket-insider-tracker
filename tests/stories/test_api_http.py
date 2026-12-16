@@ -412,16 +412,19 @@ async def test_a_hung_redis_probe_is_answered_down_within_one_bounded_budget(
 async def test_health_nests_ingestion_and_trades(
     story_app: StoryAppFactory, boundaries: Boundaries
 ) -> None:
+    # Arrange
     boundaries.seed_history()
     boundaries.pacer.pause()
     async with story_app(settings()) as app:
         await wait_for(app.held_between_cycles)
+        # Act
         boundaries.trades.publish(
             v2_row(trade_row(timestamp=int(boundaries.clock()), transaction=7))
         )
         await app.next_cycle()
         body = (await app.client.health()).json()
 
+    # Assert
     assert (
         "ingestion" in body["components"],
         "trades" in body["streams"],
