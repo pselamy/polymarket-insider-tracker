@@ -1,5 +1,7 @@
 # Relentless CI framework adoption ledger
 
+> Current test standard and mutation scope: see the [test-quality contract](../specs/002-reproducible-runtime/contracts/test-quality.md) and [Mutation Retrofit Design Note](testing/mutation-retrofit-design.md). The measurements below are historical receipts, not current inventory or proof of suite-wide compliance.
+
 Reference: [`selamy-labs/relentless-ci-python`](https://github.com/selamy-labs/relentless-ci-python)
 pinned at `b8b191341e3061d7600bb1666f39da5374a492d9`. The reference `quality/`
 package is vendored into this repository and its `quality.verify` entry point runs
