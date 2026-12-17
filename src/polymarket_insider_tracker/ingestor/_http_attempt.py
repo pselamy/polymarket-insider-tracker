@@ -121,8 +121,12 @@ def redacted_url(url: str) -> str:
     return _redact_url(url)
 
 
+def _is_retry_after_integer(value: str) -> bool:
+    return value.isascii() and value.removeprefix("-").isdigit()
+
+
 def _retry_after_seconds(value: str) -> float | None:
-    if value.lstrip("-").isdigit():
+    if _is_retry_after_integer(value):
         return float(value)
     try:
         return parsedate_to_datetime(value).timestamp()
@@ -137,7 +141,7 @@ def parse_retry_after(value: str | None, *, now: float) -> float:
     parsed = _retry_after_seconds(value.strip())
     if parsed is None:
         return 0.0
-    delay = parsed if value.strip().lstrip("-").isdigit() else parsed - now
+    delay = parsed if _is_retry_after_integer(value.strip()) else parsed - now
     return max(0.0, delay)
 
 

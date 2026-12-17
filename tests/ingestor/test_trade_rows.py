@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from polymarket_insider_tracker.ingestor.trade_rows import (
     CLOCK_SKEW_ALLOWANCE_SECONDS,
@@ -26,6 +28,38 @@ from polymarket_insider_tracker.ingestor.trade_rows import (
 from tests.fakes.trades import MALFORMED_NUMERIC_CASES, market_metadata, synthetic_wallet, trade_row
 
 NOW = 1_788_983_720
+
+
+@pytest.mark.parametrize("value", ["²", "١٢٣", "9" * 5000])
+def test_invalid_digit_timestamp_is_invalid(value: str) -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row["timestamp"] = value
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, InvalidRow) and result.disposition is RowDisposition.INVALID_TIMESTAMP
+
+
+@given(
+    st.sampled_from(
+        IDENTITY_FIELDS
+        + ("outcome", "outcomeIndex", "slug", "eventSlug", "title", "name", "pseudonym")
+    ),
+    st.text(),
+)
+def test_arbitrary_text_field_always_returns_a_row_result(field: str, value: str) -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row[field] = value
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, (TradeObservation, InvalidRow))
 
 
 def _parse(row: object, *, now: int = NOW) -> TradeObservation | InvalidRow:
