@@ -9,36 +9,10 @@ name: Mutation (mutmut, staged zero-survivor gate)
 # scoping is via [tool.mutmut] config, NOT CLI flags; the CI-stats
 # command is `export-cicd-stats`, hyphen form, from bare
 # @cli.command() on `def export_cicd_stats`).
-# Targets: redaction.py (measured, survivors displayed) plus four modules enrolled in the
-# zero-survivor gate (endpoints.py, _retry.py, _attempt_budget.py, _cycle_cutoff.py); see
-# scripts/mutation_gate.py. The enrolled list only grows. Target repository:
-# pselamy/polymarket-insider-tracker, exercised by the existing
-# tests/test_redaction.py (pure-Python secret-redaction behavior, no services).
-# Scope is small pure-logic files so the run stays bounded on hosted CI (about two minutes locally).
-#
-# Fail-closed controls (all enforced by the script's own exit code):
-# - syntax / import / test-collection errors NEVER count as kills: the
-#   baseline pytest run must exit 0 first, otherwise the job fails;
-# - mutmut's own forced-fail guard runs inside `mutmut run` (a suite that
-#   cannot fail is rejected with exit 1 before any mutant verdict);
-# - the mutation run must produce a result artifact
-#   (mutants/mutmut-cicd-stats.json via `mutmut export-cicd-stats`);
-# - a zero-mutant result (misconfiguration) fails the job instead of
-#   passing silently;
-# - survivors are listed for triage via `mutmut results`. That step is
-#   display-only: its exit code is preserved, so if `mutmut results`
-#   itself errors the job fails; it never turns surviving mutants into
-#   a pass or a failure by itself. The gate itself is
-#   "runner executed + baseline green + mutants generated", not a score
-#   threshold claim.
-#
-# Scoping lives in the repo's own pyproject.toml ([tool.mutmut] section:
-# source_paths narrows mutation to the redaction module, only_mutate is a
-# second fence on the same file, pytest_add_cli_args_test_selection feeds
-# the harness the redaction test file). mutmut reads pyproject.toml
-# relative to CWD, and this job runs at the repo root, so the config
-# applies with no extra step. Without that section mutmut falls back to
-# source-path guessing and the run is unscoped.
+# Targets: the 17 modules listed in pyproject.toml and scripts/mutation_gate.py.
+# The configured test selection supplies the baseline and per-mutant tests.
+# The gate rejects empty results and any undetected enrolled mutant; timeouts
+# count as detected. The exported statistics and survivor list aid review.
 #
 # Placement: this file IS .github/workflows/mutation.yml, a standalone
 # workflow. It modifies no existing job. The `Required checks` aggregator
