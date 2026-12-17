@@ -410,7 +410,17 @@ def test_extreme_decimal_is_invalid(field: str, value: str) -> None:
     result = parse_trade_row(row, now=NOW)
 
     # Assert
-    assert isinstance(result, InvalidRow) and result.field == field
+    assert isinstance(result, InvalidRow)
+
+
+@pytest.mark.parametrize("field", ["price", "size"])
+@pytest.mark.parametrize("value", ["1e1000000", "1e999999", "-1e999999", "1e-1000000"])
+def test_extreme_decimal_reports_invalid_field(field: str, value: str) -> None:
+    row = trade_row(timestamp=NOW)
+    row[field] = value
+    result = parse_trade_row(row, now=NOW)
+
+    assert getattr(result, "field", None) == field
 
 
 @given(st.sampled_from(["price", "size"]), st.one_of(st.text(), st.decimals()))
@@ -423,9 +433,9 @@ def test_arbitrary_decimal_input_has_bounded_canonical_form(field: str, value: o
     result = parse_trade_row(row, now=NOW)
 
     # Assert
-    assert (
-        isinstance(result, InvalidRow) or len(canonical_decimal(getattr(result.event, field))) <= 35
-    )
+    if isinstance(result, InvalidRow):
+        return
+    assert len(canonical_decimal(getattr(result.event, field))) <= 35
 
 
 def test_surrogate_in_identity_text_does_not_raise() -> None:

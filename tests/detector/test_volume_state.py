@@ -564,3 +564,11 @@ def test_unrepresentable_nonpositive_volume_retains_precedence(value: str) -> No
 
     # Assert
     assert verdict.state is VolumeState.NONPOSITIVE
+
+
+def test_volume_accepts_maximum_plain_length() -> None:
+    value = Decimal("0." + "0" * 5 + "1" + "0" * 24)
+
+    result = in_range(value)
+
+    assert result is True

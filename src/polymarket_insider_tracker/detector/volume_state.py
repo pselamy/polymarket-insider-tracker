@@ -135,7 +135,7 @@ def _truncated_reason(marker: dict[str, JsonValue], oversize_numeric: bool) -> s
 
 def _unrepresentable_volume(text: str) -> Decimal | str:
     # The significand preserves the nonpositive precedence even when the exponent is too large.
-    significand = Decimal(text.lower().split("e", 1)[0])
+    significand = Decimal(text.lower().partition("e")[0])
     return significand if significand <= 0 else OUT_OF_RANGE
 
 
@@ -159,7 +159,7 @@ def in_range(value: Decimal) -> bool:
     if not VOLUME_MIN <= value < VOLUME_LIMIT:
         return False
     parts = value.as_tuple()
-    if not isinstance(parts.exponent, int) or parts.exponent < -VOLUME_MAX_CHARS:
+    if isinstance(parts.exponent, int) and parts.exponent < 2 - VOLUME_MAX_CHARS:
         return False
     return len(_plain(value)) <= VOLUME_MAX_CHARS
 
