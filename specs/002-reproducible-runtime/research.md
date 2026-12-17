@@ -220,6 +220,8 @@ All Phase 0 technical unknowns and post-analysis remediations are resolved. No `
 
 ## Decision 13: Mutation testing with mutmut 3.8.0 on the redaction target
 
+> Historical initial deployment: the current staged scope and per-module gate are documented in [the test-quality contract](contracts/test-quality.md#6-mutation-testing-fault-detection-dimension) and the [retrofit design](../../docs/testing/mutation-retrofit-design.md). The redaction-only and no-score-threshold statements below describe the original decision, not today’s workflow.
+
 **Decision**: Run one bounded hosted mutation job (`Mutation (mutmut redaction target)` in
 `.github/workflows/mutation.yml`) with `mutmut==3.8.0` over
 `src/polymarket_insider_tracker/redaction.py`, exercised by `tests/test_redaction.py`.

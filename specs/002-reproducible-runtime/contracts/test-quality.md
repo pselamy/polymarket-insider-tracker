@@ -6,6 +6,10 @@ This contract governs test doubles for `polymarket-insider-tracker`. Tests verif
 behavior and state through real product code, real values, and small working fakes at external
 boundaries. `unittest.mock` and generic mock frameworks are prohibited.
 
+## Test standard
+
+Constitution v2.1.0 rule 11 and [#240](https://github.com/pselamy/polymarket-insider-tracker/issues/240) require visibly separated arrange, act, and assert phases, exactly one assertion per test case, and Hypothesis property tests wherever an invariant fits. Parameterized cases each have one assertion. Mutation testing verifies fault detection: the target is 100% of non-equivalent mutants, with individual reviewed proofs for equivalents and no blanket exclusions or disabled mutators. Never weaken or delete tests to pass a change. These are acceptance requirements, not a claim that the existing suite already complies; review enforces test structure, backed by mutation evidence under PIT-DEC-003. See the [retrofit design](../../../docs/testing/mutation-retrofit-design.md).
+
 ## 1. Principles
 
 1. **State over interaction**: tests assert return values, persisted rows, Redis state, delivered
@@ -83,25 +87,10 @@ never flushed, and an unreachable or non-loopback service fails the gate instead
 
 ## 6. Mutation testing (fault-detection dimension)
 
-The mutation job adds the one missing quality dimension — fault detection — over the
-secret-redaction path, without touching any gate in section 5. Authority is executable
-configuration: `.github/workflows/mutation.yml` (job `mutation`,
-`Mutation (mutmut redaction target)`) and the `[tool.mutmut]` section of `pyproject.toml`.
-Tool-selection rationale lives in [research.md](../research.md) Decision 13; this contract
-states only the enforceable test requirements:
-
-1. Scope: mutation is fenced to `src/polymarket_insider_tracker/redaction.py`, exercised
-   by the existing `tests/test_redaction.py` adversarial suite. The scoping mechanism is
-   defined once in [research.md](../research.md) Decision 13: `source_paths` selects the
-   redaction module as the mutation set and `only_mutate` is the redundant glob fence on
-   the same file, so nothing else in the widened `also_copy` package is mutated;
-   `also_copy` closes the `mutants/` import graph so collection succeeds.
-2. Baseline-green precondition: the baseline `tests/test_redaction.py` run must exit 0
-   first; syntax, import, or collection errors never count as kills.
-3. Non-empty mutant-set gate: `mutmut export-cicd-stats` must produce a non-empty
-   `mutants/mutmut-cicd-stats.json`; a zero `total` fails the job, so misconfiguration
-   never passes silently.
-4. Display-only triage: `mutmut results` runs as a separate informational step with its
-   exit code preserved (no `|| true`); it is non-gating display.
-5. No score threshold and no requiredness are claimed. The gate is "runner executed +
-   baseline green + mutants generated", not a kill-rate claim.
+The current staged job is defined by `.github/workflows/mutation.yml`, `[tool.mutmut]` in
+`pyproject.toml`, and `scripts/mutation_gate.py`: a green selected-test baseline and a non-empty
+run precede the per-enrolled-module requirement that every result is killed or timed out. The job
+currently enrolls 17 modules; it does not establish repository-wide compliance or support reviewed
+equivalents. The workflow is separate from the required-check aggregator. Historical redaction-only
+research describes the original deployment, not current scope. The [retrofit design](../../../docs/testing/mutation-retrofit-design.md)
+records the current inventory, denominator, tool capability evidence, and follow-up path.
