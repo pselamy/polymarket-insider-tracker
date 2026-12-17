@@ -310,3 +310,6 @@ Resulting `detector/fresh_wallet.py` sha256 after this change (merged with main)
 The constructor, example, and callers change; scoring rules, thresholds, ordering, and
 persisted values do not. The `detector/scorer.py` hash is re-pinned; all other source
 hashes and the historical replay receipt remain unchanged.
+
+
+Issue #366 refresh: `ingestor/models.py` now rejects provider prices and sizes outside the documented decimal bounds. This changes accepted inputs, not scoring rules; the historical replay receipt remains unchanged. Hash recomputed with `sha256sum`.

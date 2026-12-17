@@ -6,7 +6,7 @@
     "detector/models.py": "9039e6e620db8df872cb2bc5cf6c09c6075290f339504420a8dd7210a1fda322",
     "detector/scorer.py": "e8f91f51e79eb81ad48fdaddc9ab5ae791f0e3bd84d5bc5bbc2f7c6052728241",
     "detector/size_anomaly.py": "205838a1bc58e9628ceae35c12e3610cfdb947da29a76a193256beddb6a1cc0d",
-    "ingestor/models.py": "91f98bf37bc7f3f68761d3f8c31ca44ef6b492e5632637f9e9cc8934f769e6ff",
+    "ingestor/models.py": "52b2f6703978dd270798328a6f5d1f63a32944901af0372f93d84df223861824",
     "pipeline.py": "a8607ef0733cc5a3bd641f1b900b689f1d17397087d895435679a762e16c018c",
     "profiler/models.py": "a4a4a0e45b6076763b68592ccc70a0c1ca9e2df1d6c4adf597d12ae9fa95b5be"
   }

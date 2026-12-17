@@ -397,3 +397,79 @@ class TestDispositions:
 
         assert before is RowDisposition.DEFERRED_FUTURE_CYCLE
         assert after is RowDisposition.EMITTED
+
+
+@pytest.mark.parametrize("field", ["price", "size"])
+@pytest.mark.parametrize("value", ["1e1000000", "1e999999", "-1e999999", "1e-1000000"])
+def test_extreme_decimal_is_invalid(field: str, value: str) -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row[field] = value
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, InvalidRow) and result.field == field
+
+
+@given(st.sampled_from(["price", "size"]), st.one_of(st.text(), st.decimals()))
+def test_arbitrary_decimal_input_has_bounded_canonical_form(field: str, value: object) -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row[field] = value
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert (
+        isinstance(result, InvalidRow) or len(canonical_decimal(getattr(result.event, field))) <= 35
+    )
+
+
+def test_surrogate_in_identity_text_does_not_raise() -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row["asset"] = "\ud800"
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, TradeObservation)
+
+
+def test_timestamp_outside_datetime_range_is_invalid() -> None:
+    # Arrange
+    row = trade_row(timestamp=253402300800)
+
+    # Act
+    result = parse_trade_row(row, now=253402300800)
+
+    # Assert
+    assert isinstance(result, InvalidRow) and result.field == "timestamp"
+
+
+def test_oversized_json_integer_is_invalid_without_hash_failure() -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row["price"] = 10**5000
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, InvalidRow) and result.field == "price"
+
+
+def test_oversized_integer_inside_list_does_not_break_invalid_row_hash() -> None:
+    # Arrange
+    row = trade_row(timestamp=NOW)
+    row["price"] = [10**5000]
+
+    # Act
+    result = parse_trade_row(row, now=NOW)
+
+    # Assert
+    assert isinstance(result, InvalidRow) and result.field == "price"
