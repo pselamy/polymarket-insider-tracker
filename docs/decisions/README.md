@@ -6,7 +6,7 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 
 ## PIT-DEC-001 — Revive public tracker, distil to core features, requirements first
 
-- **Status:** Confirmed by Patrick (`chat 2026-12-03 18:06 ET` / `23:09Z`); Step 1 requirements inventory in progress (`#251`)
+- **Status:** Confirmed by Patrick (`chat 2026-12-03 18:06 ET` / `23:09Z`); Step 1 requirements inventory completed by #252 and #265; issue #251 closed
 - **Decision:** Resume work on `pselamy/polymarket-insider-tracker` and distil the repository to its most important features supporting `detect-informed-money`, starting with cited canonical functional and non-functional requirements before making any code changes or cuts. Keep the repository slim, public, MIT-licensed, and free of any BFF layer.
 - **Reason:** Restores focus and outside-user usefulness around core informed-money detection without re-introducing monorepo bloat or unreviewed feature removals.
 - **Boundary:** Requirements inventory and decision hygiene only until Patrick reviews the core-vs-cut requirements list; no feature cuts, refactors, or pushes to implementation code yet.
@@ -315,6 +315,16 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Deferred:** Implementation where tracked above.
 - **Revisit trigger:** A future owner decision or new evidence affecting this decision.
 - **Source:** Owner decision of 2026-12-15.
+
+## PIT-DEC-031 — Retire the remaining security-gate inventory decisions
+
+- **Status:** Confirmed by owner (2026-12-17)
+- **Decision:** Retire all 33 rows marked owner decision in the [security-gate outcome inventory](../security/security-gate-outcome-inventory.md): the fallback scanner and related proposals from PR #129 and the policy, governance, worker, historical-record and mixed proposals from PR #137.
+- **Reason:** The fallback scanner is a bespoke checker contrary to `PIT-DEC-003`; the PR #137 proposals and records concern work already retired by `PIT-DEC-010`.
+- **Boundary:** Retires exactly those 33 inventory rows. It does not change #249's retained negative controls, delivered in PR #357, and does not itself close PRs #129 or #137 or issues #246, #249 or #250.
+- **Deferred:** Tracker cleanup of #246, #249 and #250, and closure of PRs #129 and #137 under `PIT-DEC-011`, for the supervisor. PR #244 was closed as superseded by #352; issue #251 was closed as completed by #252 and #265.
+- **Revisit trigger:** New evidence of an unaccounted security requirement or a future owner decision to restore a retired outcome.
+- **Source:** Owner, in conversation with the supervising session on 2026-12-17; verbatim answer: "yes" to "Should I retire those 33 inventory items, and close #244 and #251 on GitHub?"
 
 ## Open decisions
 

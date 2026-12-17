@@ -49,56 +49,118 @@ def _refusal(source: str) -> str:
     ],
 )
 def test_each_refusal_has_its_exact_message(source: str, message: str) -> None:
-    assert _refusal(source) == message
+    # Arrange
+    expected = message
+
+    # Act
+    result = _refusal(source)
+
+    # Assert
+    assert result == expected
 
 
 @pytest.mark.parametrize("port", [1, 5432, 65534, 65535])
 def test_ports_inside_the_range_are_kept(port: int) -> None:
-    assert normalize_database_url(f"{BASE}:{port}/db") == f"{BASE}:{port}/db"
+    # Arrange
+    source = f"{BASE}:{port}/db"
+
+    # Act
+    result = normalize_database_url(source)
+
+    # Assert
+    assert result == source
 
 
 def test_the_first_asyncpg_only_key_alphabetically_is_the_one_reported() -> None:
+    # Arrange
     source = "postgresql+asyncpg://user:pw@localhost/db?ssl=require&server_settings=x"
 
-    assert "'server_settings'" in _refusal(source)
+    # Act
+    message = _refusal(source)
+
+    # Assert
+    assert "'server_settings'" in message
 
 
 def test_asyncpg_only_keys_are_accepted_on_other_drivers() -> None:
+    # Arrange
+    source = "postgresql://user:pw@localhost/db?ssl=require"
+
+    # Act
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = normalize_database_url("postgresql://user:pw@localhost/db?ssl=require")
+        result = normalize_database_url(source)
 
+    # Assert
     assert result == f"{BASE}/db?ssl=require"
 
 
 def test_the_password_is_kept_verbatim_for_the_driver() -> None:
-    assert normalize_database_url(f"{BASE}/db") == f"{BASE}/db"
-    assert "pw" not in render_database_url_safe(f"{BASE}/db")
+    # Arrange
+    source = f"{BASE}/db"
+
+    # Act
+    result = normalize_database_url(source)
+
+    # Assert
+    assert result == source
+
+
+def test_the_password_is_hidden_in_diagnostics() -> None:
+    # Arrange
+    source = f"{BASE}/db"
+
+    # Act
+    rendered = render_database_url_safe(source)
+
+    # Assert
+    assert "pw" not in rendered
 
 
 def test_the_modern_driver_spelling_does_not_warn() -> None:
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        normalize_database_url(f"{BASE}/db")
+    # Arrange
+    source = f"{BASE}/db"
+
+    # Act
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        normalize_database_url(source)
+
+    # Assert
+    assert not caught
 
 
 @pytest.mark.parametrize("driver", ["postgresql", "postgresql+asyncpg"])
 def test_a_legacy_driver_warns_with_the_exact_message(driver: str) -> None:
-    with pytest.warns(DatabaseUrlMigrationWarning) as caught:
-        normalize_database_url(f"{driver}://user:pw@localhost/db")
+    # Arrange
+    source = f"{driver}://user:pw@localhost/db"
 
+    # Act
+    with pytest.warns(DatabaseUrlMigrationWarning) as caught:
+        normalize_database_url(source)
+
+    # Assert
     assert [str(w.message) for w in caught] == [
         f"DATABASE_URL driver '{driver}' is deprecated; use 'postgresql+psycopg'"
     ]
 
 
-def test_safe_rendering_is_the_central_redaction_of_exactly_the_given_url() -> None:
-    rendered = render_database_url_safe(f"{BASE}:5432/research")
+@pytest.mark.parametrize("part", ["prefix", "host", "path", "password"])
+def test_safe_rendering_is_the_central_redaction_of_exactly_the_given_url(part: str) -> None:
+    # Arrange
+    source = f"{BASE}:5432/research"
 
-    assert rendered.startswith("postgresql+psycopg://user:")
-    assert "@localhost:5432" in rendered
-    assert "research" not in rendered
-    assert "pw" not in rendered
+    # Act
+    rendered = render_database_url_safe(source)
+    checks = {
+        "prefix": rendered.startswith("postgresql+psycopg://user:"),
+        "host": "@localhost:5432" in rendered,
+        "path": "research" not in rendered,
+        "password": "pw" not in rendered,
+    }
+
+    # Assert
+    assert checks[part]
 
 
 def _body_callers(call: Callable[[], object]) -> list[tuple[str, int]]:
@@ -120,8 +182,13 @@ def _body_callers(call: Callable[[], object]) -> list[tuple[str, int]]:
 
 def test_the_warning_is_attributed_to_the_caller_of_the_normalizer() -> None:
     """``stacklevel=2``: the warning points one frame above the function, not at the module."""
+    # Arrange
+    source = "postgresql://u:p@localhost/db"
+
+    # Act
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        callers = _body_callers(lambda: normalize_database_url("postgresql://u:p@localhost/db"))
+        callers = _body_callers(lambda: normalize_database_url(source))
 
+    # Assert
     assert [(w.filename, w.lineno) for w in caught] == [callers[-1]]

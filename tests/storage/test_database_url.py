@@ -2,91 +2,100 @@
 
 from __future__ import annotations
 
-import importlib.util
 import warnings
-from pathlib import Path
-from types import ModuleType
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
-MODULE_PATH = (
-    Path(__file__).parents[2] / "src" / "polymarket_insider_tracker" / "storage" / "database_url.py"
+from polymarket_insider_tracker.storage.database_url import (
+    DatabaseUrlError,
+    DatabaseUrlMigrationWarning,
+    normalize_database_url,
+    render_database_url_safe,
 )
 
 
-def _load_module() -> ModuleType:
-    assert MODULE_PATH.exists(), "database URL normalization module is not implemented"
-    spec = importlib.util.spec_from_file_location("database_url_under_test", MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+@pytest.mark.parametrize("driver", ["postgresql+psycopg", "postgresql", "postgresql+asyncpg"])
+def test_normalizes_supported_driver_spellings(driver: str) -> None:
+    # Arrange
+    source = f"{driver}://user:pass@localhost:5432/tracker"
+    expected = "postgresql+psycopg://user:pass@localhost:5432/tracker"
+
+    # Act
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DatabaseUrlMigrationWarning)
+        result = normalize_database_url(source)
+
+    # Assert
+    assert result == expected
 
 
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    [
-        (
-            "postgresql+psycopg://user:pass@localhost:5432/tracker",
-            "postgresql+psycopg://user:pass@localhost:5432/tracker",
-        ),
-        (
-            "postgresql://user:pass@localhost:5432/tracker",
-            "postgresql+psycopg://user:pass@localhost:5432/tracker",
-        ),
-        (
-            "postgresql+asyncpg://user:pass@localhost:5432/tracker",
-            "postgresql+psycopg://user:pass@localhost:5432/tracker",
-        ),
-    ],
-)
-def test_normalizes_supported_driver_spellings(source: str, expected: str) -> None:
-    module = _load_module()
+@pytest.mark.parametrize("driver", ["postgresql+psycopg", "postgresql", "postgresql+asyncpg"])
+@pytest.mark.parametrize("part", ["count", "driver", "replacement", "secret"])
+def test_driver_warning_contents(driver: str, part: str) -> None:
+    # Arrange
+    source = f"{driver}://user:pass@localhost:5432/tracker"
 
+    # Act
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        result = module.normalize_database_url(source)
+        normalize_database_url(source)
+    messages = [str(w.message) for w in caught]
+    checks = {
+        "count": len(messages) == (0 if driver == "postgresql+psycopg" else 1),
+        "driver": not messages or driver in messages[0],
+        "replacement": not messages or "postgresql+psycopg" in messages[0],
+        "secret": all("pass" not in message for message in messages),
+    }
 
-    assert result == expected
-    assert len(caught) == (0 if "+psycopg" in source else 1)
-    if caught:
-        assert source.split(":", 1)[0] in str(caught[0].message)
-        assert "postgresql+psycopg" in str(caught[0].message)
-        assert "pass" not in str(caught[0].message)
+    # Assert
+    assert checks[part]
 
 
-def test_preserves_portable_query_and_encoded_credentials() -> None:
-    module = _load_module()
-    source = (
-        "postgresql://user:p%40ss@localhost:5432/tracker"
-        "?application_name=insider-tracker&sslmode=require"
-    )
+@pytest.mark.parametrize("part", ["prefix", "application", "sslmode"])
+def test_preserves_portable_query_and_encoded_credentials(part: str) -> None:
+    # Arrange
+    source = "postgresql://user:p%40ss@localhost:5432/tracker?application_name=insider-tracker&sslmode=require"
 
+    # Act
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = module.normalize_database_url(source)
+        result = normalize_database_url(source)
+    checks = {
+        "prefix": result.startswith("postgresql+psycopg://user:p%40ss@localhost:5432/tracker?"),
+        "application": "application_name=insider-tracker" in result,
+        "sslmode": "sslmode=require" in result,
+    }
 
-    assert result.startswith("postgresql+psycopg://user:p%40ss@localhost:5432/tracker?")
-    assert "application_name=insider-tracker" in result
-    assert "sslmode=require" in result
+    # Assert
+    assert checks[part]
 
 
 @pytest.mark.parametrize(
     "query_key",
     ["prepared_statement_cache_size", "prepared_statement_name_func", "server_settings", "ssl"],
 )
-def test_rejects_asyncpg_specific_query_options_without_leaking_secret(query_key: str) -> None:
-    module = _load_module()
+@pytest.mark.parametrize("part", ["key", "driver", "secret"])
+def test_rejects_asyncpg_specific_query_options_without_leaking_secret(
+    query_key: str, part: str
+) -> None:
+    # Arrange
     secret = "do-not-print-this"
     source = f"postgresql+asyncpg://user:{secret}@localhost/tracker?{query_key}=value"
 
-    with pytest.raises(module.DatabaseUrlError) as exc_info:
-        module.normalize_database_url(source)
+    # Act
+    with pytest.raises(DatabaseUrlError) as caught:
+        normalize_database_url(source)
+    message = str(caught.value)
+    checks = {
+        "key": query_key in message,
+        "driver": "Psycopg" in message,
+        "secret": secret not in message,
+    }
 
-    message = str(exc_info.value)
-    assert query_key in message
-    assert "Psycopg" in message
-    assert secret not in message
+    # Assert
+    assert checks[part]
 
 
 @pytest.mark.parametrize(
@@ -101,41 +110,107 @@ def test_rejects_asyncpg_specific_query_options_without_leaking_secret(query_key
     ],
 )
 def test_rejects_malformed_or_incomplete_urls(source: str) -> None:
-    module = _load_module()
+    # Arrange
+    expected = "DATABASE_URL"
 
-    with pytest.raises(module.DatabaseUrlError, match="DATABASE_URL"):
-        module.normalize_database_url(source)
+    # Act / Assert
+    with pytest.raises(DatabaseUrlError, match=expected):
+        normalize_database_url(source)
 
 
-def test_safe_rendering_masks_credentials_and_path_under_central_policy() -> None:
-    """Round-18: diagnostics rendering follows the central fail-closed policy.
-
-    SQLAlchemy's ``hide_password`` rendering kept the username, database path,
-    and query values readable; the central policy masks the password, the
-    path, and every query value while the host and port stay diagnosable.
-    """
-    module = _load_module()
+@pytest.mark.parametrize("part", ["password", "query", "path", "mask", "user", "host"])
+def test_safe_rendering_masks_credentials_and_path_under_central_policy(part: str) -> None:
+    # Arrange
     secret = "never-render-this"
     query_secret = "never-render-this-query"
     source = (
-        f"postgresql+psycopg://tracker:{secret}@localhost:5432/research"
-        f"?sslpassword={query_secret}"
+        f"postgresql+psycopg://tracker:{secret}@localhost:5432/research?sslpassword={query_secret}"
     )
 
-    rendered = module.render_database_url_safe(source)
+    # Act
+    rendered = render_database_url_safe(source)
+    checks = {
+        "password": secret not in rendered,
+        "query": query_secret not in rendered,
+        "path": "research" not in rendered,
+        "mask": "***" in rendered,
+        "user": "tracker" in rendered,
+        "host": "localhost:5432" in rendered,
+    }
 
+    # Assert
+    assert checks[part]
+
+
+@pytest.mark.parametrize("part", ["credential", "mask"])
+def test_safe_rendering_fails_closed_on_unparseable_input(part: str) -> None:
+    # Arrange
+    source = "postgresql://user:pw@[::1"
+
+    # Act
+    rendered = render_database_url_safe(source)
+    checks = {"credential": "user:pw" not in rendered, "mask": "***" in rendered}
+
+    # Assert
+    assert checks[part]
+
+
+@given(port=st.integers(min_value=1, max_value=65535))
+def test_normalization_is_idempotent_for_valid_ports(port: int) -> None:
+    # Arrange
+    source = f"postgresql+psycopg://user:p%40ss@localhost:{port}/db?sslmode=require"
+
+    # Act
+    normalized = normalize_database_url(source)
+    repeated = normalize_database_url(normalized)
+
+    # Assert
+    assert repeated == normalized
+
+
+@given(
+    port=st.one_of(
+        st.integers(max_value=0, min_value=-100000), st.integers(min_value=65536, max_value=100000)
+    )
+)
+def test_out_of_range_ports_fail_closed(port: int) -> None:
+    # Arrange
+    source = f"postgresql+psycopg://user:secret@localhost:{port}/db"
+
+    # Act / Assert
+    with pytest.raises(DatabaseUrlError):
+        normalize_database_url(source)
+
+
+@given(secret=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=8, max_size=30))
+def test_safe_rendering_never_exposes_generated_password(secret: str) -> None:
+    # Arrange
+    source = f"postgresql+psycopg://user:{secret}@localhost/db"
+
+    # Act
+    rendered = render_database_url_safe(source)
+
+    # Assert
     assert secret not in rendered
-    assert query_secret not in rendered
-    assert "research" not in rendered
-    assert "***" in rendered
-    assert "tracker" in rendered
-    assert "localhost:5432" in rendered
 
 
-def test_safe_rendering_fails_closed_on_unparseable_input() -> None:
-    module = _load_module()
+@given(port=st.integers(min_value=1, max_value=65535))
+def test_valid_ports_are_preserved(port: int) -> None:
+    # Arrange
+    source = f"postgresql+psycopg://user:pw@localhost:{port}/db"
 
-    rendered = module.render_database_url_safe("postgresql://user:pw@[::1")
+    # Act
+    result = normalize_database_url(source)
 
-    assert "user:pw" not in rendered
-    assert "***" in rendered
+    # Assert
+    assert result == source
+
+
+@given(boundary=st.sampled_from([" ", "\n", "\t", '"', "<", ">", "\x00"]))
+def test_raw_scanner_boundaries_are_rejected(boundary: str) -> None:
+    # Arrange
+    source = f"postgresql+psycopg://user:secret@localhost/db{boundary}tail"
+
+    # Act / Assert
+    with pytest.raises(DatabaseUrlError):
+        normalize_database_url(source)
