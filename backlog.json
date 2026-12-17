@@ -1,15 +1,16 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 29,
+    "revision": 30,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-17",
-    "command": "backlog-catchup-dec17",
+    "command": "backlog-catchup-dec17b",
     "changed": [
       "meta",
       "evidence",
       "stories",
-      "tasks"
+      "tasks",
+      "decisions"
     ]
   },
   "project": {
@@ -182,20 +183,20 @@
           {
             "ref": "#251",
             "title": "Decision: Revive public tracker, distil to core features, requirements first (PIT-DEC-001)",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "decision"
             ],
             "assignees": [],
             "created_at": "2026-12-04",
             "updated_at": "2026-12-14",
-            "body": "Tracks repository revival and scoping decision PIT-DEC-001 (Patrick, 2026-12-03): distil to core features, cited canonical FR/NFR inventory first, slim public MIT repo, no BFF.",
+            "body": "Tracks repository revival and scoping decision PIT-DEC-001 (Patrick, 2026-12-03): distil to core features, cited canonical FR/NFR inventory first, slim public MIT repo, no BFF. GitHub closed completed after PR #252 and #265.",
             "parent": "#268"
           },
           {
             "ref": "#250",
             "title": "Prepare strict native report and Git source binding",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "priority:p3"
             ],
@@ -203,12 +204,12 @@
             "parent": "#246",
             "created_at": "2026-11-22",
             "updated_at": "2026-12-14",
-            "body": "Outcome: Track PR #137 through normal review/CI; keep native report schema parsing and Git object/blob source bindings exact, with conservative refusal and private diagnostics."
+            "body": "Outcome: Track PR #137 through normal review/CI; keep native report schema parsing and Git object/blob source bindings exact, with conservative refusal and private diagnostics. GitHub closed this issue not planned after PIT-DEC-010 and PIT-DEC-031."
           },
           {
             "ref": "#249",
             "title": "Use exact benign key grammar so namespaced credentials still fail the fallback probe",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "priority:p2"
             ],
@@ -216,7 +217,7 @@
             "parent": "#268",
             "created_at": "2026-11-22",
             "updated_at": "2026-12-14",
-            "body": "Outcome: Track PR #129 through normal review/CI; verify benign keys and planted namespaced-credential detection cases (wallet.private_key 64-hex, app.secret_key, secrets/wallet_key, signing.key, hash_key, evil.toml) in isolated offline tests."
+            "body": "Outcome: Track PR #129 through normal review/CI; verify benign keys and planted namespaced-credential detection cases (wallet.private_key 64-hex, app.secret_key, secrets/wallet_key, signing.key, hash_key, evil.toml) in isolated offline tests. GitHub closed completed after PR #357 (5d2944b367d6183a3ae71aca35423c8eac805c40)."
           },
           {
             "ref": "#248",
@@ -247,20 +248,19 @@
           {
             "ref": "#246",
             "title": "Epic: Prove Tracker secret-scan reporting and source binding",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "epic",
               "priority:p3"
             ],
             "assignees": [],
             "children": [
-              "#249",
               "#250"
             ],
-            "children_count": 2,
+            "children_count": 1,
             "created_at": "2026-11-22",
             "updated_at": "2026-12-14",
-            "body": "Outcome: Qualify offline scanner controls and existing report recovery without exposing secret material. Child issues: #249 (namespaced-credential fallback probe grammar / PR #129) and #250 (strict native report parsing and Git source binding / PR #137)."
+            "body": "Outcome: Qualify offline scanner controls and existing report recovery without exposing secret material. Current child: #250; #249 was reparented to #268. GitHub closed this issue not planned after PIT-DEC-010 and PIT-DEC-031."
           },
           {
             "ref": "#240",
@@ -455,7 +455,7 @@
           {
             "ref": "#281",
             "title": "Inventory PR #129/#249 and PR #137/#246/#250 outcomes and author security-gate test design note",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "documentation",
               "component:infrastructure",
@@ -775,7 +775,7 @@
           {
             "ref": "#306",
             "title": "Align quality docs with #240 test standard and author Mutation Retrofit Design Note (PIT-DEC-015)",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "documentation",
               "priority:p2"
@@ -787,7 +787,7 @@
           {
             "ref": "#307",
             "title": "Retrofit storage/database_url.py tests to AAA, single assertion, Hypothesis properties, and 100% non-equivalent mutation score",
-            "state": "open",
+            "state": "closed",
             "labels": [
               "enhancement",
               "component:storage",
@@ -858,9 +858,31 @@
             "state": "closed",
             "labels": [],
             "body": "GitHub reports no parent issue."
+          },
+          {
+            "ref": "#358",
+            "title": "Add arrange-act-assert sections to #357 security negative-control tests (rule 11)",
+            "state": "closed",
+            "labels": [],
+            "assignees": [],
+            "created_at": "2026-12-17",
+            "updated_at": "2026-12-17",
+            "closed_at": "2026-12-17",
+            "body": "GitHub reports no parent issue."
+          },
+          {
+            "ref": "#363",
+            "title": "trade_rows: non-ASCII digit timestamps crash parse_trade_row ('²') or are silently accepted ('١٢٣')",
+            "state": "closed",
+            "labels": [],
+            "assignees": [],
+            "created_at": "2026-12-17",
+            "updated_at": "2026-12-17",
+            "closed_at": "2026-12-17",
+            "body": "GitHub reports no parent issue."
           }
         ],
-        "source": "gh issue list -R pselamy/polymarket-insider-tracker --state all --limit 60",
+        "source": "gh issue list -R pselamy/polymarket-insider-tracker --state all --limit 120; gh api issue parent and state reasons (2026-12-17)",
         "collected_at": "2026-12-15",
         "coverage": {
           "complete": false,
@@ -874,6 +896,79 @@
       {
         "kind": "prs",
         "items": [
+          {
+            "ref": "PR#355",
+            "title": "docs(security): inventory obsolete gate outcomes",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [
+              "#281"
+            ],
+            "mentions": [],
+            "body": "Merged as 7ad4f06483ae2d5f29828d8ad6ea10825fc97b09."
+          },
+          {
+            "ref": "PR#357",
+            "title": "test(security): exercise offline credential controls",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [],
+            "mentions": [],
+            "body": "Merged as 5d2944b367d6183a3ae71aca35423c8eac805c40."
+          },
+          {
+            "ref": "PR#359",
+            "title": "docs(quality): document mutation retrofit and test standard",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [
+              "#306"
+            ],
+            "mentions": [],
+            "body": "Merged as 7d04d677a1551a4788fe9f77420e749dd0cd6f22."
+          },
+          {
+            "ref": "PR#360",
+            "title": "test: mark security control test phases",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [
+              "#358"
+            ],
+            "mentions": [],
+            "body": "Merged as e7f59f1e680fcd6067a50f109e1357d386234a9c."
+          },
+          {
+            "ref": "PR#361",
+            "title": "test(storage): retrofit database URL tests",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [
+              "#307"
+            ],
+            "mentions": [],
+            "body": "Merged as 981f8c0281c0a8182c3167182de43e96c76e547c."
+          },
+          {
+            "ref": "PR#362",
+            "title": "docs(decisions): record PIT-DEC-031 security inventory retirement",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [],
+            "mentions": [],
+            "body": "Merged as 802bcee0cdc1971cfc23f2d76704ee0c2fd1f618."
+          },
+          {
+            "ref": "PR#364",
+            "title": "fix(ingestor): reject non-ASCII numeric timestamps and retry delays",
+            "state": "merged",
+            "merged_at": "2026-12-17",
+            "closing_issues": [
+              "#363"
+            ],
+            "mentions": [],
+            "body": "Merged as c433491a7f27f7ce40273778c021fbd52e789e24."
+          },
           {
             "ref": "PR#314",
             "title": "docs(cli): align headline, CLI reference, and add drift/property tests (#288)",
@@ -1065,12 +1160,12 @@
           {
             "ref": "PR#244",
             "title": "feat(alerter): show effective alert threshold on every alert (SC-005 display)",
-            "state": "open",
+            "state": "closed",
             "closing_issues": [],
             "mentions": [
               "#247"
             ],
-            "body": "Implements Spec 004 SC-005 effective alert threshold display across alert formats on main 49f8770 (pre-#255/#257/#258); tracks #247. Superseded by merged PR #352, which closed #247."
+            "body": "Implements Spec 004 SC-005 effective alert threshold display across alert formats on main 49f8770 (pre-#255/#257/#258); tracks #247. Superseded by merged PR #352, which closed #247. Closed as superseded by merged PR #352."
           },
           {
             "ref": "PR#237",
@@ -1085,23 +1180,23 @@
           {
             "ref": "PR#137",
             "title": "Prepare strict native report and Git source binding",
-            "state": "open",
+            "state": "closed",
             "closing_issues": [],
             "mentions": [
               "#250",
               "#129"
             ],
-            "body": "Draft preparation PR (2026-10-17) adding 10 custom scripts/_secret_*.py modules and security-policy docs over old main 523b0a3; tracks #250."
+            "body": "Draft preparation PR (2026-10-17) adding 10 custom scripts/_secret_*.py modules and security-policy docs over old main 523b0a3; tracks #250. Closed after inventory under PIT-DEC-011 and PIT-DEC-031."
           },
           {
             "ref": "PR#129",
             "title": "Use exact benign key grammar so namespaced credentials still fail the fallback probe",
-            "state": "open",
+            "state": "closed",
             "closing_issues": [],
             "mentions": [
               "#249"
             ],
-            "body": "PR (2026-09-20) modifying .gitleaks.toml and scripts/secret_scan.py fallback probe; neither file exists on current main; tracks #249."
+            "body": "PR (2026-09-20) modifying .gitleaks.toml and scripts/secret_scan.py fallback probe; neither file exists on current main; tracks #249. Closed after inventory under PIT-DEC-011 and PIT-DEC-031."
           }
         ],
         "source": "gh pr list -R pselamy/polymarket-insider-tracker --state open --limit 200 + gh pr view",
@@ -4393,7 +4488,7 @@
       "parent": "E1",
       "existing_id": "#251",
       "title": "Clear PR #252 read gate via direct owner review and publish decision register with pre-commit Holotype double-check",
-      "status": "open",
+      "status": "done",
       "priority": "P0",
       "priority_rationale": "PR #252 holds docs/decisions/README.md (tracking #251) needed to record December 2026 decisions and open decisions D1-D14 prior to milestone S1.5.",
       "size": "S",
@@ -4416,7 +4511,7 @@
         "C21",
         "C28"
       ],
-      "status_reason": "PR #252 (7bb23bbe020880f27489a4604c2089a8df4f6eba, 7bb23bb, PIT-DEC-001) and PR #265 (bdae9efd097f8c7be4e2f0fb85e3a39fb2242bf7, bdae9ef, PIT-DEC-002..PIT-DEC-021 + Open decisions) merged to origin/main on 2026-12-14 after owner clearance (D10/PIT-DEC-016) and different-model review (Codex gpt-6.1-terra, APPROVE) with review disposition posted on PR #265. The tracked issue #251 remains open; the records milestone described above has merged."
+      "status_reason": "Issue #251 closed completed; decision register delivered by PR #252 (7bb23bbe020880f27489a4604c2089a8df4f6eba) and PR #265 (bdae9efd097f8c7be4e2f0fb85e3a39fb2242bf7)."
     },
     {
       "id": "S1.4a",
@@ -4548,7 +4643,7 @@
         "C34"
       ],
       "existing_id": "#277",
-      "status_reason": "Tracker publication executed on 2026-12-14 (issue #277 closed): 117 of 119 planned operations (OP01-OP117) ran, creating priority labels, epics #268-#271, and stories #272-#308, reparenting/relabeling #240/#247/#248/#249/#251, linking dependencies, and posting tracking comments; only the 2 deferred PR closes (OP118 PR#129, OP119 PR#137) did not run."
+      "status_reason": "Tracker publication executed on 2026-12-14 (issue #277 closed): 117 of 119 planned operations (OP01-OP117) ran, creating priority labels, epics #268-#271, and stories #272-#308, reparenting/relabeling #240/#247/#248/#249/#251, linking dependencies, and posting tracking comments; only the 2 deferred PR closes (OP118 PR#129, OP119 PR#137) did not run. The owner PRs #129 and #137 were subsequently closed after inventory under PIT-DEC-011; operations in this backlog remain unexecuted records."
     },
     {
       "id": "S1.6",
@@ -4652,7 +4747,7 @@
       "id": "S1.8a",
       "parent": "E1",
       "title": "Inventory every distinct outcome of PR #129/#249 and PR #137/#246/#250 and author reviewed security-gate test design note",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Enforces design-before-implementation for security-gate tests AND full per-PR outcome inventory before any close of PR #129 or PR #137.",
       "size": "S",
@@ -4675,13 +4770,14 @@
         "C18",
         "C32"
       ],
-      "existing_id": "#281"
+      "existing_id": "#281",
+      "status_reason": "Issue #281 closed; inventory and design delivered by PR #355 (7ad4f06483ae2d5f29828d8ad6ea10825fc97b09). Remaining 33 owner-decision rows retired under PIT-DEC-031, PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618)."
     },
     {
       "id": "S1.8b",
       "parent": "E1",
       "title": "Implement reviewed security-gate negative controls (#249) and close obsolete PR #129/#137 (PIT-DEC-010, PIT-DEC-011)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Implementation story changing security-gate tests/config/code; depends on BOTH milestone S1.5 and reviewed security-gate design note + outcome inventory S1.8a.",
       "size": "M",
@@ -4704,7 +4800,8 @@
         "C02",
         "C18"
       ],
-      "existing_id": "#249"
+      "existing_id": "#249",
+      "status_reason": "Issue #249 closed completed; controls delivered by PR #357 (5d2944b367d6183a3ae71aca35423c8eac805c40). After inventory, owner PRs #129 and #137 closed under PIT-DEC-011; #246 and #250 closed not planned under PIT-DEC-010/031. PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618) records PIT-DEC-031."
     },
     {
       "id": "S2.1",
@@ -5376,7 +5473,7 @@
       "id": "S5.1",
       "parent": "E5",
       "title": "Codify 2026-11-10 test standard and author reviewed Mutation Retrofit Design Note (D9, zero mutation_gate.py extensions)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Docs/design prerequisite for E5 (#240) mutation retrofit after Milestone A (S1.5); obeys PIT-DEC-003 by forbidding any extension of homemade scripts/mutation_gate.py.",
       "size": "M",
@@ -5399,13 +5496,14 @@
         "C19",
         "C32"
       ],
-      "existing_id": "#306"
+      "existing_id": "#306",
+      "status_reason": "Issue #306 closed; PR #359 (7d04d677a1551a4788fe9f77420e749dd0cd6f22) delivered the design and quality documentation with updated measured inventory and native tool findings."
     },
     {
       "id": "S5.2",
       "parent": "E5",
       "title": "Retrofit first unenrolled module (storage/database_url.py) to AAA, single assertion, Hypothesis properties, and 100% non-equivalent score (no mutation_gate.py changes)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "First concrete #240 module retrofit depending directly on reviewed Mutation Retrofit Design Note S5.1 (transitively S1.5) and NOT depending on modifying scripts/mutation_gate.py.",
       "size": "M",
@@ -5428,7 +5526,8 @@
         "C19",
         "C32"
       ],
-      "existing_id": "#307"
+      "existing_id": "#307",
+      "status_reason": "Issue #307 closed; PR #361 (981f8c0281c0a8182c3167182de43e96c76e547c) delivered tests and recorded 68/68 non-equivalent mutants detected and one reviewed equivalent; gate unchanged."
     },
     {
       "id": "S5.3",
@@ -5457,7 +5556,8 @@
         "C19",
         "C32"
       ],
-      "existing_id": "#308"
+      "existing_id": "#308",
+      "status_reason": "Issue #308 remains open and in progress; PR #364 addressed separately filed defect #363, without completing the retrofit."
     },
     {
       "id": "S1.9",
@@ -6053,6 +6153,48 @@
         "C32"
       ],
       "status_reason": "Issue #351 is closed; PR #354 merged as fc348132791501cb9dca47d7301168144d29fc57. GitHub currently reports no parent issue; E1 is the topical backlog placement."
+    },
+    {
+      "id": "S5.6",
+      "parent": "E5",
+      "existing_id": "#358",
+      "title": "Add arrange-act-assert sections to security negative-control tests",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the closed issue in the corresponding topical epic; GitHub reports no parent.",
+      "size": "S",
+      "benefit": "Add arrange-act-assert sections to security negative-control tests.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Add sections to the tests identified in #358 without changing assertions or fixture behavior."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #358 closed completed; PR #360 merged as e7f59f1e680fcd6067a50f109e1357d386234a9c. GitHub reports no parent issue; E5 is the topical backlog placement."
+    },
+    {
+      "id": "S3.17",
+      "parent": "E3",
+      "existing_id": "#363",
+      "title": "Reject non-ASCII numeric timestamps and retry delays",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the closed issue in the corresponding topical epic; GitHub reports no parent.",
+      "size": "S",
+      "benefit": "Reject non-ASCII numeric timestamps and retry delays.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Reject non-ASCII numeric timestamps as invalid rows and cover the parsing boundary; reject non-ASCII retry delays."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #363 closed completed; PR #364 merged as c433491a7f27f7ce40273778c021fbd52e789e24. GitHub reports no parent issue; E3 is the topical backlog placement."
     }
   ],
   "tasks": [
@@ -6467,7 +6609,7 @@
       "id": "T1.8a.1",
       "parent": "S1.8a",
       "title": "Inventory every distinct outcome of PR #129/#249 and PR #137/#246/#250 and map each to delivered, open issue with ACs, or owner retirement (D4)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Prevents closing PR #129 or PR #137 before every distinct outcome across all modified files and issue criteria is accounted for.",
       "size": "S",
@@ -6477,13 +6619,14 @@
       "verification": "Complete outcome-disposition table covers every distinct outcome of PR #129 (11 files)/#249 and PR #137 (55 files)/#250/#246, with each row mapped to delivered-with-citation, a durable open issue with ACs, or separate owner retirement decision D4.",
       "evidence": [
         "C18"
-      ]
+      ],
+      "status_reason": "Issue #281 closed; inventory and design delivered by PR #355 (7ad4f06483ae2d5f29828d8ad6ea10825fc97b09). Remaining 33 owner-decision rows retired under PIT-DEC-031, PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618)."
     },
     {
       "id": "T1.8a.2",
       "parent": "S1.8a",
       "title": "Author and review short security-gate test design note for tests/quality/test_security_gate.py and any D4-retained quality/security_gate.py check",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Enforces design-before-implementation for the security-gate test workstream while upholding PIT-DEC-003 (zero homemade scripts).",
       "size": "S",
@@ -6497,13 +6640,14 @@
       "evidence": [
         "C02",
         "C18"
-      ]
+      ],
+      "status_reason": "Issue #281 closed; inventory and design delivered by PR #355 (7ad4f06483ae2d5f29828d8ad6ea10825fc97b09). Remaining 33 owner-decision rows retired under PIT-DEC-031, PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618)."
     },
     {
       "id": "T1.8b.1",
       "parent": "S1.8b",
       "title": "Implement reviewed S1.8a namespaced-credential negative controls in tests/quality/test_security_gate.py and any D4-retained quality/security_gate.py check",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Transfers undelivered #249 negative controls (and any D4-retained #246/#250 check) strictly after S1.8a design review.",
       "size": "M",
@@ -6514,13 +6658,14 @@
       "evidence": [
         "C02",
         "C18"
-      ]
+      ],
+      "status_reason": "Issue #249 closed completed; controls delivered by PR #357 (5d2944b367d6183a3ae71aca35423c8eac805c40). After inventory, owner PRs #129 and #137 closed under PIT-DEC-011; #246 and #250 closed not planned under PIT-DEC-010/031. PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618) records PIT-DEC-031."
     },
     {
       "id": "T1.8b.2",
       "parent": "S1.8b",
       "title": "Verify 100% of T1.8a.1 inventoried outcomes are transferred or retired (D4), then execute owner-approved closure (D5) of PR #129/#137 and update #246/#249/#250",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Closes obsolete PR vehicles only after complete outcome inventory, durable transfer or separate owner retirement (D4), and explicit PR-closure approval (D5).",
       "size": "S",
@@ -6533,7 +6678,8 @@
       "verification": "Every T1.8a.1 row verified delivered-with-citation, tracked in a durable open issue with ACs, or explicitly retired under D4; owner-approved D5 closures of PR #129 (OP103) and PR #137 (OP104) executed and #246/#249/#250 updated or closed with citations.",
       "evidence": [
         "C18"
-      ]
+      ],
+      "status_reason": "Issue #249 closed completed; controls delivered by PR #357 (5d2944b367d6183a3ae71aca35423c8eac805c40). After inventory, owner PRs #129 and #137 closed under PIT-DEC-011; #246 and #250 closed not planned under PIT-DEC-010/031. PR #362 (802bcee0cdc1971cfc23f2d76704ee0c2fd1f618) records PIT-DEC-031."
     },
     {
       "id": "T2.1.1",
@@ -7277,7 +7423,7 @@
       "id": "T5.1.1",
       "parent": "S5.1",
       "title": "Document 2026-11-10 test standard canonically across AGENTS.md, quality docs, and governance per D7",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Makes #240 testing rules canonical before module retrofits begin.",
       "size": "S",
@@ -7288,13 +7434,14 @@
       "evidence": [
         "C02",
         "C19"
-      ]
+      ],
+      "status_reason": "Issue #306 closed; PR #359 (7d04d677a1551a4788fe9f77420e749dd0cd6f22) delivered the design and quality documentation with updated measured inventory and native tool findings."
     },
     {
       "id": "T5.1.2",
       "parent": "S5.1",
       "title": "Author reviewed Mutation Retrofit Design Note (76-module inventory, denominator, pinned tool-config verification, and D9 strategy — zero mutation_gate.py extensions)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Provides reviewed design for E5 retrofits and respects PIT-DEC-003 without designing an extension of scripts/mutation_gate.py.",
       "size": "M",
@@ -7308,13 +7455,14 @@
       "evidence": [
         "C02",
         "C19"
-      ]
+      ],
+      "status_reason": "Issue #306 closed; PR #359 (7d04d677a1551a4788fe9f77420e749dd0cd6f22) delivered the design and quality documentation with updated measured inventory and native tool findings."
     },
     {
       "id": "T5.2.1",
       "parent": "S5.2",
       "title": "Retrofit storage/database_url.py tests to direct imports, visibly separated AAA, single assertion, and Hypothesis properties",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Eliminates importlib loading, multi-assertion tests, and missing property tests on storage/database_url.py.",
       "size": "S",
@@ -7325,13 +7473,14 @@
       "evidence": [
         "C02",
         "C19"
-      ]
+      ],
+      "status_reason": "Issue #307 closed; PR #361 (981f8c0281c0a8182c3167182de43e96c76e547c) delivered tests and recorded 68/68 non-equivalent mutants detected and one reviewed equivalent; gate unchanged."
     },
     {
       "id": "T5.2.2",
       "parent": "S5.2",
       "title": "Fix stale mutmut comments, verify 68/68 non-equivalent kill score for storage/database_url.py, and apply D9 standard tool config or unchanged-gate evidence (no mutation_gate.py edit)",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Completes S5.2 without depending on modifying bespoke scripts/mutation_gate.py.",
       "size": "S",
@@ -7345,7 +7494,8 @@
       "evidence": [
         "C02",
         "C19"
-      ]
+      ],
+      "status_reason": "Issue #307 closed; PR #361 (981f8c0281c0a8182c3167182de43e96c76e547c) delivered tests and recorded 68/68 non-equivalent mutants detected and one reviewed equivalent; gate unchanged."
     },
     {
       "id": "T5.3.1",
@@ -7362,7 +7512,8 @@
       "evidence": [
         "C02",
         "C19"
-      ]
+      ],
+      "status_reason": "Issue #308 is open and in progress; PR #364 separately fixed #363 without completing this task."
     },
     {
       "id": "T5.3.2",
@@ -7602,7 +7753,7 @@
         "C14",
         "C15"
       ],
-      "status_reason": "Delivered by merged PR #352 (307a006146fd29d0c2105d3dd786c8db772f32fa), closing #247. PR #352 supersedes #244."
+      "status_reason": "Delivered by merged PR #352 (307a006146fd29d0c2105d3dd786c8db772f32fa), closing #247. PR #352 supersedes #244. Owner PR #244 is closed as superseded."
     },
     {
       "id": "T4.1a.2",
@@ -7937,6 +8088,40 @@
         "C32"
       ],
       "status_reason": "Issue #351 is closed; PR #354 merged as fc348132791501cb9dca47d7301168144d29fc57. GitHub currently reports no parent issue; E1 is the topical backlog placement."
+    },
+    {
+      "id": "T5.6.1",
+      "parent": "S5.6",
+      "title": "Add arrange-act-assert sections to security negative-control tests",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Record the issue delivery.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Issue #358 and merged PR #360 describe the delivered change.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #358 closed completed; PR #360 merged as e7f59f1e680fcd6067a50f109e1357d386234a9c. GitHub reports no parent issue; E5 is the topical backlog placement."
+    },
+    {
+      "id": "T3.17.1",
+      "parent": "S3.17",
+      "title": "Reject non-ASCII numeric timestamps and retry delays",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Record the issue delivery.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Issue #363 and merged PR #364 describe the delivered change.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #363 closed completed; PR #364 merged as c433491a7f27f7ce40273778c021fbd52e789e24. GitHub reports no parent issue; E3 is the topical backlog placement."
     }
   ],
   "decisions": [
@@ -8473,6 +8658,24 @@
         "source": {
           "ref": "docs/decisions/README.md (PIT-DEC-030)",
           "date": "2026-12-15"
+        }
+      }
+    },
+    {
+      "id": "D25",
+      "question": "Retire the 33 remaining owner-decision rows in the security-gate outcome inventory.",
+      "owner_role": "owner",
+      "options": [
+        "Retire the 33 inventory rows under PIT-DEC-031."
+      ],
+      "recommendation": "Retire the 33 inventory rows under PIT-DEC-031.",
+      "blocks": [],
+      "resolution": {
+        "choice": "Retire exactly the 33 rows; preserve #249 negative controls. PR #362 merged as 802bcee0cdc1971cfc23f2d76704ee0c2fd1f618.",
+        "by_role": "owner",
+        "source": {
+          "ref": "docs/decisions/README.md (PIT-DEC-031)",
+          "date": "2026-12-17"
         }
       }
     }
