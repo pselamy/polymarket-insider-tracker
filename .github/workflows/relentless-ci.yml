@@ -52,6 +52,10 @@ jobs:
           cache: false
       - name: Install Python
         run: uv python install ${{ matrix.python-version }}
+      - name: Verify security negative controls with mise
+        run: |
+          command -v mise
+          uv run --locked --all-extras pytest tests/quality/test_security_gate.py -v -k 'test_credential_controls or test_benign_controls or test_real_scans'
       - name: Run the checked-in Relentless CI gates
         run: uv run --locked --group dev python -m quality.verify
       - name: Verify the per-cluster duplication inventory against the tree
