@@ -8,6 +8,7 @@ the verdict is evidence recorded beside the signal.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -135,7 +136,7 @@ def _truncated_reason(marker: dict[str, JsonValue], oversize_numeric: bool) -> s
 
 def _unrepresentable_volume(text: str) -> Decimal | str:
     # The significand preserves the nonpositive precedence even when the exponent is too large.
-    significand = Decimal(text.lower().partition("e")[0])
+    significand = Decimal(re.split("[eE]", text)[0])
     return significand if significand <= 0 else OUT_OF_RANGE
 
 

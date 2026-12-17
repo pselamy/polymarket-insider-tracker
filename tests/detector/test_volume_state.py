@@ -554,7 +554,9 @@ def test_volume_rejects_excessive_plain_precision() -> None:
     assert result is False
 
 
-@pytest.mark.parametrize("value", ["-1e999999999999999999999", "0e999999999999999999999"])
+@pytest.mark.parametrize(
+    "value", ["-1e999999999999999999999", "0e999999999999999999999", "-1E999999999999999999999"]
+)
 def test_unrepresentable_nonpositive_volume_retains_precedence(value: str) -> None:
     # Arrange
     observation = _stored_at(value)
