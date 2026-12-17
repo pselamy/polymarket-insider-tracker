@@ -1,5 +1,6 @@
 """The security gate scans the tree plus post-cut-over history and enforces osv advisories."""
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -7,8 +8,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from quality.report_data import array
 
-from quality import security_gate
+from quality import security, security_gate
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CUTOVER_SHA = (REPOSITORY_ROOT / "quality" / security_gate.CUTOVER).read_text().strip()
@@ -263,3 +265,128 @@ def test_secret_committed_before_the_cutover_is_not_scanned(tmp_path: Path) -> N
     git(tmp_path, "add", "quality")
     git(tmp_path, "commit", "-q", "-m", "cut over after the old secret")
     security_gate.secrets(tmp_path, 120.0)
+
+
+def verify_pinned_gitleaks() -> None:
+    executable = subprocess.run(
+        ["mise", "--locked", "which", "gitleaks"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    ).stdout.strip()
+    result = subprocess.run(
+        [executable, "version"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    if result.stdout.strip() != "8.30.1":
+        raise RuntimeError("The security controls require gitleaks 8.30.1")
+
+
+def synthetic_digest(label: str) -> str:
+    return hashlib.sha256(label.encode()).hexdigest()
+
+
+def plant_control(root: Path, mode: str, name: str, content: str) -> None:
+    declare_cutover(root, scratch_repository(root))
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if mode == "history":
+        commit(root, name, content)
+        git(root, "rm", "-q", name)
+        git(root, "commit", "-q", "-m", "remove control")
+    else:
+        path.write_text(content)
+
+
+@pytest.mark.parametrize("mode", ["tree", "history"])
+@pytest.mark.parametrize(
+    ("name", "marker"),
+    [
+        ("wallet.json", "wallet.private_key"),
+        ("app.json", "app.secret_key"),
+        ("secrets.json", "secrets/wallet_key"),
+        ("signing.json", "signing.key"),
+        ("hash.json", "hash_key"),
+        ("evil.toml", "private key"),
+        ("adjacent.json", "wallet.private_key"),
+    ],
+    ids=["wallet", "app", "secrets", "signing", "hash-key", "evil", "adjacent"],
+)
+def test_credential_controls_fail_with_a_finding(
+    tmp_path: Path, mode: str, name: str, marker: str
+) -> None:
+    # Arrange
+    verify_pinned_gitleaks()
+    digest = synthetic_digest("credential control")
+    values = {marker: digest}
+    if name == "adjacent.json":
+        values["sha256"] = synthetic_digest("benign control")
+    content = json.dumps(values)
+    plant_control(tmp_path, mode, name, content)
+
+    # Act
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        security_gate.secrets(tmp_path, 120.0)
+    report_name = "tree-secrets.json" if mode == "tree" else "history-secrets.json"
+    report: object = json.loads((tmp_path / ".quality-results" / report_name).read_text())
+
+    # Assert
+    assert failure.value.returncode == 1 and bool(array(report))
+
+
+@pytest.mark.parametrize("mode", ["tree", "history"])
+@pytest.mark.parametrize("shape", ["sha256", "content-hash", "path", "clean"])
+def test_benign_controls_have_empty_reports(tmp_path: Path, mode: str, shape: str) -> None:
+    # Arrange
+    verify_pinned_gitleaks()
+    digest = synthetic_digest("benign control")
+    controls = {
+        "sha256": ("checksum.txt", f"sha256: {digest}\n"),
+        "content-hash": ("content.json", json.dumps({"content_hash": digest})),
+        "path": (f"evidence/{digest}.toml", "evidence file\n"),
+        "clean": ("clean-control.txt", "ordinary content\n"),
+    }
+    name, content = controls[shape]
+    plant_control(tmp_path, mode, name, content)
+
+    # Act
+    security_gate.secrets(tmp_path, 120.0)
+    report_name = "tree-secrets.json" if mode == "tree" else "history-secrets.json"
+    report = json.loads((tmp_path / ".quality-results" / report_name).read_text())
+
+    # Assert
+    assert report == []
+
+
+def test_real_scans_use_production_config_and_ignore(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    verify_pinned_gitleaks()
+    declare_cutover(tmp_path, scratch_repository(tmp_path))
+    calls: list[list[str]] = []
+    real_tool = security.tool
+
+    def capture(command: list[str], root: Path, timeout: float) -> None:
+        calls.append(command)
+        real_tool(command, root, timeout)
+
+    monkeypatch.setattr(security_gate, "tool", capture)
+
+    # Act
+    security_gate.secrets(tmp_path, 120.0)
+
+    # Assert
+    assert len(calls) == 2 and all(
+        command[1] == mode
+        and command[command.index("--config") + 1] == "quality/gitleaks.toml"
+        and command[command.index("--gitleaks-ignore-path") + 1] == "quality/gitleaks.ignore"
+        and "--ignore-gitleaks-allow" in command
+        for command, mode in zip(calls, ("dir", "git"), strict=True)
+    )
