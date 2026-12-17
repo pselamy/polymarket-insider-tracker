@@ -340,12 +340,18 @@ CREDENTIAL_CONTROLS = [
 def test_credential_controls_exit_with_finding_status(
     credential_result: tuple[int, object],
 ) -> None:
+    # Arrange: credential_result prepares the control.
+    # Act: credential_result runs the scan.
+    # Assert
     assert credential_result[0] == 1
 
 
 @NEEDS_MISE
 @pytest.mark.parametrize("credential_result", CREDENTIAL_CONTROLS, indirect=True)
 def test_credential_controls_produce_nonempty_report(credential_result: tuple[int, object]) -> None:
+    # Arrange: credential_result prepares the control.
+    # Act: credential_result runs the scan.
+    # Assert
     assert bool(array(credential_result[1]))
 
 
@@ -392,16 +398,25 @@ def real_scan_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[lis
 
 @NEEDS_MISE
 def test_real_scans_invoke_scanner_twice(real_scan_calls: list[list[str]]) -> None:
+    # Arrange: real_scan_calls prepares the repository.
+    # Act: real_scan_calls runs the scans.
+    # Assert
     assert len(real_scan_calls) == 2
 
 
 @NEEDS_MISE
 def test_real_scans_use_dir_then_git_modes(real_scan_calls: list[list[str]]) -> None:
+    # Arrange: real_scan_calls prepares the repository.
+    # Act: real_scan_calls runs the scans.
+    # Assert
     assert [command[1] for command in real_scan_calls] == ["dir", "git"]
 
 
 @NEEDS_MISE
 def test_real_scans_use_production_config(real_scan_calls: list[list[str]]) -> None:
+    # Arrange: real_scan_calls prepares the repository.
+    # Act: real_scan_calls runs the scans.
+    # Assert
     assert all(
         command[command.index("--config") + 1] == "quality/gitleaks.toml"
         for command in real_scan_calls
@@ -410,6 +425,9 @@ def test_real_scans_use_production_config(real_scan_calls: list[list[str]]) -> N
 
 @NEEDS_MISE
 def test_real_scans_use_production_ignore(real_scan_calls: list[list[str]]) -> None:
+    # Arrange: real_scan_calls prepares the repository.
+    # Act: real_scan_calls runs the scans.
+    # Assert
     assert all(
         command[command.index("--gitleaks-ignore-path") + 1] == "quality/gitleaks.ignore"
         for command in real_scan_calls
@@ -418,4 +436,7 @@ def test_real_scans_use_production_ignore(real_scan_calls: list[list[str]]) -> N
 
 @NEEDS_MISE
 def test_real_scans_ignore_inline_allowances(real_scan_calls: list[list[str]]) -> None:
+    # Arrange: real_scan_calls prepares the repository.
+    # Act: real_scan_calls runs the scans.
+    # Assert
     assert all("--ignore-gitleaks-allow" in command for command in real_scan_calls)
