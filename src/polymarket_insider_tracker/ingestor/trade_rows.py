@@ -135,11 +135,20 @@ def _parse_decimal(value: object) -> Decimal | None:
     return parsed if parsed.is_finite() else None
 
 
+def _ascii_timestamp(value: str) -> int | None:
+    if not value.isascii() or not value.isdigit():
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
 def _parse_timestamp(value: object) -> int | None:
     if isinstance(value, bool):
         return None
-    if isinstance(value, str) and value.isdigit():
-        return int(value)
+    if isinstance(value, str):
+        return _ascii_timestamp(value)
     if isinstance(value, int) and value >= 0:
         return value
     return None

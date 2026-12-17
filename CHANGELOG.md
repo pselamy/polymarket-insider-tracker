@@ -21,6 +21,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Trade row validation (Principle V):** Non-ASCII digit timestamps are rejected as invalid
+  rows. Retry-After delay values likewise require ASCII digits.
 - **Wallet relationships migration (PIT-DEC-027, Principle V):** The migration drops
   `wallet_relationships` and permanently deletes its rows. External writers and readers must
   export any needed data before upgrading and move to their own storage; the ORM model,

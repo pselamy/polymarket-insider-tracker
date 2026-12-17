@@ -472,6 +472,17 @@ class TestBackoff:
         assert clock.sleeps == [1.0 + 3.0, 2.0 + RETRY_AFTER_CAP_SECONDS]
         assert page.attempts == 3
 
+    @pytest.mark.parametrize("value", ["²", "١٢٣"])
+    def test_retry_after_rejects_non_ascii_digits(self, value: str) -> None:
+        # Arrange
+        now = NOW
+
+        # Act
+        delay = parse_retry_after(value, now=now)
+
+        # Assert
+        assert delay == 0.0
+
     def test_retry_after_parsing_accepts_seconds_and_http_dates(self) -> None:
         assert parse_retry_after("7", now=NOW) == 7.0
         assert parse_retry_after(None, now=NOW) == 0.0
