@@ -304,10 +304,26 @@ def plant_control(root: Path, mode: str, name: str, content: str) -> None:
         path.write_text(content)
 
 
-@pytest.mark.parametrize("mode", ["tree", "history"])
-@pytest.mark.parametrize(
-    ("name", "marker"),
-    [
+@pytest.fixture
+def credential_result(tmp_path: Path, request: pytest.FixtureRequest) -> tuple[int, object]:
+    mode, name, marker = request.param
+    verify_pinned_gitleaks()
+    digest = synthetic_digest("credential control")
+    values = {marker: digest}
+    if name == "adjacent.json":
+        values["sha256"] = synthetic_digest("benign control")
+    plant_control(tmp_path, mode, name, json.dumps(values))
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        security_gate.secrets(tmp_path, 120.0)
+    report_name = "tree-secrets.json" if mode == "tree" else "history-secrets.json"
+    report: object = json.loads((tmp_path / ".quality-results" / report_name).read_text())
+    return failure.value.returncode, report
+
+
+CREDENTIAL_CONTROLS = [
+    (mode, name, marker)
+    for mode in ("tree", "history")
+    for name, marker in [
         ("wallet.json", "wallet.private_key"),
         ("app.json", "app.secret_key"),
         ("secrets.json", "secrets/wallet_key"),
@@ -315,31 +331,25 @@ def plant_control(root: Path, mode: str, name: str, content: str) -> None:
         ("hash.json", "hash_key"),
         ("evil.toml", "private key"),
         ("adjacent.json", "wallet.private_key"),
-    ],
-    ids=["wallet", "app", "secrets", "signing", "hash-key", "evil", "adjacent"],
-)
-def test_credential_controls_fail_with_a_finding(
-    tmp_path: Path, mode: str, name: str, marker: str
+    ]
+]
+
+
+@NEEDS_MISE
+@pytest.mark.parametrize("credential_result", CREDENTIAL_CONTROLS, indirect=True)
+def test_credential_controls_exit_with_finding_status(
+    credential_result: tuple[int, object],
 ) -> None:
-    # Arrange
-    verify_pinned_gitleaks()
-    digest = synthetic_digest("credential control")
-    values = {marker: digest}
-    if name == "adjacent.json":
-        values["sha256"] = synthetic_digest("benign control")
-    content = json.dumps(values)
-    plant_control(tmp_path, mode, name, content)
-
-    # Act
-    with pytest.raises(subprocess.CalledProcessError) as failure:
-        security_gate.secrets(tmp_path, 120.0)
-    report_name = "tree-secrets.json" if mode == "tree" else "history-secrets.json"
-    report: object = json.loads((tmp_path / ".quality-results" / report_name).read_text())
-
-    # Assert
-    assert failure.value.returncode == 1 and bool(array(report))
+    assert credential_result[0] == 1
 
 
+@NEEDS_MISE
+@pytest.mark.parametrize("credential_result", CREDENTIAL_CONTROLS, indirect=True)
+def test_credential_controls_produce_nonempty_report(credential_result: tuple[int, object]) -> None:
+    assert bool(array(credential_result[1]))
+
+
+@NEEDS_MISE
 @pytest.mark.parametrize("mode", ["tree", "history"])
 @pytest.mark.parametrize("shape", ["sha256", "content-hash", "path", "clean"])
 def test_benign_controls_have_empty_reports(tmp_path: Path, mode: str, shape: str) -> None:
@@ -364,10 +374,8 @@ def test_benign_controls_have_empty_reports(tmp_path: Path, mode: str, shape: st
     assert report == []
 
 
-def test_real_scans_use_production_config_and_ignore(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Arrange
+@pytest.fixture
+def real_scan_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     verify_pinned_gitleaks()
     declare_cutover(tmp_path, scratch_repository(tmp_path))
     calls: list[list[str]] = []
@@ -378,15 +386,36 @@ def test_real_scans_use_production_config_and_ignore(
         real_tool(command, root, timeout)
 
     monkeypatch.setattr(security_gate, "tool", capture)
-
-    # Act
     security_gate.secrets(tmp_path, 120.0)
+    return calls
 
-    # Assert
-    assert len(calls) == 2 and all(
-        command[1] == mode
-        and command[command.index("--config") + 1] == "quality/gitleaks.toml"
-        and command[command.index("--gitleaks-ignore-path") + 1] == "quality/gitleaks.ignore"
-        and "--ignore-gitleaks-allow" in command
-        for command, mode in zip(calls, ("dir", "git"), strict=True)
+
+@NEEDS_MISE
+def test_real_scans_invoke_scanner_twice(real_scan_calls: list[list[str]]) -> None:
+    assert len(real_scan_calls) == 2
+
+
+@NEEDS_MISE
+def test_real_scans_use_dir_then_git_modes(real_scan_calls: list[list[str]]) -> None:
+    assert [command[1] for command in real_scan_calls] == ["dir", "git"]
+
+
+@NEEDS_MISE
+def test_real_scans_use_production_config(real_scan_calls: list[list[str]]) -> None:
+    assert all(
+        command[command.index("--config") + 1] == "quality/gitleaks.toml"
+        for command in real_scan_calls
     )
+
+
+@NEEDS_MISE
+def test_real_scans_use_production_ignore(real_scan_calls: list[list[str]]) -> None:
+    assert all(
+        command[command.index("--gitleaks-ignore-path") + 1] == "quality/gitleaks.ignore"
+        for command in real_scan_calls
+    )
+
+
+@NEEDS_MISE
+def test_real_scans_ignore_inline_allowances(real_scan_calls: list[list[str]]) -> None:
+    assert all("--ignore-gitleaks-allow" in command for command in real_scan_calls)
