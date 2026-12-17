@@ -192,3 +192,7 @@ Recorded at code head `4243369` (tree `3f75d8d`), after making the volume-niche 
 - **Ratchet**: Verified by `tests/detector/test_capability_consistency.py::test_implementation_validation_cited_test_nodes_exist_in_pytest_collection`.
 
 
+
+## SC-005 display correction (2026-12-16)
+
+The earlier SC-005 display statement above describes the historical state and is superseded: the formatter now renders the assessment's recorded threshold on compact and detailed bodies, Discord, Telegram and plain text. The carried-forward `tests/alerter/test_threshold_display.py::test_every_valid_threshold_is_shown_exactly` covers defaults, overrides, absent and corrupt records, threshold properties, and long bounded channel inputs including the disclaimer and Telegram MarkdownV2 validity. The README sample is pinned to the synthetic fixture in `tests/test_readme_sample.py::test_readme_sample_alert_is_the_formatter_output`. This does not complete T019a: service-backed T025 and T026 remain outstanding.
