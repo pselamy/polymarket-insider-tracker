@@ -77,23 +77,36 @@ async def test_terminal_error_keeps_http_status_message() -> None:
 
 @pytest.mark.parametrize("kind", ["unparseable", "timeout"])
 @pytest.mark.parametrize("field,expected", [("message", "provider unavailable"), ("delay", 3.5)])
-def test_transient_error_preserves_details(kind: str, field: str, expected: object) -> None:
+async def test_transient_error_preserves_details(
+    kind: str, field: str, expected: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Arrange
     from typing import cast
 
     from polymarket_insider_tracker.ingestor._http_attempt import (
         AttemptTransientError,
+        HttpAttempts,
         TransientKind,
     )
+    from polymarket_insider_tracker.ingestor.v2_page import V2TransientError
 
-    transport = V2PageHttpTransport(httpx.AsyncClient(), url="https://example.test")
-    error = AttemptTransientError(
-        "provider unavailable", status=503, kind=cast(TransientKind, kind), retry_after_seconds=3.5
-    )
+    def fail_decode(*_args: object, **_kwargs: object) -> object:
+        raise AttemptTransientError(
+            "provider unavailable",
+            status=503,
+            kind=cast(TransientKind, kind),
+            retry_after_seconds=3.5,
+        )
+
+    monkeypatch.setattr(HttpAttempts, "decode", fail_decode)
+    clock = FakeClock(100.0)
+    server = FakeV2TradesServer(clock=clock)
+    transport = V2PageHttpTransport(server.client(), url="https://example.test", clock=clock)
 
     # Act
-    mapped = transport._transient_error(error)
-    values = {"message": str(mapped), "delay": mapped.retry_after_seconds}
+    with pytest.raises(V2TransientError) as raised:
+        await transport.fetch(V2PageRequest(taker_only=False, start=1, end=2))
+    values = {"message": str(raised.value), "delay": raised.value.retry_after_seconds}
 
     # Assert
     assert values[field] == expected

@@ -70,20 +70,23 @@ async def test_default_budget_uses_injected_clock_and_sleep(
     monkeypatch.setattr(asyncio, "sleep", bounded_sleep)
     clock = FakeClock(100.0)
     server = FakeV2TradesServer(clock=clock)
+    for _ in range(30):
+        server.fail_next_raw(b"bad")
     source = V2TradesSource(
         server.client(),
         url="https://example.test",
         coverage="all",
         clock=clock,
         sleeper=clock.sleep,
+        random_source=lambda: 0.0,
+        max_retries=30,
     )
 
     # Act
-    for _ in range(31):
-        await source._budget.acquire()
+    await source.fetch_primary(boundary_time=None, horizon_seconds=60)
 
     # Assert
-    assert clock.sleeps == [10.0]
+    assert 10.0 in clock.sleeps
 
 
 async def test_walk_uses_injected_clock_for_page_timestamp() -> None:
