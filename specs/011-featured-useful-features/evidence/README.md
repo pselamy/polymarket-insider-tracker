@@ -10,7 +10,8 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 
 - [`useful-max-fill-20261218.md`](./useful-max-fill-20261218.md) — tape+hydrate Useful formula fill (shipped vs parked)
 - [`maxfill-soak-start-20261218.md`](./maxfill-soak-start-20261218.md) — max-fill featuring-audit soak start
-- [`maxfill-soak-warmup-census-20261218.json`](./maxfill-soak-warmup-census-20261218.json) — T+3m census (caught epoch-ts dormancy miss)
+- [`maxfill-soak-warmup-census-20261218.json`](./maxfill-soak-warmup-census-20261218.json) — aborted mark T+3m census (caught epoch-ts dormancy miss)
+- [`maxfill-soak-warmup2-census-20261218.json`](./maxfill-soak-warmup2-census-20261218.json) — restarted mark T+3m census (dormancy ok)
 - [`useful-ops-deep-critical-analysis-20261218.md`](./useful-ops-deep-critical-analysis-20261218.md) — deep critical analysis (011-first) for the ops soak
 - [`useful-ops-deep-census-20261218.json`](./useful-ops-deep-census-20261218.json) — full-wall machine census for that analysis
 - [`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md) — remediations for the three soon-list watches

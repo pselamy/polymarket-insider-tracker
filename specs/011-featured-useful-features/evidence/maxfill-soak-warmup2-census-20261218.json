@@ -1,0 +1,64 @@
+{
+  "mark": "2026-12-18T16:18:15Z",
+  "n": 10,
+  "nonnull": {
+    "lambda_percentile": 6,
+    "co_trading_score": 8,
+    "size_over_implied_depth": 4,
+    "lifetime_dormancy_days": 2,
+    "lifetime_last_trade_ts": 6,
+    "lifetime_skill_pvalue": 2,
+    "lifetime_realized_pnl": 2,
+    "lifetime_roi": 2,
+    "size_vs_wallet_median": 1,
+    "bot_cadence_score": 1,
+    "wallet_round_trip_share": 1
+  },
+  "status": {
+    "lifetime_dormancy_days": {
+      "gated_hydrate": 8,
+      "ok": 2
+    },
+    "lifetime_last_trade_ts": {
+      "missing_lifetime_ts": 4,
+      "ok": 2,
+      "gated_hydrate": 4
+    },
+    "lifetime_skill_pvalue": {
+      "gated_hydrate": 8,
+      "ok": 2
+    },
+    "lifetime_realized_pnl": {
+      "gated_hydrate": 8,
+      "ok": 2
+    },
+    "lifetime_roi": {
+      "gated_hydrate": 8,
+      "ok": 2
+    },
+    "size_vs_wallet_median": {
+      "gated_hydrate": 8,
+      "ok": 1,
+      "wallet_median_missing": 1
+    },
+    "bot_cadence_score": {
+      "gated_hydrate": 8,
+      "ok": 1,
+      "cadence_inputs_missing": 1
+    },
+    "wallet_round_trip_share": {
+      "gated_hydrate": 8,
+      "ok": 1,
+      "round_trip_inputs_missing": 1
+    },
+    "lambda_percentile": {
+      "gated_lambda": 10
+    },
+    "size_over_implied_depth": {
+      "gated_lambda": 10
+    },
+    "co_trading_score": {
+      "gated_funding_cluster": 10
+    }
+  }
+}
