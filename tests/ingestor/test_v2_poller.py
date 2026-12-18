@@ -73,67 +73,101 @@ async def _anchored_poller(
 
 
 class TestV2BoundaryOutcomes:
+    @pytest.mark.parametrize(
+        "check",
+        [
+            "frozen_state",
+            "frozen_time",
+            "frozen_origin",
+            "frozen_losses",
+            "stored_time",
+            "recorded_state",
+            "recorded_origin",
+            "loss_count",
+            "reason",
+            "from_time",
+            "to_time",
+        ],
+    )
     async def test_unproven_bounded_walk_freezes_then_records_loss(
         self,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
+        check: str,
     ) -> None:
+        # Arrange
         server = FakeV2TradesServer(clock=clock, page_size=1)
         poller = await _anchored_poller(server, clock, fake_redis, settings, callback)
         for offset in range(1, 22):
             server.publish(v2_row(trade_row(timestamp=T0 + offset, transaction=offset)))
 
+        # Act
         await poller.run_cycle()
         frozen = poller.status
-        assert frozen.state is IngestionState.POSSIBLE_DATA_LOSS
-        assert frozen.boundary_time == T0 - 1
-        assert frozen.boundary_origin is BoundaryOrigin.FIRST_START
-        assert frozen.loss_events == ()
-        assert (
-            await as_bytes(fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time"))
-            == str(T0 - 1).encode()
+        stored_time = await as_bytes(
+            fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time")
         )
-
         clock.advance(600)
         await poller.run_cycle()
-
         recorded = poller.status
-        assert recorded.state is IngestionState.RUNNING
-        assert recorded.boundary_origin is BoundaryOrigin.RE_ANCHORED
-        assert len(recorded.loss_events) == 1
-        assert recorded.loss_events[0].reason is LossReason.HORIZON_EXPIRED
-        assert recorded.loss_events[0].from_time == T0 - 1
-        # The walk stopped at the 20-page bound, so its oldest examined row is T0 + 2.
-        assert recorded.loss_events[0].to_time == T0 + 2
 
+        # Assert
+        checks = {
+            "frozen_state": frozen.state is IngestionState.POSSIBLE_DATA_LOSS,
+            "frozen_time": frozen.boundary_time == T0 - 1,
+            "frozen_origin": frozen.boundary_origin is BoundaryOrigin.FIRST_START,
+            "frozen_losses": frozen.loss_events == (),
+            "stored_time": stored_time == str(T0 - 1).encode(),
+            "recorded_state": recorded.state is IngestionState.RUNNING,
+            "recorded_origin": recorded.boundary_origin is BoundaryOrigin.RE_ANCHORED,
+            "loss_count": len(recorded.loss_events) == 1,
+            "reason": bool(recorded.loss_events)
+            and recorded.loss_events[0].reason is LossReason.HORIZON_EXPIRED,
+            "from_time": bool(recorded.loss_events) and recorded.loss_events[0].from_time == T0 - 1,
+            # The 20-page walk's oldest examined row is T0 + 2.
+            "to_time": bool(recorded.loss_events) and recorded.loss_events[0].to_time == T0 + 2,
+        }
+        assert checks[check]
+
+    @pytest.mark.parametrize("check", ["state", "error", "boundary", "delivered"])
     async def test_malformed_pagination_fails_without_advancing_the_boundary(
         self,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
+        check: str,
     ) -> None:
+        # Arrange
         server = FakeV2TradesServer(clock=clock, page_size=1)
         poller = _poller(server, clock, fake_redis, settings, callback)
         server.fail_next({"data": [], "pagination": {"next_cursor": 5, "has_more": True}})
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert status.state is IngestionState.FAILED
-        assert "incompatible-schema" in (status.last_error or "")
-        assert status.boundary_time is None
-        assert callback.trades == []
 
+        # Assert
+        checks = {
+            "state": status.state is IngestionState.FAILED,
+            "error": "incompatible-schema" in (status.last_error or ""),
+            "boundary": status.boundary_time is None,
+            "delivered": callback.trades == [],
+        }
+        assert checks[check]
+
+    @pytest.mark.parametrize("check", ["origin", "time", "delivered"])
     async def test_first_v2_cycle_resumes_an_existing_checkpoint(
         self,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
+        check: str,
     ) -> None:
+        # Arrange
         # PR #150 (v1->v2 source_id continuity) is merged: the official v1 and v2 endpoints share
         # one namespace, so a checkpoint written here resumes the first v2 cycle rather than
         # re-anchoring.
@@ -155,23 +189,34 @@ class TestV2BoundaryOutcomes:
         )
         poller = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert status.boundary_origin is BoundaryOrigin.PROVEN
-        assert status.boundary_time == T0
-        assert callback.timestamps() == [T0]
+
+        # Assert
+        checks = {
+            "origin": status.boundary_origin is BoundaryOrigin.PROVEN,
+            "time": status.boundary_time == T0,
+            "delivered": callback.timestamps() == [T0],
+        }
+        assert checks[check]
 
 
 class TestExhaustedUnparseableParity:
+    @pytest.mark.parametrize(
+        "check",
+        ["v1_state", "v1_error", "v1_boundary", "v2_state", "v2_error", "v2_boundary", "delivered"],
+    )
     async def test_exhausted_unparseable_body_fails_identically_on_both_paths(
         self,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
+        check: str,
     ) -> None:
         """An unparseable 200 body retried to exhaustion is a terminal failure on both paths."""
+        # Arrange
         v1_server = FakeTradesServer(clock=clock)
         v1_server.fail_next(invalid_json(), times=MAX_RETRIES + 1)
         v1_poller = TradePoller(
@@ -183,16 +228,22 @@ class TestExhaustedUnparseableParity:
             sleeper=clock.sleep,
             random_source=lambda: 0.0,
         )
+        # Act
         await v1_poller.run_cycle()
-
         v2_server = FakeV2TradesServer(clock=clock, page_size=1)
         for _ in range(MAX_RETRIES + 1):
             v2_server.fail_next_raw(b"<html>not json</html>")
         v2_poller = _poller(v2_server, clock, fake_redis, settings, callback)
         await v2_poller.run_cycle()
 
-        for poller in (v1_poller, v2_poller):
-            assert poller.status.state is IngestionState.FAILED
-            assert "incompatible-schema" in (poller.status.last_error or "")
-            assert poller.status.boundary_time is None
-        assert callback.trades == []
+        # Assert
+        checks = {
+            "v1_state": v1_poller.status.state is IngestionState.FAILED,
+            "v1_error": "incompatible-schema" in (v1_poller.status.last_error or ""),
+            "v1_boundary": v1_poller.status.boundary_time is None,
+            "v2_state": v2_poller.status.state is IngestionState.FAILED,
+            "v2_error": "incompatible-schema" in (v2_poller.status.last_error or ""),
+            "v2_boundary": v2_poller.status.boundary_time is None,
+            "delivered": callback.trades == [],
+        }
+        assert checks[check]
