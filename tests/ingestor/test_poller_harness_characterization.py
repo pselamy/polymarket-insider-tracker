@@ -31,16 +31,44 @@ def _at(epoch: float) -> TradeEvent:
     )
 
 
-async def test_recording_trade_callback_keeps_deliveries_in_order() -> None:
+def test_recording_trade_callback_starts_without_trades() -> None:
+    # Arrange & Act
     callback = RecordingTradeCallback()
+
+    # Assert
     assert callback.trades == []
+
+
+def test_recording_trade_callback_starts_without_timestamps() -> None:
+    # Arrange & Act
+    callback = RecordingTradeCallback()
+
+    # Assert
     assert callback.timestamps() == []
 
+
+async def test_recording_trade_callback_keeps_deliveries_in_order() -> None:
+    # Arrange
+    callback = RecordingTradeCallback()
+
+    # Act
     await callback(_at(100.0))
     await callback(_at(200.0))
 
+    # Assert
     assert [trade.timestamp for trade in callback.trades] == [
         datetime.fromtimestamp(100.0, UTC),
         datetime.fromtimestamp(200.0, UTC),
     ]
+
+
+async def test_recording_trade_callback_maps_timestamps_in_order() -> None:
+    # Arrange
+    callback = RecordingTradeCallback()
+
+    # Act
+    await callback(_at(100.0))
+    await callback(_at(200.0))
+
+    # Assert
     assert callback.timestamps() == [100, 200]
