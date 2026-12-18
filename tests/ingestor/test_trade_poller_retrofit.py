@@ -17,7 +17,16 @@ from polymarket_insider_tracker.ingestor.trade_poller import (
     TradePoller,
     _scrub_poller_text,
 )
-from tests.fakes import FakeClock, FakeV2TradesServer, make_test_settings, server_error, terminal
+from tests.fakes import (
+    FakeClock,
+    FakeMetadataSync,
+    FakeV2TradesServer,
+    make_test_settings,
+    server_error,
+    terminal,
+    trade_row,
+    v2_row,
+)
 from tests.ingestor._poller_harness import RecordingTradeCallback, build_poller
 
 
@@ -271,3 +280,33 @@ def test_closing_a_gap_logs_continuity_proof(
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
         (logging.INFO, "possible-data-loss resolved: a later page proved the frozen boundary")
     ]
+
+
+async def test_failed_outcome_repair_logs_the_lookup_error(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    metadata = FakeMetadataSync()
+    metadata.failures["0xmarket"] = RuntimeError("cache unavailable")
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+        metadata=metadata,
+    )
+    server.publish(v2_row(trade_row(timestamp=int(clock()), outcome=None, outcome_index=None)))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert any(
+        record.levelno == logging.WARNING
+        and record.getMessage() == "metadata lookup failed during outcome repair: cache unavailable"
+        for record in caplog.records
+    )
