@@ -17,11 +17,6 @@ from polymarket_insider_tracker.ingestor.observation_boundary import (
     ProofResult,
 )
 from polymarket_insider_tracker.ingestor.page_analysis import PageAnalysis
-from polymarket_insider_tracker.ingestor.source_types import (
-    ResponseHeaders,
-    TradesPage,
-    TradesRequest,
-)
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     TradePoller,
@@ -413,21 +408,30 @@ async def test_restart_walk_stops_early_only_beyond_horizon(
     fake_redis: FakeAsyncRedis, age: int, pending: bool, expected: bool
 ) -> None:
     # Arrange
-    clock = FakeClock(1_788_983_720.0)
-    server = FakeV2TradesServer(clock=clock)
+    clock = FakeClock(1_788_983_119.0 if not pending else 1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock, page_size=1)
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
+    boundary_time = int(clock()) - age if pending else int(clock())
     await poller.boundary.advance(
-        boundary_time=int(clock()) - age,
+        boundary_time=boundary_time,
         origin=BoundaryOrigin.FIRST_START,
-        last_request_end=int(clock()) - age,
+        last_request_end=boundary_time,
         identities={},
     )
-    poller._restart_check_pending = pending
+    if not pending:
+        server.publish(v2_row(trade_row(timestamp=boundary_time)))
+        await poller.run_cycle()
+        clock.advance(age)
+        server.requests.clear()
+    now = int(clock())
+    server.publish(v2_row(trade_row(timestamp=now, transaction=1)))
+    server.publish(v2_row(trade_row(timestamp=now - 1, transaction=2)))
 
     # Act
-    result = poller._restart_would_reanchor()
+    await poller.run_cycle()
+    result = len(server.requests) == 1
 
     # Assert
     assert result is expected
@@ -746,23 +750,12 @@ async def test_completed_delivery_is_persisted_after_stop(
         last_request_end=now - 10,
         identities={},
     )
-    analysis = PageAnalysis(cutoff=now)
-    analysis.add_rows([trade_row(timestamp=now)], now=now)
-    page = TradesPage(
-        request=TradesRequest(offset=0, taker_only=False, start=0, end=now),
-        rows=(),
-        received_at=clock(),
-        attempts=1,
-        http_status=200,
-        body_sha256="",
-        headers=ResponseHeaders(None, None, None),
-    )
+    server.publish(v2_row(trade_row(timestamp=now)))
+    if operation == "advance":
+        server.publish(v2_row(trade_row(timestamp=now - 11, transaction=1)))
 
     # Act
-    if operation == "retain":
-        await poller._retain_provisionally(page, analysis)
-    else:
-        await poller._advance_proven(page, analysis)
+    await poller.run_cycle()
 
     # Assert
     assert (
