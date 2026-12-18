@@ -1,0 +1,300 @@
+{
+  "mark": "2026-12-18T17:35:04Z",
+  "end": "2026-12-18T18:20:04Z",
+  "feature_version": "b.v20",
+  "n_fe": 135,
+  "honesty": {
+    "useful_present": 135,
+    "nested": 0,
+    "ok_null_count": 0,
+    "ok_null_fields": {}
+  },
+  "share_of_side": {
+    "ok_n": 135,
+    "gt1": 0,
+    "min": 0.0012974109583243694,
+    "max": 0.9992703690253035,
+    "p50": 0.3382871045502643,
+    "eq1": 0,
+    "in_0_1": 135,
+    "first_print_eq1": 0,
+    "recomp_mismatch_n": 129,
+    "recomp_mismatch_samples": [
+      {
+        "obs": "f8ca20f6f8d1",
+        "payload": 0.9906373929176965,
+        "recomp": 0.9734959696997071,
+        "side_prior": 150.604773,
+        "wallet_prior": 0.0,
+        "notional": 5531.73
+      },
+      {
+        "obs": "7f07aef1f6b4",
+        "payload": 0.06404459744588234,
+        "recomp": 0.034934362719550235,
+        "side_prior": 2606.2100669975,
+        "wallet_prior": 86.7999989998,
+        "notional": 4.4
+      },
+      {
+        "obs": "a70576c84337",
+        "payload": 0.9417129344535718,
+        "recomp": 0.8923671143240656,
+        "side_prior": 389.7425,
+        "wallet_prior": 0.0,
+        "notional": 3231.293
+      },
+      {
+        "obs": "c797ffdac419",
+        "payload": 0.0012974109583243694,
+        "recomp": 0.0021897203161084806,
+        "side_prior": 7115.140973022,
+        "wallet_prior": 5.8016279997,
+        "notional": 9.8
+      },
+      {
+        "obs": "183c1b42cbe0",
+        "payload": 0.6067678732581994,
+        "recomp": 0.730768303066811,
+        "side_prior": 4776.6844819604,
+        "wallet_prior": 2565.237,
+        "notional": 3437.23500505
+      },
+      {
+        "obs": "cece099ef89c",
+        "payload": 0.4627121376062397,
+        "recomp": 0.5767194032547037,
+        "side_prior": 2341.6970759848,
+        "wallet_prior": 0.0,
+        "notional": 3190.5599988508
+      },
+      {
+        "obs": "2ff2a0c757bb",
+        "payload": 0.7724914170125899,
+        "recomp": 0.9699279244596282,
+        "side_prior": 575.6035000024,
+        "wallet_prior": 466.3656,
+        "notional": 3056.9326
+      },
+      {
+        "obs": "7a1ff972ace2",
+        "payload": 0.6137314015847827,
+        "recomp": 0.8038260734932998,
+        "side_prior": 1823.4072430136,
+        "wallet_prior": 461.178,
+        "notional": 5120.57999969
+      }
+    ]
+  },
+  "share_of_lifetime": {
+    "ok_n": 84,
+    "gt1": 0,
+    "min": 3.294729276545554e-05,
+    "max": 0.3043564879938791,
+    "samples_gt1": []
+  },
+  "dormancy": {
+    "ok_n": 84,
+    "future_last_ts": 0,
+    "mismatch_n": 0,
+    "samples": []
+  },
+  "bounds": {
+    "lifetime_skill_pvalue": {
+      "n": 84,
+      "oob": 0,
+      "min": 7.323460207453112e-219,
+      "max": 1.0,
+      "p50": 9.398879303855685e-08
+    },
+    "bot_cadence_score": {
+      "n": 83,
+      "oob": 0,
+      "min": 0.09133207203677426,
+      "max": 0.6905702134791842,
+      "p50": 0.14908564931242732
+    },
+    "wallet_round_trip_share": {
+      "n": 84,
+      "oob": 0,
+      "min": 0.0,
+      "max": 0.2945094809669132,
+      "p50": 0.0
+    },
+    "lambda_percentile": {
+      "n": 80,
+      "oob": 0,
+      "min": 0.0,
+      "max": 1.0,
+      "p50": 0.6666666666666666
+    },
+    "buy_imbalance_1h": {
+      "n": 123,
+      "oob": 0,
+      "min": -0.6666666666666666,
+      "max": 1.0,
+      "p50": 0.9532599893330012
+    },
+    "co_trading_score": {
+      "n": 133,
+      "oob": 0,
+      "min": 0.0,
+      "max": 1.0,
+      "p50": 0.39622641509433965
+    },
+    "share_of_side_volume": {
+      "n": 135,
+      "oob": 0,
+      "min": 0.0012974109583243694,
+      "max": 0.9992703690253035,
+      "p50": 0.3382871045502643
+    }
+  },
+  "roi_pnl": {
+    "roi_ok": 81,
+    "sign_mismatch": 0
+  },
+  "path_a": {
+    "ok_n": 135,
+    "mono_violations": 0,
+    "samples": []
+  },
+  "hydrate_strata": {
+    "by_trade_wallet_first_status": {
+      "hit|hit": {
+        "ok": 68
+      },
+      "partial|partial": {
+        "gated_hydrate": 51
+      },
+      "partial|hit": {
+        "ok": 15
+      },
+      "skipped_budget|hit": {
+        "ok": 1
+      }
+    },
+    "stale_hit_gated_n": 0,
+    "stale_samples": [],
+    "trade_partial_wallet_hit_useful_ok": 15,
+    "persist_under_gate": {
+      "last_ts": 51,
+      "volume": 51
+    }
+  },
+  "rematerialize_timing": {
+    "mat_ge_hit_known_and_ok": 82,
+    "mat_lt_hit_known_and_ok": 2
+  },
+  "extremes": {
+    "size_vs_wallet_median": {
+      "n": 84,
+      "max": 1455.8689717925388,
+      "p50": 57.55471558577361,
+      "p90": 480.82284455588234,
+      "gt100": 27,
+      "gt1000": 4
+    },
+    "size_over_implied_depth": {
+      "n": 97,
+      "max": 325777988275.68085,
+      "p50": 2.361424922930722,
+      "neg": 0
+    },
+    "lifetime_realized_pnl": {
+      "n": 84,
+      "min": -470230.0544000004,
+      "max": 13265410.277300043,
+      "p50": 819398.4762999996
+    }
+  },
+  "wash": {
+    "value_counts_top": [
+      [
+        "0.0",
+        133
+      ],
+      [
+        "null",
+        2
+      ]
+    ],
+    "typeof": {
+      "float": 133
+    }
+  },
+  "knowledge_phase": {
+    "ok|late": 120,
+    "ok|early": 12,
+    "ok|mid": 3
+  },
+  "co_trade": {
+    "n": 133,
+    "zeros": 23,
+    "ones": 10,
+    "p50": 0.39622641509433965,
+    "ok_status": 0
+  },
+  "funding": {
+    "cp_ok": 0,
+    "funding_status": {
+      "miss": 135
+    }
+  },
+  "depth_without_lambda": 0,
+  "latency": [
+    {
+      "trigger": "classifier_control",
+      "p50": 29.0731675,
+      "p90": 36.2617175,
+      "mx": "38.058855",
+      "ge60": 0,
+      "n": 2
+    },
+    {
+      "trigger": "hydrate_upgrade",
+      "p50": 82.8663055,
+      "p90": 102.1672135,
+      "mx": "110.957602",
+      "ge60": 37,
+      "n": 46
+    },
+    {
+      "trigger": "insert_time",
+      "p50": 16.808088,
+      "p90": 27.533778200000004,
+      "mx": "37.227332",
+      "ge60": 0,
+      "n": 133
+    }
+  ],
+  "clocks": {
+    "hours": {
+      "12": 71,
+      "13": 64
+    },
+    "weekdays": {
+      "4": 135
+    }
+  },
+  "size_zscore": {
+    "n": 135,
+    "min": -0.24370484062960193,
+    "max": 128.67437185850503,
+    "abs_gt10": 2
+  },
+  "cross_market": {
+    "false": 84,
+    "true": 51
+  },
+  "similar_size_24h_zero": 99,
+  "unexpected_ok_on_gated_families": {},
+  "lifetime_is_first": {
+    "true": 0,
+    "false": 84
+  },
+  "secs_since_first_entry_neg": 0,
+  "fills_in_tx_status": {
+    "ok": 135
+  }
+}
