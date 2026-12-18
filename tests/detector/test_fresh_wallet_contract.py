@@ -95,26 +95,44 @@ class TestFreshTransactionBoundaryConstructorContract:
     """Table-driven test suite for contracts/detector-api.md section 1."""
 
     def test_omitted_omitted_defaults(self, fake_wallet_analyzer: FakeWalletAnalyzer) -> None:
-        detector = FreshWalletDetector(fake_wallet_analyzer)
+        # Arrange
+        analyzer = fake_wallet_analyzer
+
+        # Act
+        detector = FreshWalletDetector(analyzer)
+
+        # Assert
         assert detector.fresh_transaction_boundary == 5
 
     @pytest.mark.asyncio
     async def test_omitted_omitted_qualifies_below_boundary(
         self, fake_wallet_analyzer: FakeWalletAnalyzer
     ) -> None:
+        # Arrange
         detector = FreshWalletDetector(fake_wallet_analyzer)
         fake_wallet_analyzer.register(create_wallet_profile(address="0x4", nonce=4, age_hours=24.0))
         trade4 = create_trade_event(wallet_address="0x4", size=Decimal("3000"))
-        assert (await detector.analyze(trade4)) is not None
+
+        # Act
+        result = await detector.analyze(trade4)
+
+        # Assert
+        assert result is not None
 
     @pytest.mark.asyncio
     async def test_omitted_omitted_rejects_at_boundary(
         self, fake_wallet_analyzer: FakeWalletAnalyzer
     ) -> None:
+        # Arrange
         detector = FreshWalletDetector(fake_wallet_analyzer)
         fake_wallet_analyzer.register(create_wallet_profile(address="0x5", nonce=5, age_hours=24.0))
         trade5 = create_trade_event(wallet_address="0x5", size=Decimal("3000"))
-        assert (await detector.analyze(trade5)) is None
+
+        # Act
+        result = await detector.analyze(trade5)
+
+        # Assert
+        assert result is None
 
     @pytest.mark.asyncio
     async def test_transaction_override_3_3_classifies_known_nonqualifying(
@@ -329,8 +347,12 @@ class TestFreshTransactionBoundaryConstructorContract:
     def test_both_given_conflicting_pair_raises_value_error(
         self, fake_wallet_analyzer: FakeWalletAnalyzer
     ) -> None:
+        # Arrange
+        analyzer = fake_wallet_analyzer
+
+        # Act / Assert
         with pytest.raises(ValueError, match="Conflicting parameters"):
-            FreshWalletDetector(fake_wallet_analyzer, max_nonce=5, fresh_transaction_boundary=5)
+            FreshWalletDetector(analyzer, max_nonce=5, fresh_transaction_boundary=5)
 
     @pytest.mark.parametrize(
         ("invalid_kwargs", "error_match"),
@@ -353,5 +375,9 @@ class TestFreshTransactionBoundaryConstructorContract:
         invalid_kwargs: dict[str, Any],
         error_match: str,
     ) -> None:
+        # Arrange
+        analyzer = fake_wallet_analyzer
+
+        # Act / Assert
         with pytest.raises(ValueError, match=error_match):
-            FreshWalletDetector(fake_wallet_analyzer, **invalid_kwargs)
+            FreshWalletDetector(analyzer, **invalid_kwargs)
