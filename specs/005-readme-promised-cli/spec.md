@@ -34,6 +34,8 @@ interface looks like."
   branches; `*unchecked*` means no source line was opened. Exact per-marker counts are recorded in
   [checklists/requirements.md](checklists/requirements.md).
 
+**2026-12-18 amendment (PIT-DEC-032, #330):** The deduplication window now requires a positive integer; zero is rejected at configuration load. Historical `ge=0` descriptions below describe the earlier baseline and are superseded by the [configuration contract](contracts/configuration-and-operations.md).
+
 ## Clarifications
 
 ### Session 2026-12-13 (`PIT-DEC-004`, `PIT-DEC-006`)

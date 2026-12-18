@@ -404,7 +404,7 @@ class DetectorSettings(BaseSettings):
         default=3600,
         alias="DETECTOR_DEDUP_WINDOW_SECONDS",
         description="Per-(wallet, market) dedup window in seconds",
-        ge=0,
+        gt=0,
     )
     persist_assessments: bool = Field(
         default=True,
