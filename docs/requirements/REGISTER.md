@@ -32,7 +32,7 @@ This document is the single reconciled register of record for every atomic funct
 | Legacy IDs in | **266** | `docs/requirements/REQUIREMENTS.md` 54; `specs/001` 26; `specs/002` 30; `specs/003` 28; `specs/004` 40; `specs/005` 88 (`225` FR/NFR + `41` SC; `0` orphaned) |
 | Canonical rows out | **204** | `157` functional (`PIT-FR-001`..`PIT-FR-157`) + `47` non-functional (`PIT-NFR-001`..`PIT-NFR-047`) |
 | By verification marker | **204** | `*verified*`: **200**; `*located*`: **4** (`PIT-FR-149`, `PIT-NFR-022`, `PIT-NFR-042`, `PIT-NFR-043`); `*unchecked*`: **0** |
-| By lifecycle state | **204** | `delivered`: **195**; `open`: **1**; `deferred`: **5** (`PIT-FR-025`, `PIT-FR-028`, `PIT-FR-052`, `PIT-FR-101`, `PIT-FR-155`); `dropped`: **1** (`PIT-FR-031`); `superseded`: **2** (`PIT-FR-027`, `PIT-FR-050`) |
+| By lifecycle state | **204** | `delivered`: **196**; `open`: **0**; `deferred`: **5** (`PIT-FR-025`, `PIT-FR-028`, `PIT-FR-052`, `PIT-FR-101`, `PIT-FR-155`); `dropped`: **1** (`PIT-FR-031`); `superseded`: **2** (`PIT-FR-027`, `PIT-FR-050`) |
 | By topic | **204** | Ingestion: **47**; Detection: **18**; Scoring: **12**; Alerts: **16**; Configuration: **13**; Command Line: **11**; Operations: **24**; Quality: **26**; Records: **37** |
 
 PIT-DEC-027 (#323) removes the unused EA-63 relationship storage surface; it has no canonical requirement row. See `DEAD-CODE.md` and the Principle V migration note in `CHANGELOG.md`.
