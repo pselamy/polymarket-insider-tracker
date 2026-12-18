@@ -553,14 +553,17 @@ class TestMarketMetadataSync:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("check_good", [False, True])
 @pytest.mark.parametrize("lookup", ["cached", "fallback"])
 async def test_invalid_cached_token_price_is_isolated(
+    check_good: bool,
     lookup: str,
     fake_redis: FakeAsyncRedis,
     fake_clob: FakeClobClient,
     fake_gamma: FakeGammaClient,
     sample_metadata: MarketMetadata,
 ) -> None:
+    # Arrange
     good = sample_metadata.to_dict()
     bad = sample_metadata.to_dict()
     bad["condition_id"] = "bad"
@@ -569,24 +572,24 @@ async def test_invalid_cached_token_price_is_isolated(
     await fake_redis.set(f"{DEFAULT_REDIS_KEY_PREFIX}cond123", json.dumps(good))
     sync = MarketMetadataSync(redis=fake_redis, clob_client=fake_clob, gamma_client=fake_gamma)
 
-    observed: tuple[object, ...]
-    if lookup == "cached":
-        result = await sync.get_cached_market("bad")
-        good_result = await sync.get_cached_market("cond123")
-        observed = (result is None, good_result is not None)
-    else:
-        result = await sync.get_market("bad")
-        good_result = await sync.get_market("cond123")
-        observed = (result is None, good_result is not None)
+    # Act
+    get_market = sync.get_cached_market if lookup == "cached" else sync.get_market
+    result = await get_market("bad")
+    good_result = await get_market("cond123")
+    observed = good_result is not None if check_good else result is None
 
-    assert observed == (True, True)
+    # Assert
+    assert observed
 
 
+@pytest.mark.parametrize("check_good", [False, True])
 @pytest.mark.asyncio
 async def test_sync_skips_invalid_provider_market_and_caches_valid_market(
+    check_good: bool,
     fake_redis: FakeAsyncRedis,
     fake_gamma: FakeGammaClient,
 ) -> None:
+    # Arrange
     class RawClob(FakeClobClient):
         def get_markets(self, active_only: bool = True) -> list[Market]:
             rows: list[dict[str, object]] = [
@@ -602,12 +605,14 @@ async def test_sync_skips_invalid_provider_market_and_caches_valid_market(
             return self._extract_page_markets(rows, active_only)
 
     sync = MarketMetadataSync(redis=fake_redis, clob_client=RawClob(), gamma_client=fake_gamma)
+    # Act
     await sync.start()
     bad = await fake_redis.get(f"{DEFAULT_REDIS_KEY_PREFIX}bad")
     good = await fake_redis.get(f"{DEFAULT_REDIS_KEY_PREFIX}good")
     await sync.stop()
 
-    assert (bad is None, good is not None) == (True, True)
+    # Assert
+    assert good is not None if check_good else bad is None
 
 
 @pytest.mark.asyncio
