@@ -1,13 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 31,
+    "revision": 32,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-18",
-    "command": "backlog-catchup-dec18",
+    "command": "backlog-catchup-dec18b",
     "changed": [
       "meta",
-      "coverage",
+      "epics",
       "stories",
       "tasks"
     ]
@@ -4305,7 +4305,7 @@
     {
       "id": "E1",
       "title": "Reconciled Requirement Register, Product PRD, Spec Kit Governance, Records Milestone, Tracker Publication, and Hygiene",
-      "status": "open",
+      "status": "done",
       "priority": "P0",
       "priority_rationale": "Owner explicitly mandates requirements register -> PRD -> Spec Kit configuration, each double-checked with Holotype before commit, before informing the issue tracker, finalizing design, or implementing.",
       "summary": "Deliver the owner's gated records foundation (reconciled FR/NFR register, product PRD, decision register via PR #252, split Spec Kit audit & alignment), complete milestone (a) (S1.5 records and owner confirmation with zero tracker mutations), execute stage (b) (S1.5b tracker publication), reconcile docs-only ledgers/PR #256 inventory (S1.6, S1.7a), align executable story-matrix post-design (S1.7b), and deliver reviewed security-gate design + outcome inventory (S1.8a) and implementation/conditional PR closures (S1.8b).",
@@ -4325,7 +4325,8 @@
         "C36",
         "C37"
       ],
-      "existing_id": "#268"
+      "existing_id": "#268",
+      "status_reason": "GitHub issue #268 is closed."
     },
     {
       "id": "E2",
@@ -4355,7 +4356,7 @@
     {
       "id": "E3",
       "title": "Truthful Trade Ingestion, Alert Framing, Operational Safety, and Quick-Start Evidence (Feature 005)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes all non-CLI Feature 005 OPEN rows in small, independently reviewable slices after design finalization (S2.1).",
       "summary": "Enforce v2 envelope on all custom trades proxies, resolve FR-034 callback conflict and stale v1 docs, add mandatory research-only alert disclaimers, publish outbound privacy and USDC disclosures, fix settings/HEALTH_HOST/Adminer-port defects, and deliver the newcomer walkthrough and <5-min timing receipt.",
@@ -4374,7 +4375,8 @@
         "C14",
         "C32"
       ],
-      "existing_id": "#270"
+      "existing_id": "#270",
+      "status_reason": "GitHub issue #270 is closed."
     },
     {
       "id": "E4",
@@ -5772,7 +5774,7 @@
       "id": "S4.1b",
       "parent": "E4",
       "title": "Record authorized live Gamma schema qualification (T018, PIT-FR-092) and real PostgreSQL/Redis parity receipt (T020)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Externally gated live read-only Gamma probe (T018) and real-services parity receipt (T020), separated from offline PR #244 so each completes in one run.",
       "size": "S",
@@ -5792,7 +5794,7 @@
         "C32"
       ],
       "existing_id": "#301",
-      "status_reason": "Issue #301 remains open. T018 and PIT-FR-092 delivered by PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1); T020 remains incomplete. PR #381 records partial service evidence and #383 proposes the whole-schema round trip for #382; both are open."
+      "status_reason": "Issue #301 closed by PR #386 (67b55ae1a065f8e3e1ae6792112557a761e07401). T018: PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1); T020 service evidence: PR #381 (3246a3e28a31aa839e0403ee52b42c87978a018f), whole-schema round trip: PR #383 (41904495ae7edf64c8f7c4132fe1a84711287b29), and final CI receipt: PR #386."
     },
     {
       "id": "S4.5a",
@@ -5885,7 +5887,7 @@
       "existing_id": "#315",
       "parent": "E1",
       "title": "Switch git-hook runner from pre-commit to prek",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Owner decision PIT-DEC-023 (2026-12-14): file as a story under #268 (E1) and execute after the current epic (#270 / E3).",
       "size": "S",
@@ -5918,7 +5920,8 @@
       "evidence": [
         "C02",
         "C35"
-      ]
+      ],
+      "status_reason": "Issue #315 closed by PR #388 (8293017b5467c6f12283985d8f1bcb5dc2b56171), delivering the prek switch and verification."
     },
     {
       "id": "S3.12",
@@ -6288,7 +6291,7 @@
       "parent": "E4",
       "existing_id": "#376",
       "title": "Build enforcing T027 Part B run harness",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
       "size": "M",
@@ -6302,14 +6305,14 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #376 remains open. Step 1 merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a); step 2 PR #384 is open. Remaining enforcement and owner authorization are required before a run. GitHub reports no parent issue; backlog epic association is inferred from scope."
+      "status_reason": "Issue #376 closed by PR #395 (e9c8c9af8cbee8c6a7fdf0d52f67c4a45a3475bc). Earlier harness steps merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a), #384 (571540f185563711c1560e5313255e621e6afbfe), #387 (78291e7caa5a27f5918a905ee11f636bc52e1597), #389 (33876b1ef8e34a18d2c09082d6c50e7873782071), and #393 (d92b47e964f1b16eae6a7f01ac86ca876189c493). GitHub reports no parent; E4 is inferred from scope. This does not authorize the run."
     },
     {
       "id": "S4.8",
       "parent": "E4",
       "existing_id": "#382",
       "title": "Exercise whole-schema PostgreSQL migration round trip for T020",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
       "size": "M",
@@ -6323,7 +6326,95 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #382 and PR #383 remain open; a merged CI receipt is required before T020 can be completed. GitHub reports no parent issue; backlog epic association is inferred from scope."
+      "status_reason": "Issue #382 closed by PR #386 (67b55ae1a065f8e3e1ae6792112557a761e07401) recording the CI receipt; PR #383 (41904495ae7edf64c8f7c4132fe1a84711287b29) delivered the round-trip test. GitHub reports no parent; E4 is inferred from scope."
+    },
+    {
+      "id": "S5.8",
+      "parent": "E5",
+      "existing_id": "#390",
+      "title": "Retrofit ingestor/numeric_bounds.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #390."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #390 closed by PR #392 (e9031dc15a73588875891e47ef8f0c4051ccdbcb); proposed equivalent mutants remain subject to review. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "S5.9",
+      "parent": "E5",
+      "existing_id": "#391",
+      "title": "Retrofit alerter/_alert_limits.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #391."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #391 closed by PR #394 (66aea053e665562845a9b906fedb32f72417059b); proposed equivalent mutants remain subject to review. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "S5.10",
+      "parent": "E5",
+      "existing_id": "#396",
+      "title": "Retrofit ingestor/v2_page.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #396."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #396 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "S5.11",
+      "parent": "E5",
+      "existing_id": "#397",
+      "title": "Retrofit alerter/_channel_delivery.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #397."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #397 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
     }
   ],
   "tasks": [
@@ -7921,7 +8012,7 @@
         "C14",
         "C15"
       ],
-      "status_reason": "PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1) delivered T018 and PIT-FR-092; issue #301 remains open for T020."
+      "status_reason": "Issue #301 closed by PR #386 (67b55ae1a065f8e3e1ae6792112557a761e07401). T018: PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1); T020 service evidence: PR #381 (3246a3e28a31aa839e0403ee52b42c87978a018f), whole-schema round trip: PR #383 (41904495ae7edf64c8f7c4132fe1a84711287b29), and final CI receipt: PR #386."
     },
     {
       "id": "T4.5a.1",
@@ -8020,7 +8111,7 @@
       "id": "T1.11.1",
       "parent": "S1.11",
       "title": "Replace pre-commit dev dependency with pinned prek in pyproject.toml/uv.lock and verify every hook in .pre-commit-config.yaml",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Implements the pinned prek dependency swap and clean-checkout hook verification for #315 after Epic #270 (PIT-DEC-023).",
       "size": "S",
@@ -8033,13 +8124,14 @@
       "evidence": [
         "C02",
         "C35"
-      ]
+      ],
+      "status_reason": "Issue #315 closed by PR #388 (8293017b5467c6f12283985d8f1bcb5dc2b56171), delivering the prek switch and verification."
     },
     {
       "id": "T1.11.2",
       "parent": "S1.11",
       "title": "Confirm tests/tooling/test_precommit_drift.py assertions and update contributor documentation and CI references from pre-commit to prek",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Preserves local-hook to quality/checks.json drift assertions and aligns contributor docs and CI workflows for #315 (PIT-DEC-023).",
       "size": "S",
@@ -8055,7 +8147,8 @@
       "evidence": [
         "C02",
         "C35"
-      ]
+      ],
+      "status_reason": "Issue #315 closed by PR #388 (8293017b5467c6f12283985d8f1bcb5dc2b56171), delivering the prek switch and verification."
     },
     {
       "id": "T3.12.1",
@@ -8257,7 +8350,7 @@
       "id": "T4.1b.2",
       "parent": "S4.1b",
       "title": "Complete real PostgreSQL and Redis T020 parity and whole-schema downgrade receipt",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Complete the remaining disposable service and migration evidence for #301.",
       "size": "S",
@@ -8270,7 +8363,7 @@
         "C15",
         "C32"
       ],
-      "status_reason": "Issue #382 and PRs #381 and #383 remain open; existing service evidence does not establish a whole-schema downgrade."
+      "status_reason": "Issue #301 closed by PR #386 (67b55ae1a065f8e3e1ae6792112557a761e07401). T018: PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1); T020 service evidence: PR #381 (3246a3e28a31aa839e0403ee52b42c87978a018f), whole-schema round trip: PR #383 (41904495ae7edf64c8f7c4132fe1a84711287b29), and final CI receipt: PR #386."
     },
     {
       "id": "T4.6.2",
@@ -8363,7 +8456,7 @@
       "id": "T4.7.1",
       "parent": "S4.7",
       "title": "Build enforcing T027 Part B run harness",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track delivery of the issue outcome.",
       "size": "M",
@@ -8374,13 +8467,13 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #376 remains open. Step 1 merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a); step 2 PR #384 is open. Remaining enforcement and owner authorization are required before a run."
+      "status_reason": "Issue #376 closed by PR #395 (e9c8c9af8cbee8c6a7fdf0d52f67c4a45a3475bc). Earlier harness steps merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a), #384 (571540f185563711c1560e5313255e621e6afbfe), #387 (78291e7caa5a27f5918a905ee11f636bc52e1597), #389 (33876b1ef8e34a18d2c09082d6c50e7873782071), and #393 (d92b47e964f1b16eae6a7f01ac86ca876189c493). GitHub reports no parent; E4 is inferred from scope. This does not authorize the run."
     },
     {
       "id": "T4.8.1",
       "parent": "S4.8",
       "title": "Exercise whole-schema PostgreSQL migration round trip for T020",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track delivery of the issue outcome.",
       "size": "M",
@@ -8391,7 +8484,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #382 and PR #383 remain open; a merged CI receipt is required before T020 can be completed."
+      "status_reason": "Issue #382 closed by PR #386 (67b55ae1a065f8e3e1ae6792112557a761e07401) recording the CI receipt; PR #383 (41904495ae7edf64c8f7c4132fe1a84711287b29) delivered the round-trip test. GitHub reports no parent; E4 is inferred from scope."
     },
     {
       "id": "T4.7.2",
@@ -8408,7 +8501,79 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a) merged step 1; issue #376 remains open for remaining enforcement."
+      "status_reason": "Issue #376 closed by PR #395 (e9c8c9af8cbee8c6a7fdf0d52f67c4a45a3475bc). Earlier harness steps merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a), #384 (571540f185563711c1560e5313255e621e6afbfe), #387 (78291e7caa5a27f5918a905ee11f636bc52e1597), #389 (33876b1ef8e34a18d2c09082d6c50e7873782071), and #393 (d92b47e964f1b16eae6a7f01ac86ca876189c493). GitHub reports no parent; E4 is inferred from scope. This does not authorize the run."
+    },
+    {
+      "id": "T5.8.1",
+      "parent": "S5.8",
+      "title": "Retrofit ingestor/numeric_bounds.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #390.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #390 closed by PR #392 (e9031dc15a73588875891e47ef8f0c4051ccdbcb); proposed equivalent mutants remain subject to review. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "T5.9.1",
+      "parent": "S5.9",
+      "title": "Retrofit alerter/_alert_limits.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #391.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #391 closed by PR #394 (66aea053e665562845a9b906fedb32f72417059b); proposed equivalent mutants remain subject to review. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "T5.10.1",
+      "parent": "S5.10",
+      "title": "Retrofit ingestor/v2_page.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #396.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #396 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+    },
+    {
+      "id": "T5.11.1",
+      "parent": "S5.11",
+      "title": "Retrofit alerter/_channel_delivery.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #397.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #397 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
     }
   ],
   "decisions": [
