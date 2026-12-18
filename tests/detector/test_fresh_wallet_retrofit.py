@@ -1,5 +1,6 @@
 """Additional fresh-wallet boundary and evaluation invariants."""
 
+import asyncio
 import logging
 import warnings
 from dataclasses import replace
@@ -23,14 +24,16 @@ from tests.detector.test_fresh_wallet import (
 @given(boundary=st.integers(min_value=1, max_value=1000), nonce=st.integers(0, 1001))
 def test_freshness_uses_exclusive_transaction_boundary(boundary: int, nonce: int) -> None:
     # Arrange
-    detector = FreshWalletDetector(FakeWalletAnalyzer(), fresh_transaction_boundary=boundary)
-    profile = create_wallet_profile(nonce=nonce, age_hours=24.0)
+    analyzer = FakeWalletAnalyzer()
+    detector = FreshWalletDetector(analyzer, fresh_transaction_boundary=boundary)
+    analyzer.register(create_wallet_profile(nonce=nonce, age_hours=24.0))
+    trade = create_trade_event()
 
     # Act
-    fresh = detector._is_wallet_fresh(profile)
+    signal = asyncio.run(detector.analyze(trade))
 
     # Assert
-    assert fresh == (nonce < boundary)
+    assert (signal is not None) == (nonce < boundary)
 
 
 @pytest.mark.parametrize("value", [1.5, "5", True])
