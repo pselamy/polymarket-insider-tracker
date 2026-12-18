@@ -180,18 +180,75 @@ class TestDocument004:
         assert serialize_document(read_document(text)) == text
 
     def test_pre_t027_example_fields(self) -> None:
-        document = read_document(example_text(EXAMPLES[0]))
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.evidence_schema == "004.1"
+
+    def test_pre_t027_example_fields_case_2(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.pure.multi_signal_bonus_3 == Decimal("1")
+
+    def test_pre_t027_example_fields_case_3(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.detector_config.fresh_transaction_boundary == 5
+
+    def test_pre_t027_example_fields_case_4(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.wallet_group_status is DEFAULT_WALLET_GROUP_STATUS
+
+    def test_pre_t027_example_fields_case_5(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.wallet_group_status is WalletGroupStatus.UNQUALIFIED_PRE_T027
+
+    def test_pre_t027_example_fields_case_6(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.detector_failures == ()
 
     def test_failure_row_has_no_evidence(self) -> None:
-        document = read_document(example_text(EXAMPLES[1]))
+        # Arrange
+        text = example_text(EXAMPLES[1])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.evaluation_evidence is None
+
+    def test_failure_row_has_no_evidence_case_2(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[1])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.wallet_group_status is None
+
+    def test_failure_row_has_no_evidence_case_3(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[1])
+        # Act
+        document = read_document(text)
+        # Assert
         assert document.detector_failures
 
     def test_qualified_post_t027_document_is_not_a_004_1_row(self) -> None:
@@ -312,11 +369,29 @@ class TestCorruptDocuments:
             read_scoring_config(VERSION_004_1, text)
 
     def test_a_finite_numeric_raw_volume_is_kept_verbatim(self) -> None:
+        # Arrange
         text = example_text(EXAMPLES[0]).replace('"volume24hr_raw":"30000"', '"volume24hr_raw":3e4')
+        # Act
         evidence = read_document(text).evaluation_evidence
+        # Assert
         assert evidence is not None
-        size = evidence["size"]
+
+    def test_a_finite_numeric_raw_volume_size_is_a_dict(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0]).replace('"volume24hr_raw":"30000"', '"volume24hr_raw":3e4')
+        # Act
+        evidence = read_document(text).evaluation_evidence
+        size = cast(dict[str, JsonValue], evidence)["size"]
+        # Assert
         assert isinstance(size, dict)
+
+    def test_a_finite_numeric_raw_volume_value_is_preserved(self) -> None:
+        # Arrange
+        text = example_text(EXAMPLES[0]).replace('"volume24hr_raw":"30000"', '"volume24hr_raw":3e4')
+        # Act
+        evidence = read_document(text).evaluation_evidence
+        size = cast(dict[str, JsonValue], cast(dict[str, JsonValue], evidence)["size"])
+        # Assert
         assert size["volume24hr_raw"] == 30000.0
 
     def test_integer_where_decimal_string_expected_is_corrupt(self) -> None:
@@ -331,14 +406,35 @@ class TestEvaluationClock:
             utc_instant(datetime(2026, 10, 19, 12, 0, 0))
 
     def test_offset_instant_is_normalised_to_utc(self) -> None:
+        # Arrange
         plus_two = timezone(timedelta(hours=2))
+        # Act
         instant = utc_instant(datetime(2026, 10, 19, 14, 0, 0, tzinfo=plus_two))
+        # Assert
         assert instant == datetime(2026, 10, 19, 12, 0, 0, tzinfo=UTC)
+
+    def test_offset_instant_has_zero_utc_offset(self) -> None:
+        # Arrange
+        plus_two = timezone(timedelta(hours=2))
+        # Act
+        instant = utc_instant(datetime(2026, 10, 19, 14, 0, 0, tzinfo=plus_two))
+        # Assert
         assert instant.utcoffset() == timedelta(0)
 
     def test_clock_is_read_exactly_once(self) -> None:
+        # Arrange
         readings = [datetime(2026, 10, 19, 12, 0, 0, tzinfo=UTC)]
-        assert read_evaluation_instant(readings.pop) == datetime(2026, 10, 19, 12, tzinfo=UTC)
+        # Act
+        instant = read_evaluation_instant(readings.pop)
+        # Assert
+        assert instant == datetime(2026, 10, 19, 12, tzinfo=UTC)
+
+    def test_clock_consumes_one_reading(self) -> None:
+        # Arrange
+        readings = [datetime(2026, 10, 19, 12, 0, 0, tzinfo=UTC)]
+        # Act
+        read_evaluation_instant(readings.pop)
+        # Assert
         assert readings == []
 
     def test_system_clock_is_aware_utc(self) -> None:
