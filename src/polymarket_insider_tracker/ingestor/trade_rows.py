@@ -100,6 +100,8 @@ class TradeObservation:
 
 def canonical_decimal(value: Decimal) -> str:
     """Render a decimal without exponent or trailing zeros so ``0.50`` and ``0.5`` agree."""
+    if value.is_zero():
+        return "0"
     return format(value.normalize(), "f")
 
 

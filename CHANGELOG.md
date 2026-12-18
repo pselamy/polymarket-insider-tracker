@@ -21,6 +21,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Changed
+- **Observation identity:** Signed-zero prices and sizes now share the identity of zero. Redis
+  may contain identities computed with the old spelling until its retained window expires; during
+  that transition duplicate suppression or continuity proof can be affected.
 - **Provider decimal bounds (Principle V):** Trade and CLOB price inputs must be in [0, 1]; sizes must be nonnegative and below 10^15. Inputs are limited to 28 coefficient digits and exponents from -18 to 14. Previously accepted values outside these bounds are rejected; providers and integrations must supply values within them.
 - **Trade row validation (Principle V):** Non-ASCII digit timestamps are rejected as invalid
   rows. Retry-After delay values likewise require ASCII digits.
