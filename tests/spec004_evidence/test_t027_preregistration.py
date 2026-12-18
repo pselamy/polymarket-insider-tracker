@@ -185,6 +185,8 @@ def test_history_attaches_allow_list_before_transport(
                 "outcome": "ReadTimeout",
                 "body_sha256": None,
                 "body_length": None,
+                "content_encoding": None,
+                "content_type": None,
                 "started_utc": "test",
                 "started_monotonic": 0,
                 "ended_utc": "test",

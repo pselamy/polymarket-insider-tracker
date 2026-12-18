@@ -82,6 +82,8 @@ def test_sample_plan_walk_and_judge_end_to_end(capture: Path, tmp_path: Path) ->
                 "outcome": "ReadTimeout",
                 "body_sha256": None,
                 "body_length": None,
+                "content_encoding": None,
+                "content_type": None,
                 "started_utc": "test",
                 "started_monotonic": 0,
                 "ended_utc": "test",

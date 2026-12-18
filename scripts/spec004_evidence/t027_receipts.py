@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import sqlite3
 import time
+import zlib
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,6 +34,8 @@ REQUIRED_FIELDS = frozenset(
         "error",
         "body_length",
         "body_sha256",
+        "content_encoding",
+        "content_type",
     }
 )
 
@@ -43,14 +47,49 @@ def utc_now() -> str:
 def verify_index(directory: Path) -> list[str]:
     """Return discrepancies between retained records, bodies, and the physical-attempt ledger."""
     errors, counts = read_index(directory)
-    with sqlite3.connect(f"file:{directory / LEDGER}?mode=ro", uri=True) as db:
-        ledger = dict(db.execute("SELECT phase, COUNT(*) FROM attempts GROUP BY phase"))
-    for phase in ("capture", "read1", "read2"):
-        if counts[phase] != ledger.get(phase, 0):
-            errors.append(
-                f"{phase}: {counts[phase]} records, {ledger.get(phase, 0)} ledger entries"
-            )
+    try:
+        with sqlite3.connect(f"file:{directory / LEDGER}?mode=ro", uri=True) as db:
+            ledger = dict(db.execute("SELECT phase, COUNT(*) FROM attempts GROUP BY phase"))
+    except sqlite3.Error as exc:
+        return [*errors, f"unreadable ledger: {exc}"]
+    if missing_index_with_evidence(directory):
+        errors.append("missing or empty request index with retained evidence")
+    errors.extend(count_discrepancies(counts, ledger))
     return errors
+
+
+def missing_index_with_evidence(directory: Path) -> bool:
+    index = directory / INDEX
+    if index.is_file() and index.stat().st_size:
+        return False
+    bodies = directory / BODIES
+    trades = directory / "trades.jsonl"
+    return bool(
+        (bodies.is_dir() and any(bodies.iterdir()))
+        or (trades.is_file() and trades.stat().st_size > 0)
+        or any(history_evidence(path) for path in directory.glob("*.jsonl") if path != index)
+    )
+
+
+def history_record(line: str) -> bool:
+    try:
+        value = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(value, dict) and {"requested_at", "params", "read"} <= value.keys()
+
+
+def history_evidence(path: Path) -> bool:
+    with path.open(encoding="utf-8") as source:
+        return any(history_record(line) for line in source)
+
+
+def count_discrepancies(counts: Counter[str], ledger: dict[str, int]) -> list[str]:
+    return [
+        f"{phase}: {counts[phase]} records, {ledger.get(phase, 0)} ledger entries"
+        for phase in set(ledger) | {"capture", "read1", "read2"}
+        if counts[phase] != ledger.get(phase, 0)
+    ]
 
 
 def read_index(directory: Path) -> tuple[list[str], Counter[str]]:
@@ -98,6 +137,24 @@ def body_digest(value: object) -> str:
     if not isinstance(value, str) or len(value) != 64 or not set(value) <= set("0123456789abcdef"):
         raise ValueError("invalid body hash")
     return value
+
+
+def decode_coding(raw: bytes, coding: str) -> bytes:
+    if coding == "identity":
+        return raw
+    if coding == "gzip":
+        return gzip.decompress(raw)
+    if coding == "deflate":
+        return zlib.decompress(raw)
+    raise ValueError(f"unsupported content encoding: {coding}")
+
+
+def decode_body(raw: bytes, encoding: str | None) -> bytes:
+    """Decode the recorded HTTP content codings in reverse application order."""
+    codings = [] if encoding is None else encoding.lower().split(",")
+    for coding in reversed(codings):
+        raw = decode_coding(raw, coding.strip())
+    return raw
 
 
 def retain_body(path: Path, raw: bytes) -> None:
@@ -168,6 +225,8 @@ class ReceiptTransport(httpx.AsyncBaseTransport):
             "attempt": self.number,
             "body_length": None,
             "body_sha256": None,
+            "content_encoding": None,
+            "content_type": None,
         }
         try:
             await t027_guard.allow_request(request)
@@ -178,6 +237,8 @@ class ReceiptTransport(httpx.AsyncBaseTransport):
             raise
         try:
             response = await self.inner.handle_async_request(request)
+            record["content_encoding"] = response.headers.get("content-encoding")
+            record["content_type"] = response.headers.get("content-type")
             raw = await self.read_body(response)
             await response.aclose()
         except BaseException as exc:
