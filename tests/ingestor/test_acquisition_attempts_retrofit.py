@@ -73,3 +73,27 @@ async def test_terminal_error_keeps_http_status_message() -> None:
 
     # Assert
     assert "HTTP 404" in str(raised.value)
+
+
+@pytest.mark.parametrize("kind", ["unparseable", "timeout"])
+@pytest.mark.parametrize("field,expected", [("message", "provider unavailable"), ("delay", 3.5)])
+def test_transient_error_preserves_details(kind: str, field: str, expected: object) -> None:
+    # Arrange
+    from typing import cast
+
+    from polymarket_insider_tracker.ingestor._http_attempt import (
+        AttemptTransientError,
+        TransientKind,
+    )
+
+    transport = V2PageHttpTransport(httpx.AsyncClient(), url="https://example.test")
+    error = AttemptTransientError(
+        "provider unavailable", status=503, kind=cast(TransientKind, kind), retry_after_seconds=3.5
+    )
+
+    # Act
+    mapped = transport._transient_error(error)
+    values = {"message": str(mapped), "delay": mapped.retry_after_seconds}
+
+    # Assert
+    assert values[field] == expected

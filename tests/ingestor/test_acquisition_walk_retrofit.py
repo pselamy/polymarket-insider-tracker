@@ -96,3 +96,37 @@ async def test_factory_passes_taker_only_coverage_to_walk() -> None:
 
     # Assert
     assert page.rows == ()
+
+
+async def test_second_cycle_digest_excludes_previous_response() -> None:
+    # Arrange
+    import hashlib
+
+    clock = FakeClock(float(NOW))
+    server = FakeV2TradesServer(clock=clock)
+    source = V2TradesSource(
+        server.client(), url="https://example.test", coverage="all", clock=clock, sleeper=clock.sleep
+    )
+    await source.fetch_primary(boundary_time=None, horizon_seconds=600)
+
+    # Act
+    page = await source.fetch_primary(boundary_time=None, horizon_seconds=600)
+
+    # Assert
+    assert page.body_sha256 == hashlib.sha256(server.served_bodies[-1]).hexdigest()
+
+
+async def test_source_request_window_uses_explicit_reference_time() -> None:
+    # Arrange
+    clock = FakeClock(float(NOW))
+    server = FakeV2TradesServer(clock=clock)
+    source = V2TradesSource(
+        server.client(), url="https://example.test", coverage="all", clock=clock
+    )
+    await source.fetch_primary(boundary_time=None, horizon_seconds=600)
+
+    # Act
+    count = source.requests_in_window(float(NOW + 10))
+
+    # Assert
+    assert count == 0
