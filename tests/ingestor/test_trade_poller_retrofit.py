@@ -7,7 +7,11 @@ from fakeredis import FakeAsyncRedis
 from hypothesis import given
 from hypothesis import strategies as st
 
-from polymarket_insider_tracker.ingestor.observation_boundary import LossEvent, LossReason
+from polymarket_insider_tracker.ingestor.observation_boundary import (
+    LossEvent,
+    LossReason,
+    ProofResult,
+)
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     TradePoller,
@@ -215,3 +219,34 @@ def test_loss_log_contains_the_interval_reason_and_pages(caplog: pytest.LogCaptu
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
         (logging.ERROR, "loss event recorded: [10, 20] horizon-expired after 3 pages")
     ]
+
+
+@pytest.mark.parametrize(
+    ("reach", "reason"),
+    [(True, "continuity-mismatch"), (False, "horizon-expired")],
+)
+def test_open_gap_logs_the_unproven_interval(
+    fake_redis: FakeAsyncRedis,
+    caplog: pytest.LogCaptureFixture,
+    reach: bool,
+    reason: str,
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._provisional = 10
+    proof = ProofResult(reach=reach, continuity=False, oldest=20)
+
+    # Act
+    poller._open_gap(None, proof)
+
+    # Assert
+    assert any(
+        record.levelno == logging.ERROR
+        and record.getMessage()
+        == f"possible data loss: interval [10, 20) unproven ({reason}); boundary frozen"
+        for record in caplog.records
+    )
