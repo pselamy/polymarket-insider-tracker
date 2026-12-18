@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import tempfile
 import zlib
 from dataclasses import replace
 from datetime import datetime
@@ -251,7 +252,7 @@ def q4_subject(result: pb.AddressResult) -> Obj:
         "address": result.address,
         "gap_seconds": result.read_gap_seconds,
         "measured": result.q4_measured(),
-        "pass": result.q4_measured() and result.stable(),
+        "pass": result.stable() if result.q4_measured() else None,
     }
 
 
@@ -263,7 +264,7 @@ def q4(truth: dict[str, set[str]], walks: dict[tuple[int, str], pb.Walk]) -> Obj
     return {
         "numerator": numerator,
         "denominator": len(subjects),
-        "pass": numerator == len(subjects),
+        "pass": all(item["pass"] is not False for item in subjects),
         "subjects": subjects,
         "limitation": "empty complete-history population" if not subjects else None,
     }
@@ -325,11 +326,23 @@ def verdict(result: Obj, ceiling: str) -> tuple[str, list[str]]:
         key for key in ("q1", "q2", "q3", "q4", "q5") if as_object(result[key])["pass"] is not True
     ]
     reasons = [f"{key.upper()} failed" for key in failures]
-    if as_object(result["coverage"])["pass"] is not True:
-        return "INCONCLUSIVE", ["coverage below threshold", *reasons]
-    if ceiling == "INCONCLUSIVE":
-        return "INCONCLUSIVE", ["receipt verdict ceiling is INCONCLUSIVE", *reasons]
+    limitation = coverage_limitation(result, ceiling)
+    if limitation:
+        return "INCONCLUSIVE", [limitation, *reasons]
     return failed_or_passed(reasons)
+
+
+def coverage_limitation(result: Obj, ceiling: str) -> str | None:
+    subjects = as_array(as_object(result["q4"])["subjects"])
+    if as_int(result["active_queried"]) < pb.MIN_ACTIVE:
+        return "fewer than 50 active addresses with a served read 1"
+    if not subjects or any(as_object(item)["measured"] is not True for item in subjects):
+        return "Q4 coverage not met"
+    if as_object(result["coverage"])["pass"] is not True:
+        return "coverage below threshold"
+    if ceiling == "INCONCLUSIVE":
+        return "receipt verdict ceiling is INCONCLUSIVE"
+    return None
 
 
 def failed_or_passed(reasons: list[str]) -> tuple[str, list[str]]:
@@ -351,6 +364,7 @@ def load(directory: Path) -> Obj:
     check_plan(directory, truth)
     walks = history(records, bodies, window.t1 + 1)
     return {
+        "active_queried": sum(item.q1_eligible() for item in address_results(truth, walks)),
         "coverage": coverage(window),
         "q1": q1(truth, walks),
         "q2": q2(walks),
@@ -362,6 +376,8 @@ def load(directory: Path) -> Obj:
 
 def judge(directory: Path) -> Obj:
     receipt: Obj = {
+        "active_queried": None,
+        "legacy_agrees": None,
         "coverage": None,
         "q1": None,
         "q2": None,
@@ -377,6 +393,62 @@ def judge(directory: Path) -> Obj:
         receipt["verdict"], receipt["reasons"] = verdict(
             receipt, as_text(committed["verdict_ceiling"])
         )
+        receipt["legacy_agrees"] = legacy_verdict(directory) == receipt["verdict"]
     except (OSError, ValueError, TypeError, KeyError, IndexError, EOFError, zlib.error) as exc:
+        receipt["verdict"] = "INCONCLUSIVE"
         receipt["reasons"] = [f"{type(exc).__name__}: {exc}"]
     return receipt
+
+
+def legacy_verdict(directory: Path) -> str:
+    """Run the existing CLI judge on equivalent decoded physical records."""
+    from scripts.spec004_evidence import t027_cli
+
+    records = lines(directory / "requests.jsonl")
+    window = pb.window_from(lines(directory / "status.jsonl"))
+    walks = history(records, [decoded(directory, item) for item in records], window.t1 + 1)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        sample = root / "sample.json"
+        pages = root / "walks.jsonl"
+        output = root / "legacy.json"
+        sample.write_text(json.dumps(t027_cli.sample_document(directory, SEED)))
+        pages.write_text(
+            "".join(
+                json.dumps(legacy_page(page)) + "\n"
+                for walk in walks.values()
+                for page in walk.pages
+            )
+        )
+        t027_cli.main(
+            [
+                "judge",
+                "--capture",
+                str(directory),
+                "--sample",
+                str(sample),
+                "--walks",
+                str(pages),
+                "--plan",
+                str(directory / "plan.json"),
+                "--out",
+                str(output),
+            ]
+        )
+        return as_text(as_object(json.loads(output.read_text()))["verdict"])
+
+
+def legacy_page(page: pb.PageRecord) -> Obj:
+    return {
+        "address": page.address,
+        "read": page.read,
+        "page": page.page,
+        "requested_at": page.requested_at,
+        "params": dict(page.params),
+        "status": page.status,
+        "error": page.error,
+        "next_cursor": page.next_cursor,
+        "has_more": page.has_more,
+        "rows": [[row.identity, row.ts] for row in page.rows],
+        "invalid_rows": page.invalid_rows,
+    }
