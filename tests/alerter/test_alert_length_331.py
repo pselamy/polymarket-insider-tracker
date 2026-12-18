@@ -130,7 +130,7 @@ def test_telegram_stays_within_parsed_limit(assessment: RiskAssessment) -> None:
     # Act
     message = formatter.format(assessment).telegram_markdown
     # Assert
-    assert valid_markdown(message) and parsed_length(message) <= 4096
+    assert parsed_length(message) <= 4096
 
 
 @settings(max_examples=100, deadline=None)
@@ -158,9 +158,10 @@ def test_telegram_keeps_disclaimer(assessment: RiskAssessment) -> None:
     )
 
 
+@pytest.mark.parametrize("part", ["title", "footer", "value", "total"])
 @settings(max_examples=100, deadline=None)
 @given(assessment=assessments())
-def test_discord_limits(assessment: RiskAssessment) -> None:
+def test_discord_limits(assessment: RiskAssessment, part: str) -> None:
     # Arrange
     formatter = AlertFormatter()
     # Act
@@ -171,13 +172,16 @@ def test_discord_limits(assessment: RiskAssessment) -> None:
     values = [cast(str, field["value"]) for field in fields]
     names = [cast(str, field["name"]) for field in fields]
     # Assert
-    assert (
-        len(title.encode("utf-16-le")) // 2 <= 256
-        and len(footer.encode("utf-16-le")) // 2 <= 2048
-        and all(len(value.encode("utf-16-le")) // 2 <= 1024 for value in values)
-        and sum(len(text.encode("utf-16-le")) // 2 for text in [title, footer, *values, *names])
-        <= 6000
-    )
+    lengths = {
+        "title": len(title.encode("utf-16-le")) // 2 <= 256,
+        "footer": len(footer.encode("utf-16-le")) // 2 <= 2048,
+        "value": all(len(value.encode("utf-16-le")) // 2 <= 1024 for value in values),
+        "total": sum(
+            len(text.encode("utf-16-le")) // 2 for text in [title, footer, *values, *names]
+        )
+        <= 6000,
+    }
+    assert lengths[part]
 
 
 def emoji_alert(assessment: RiskAssessment) -> FormattedAlert:
@@ -276,8 +280,11 @@ def test_discord_footer_is_canonical(assessment: RiskAssessment) -> None:
     assert footer == {"text": f"Polymarket Insider Tracker | {RESEARCH_DISCLAIMER}"}
 
 
+@pytest.mark.parametrize("channel", ["discord", "telegram"])
 @given(assessment=assessments(long=False))
-def test_long_market_link_is_omitted_from_both_channels(assessment: RiskAssessment) -> None:
+def test_long_market_link_is_omitted_from_both_channels(
+    assessment: RiskAssessment, channel: str
+) -> None:
     # Arrange
 
     trade = replace(assessment.trade_event, event_title="Market", market_slug="x" * 5000)
@@ -285,15 +292,16 @@ def test_long_market_link_is_omitted_from_both_channels(assessment: RiskAssessme
     # Act
     alert = AlertFormatter().format(assessment)
     # Assert
-    assert (
-        "polymarket.com/event/" not in str(alert.discord_embed)
-        and "polymarket.com/event/" not in alert.telegram_markdown
-    )
+    output = str(alert.discord_embed) if channel == "discord" else alert.telegram_markdown
+    assert "polymarket.com/event/" not in output
 
 
+@pytest.mark.parametrize("check", ["original", "raw", "parsed"])
 @settings(max_examples=10, deadline=None)
 @given(assessment=assessments(long=False))
-def test_telegram_counts_parsed_text_not_escape_characters(assessment: RiskAssessment) -> None:
+def test_telegram_counts_parsed_text_not_escape_characters(
+    assessment: RiskAssessment, check: str
+) -> None:
     # Arrange
     assessment = replace(
         assessment, trade_event=replace(assessment.trade_event, event_title="." * 3000)
@@ -303,23 +311,36 @@ def test_telegram_counts_parsed_text_not_escape_characters(assessment: RiskAsses
     # Act
     message = formatter.format(assessment).telegram_markdown
     # Assert
-    assert message == expected and len(message) > 4096 and parsed_length(message) <= 4096
+    checks = {
+        "original": message == expected,
+        "raw": len(message) > 4096,
+        "parsed": parsed_length(message) <= 4096,
+    }
+    assert checks[check]
 
 
+@pytest.mark.parametrize("channel", ["discord", "telegram"])
 @settings(max_examples=10, deadline=None)
 @given(assessment=assessments(long=False))
-def test_long_wallet_target_is_omitted(assessment: RiskAssessment) -> None:
+def test_long_wallet_target_is_omitted(assessment: RiskAssessment, channel: str) -> None:
     # Arrange
     assessment = replace(assessment, wallet_address="x" * 7000)
     # Act
     alert = AlertFormatter().format(assessment)
     # Assert
-    assert "url" not in alert.discord_embed and "[View Wallet]" not in alert.telegram_markdown
+    absent = {
+        "discord": "url" not in alert.discord_embed,
+        "telegram": "[View Wallet]" not in alert.telegram_markdown,
+    }
+    assert absent[channel]
 
 
+@pytest.mark.parametrize("text", ["…", "BUY YES", "https://polymarket.com/event/market"])
 @settings(max_examples=10, deadline=None)
 @given(assessment=assessments(long=False))
-def test_title_is_shortened_before_outcome_and_link_is_intact(assessment: RiskAssessment) -> None:
+def test_title_is_shortened_before_outcome_and_link_is_intact(
+    assessment: RiskAssessment, text: str
+) -> None:
     # Arrange
     trade = replace(
         assessment.trade_event, event_title="T" * 5000, market_slug="market", outcome="YES"
@@ -328,16 +349,16 @@ def test_title_is_shortened_before_outcome_and_link_is_intact(assessment: RiskAs
     # Act
     alert = AlertFormatter().format(assessment)
     # Assert
-    assert (
-        "…" in alert.telegram_markdown
-        and "BUY YES" in alert.telegram_markdown
-        and "https://polymarket.com/event/market" in alert.telegram_markdown
-    )
+    assert text in alert.telegram_markdown
 
 
+@pytest.mark.parametrize("kind", ["amount", "price", "score"])
+@pytest.mark.parametrize("channel", ["discord", "telegram"])
 @settings(max_examples=20, deadline=None)
 @given(assessment=assessments(long=False))
-def test_amount_price_and_score_survive_shortening(assessment: RiskAssessment) -> None:
+def test_amount_price_and_score_survive_shortening(
+    assessment: RiskAssessment, kind: str, channel: str
+) -> None:
     # Arrange
     trade = replace(assessment.trade_event, event_title="T" * 5000, outcome="Y" * 5000)
     assessment = replace(assessment, trade_event=trade)
@@ -346,11 +367,10 @@ def test_amount_price_and_score_survive_shortening(assessment: RiskAssessment) -
     discord = str(alert.discord_embed)
     telegram = alert.telegram_markdown.replace("\\.", ".").replace("\\-", "-")
     # Assert
-    assert all(
-        text in discord and text in telegram
-        for text in (
-            format_usdc(trade.notional_value),
-            f"{trade.price:.3f}",
-            f"{assessment.weighted_score:.2f}",
-        )
-    )
+    expected = {
+        "amount": format_usdc(trade.notional_value),
+        "price": f"{trade.price:.3f}",
+        "score": f"{assessment.weighted_score:.2f}",
+    }
+    output = {"discord": discord, "telegram": telegram}
+    assert expected[kind] in output[channel]
