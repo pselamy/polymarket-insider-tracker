@@ -804,3 +804,60 @@ async def test_resolved_outcomes_record_progress(fake_redis: FakeAsyncRedis) -> 
 
     # Assert
     assert analysis.resolved_outcomes == 1
+
+
+async def test_lost_restart_clears_pending_check(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 601,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 601,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=now)))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert poller._restart_check_pending is False
+
+
+async def test_gap_at_horizon_remains_open(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 600,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 600,
+        identities={},
+    )
+    poller._provisional = now
+    page = TradesPage(
+        request=TradesRequest(offset=0, taker_only=False, start=0, end=now),
+        rows=(),
+        received_at=clock(),
+        attempts=1,
+        http_status=200,
+        body_sha256="",
+        headers=ResponseHeaders(None, None, None),
+    )
+
+    # Act
+    await poller._expire_gaps_if_aged(page)
+
+    # Assert
+    assert poller.boundary.checkpoint is not None and poller.boundary.checkpoint.boundary_time == (
+        now - 600
+    )
