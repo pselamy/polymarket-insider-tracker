@@ -26,6 +26,7 @@ import httpx
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL
 from scripts.spec004_evidence import t027_guard as guard
+from scripts.spec004_evidence import t027_judge
 from scripts.spec004_evidence import t027_partb as pb
 from scripts.spec004_evidence import t027_walk as tw
 from scripts.spec004_evidence.json_shapes import Obj, as_array, as_int, as_object, as_text
@@ -398,6 +399,12 @@ def receipt_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def judge_evidence_command(args: argparse.Namespace) -> int:
+    receipt = t027_judge.judge(args.run_dir)
+    (args.run_dir / "judge.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description="T027 Part B sample, plan, walk and judge commands.")
     sub = top.add_subparsers(dest="command", required=True)
@@ -426,6 +433,8 @@ def parser() -> argparse.ArgumentParser:
     judge.add_argument("--plan", type=Path, required=True)
     judge.add_argument("--provenance", type=Path)
     judge.add_argument("--out", type=Path, required=True)
+    evidence = sub.add_parser("judge-evidence")
+    evidence.add_argument("--run-dir", type=Path, required=True)
     receipt = sub.add_parser("receipt")
     receipt.add_argument("--manifest", type=Path, required=True)
     receipt.add_argument("--run-dir", type=Path, required=True)
@@ -439,6 +448,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "walk": walk_command,
     "judge": judge_command,
     "receipt": receipt_command,
+    "judge-evidence": judge_evidence_command,
 }
 
 
