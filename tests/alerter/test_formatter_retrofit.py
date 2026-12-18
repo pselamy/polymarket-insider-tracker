@@ -122,3 +122,114 @@ def test_market_field_without_link() -> None:
     field = AlertFormatter._build_discord_market_field(trade, {})
     # Assert
     assert field == {"name": "Market", "value": "Title", "inline": False}
+
+
+@pytest.mark.parametrize("surface", ["body", "plain_text", "telegram_markdown"])
+def test_risk_level_is_rendered_in_each_text_surface(surface: str) -> None:
+    # Arrange
+    assessment = _make_assessment()
+    expected = r"0\.45 \(LOW\)" if surface == "telegram_markdown" else "0.45 (LOW)"
+    # Act
+    result = getattr(AlertFormatter().format(assessment), surface)
+    # Assert
+    assert expected in result
+
+
+def test_telegram_header_and_trade_are_exact() -> None:
+    # Arrange
+    assessment = _make_assessment()
+    # Act
+    lines = AlertFormatter().format(assessment).telegram_markdown.splitlines()
+    # Assert
+    assert (lines[0], lines[1], lines[5]) == (
+        "🚨 *Suspicious Activity Detected*",
+        "",
+        r"*Trade:* BUY Yes @ \$0\.650 \| $3,250\.00",
+    )
+
+
+def test_plain_header_is_exact() -> None:
+    # Arrange
+    assessment = _make_assessment()
+    # Act
+    lines = AlertFormatter().format(assessment).plain_text.splitlines()
+    # Assert
+    assert lines[:3] == ["SUSPICIOUS ACTIVITY DETECTED", "=" * 30, ""]
+
+
+@pytest.mark.parametrize("surface", ["discord", "telegram", "plain"])
+def test_unknown_market_label_is_exact(surface: str) -> None:
+    # Arrange
+    assessment = _make_assessment(event_title="", market_slug="", include_size=False)
+    # Act
+    alert = AlertFormatter().format(assessment)
+    rendered = {
+        "discord": "'value': 'Unknown Market',",
+        "telegram": "*Market:* Unknown Market\n",
+        "plain": "Market: Unknown Market\n",
+    }
+    actual = {
+        "discord": str(alert.discord_embed),
+        "telegram": alert.telegram_markdown,
+        "plain": alert.plain_text,
+    }[surface]
+    # Assert
+    assert rendered[surface] in actual
+
+
+def test_telegram_market_link_is_rendered_inline() -> None:
+    # Arrange
+    assessment = _make_assessment()
+    # Act
+    lines = AlertFormatter().format(assessment).telegram_markdown.splitlines()
+    # Assert
+    assert lines[4] == "*Market:* [Will X happen?](https://polymarket.com/event/will-x-happen)"
+
+
+def test_wallet_age_just_below_one_hour_uses_sixty_minutes() -> None:
+    # Arrange
+    assessment = _make_assessment(include_fresh=True, age_hours=0.99)
+    # Act
+    age = AlertFormatter._format_wallet_age_str(assessment.fresh_wallet_signal)
+    # Assert
+    assert age == " (Age: 59m)"
+
+
+@pytest.mark.parametrize("target", [4096, 4097])
+def test_telegram_message_is_bounded_at_exact_limit(target: int) -> None:
+    # Arrange
+    from polymarket_insider_tracker.alerter._alert_limits import telegram_length
+
+    base = _make_assessment(outcome="", include_size=False)
+    formatter = AlertFormatter()
+    base_length = telegram_length(formatter.format(base).telegram_markdown)
+    trade = replace(base.trade_event, outcome="x" * (target - base_length))
+    assessment = replace(base, trade_event=trade)
+    # Act
+    length = telegram_length(formatter.format(assessment).telegram_markdown)
+    # Assert
+    assert length == 4096
+
+
+@pytest.mark.parametrize(("kind", "limit"), [("discord", 6000), ("telegram", 4096)])
+def test_overlong_wallet_link_is_omitted(kind: str, limit: int) -> None:
+    # Arrange
+    prefix = "https://polygonscan.com/address/"
+    wallet = "w" * (limit + 1 - len(prefix))
+    assessment = _make_assessment(wallet_address=wallet, include_size=False)
+    # Act
+    alert = AlertFormatter().format(assessment)
+    visible = str(alert.discord_embed) if kind == "discord" else alert.telegram_markdown
+    # Assert
+    assert prefix + wallet not in visible
+
+
+def test_overlong_telegram_market_link_is_omitted() -> None:
+    # Arrange
+    prefix = "https://polymarket.com/event/"
+    slug = "s" * (4097 - len(prefix))
+    assessment = _make_assessment(market_slug=slug, include_size=False)
+    # Act
+    message = AlertFormatter().format(assessment).telegram_markdown
+    # Assert
+    assert prefix + slug not in message
