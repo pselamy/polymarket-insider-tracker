@@ -120,7 +120,7 @@ def _make_size_signal(
     )
 
 
-def _make_assessment(
+def make_assessment(
     *,
     wallet_address: str = VALID_WALLET,
     event_title: str = "Will X happen?",
@@ -190,7 +190,7 @@ def _assessments(draw: st.DrawFn) -> RiskAssessment:
     age_hours = draw(st.sampled_from((None, 0.5, 2.0, 24.0)))
     include_size = draw(st.booleans())
     is_niche = draw(st.booleans())
-    return _make_assessment(
+    return make_assessment(
         wallet_address=wallet,
         event_title=title,
         market_slug=slug,
@@ -271,7 +271,7 @@ def _discord_embed_total_chars(alert: FormattedAlert) -> int:
 
 
 def _longest_realistic_assessment(*, event_title: str) -> RiskAssessment:
-    return _make_assessment(
+    return make_assessment(
         wallet_address=VALID_WALLET,
         event_title=event_title,
         market_slug="m" * 200,
@@ -374,7 +374,7 @@ def test_hostile_market_title_cannot_alter_discord_footer_disclaimer(
     verbosity: Literal["detailed", "compact"],
 ) -> None:
     # Arrange
-    assessment = _make_assessment(event_title=HOSTILE_MARKET_TITLE)
+    assessment = make_assessment(event_title=HOSTILE_MARKET_TITLE)
 
     # Act
     footer_text = _discord_footer_text(AlertFormatter(verbosity=verbosity).format(assessment))
@@ -388,7 +388,7 @@ def test_hostile_market_title_cannot_remove_plain_text_disclaimer(
     verbosity: Literal["detailed", "compact"],
 ) -> None:
     # Arrange
-    assessment = _make_assessment(event_title=HOSTILE_MARKET_TITLE)
+    assessment = make_assessment(event_title=HOSTILE_MARKET_TITLE)
 
     # Act
     plain_text = AlertFormatter(verbosity=verbosity).format(assessment).plain_text
@@ -409,7 +409,7 @@ def test_hostile_market_title_cannot_remove_body_disclaimer(
     expected_suffix: str,
 ) -> None:
     # Arrange
-    assessment = _make_assessment(event_title=HOSTILE_MARKET_TITLE)
+    assessment = make_assessment(event_title=HOSTILE_MARKET_TITLE)
 
     # Act
     body = AlertFormatter(verbosity=verbosity).format(assessment).body
@@ -423,7 +423,7 @@ def test_hostile_market_title_cannot_break_out_of_telegram_disclaimer_line(
     verbosity: Literal["detailed", "compact"],
 ) -> None:
     # Arrange
-    assessment = _make_assessment(event_title=HOSTILE_MARKET_TITLE)
+    assessment = make_assessment(event_title=HOSTILE_MARKET_TITLE)
 
     # Act
     telegram_md = AlertFormatter(verbosity=verbosity).format(assessment).telegram_markdown
@@ -434,7 +434,7 @@ def test_hostile_market_title_cannot_break_out_of_telegram_disclaimer_line(
 
 def test_hostile_market_title_leaves_zero_unescaped_markdown_v2_chars_in_telegram_title() -> None:
     # Arrange
-    assessment = _make_assessment(event_title=HOSTILE_MARKET_TITLE, market_slug="")
+    assessment = make_assessment(event_title=HOSTILE_MARKET_TITLE, market_slug="")
 
     # Act
     telegram_md = AlertFormatter(verbosity="detailed").format(assessment).telegram_markdown
@@ -447,7 +447,7 @@ def test_hostile_market_title_leaves_zero_unescaped_markdown_v2_chars_in_telegra
 @pytest.mark.parametrize("wallet", HOSTILE_WALLET_STRINGS)
 def test_hostile_wallet_string_cannot_alter_discord_footer_disclaimer(wallet: str) -> None:
     # Arrange
-    assessment = _make_assessment(wallet_address=wallet)
+    assessment = make_assessment(wallet_address=wallet)
 
     # Act
     footer_text = _discord_footer_text(AlertFormatter(verbosity="detailed").format(assessment))
@@ -459,7 +459,7 @@ def test_hostile_wallet_string_cannot_alter_discord_footer_disclaimer(wallet: st
 @pytest.mark.parametrize("wallet", HOSTILE_WALLET_STRINGS)
 def test_hostile_wallet_string_cannot_remove_plain_text_disclaimer(wallet: str) -> None:
     # Arrange
-    assessment = _make_assessment(wallet_address=wallet)
+    assessment = make_assessment(wallet_address=wallet)
 
     # Act
     plain_text = AlertFormatter(verbosity="detailed").format(assessment).plain_text
@@ -471,7 +471,7 @@ def test_hostile_wallet_string_cannot_remove_plain_text_disclaimer(wallet: str) 
 @pytest.mark.parametrize("wallet", HOSTILE_WALLET_STRINGS)
 def test_hostile_wallet_string_cannot_remove_telegram_disclaimer_line(wallet: str) -> None:
     # Arrange
-    assessment = _make_assessment(wallet_address=wallet)
+    assessment = make_assessment(wallet_address=wallet)
 
     # Act
     telegram_md = AlertFormatter(verbosity="detailed").format(assessment).telegram_markdown
@@ -482,7 +482,7 @@ def test_hostile_wallet_string_cannot_remove_telegram_disclaimer_line(wallet: st
 
 def test_market_title_repeating_disclaimer_still_preserves_trailing_plain_text_note() -> None:
     # Arrange
-    assessment = _make_assessment(event_title=f"Note: {RESEARCH_DISCLAIMER}")
+    assessment = make_assessment(event_title=f"Note: {RESEARCH_DISCLAIMER}")
 
     # Act
     plain_text = AlertFormatter(verbosity="detailed").format(assessment).plain_text
