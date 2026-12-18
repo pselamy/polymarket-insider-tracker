@@ -13,3 +13,13 @@
 | **FE after `hydrate_upgrade`** | **Watch (fix landed):** when trade/wallet hydrate is `hit`, FE Useful lifetime statuses are `ok` (or honest non-hydrate gates) — **not** stale `gated_hydrate` from a partial-era FE insert; `live_as_of` stays frozen |
 
 Also keep eyes on (non-blocking): monitor-queue drops on restart; FE `wallet_created_at` fill; insert vs `hydrate_upgrade` latency split (replace may add a bit of FE rewrite cost on upgrade).
+
+## Deferred / decided from fix-watch deep dive
+
+| Item | Decision |
+| --- | --- |
+| Share `PRIOR_LIMIT=500` bias | Prefer **no biasing cap** for share (SQL aggregate / uncapped 7d) as long as insert queue does not grow — validate on next soak |
+| Share grain | Prefer **outcome (`token_id`)** over BUY/SELL-side for insider detection (align Data.md + producer) |
+| `size_over_implied_depth` explosions | **Defer** until λ KPI / signed-flow work; keep gated; consider clamp/log then |
+| Skill p ~0 on whales | Analysis stratify; not a producer bug |
+| Trade `partial` vs wallet `hit` vs Useful `ok` | Unify honesty sources so one hydrate story is obvious (restamp trade and/or Useful uses same status as FE write) |
