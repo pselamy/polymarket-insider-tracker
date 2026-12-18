@@ -25,6 +25,9 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 - [`outcome-share-hydrate-align-20261218.md`](./outcome-share-hydrate-align-20261218.md) — uncapped outcome share + trade hydrate restamp
 - [`prior-cap-remediation-plan-20261218.md`](./prior-cap-remediation-plan-20261218.md) — silent newest-N prior caps remediated (market/archive/sibling/Core)
 - [`priorcap-soak-start-20261218.md`](./priorcap-soak-start-20261218.md) — 45m soak start for prior-cap remediation
+- [`priorcap-soak-20261218.md`](./priorcap-soak-20261218.md) — prior-cap soak final (all primary watches PASS)
+- [`priorcap-soak-deep-census-20261218.json`](./priorcap-soak-deep-census-20261218.json) — independent recomputes + field inventory
+- [`priorcap-soak-deep-critical-analysis-20261218.md`](./priorcap-soak-deep-critical-analysis-20261218.md) — deep critical analysis of the prior-cap soak
 - [`next-soak-watchlist-20261218.md`](./next-soak-watchlist-20261218.md) — next soak watches (prior-cap + outcome share + hydrate)
 - [`section6-decide-20261218.md`](./section6-decide-20261218.md) — §6 Path A locked + implemented (tape sync-entry)
 - [`g053-close-20261218.md`](./g053-close-20261218.md) — G-053 Closed receipt (matrix + soaks + fixtures)

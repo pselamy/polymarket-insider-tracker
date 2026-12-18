@@ -1,0 +1,643 @@
+{
+  "mark": "2026-12-18T19:13:37Z",
+  "end": "2026-12-18T19:58:37Z",
+  "tree": "2cf369d",
+  "fe_n": 164,
+  "share_recompute": {
+    "gt1": 0,
+    "delta_abs": {
+      "n": 164,
+      "min": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "max": 0.0
+    },
+    "exact_match_1e-9": 164,
+    "n": 164
+  },
+  "market_counts_binders": {
+    "binders": 28,
+    "t1h_exact": 28,
+    "u24_exact": 25,
+    "t1h_err_dist": {
+      "n": 28,
+      "min": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "max": 0.0
+    },
+    "u24_err_dist": {
+      "n": 28,
+      "min": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "max": 1.0
+    },
+    "capped_would_undercount_t1h": 10,
+    "capped_would_undercount_u24": 28,
+    "sample": [
+      {
+        "n7": 546,
+        "payload_t1h": 498,
+        "true_t1h": 498,
+        "capped_t1h": 485,
+        "payload_u24": 138,
+        "true_u24": 138,
+        "capped_u24": 131,
+        "t1h_err": 0,
+        "u24_err": 0,
+        "capped_would_undercount_t1h": true,
+        "capped_would_undercount_u24": true
+      },
+      {
+        "n7": 1540,
+        "payload_t1h": 69,
+        "true_t1h": 69,
+        "capped_t1h": 69,
+        "payload_u24": 306,
+        "true_u24": 307,
+        "capped_u24": 142,
+        "t1h_err": 0,
+        "u24_err": 1,
+        "capped_would_undercount_t1h": false,
+        "capped_would_undercount_u24": true
+      },
+      {
+        "n7": 685,
+        "payload_t1h": 45,
+        "true_t1h": 45,
+        "capped_t1h": 45,
+        "payload_u24": 188,
+        "true_u24": 188,
+        "capped_u24": 131,
+        "t1h_err": 0,
+        "u24_err": 0,
+        "capped_would_undercount_t1h": false,
+        "capped_would_undercount_u24": true
+      },
+      {
+        "n7": 685,
+        "payload_t1h": 45,
+        "true_t1h": 45,
+        "capped_t1h": 45,
+        "payload_u24": 188,
+        "true_u24": 188,
+        "capped_u24": 131,
+        "t1h_err": 0,
+        "u24_err": 0,
+        "capped_would_undercount_t1h": false,
+        "capped_would_undercount_u24": true
+      },
+      {
+        "n7": 583,
+        "payload_t1h": 233,
+        "true_t1h": 233,
+        "capped_t1h": 233,
+        "payload_u24": 122,
+        "true_u24": 122,
+        "capped_u24": 103,
+        "t1h_err": 0,
+        "u24_err": 0,
+        "capped_would_undercount_t1h": false,
+        "capped_would_undercount_u24": true
+      }
+    ]
+  },
+  "median_whales": {
+    "n": 3,
+    "exact_1e-6": 3,
+    "err_dist": {
+      "n": 3,
+      "min": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "max": 0.0
+    },
+    "closer_to_full_than_500": 3
+  },
+  "first_entry_hedge": {
+    "first_n": 108,
+    "first_err": 0,
+    "hedge_n": 108,
+    "hedge_err": 0
+  },
+  "cross_market": {
+    "ok_n": 164,
+    "match": 164,
+    "fn": 0,
+    "fp": 0
+  },
+  "concentration": {
+    "n": 161,
+    "exact_1e-6": 161,
+    "err_dist": {
+      "n": 161,
+      "min": 0.0,
+      "p50": 0.0,
+      "p90": 6.938893903907228e-18,
+      "max": 5.551115123125783e-17
+    },
+    "binders_gt200": 106,
+    "closer_to_full_than_200": 161
+  },
+  "cadence_roundtrip": {
+    "trade_hit": 78,
+    "cadence_ok": 73,
+    "round_trip_ok": 75,
+    "note": "v2 contract is newest-500; formula version not in payload \u2014 verified by fill under hit"
+  },
+  "latency": {
+    "insert_time": {
+      "n": 164,
+      "min": 1.641837,
+      "p50": 22.310288,
+      "p90": 33.821718,
+      "max": 45.078401
+    },
+    "hydrate_upgrade": {
+      "n": 25,
+      "min": 54.927637,
+      "p50": 95.250074,
+      "p90": 105.150079,
+      "max": 110.260164
+    }
+  },
+  "queue_now": [
+    {
+      "trigger": "classifier_control",
+      "status": "pending",
+      "count": 66
+    },
+    {
+      "trigger": "regime_upgrade",
+      "status": "pending",
+      "count": 1
+    },
+    {
+      "trigger": "hydrate_upgrade",
+      "status": "pending",
+      "count": 65
+    }
+  ],
+  "honesty": {
+    "nested": 0,
+    "ok_null": 1,
+    "skill_ok": 78,
+    "skill_near0": 23,
+    "depth_dist": {
+      "n": 100,
+      "min": 7.476974347874363e-11,
+      "p50": 5.556161678447656,
+      "p90": 300.933054279855,
+      "max": 106684.14965346537
+    },
+    "useful_status": {
+      "adding_into_rise": {
+        "ok": 164
+      },
+      "bot_cadence_score": {
+        "ok": 73,
+        "gated_hydrate": 86,
+        "cadence_inputs_missing": 5
+      },
+      "buy_imbalance_1h": {
+        "gated_lambda": 164
+      },
+      "co_trading_score": {
+        "gated_funding_cluster": 163,
+        "ok": 1
+      },
+      "counterparty_wallets": {
+        "gated_funding_cluster": 163,
+        "ok": 1
+      },
+      "cross_market_same_event": {
+        "ok": 164
+      },
+      "exact_size_count_24h": {
+        "ok": 164
+      },
+      "exact_size_count_5m": {
+        "ok": 164
+      },
+      "exact_size_count_72h": {
+        "ok": 164
+      },
+      "fills_in_tx": {
+        "ok": 164
+      },
+      "first_funding_token": {
+        "gated_funding_cluster": 163,
+        "ok": 1
+      },
+      "hedged": {
+        "hedge_evidence_missing": 56,
+        "ok": 108
+      },
+      "hour_et": {
+        "ok": 164
+      },
+      "insider_knowledge_phase": {
+        "ok": 164
+      },
+      "kyle_lambda_1h": {
+        "gated_lambda": 164
+      },
+      "kyle_lambda_24h": {
+        "gated_lambda": 164
+      },
+      "lambda_percentile": {
+        "gated_lambda": 164
+      },
+      "lifetime_dormancy_days": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "lifetime_is_first_trade": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "lifetime_last_trade_ts": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "lifetime_realized_pnl": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "lifetime_roi": {
+        "ok": 75,
+        "gated_hydrate": 86,
+        "roi_inputs_missing": 3
+      },
+      "lifetime_skill_pvalue": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "lifetime_volume_usdc": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "market_wash_share_24h": {
+        "gated_wash": 164
+      },
+      "off_hours": {
+        "ok": 164
+      },
+      "prior_category_win_rate": {
+        "gated_hydrate": 164
+      },
+      "prior_dormancy_after_win": {
+        "gated_hydrate": 164
+      },
+      "same_owner_signer": {
+        "gated_identity": 164
+      },
+      "secs_since_first_entry": {
+        "no_prior_entry": 56,
+        "ok": 108
+      },
+      "secs_since_market_open": {
+        "ok": 164
+      },
+      "share_of_lifetime_volume": {
+        "ok": 78,
+        "gated_hydrate": 86
+      },
+      "share_of_side_volume": {
+        "ok": 164
+      },
+      "similar_size_count_24h": {
+        "ok": 164
+      },
+      "similar_size_count_5m": {
+        "ok": 164
+      },
+      "similar_size_count_72h": {
+        "ok": 164
+      },
+      "size_over_implied_depth": {
+        "gated_lambda": 164
+      },
+      "size_vs_volume_24h_ex_wash": {
+        "gated_wash": 164
+      },
+      "size_vs_wallet_median": {
+        "ok": 75,
+        "gated_hydrate": 86,
+        "wallet_median_missing": 3
+      },
+      "size_zscore_market": {
+        "ok": 163,
+        "size_history_thin": 1
+      },
+      "split_order_pattern": {
+        "split_evidence_thin": 77,
+        "ok": 87
+      },
+      "trades_10m": {
+        "ok": 164
+      },
+      "trades_1h": {
+        "ok": 164
+      },
+      "unique_traders_24h": {
+        "ok": 164
+      },
+      "volume_24h_ex_wash": {
+        "gated_wash": 164
+      },
+      "wallet_round_trip_share": {
+        "ok": 75,
+        "gated_hydrate": 86,
+        "round_trip_inputs_missing": 3
+      },
+      "wallet_self_cluster_share": {
+        "gated_funding_cluster": 164
+      },
+      "weekday": {
+        "ok": 164
+      }
+    }
+  },
+  "live_as_of_n": 165,
+  "gapfill": {
+    "hydrate_strata": {
+      "by": {
+        "hit|hit": {
+          "ok": 73
+        },
+        "hit|partial": {
+          "ok": 5
+        },
+        "partial|partial": {
+          "gated_hydrate": 86
+        }
+      },
+      "stale_hit_gated": 0,
+      "partial_hit_ok": 0,
+      "persist": {
+        "last_ts": 86,
+        "volume": 86
+      },
+      "mat_ge": 73,
+      "mat_lt": 0
+    },
+    "share_detail": {
+      "n": 164,
+      "gt1": 0,
+      "in_01": 164,
+      "eq1": 6,
+      "min": 0.019330168134665298,
+      "max": 1.0,
+      "p50": 0.7432166677391646
+    },
+    "ok_null": {
+      "first_funding_token": 1
+    },
+    "path_a": {
+      "mono_viol": 0,
+      "similar_ge_checks": 492,
+      "similar_ge_bad": 0
+    },
+    "bounds": {
+      "lifetime_skill_pvalue": {
+        "n": 78,
+        "oob": 0,
+        "min": 6.9719966933424546e-183,
+        "max": 1.0,
+        "p50": 0.06026137441439414
+      },
+      "bot_cadence_score": {
+        "n": 73,
+        "oob": 0,
+        "min": 0.09853575910433895,
+        "max": 0.75,
+        "p50": 0.1575004050279989
+      },
+      "wallet_round_trip_share": {
+        "n": 75,
+        "oob": 0,
+        "min": 0.0,
+        "max": 0.1868932611925204,
+        "p50": 3.2369677590957404e-05
+      },
+      "share_of_side_volume": {
+        "n": 164,
+        "oob": 0,
+        "min": 0.019330168134665298,
+        "max": 1.0,
+        "p50": 0.7432166677391646
+      },
+      "share_of_lifetime_volume": {
+        "n": 78,
+        "oob": 0,
+        "min": 1.17372528036421e-05,
+        "max": 0.6686053881192447,
+        "p50": 0.001139192544641596
+      },
+      "buy_imbalance_1h": {
+        "n": 0,
+        "oob": 0,
+        "min": null,
+        "max": null,
+        "p50": null
+      },
+      "co_trading_score": {
+        "n": 1,
+        "oob": 0,
+        "min": 0.017543859649122806,
+        "max": 0.017543859649122806,
+        "p50": 0.017543859649122806
+      },
+      "lambda_percentile": {
+        "n": 0,
+        "oob": 0,
+        "min": null,
+        "max": null,
+        "p50": null
+      }
+    },
+    "knowledge_phase": {
+      "ok|late": 149,
+      "ok|early": 8,
+      "ok|mid": 7
+    },
+    "cross_values": {
+      "True": 56,
+      "False": 108
+    },
+    "lifetime_is_first": {
+      "False": 78
+    },
+    "cadence_exact": {
+      "cad_match": 73,
+      "cad_mismatch": 0,
+      "rt_match": 75,
+      "rt_mismatch": 0
+    },
+    "dormancy": {
+      "ok": 78,
+      "mismatch": 0,
+      "future_last": 0
+    },
+    "secs_neg": 0,
+    "sibling": {
+      "u": 329,
+      "n": 0,
+      "tot": 329,
+      "fe": 164,
+      "live": 165
+    },
+    "leftover_open": [
+      {
+        "t": "classifier_control",
+        "s": "pending",
+        "n": 66
+      },
+      {
+        "t": "hydrate_upgrade",
+        "s": "pending",
+        "n": 65
+      },
+      {
+        "t": "regime_upgrade",
+        "s": "pending",
+        "n": 1
+      }
+    ],
+    "funding_ok_rows": [
+      {
+        "obs": "10045fc34b6b",
+        "co": 0.017543859649122806,
+        "co_st": "ok",
+        "fund": null,
+        "fund_st": "ok",
+        "cp": [
+          "0x6f1901e9a069db659339b086d50d6e02da93b9ff",
+          "0x9f92c092d92bf12bae1c5ce693181ca87f5d1df6",
+          "0xa6d9b55a6a3a54a9d50ca94c64f00af69c50fd2f"
+        ]
+      }
+    ]
+  },
+  "share_detail": {
+    "n": 164,
+    "gt1": 0,
+    "in_01": 164,
+    "eq1": 6,
+    "min": 0.019330168134665298,
+    "max": 1.0,
+    "p50": 0.7432166677391646
+  },
+  "hydrate_strata": {
+    "by": {
+      "hit|hit": {
+        "ok": 73
+      },
+      "hit|partial": {
+        "ok": 5
+      },
+      "partial|partial": {
+        "gated_hydrate": 86
+      }
+    },
+    "stale_hit_gated": 0,
+    "partial_hit_ok": 0,
+    "persist": {
+      "last_ts": 86,
+      "volume": 86
+    },
+    "mat_ge": 73,
+    "mat_lt": 0
+  },
+  "path_a": {
+    "mono_viol": 0,
+    "similar_ge_checks": 492,
+    "similar_ge_bad": 0
+  },
+  "bounds": {
+    "lifetime_skill_pvalue": {
+      "n": 78,
+      "oob": 0,
+      "min": 6.9719966933424546e-183,
+      "max": 1.0,
+      "p50": 0.06026137441439414
+    },
+    "bot_cadence_score": {
+      "n": 73,
+      "oob": 0,
+      "min": 0.09853575910433895,
+      "max": 0.75,
+      "p50": 0.1575004050279989
+    },
+    "wallet_round_trip_share": {
+      "n": 75,
+      "oob": 0,
+      "min": 0.0,
+      "max": 0.1868932611925204,
+      "p50": 3.2369677590957404e-05
+    },
+    "share_of_side_volume": {
+      "n": 164,
+      "oob": 0,
+      "min": 0.019330168134665298,
+      "max": 1.0,
+      "p50": 0.7432166677391646
+    },
+    "share_of_lifetime_volume": {
+      "n": 78,
+      "oob": 0,
+      "min": 1.17372528036421e-05,
+      "max": 0.6686053881192447,
+      "p50": 0.001139192544641596
+    },
+    "buy_imbalance_1h": {
+      "n": 0,
+      "oob": 0,
+      "min": null,
+      "max": null,
+      "p50": null
+    },
+    "co_trading_score": {
+      "n": 1,
+      "oob": 0,
+      "min": 0.017543859649122806,
+      "max": 0.017543859649122806,
+      "p50": 0.017543859649122806
+    },
+    "lambda_percentile": {
+      "n": 0,
+      "oob": 0,
+      "min": null,
+      "max": null,
+      "p50": null
+    }
+  },
+  "cadence_exact": {
+    "cad_match": 73,
+    "cad_mismatch": 0,
+    "rt_match": 75,
+    "rt_mismatch": 0
+  },
+  "sibling": {
+    "u": 329,
+    "n": 0,
+    "tot": 329,
+    "fe": 164,
+    "live": 165
+  },
+  "knowledge_phase": {
+    "ok|late": 149,
+    "ok|early": 8,
+    "ok|mid": 7
+  },
+  "dormancy": {
+    "ok": 78,
+    "mismatch": 0,
+    "future_last": 0
+  },
+  "ok_null_fields": {
+    "first_funding_token": 1
+  }
+}
