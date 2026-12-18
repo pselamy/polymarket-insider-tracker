@@ -27,7 +27,7 @@ from polymarket_insider_tracker.ingestor.trade_poller import (
     TradePoller,
     redact_error,
 )
-from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, RowDisposition
+from polymarket_insider_tracker.ingestor.trade_rows import row_hash
 from tests.fakes import (
     FakeClock,
     FakeMetadataSync,
@@ -278,7 +278,7 @@ async def test_loss_log_contains_the_interval_reason_and_pages(
     ("reach", "reason"),
     [(True, "continuity-mismatch"), (False, "horizon-expired")],
 )
-def test_open_gap_logs_the_unproven_interval(
+async def test_open_gap_logs_the_unproven_interval(
     fake_redis: FakeAsyncRedis,
     caplog: pytest.LogCaptureFixture,
     reach: bool,
@@ -290,17 +290,24 @@ def test_open_gap_logs_the_unproven_interval(
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
-    poller._provisional = 10
-    proof = ProofResult(reach=reach, continuity=False, oldest=20)
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={"missing-identity": now - 10} if reach else {},
+    )
+    oldest = now - 11 if reach else now - 3
+    server.publish(v2_row(trade_row(timestamp=oldest)))
 
     # Act
-    poller._open_gap(None, proof)
+    await poller.run_cycle()
 
     # Assert
     assert any(
         record.levelno == logging.ERROR
         and record.getMessage()
-        == f"possible data loss: interval [10, 20) unproven ({reason}); boundary frozen"
+        == f"possible data loss: interval [{now - 10}, {oldest}) unproven ({reason}); boundary frozen"
         for record in caplog.records
     )
 
@@ -456,7 +463,7 @@ async def test_restart_within_horizon_clears_pending_check(
     )
 
 
-def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
+async def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
     fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
@@ -465,18 +472,28 @@ def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
-    analysis = PageAnalysis(cutoff=int(clock()))
-    analysis.invalid = [
-        InvalidRow(RowDisposition.INVALID_SCHEMA, f"field-{i}", f"{i:016x}" + "0" * 48)
-        for i in range(7)
-    ]
+    invalid_rows: list[tuple[dict[str, object], str]] = []
+    for field in (
+        "transactionHash",
+        "proxyWallet",
+        "conditionId",
+        "asset",
+        "side",
+        "price",
+        "size",
+    ):
+        row = trade_row(timestamp=int(clock()))
+        del row[field]
+        invalid_rows.append((row, field))
+        server.publish(v2_row(row))
 
     # Act
-    poller._record_analysis(analysis)
+    await poller.run_cycle()
 
     # Assert
     assert [record.getMessage() for record in caplog.records] == [
-        f"invalid trade row {i:016x}: field-{i}" for i in range(5)
+        f"invalid trade row {row_hash(row)[:16]}: {field}"
+        for row, field in reversed(invalid_rows[-5:])
     ]
 
 
@@ -939,14 +956,19 @@ async def test_resolved_outcomes_record_progress(fake_redis: FakeAsyncRedis) -> 
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
     now = int(clock())
-    analysis = PageAnalysis(cutoff=now)
-    analysis.add_rows([trade_row(timestamp=now)], now=now)
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=now)))
 
     # Act
-    await poller._resolve_and_count_outcomes(analysis)
+    await poller.run_cycle()
 
     # Assert
-    assert analysis.resolved_outcomes == 1
+    assert poller.status.outcome_counts["provided"] == 1
 
 
 async def test_lost_restart_clears_pending_check(fake_redis: FakeAsyncRedis) -> None:
