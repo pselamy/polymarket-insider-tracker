@@ -273,7 +273,7 @@ def test_open_gap_logs_the_unproven_interval(
     )
 
 
-def test_closing_a_gap_logs_continuity_proof(
+async def test_closing_a_gap_logs_continuity_proof(
     fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
@@ -282,16 +282,32 @@ def test_closing_a_gap_logs_continuity_proof(
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
-    poller._provisional = 10
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=now - 3)))
+    await poller.run_cycle()
+    server.publish(v2_row(trade_row(timestamp=now - 11, transaction=1)))
     caplog.set_level(logging.INFO)
+    caplog.clear()
 
     # Act
-    poller._close_gaps()
+    await poller.run_cycle()
 
     # Assert
-    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
-        (logging.INFO, "possible-data-loss resolved: a later page proved the frozen boundary")
-    ]
+    assert (
+        sum(
+            record.levelno == logging.INFO
+            and record.getMessage()
+            == "possible-data-loss resolved: a later page proved the frozen boundary"
+            for record in caplog.records
+        )
+        == 1
+    )
 
 
 async def test_failed_outcome_repair_logs_the_lookup_error(
