@@ -146,80 +146,81 @@ class TestGenerateDedupKeyProperty:
 class TestChannelDeliveryModule:
     """Direct behaviour of the extracted channel-delivery coroutines."""
 
-    @pytest.mark.asyncio
-    async def test_record_then_suppressed_as_duplicate(self, fake_redis: FakeAsyncRedis) -> None:
-        history_instance = AlertHistory(fake_redis)
-
-        assert await _channel_delivery.is_channel_suppressed(
-            history_instance, "discord", "0xWallet", "m1"
-        ) == (False, None)
-
-        await _channel_delivery.record_channel_delivery(
-            history_instance, "discord", "0xWallet", "m1"
-        )
-
-        assert await _channel_delivery.is_channel_suppressed(
-            history_instance, "discord", "0xWallet", "m1"
-        ) == (True, "duplicate")
-        assert await _channel_delivery.is_channel_delivered(
-            history_instance, "discord", "0xWallet", "m1"
-        )
-
-    @pytest.mark.asyncio
-    async def test_ambiguous_window_reported(self, fake_redis: FakeAsyncRedis) -> None:
-        history_instance = AlertHistory(fake_redis)
-        await _channel_delivery.record_channel_ambiguous(history_instance, "telegram", "0xw", "m2")
-
-        assert await _channel_delivery.is_channel_suppressed(
-            history_instance, "telegram", "0xw", "m2"
-        ) == (True, "ambiguous_timeout")
-
-    @pytest.mark.asyncio
-    async def test_claim_is_single_flight_and_owner_scoped(
-        self, fake_redis: FakeAsyncRedis
+    @pytest.mark.parametrize(
+        "phase, expected", [("initial", (False, None)), ("recorded", (True, "duplicate"))]
+    )
+    async def test_suppression_before_and_after_delivery(
+        self, fake_redis: FakeAsyncRedis, phase: str, expected: tuple[bool, str | None]
     ) -> None:
-        history_instance = AlertHistory(fake_redis)
-
-        token = await _channel_delivery.claim_channel_send(history_instance, "discord", "0xw", "m3")
-        assert isinstance(token, str) and token
-
-        assert (
-            await _channel_delivery.claim_channel_send(history_instance, "discord", "0xw", "m3")
-            is None
+        # Arrange
+        instance = AlertHistory(fake_redis)
+        if phase == "recorded":
+            await _channel_delivery.record_channel_delivery(instance, "discord", "0xWallet", "m1")
+        # Act
+        result = await _channel_delivery.is_channel_suppressed(
+            instance, "discord", "0xWallet", "m1"
         )
+        # Assert
+        assert result == expected
 
-        assert (
-            await _channel_delivery.release_channel_claim(
-                history_instance, "discord", "0xw", "m3", "not-the-owner"
+    async def test_delivery_is_recorded(self, fake_redis: FakeAsyncRedis) -> None:
+        # Arrange
+        instance = AlertHistory(fake_redis)
+        await _channel_delivery.record_channel_delivery(instance, "discord", "0xWallet", "m1")
+        # Act
+        result = await _channel_delivery.is_channel_delivered(instance, "discord", "0xWallet", "m1")
+        # Assert
+        assert result is True
+
+    async def test_ambiguous_window_reported(self, fake_redis: FakeAsyncRedis) -> None:
+        # Arrange
+        instance = AlertHistory(fake_redis)
+        await _channel_delivery.record_channel_ambiguous(instance, "telegram", "0xw", "m2")
+        # Act
+        result = await _channel_delivery.is_channel_suppressed(instance, "telegram", "0xw", "m2")
+        # Assert
+        assert result == (True, "ambiguous_timeout")
+
+    @pytest.mark.parametrize("outcome", ["token", "second", "foreign", "owner", "reclaim"])
+    async def test_claim_is_single_flight_and_owner_scoped(
+        self, fake_redis: FakeAsyncRedis, outcome: str
+    ) -> None:
+        # Arrange
+        instance = AlertHistory(fake_redis)
+        token = await _channel_delivery.claim_channel_send(instance, "discord", "0xw", "m3")
+        if outcome == "reclaim" and token is not None:
+            await _channel_delivery.release_channel_claim(instance, "discord", "0xw", "m3", token)
+        # Act
+        result: object = token
+        if outcome in ("second", "reclaim"):
+            result = await _channel_delivery.claim_channel_send(instance, "discord", "0xw", "m3")
+        if outcome in ("foreign", "owner"):
+            result = await _channel_delivery.release_channel_claim(
+                instance,
+                "discord",
+                "0xw",
+                "m3",
+                "not-the-owner" if outcome == "foreign" else token or "",
             )
-            is False
-        )
-        assert (
-            await _channel_delivery.release_channel_claim(
-                history_instance, "discord", "0xw", "m3", token
-            )
-            is True
-        )
-        assert (
-            await _channel_delivery.claim_channel_send(history_instance, "discord", "0xw", "m3")
-            is not None
-        )
+        # Assert
+        assert {
+            "token": isinstance(result, str) and bool(result),
+            "second": result is None,
+            "foreign": result is False,
+            "owner": result is True,
+            "reclaim": result is not None,
+        }[outcome]
 
-    @pytest.mark.asyncio
-    async def test_extend_only_renews_current_owner(self, fake_redis: FakeAsyncRedis) -> None:
-        history_instance = AlertHistory(fake_redis)
-        token = await _channel_delivery.claim_channel_send(history_instance, "discord", "0xw", "m4")
-        assert token is not None
-
-        assert (
-            await _channel_delivery.extend_channel_claim(
-                history_instance, "discord", "0xw", "m4", "stale", 120
-            )
-            is False
+    @pytest.mark.parametrize("owner, expected", [(False, False), (True, True)])
+    async def test_extend_only_renews_current_owner(
+        self, fake_redis: FakeAsyncRedis, owner: bool, expected: bool
+    ) -> None:
+        # Arrange
+        instance = AlertHistory(fake_redis)
+        token = await _channel_delivery.claim_channel_send(instance, "discord", "0xw", "m4")
+        # Act
+        result = await _channel_delivery.extend_channel_claim(
+            instance, "discord", "0xw", "m4", (token or "") if owner else "stale", 120
         )
-        assert (
-            await _channel_delivery.extend_channel_claim(
-                history_instance, "discord", "0xw", "m4", token, 120
-            )
-            is True
-        )
+        # Assert
+        assert result is expected
