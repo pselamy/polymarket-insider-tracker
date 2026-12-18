@@ -8,6 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from polymarket_insider_tracker.ingestor.observation_boundary import (
+    BoundaryOrigin,
     LossEvent,
     LossReason,
     ProofResult,
@@ -336,3 +337,31 @@ async def test_provided_outcome_does_not_trigger_metadata_lookup(
 
     # Assert
     assert "unexpected lookup" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("age", "pending", "expected"),
+    [(599, True, False), (600, True, False), (601, True, True), (601, False, False)],
+)
+async def test_restart_walk_stops_early_only_beyond_horizon(
+    fake_redis: FakeAsyncRedis, age: int, pending: bool, expected: bool
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    await poller.boundary.advance(
+        boundary_time=int(clock()) - age,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=int(clock()) - age,
+        identities={},
+    )
+    poller._restart_check_pending = pending
+
+    # Act
+    result = poller._restart_would_reanchor()
+
+    # Assert
+    assert result is expected
