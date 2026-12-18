@@ -193,7 +193,8 @@ Named files, entry points, dependency order:
 
 ## Phase 6: Cross-cutting evidence (future implementation)
 
-- [ ] T018 Bounded current Gamma field/schema qualification receipt (read-only; R01 limits preserved)
+- [x] T018 Bounded current Gamma field/schema qualification receipt (read-only; R01 limits preserved)
+  *2026-12-18 receipt*: [two anonymous GETs, no observed schema drift](evidence/t018-gamma-schema-receipt.md); R01 unit and freshness limits remain.
 - [ ] T019a Full pipeline/storage/output/failure/restart/integration evidence per
   `quickstart.md` journey scenarios 1–10 (SC-001–008) **in the pre-T027 posture**: the completion evidence of
   the 004 release, not gated by T027. Depends on T010, T015a, T016, T017 and the pre-T027 literals of
@@ -204,7 +205,8 @@ Named files, entry points, dependency order:
   *2026-12-16 correction*: display is implemented; service-backed journeys remain outstanding.
 - [ ] T019b The same journeys **in the post-T027 posture** (`004.2` rows, scoring wallet group), run in the
   gate-opening change. Depends on a T027 PASS receipt, T015b and the post-T027 literals of T021–T026.
-- [ ] T020 Real PostgreSQL/Redis parity + migration downgrade exercise (disposable DB only)
+- [x] T020 Real PostgreSQL/Redis parity + migration downgrade exercise (disposable DB only)
+  *Existing CI receipt (2026-12-18)*: [PostgreSQL and Redis required checks](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/50218501321/job/154880040523) on main ancestor `ba4bcf9b1f06ece28f0f711dc715908d9a545040` passed the 52-case real Redis contract, including real PostgreSQL stamped/volume-less persistence, old-row reads and Redis expiry; its services profile also upgraded, downgraded and re-upgraded a disposable PostgreSQL database with cleanup, and the separate relationships schema round trip passed. No T020 service exercise was run on this host. This evidence does not complete T019a.
 - [ ] T027 **ENTRY GATE for the wallet group** — wallet-subject qualification receipt (needs explicit
   authorization for read-only anonymous probes; Patrick authorised Part B on 2026-10-25 and its run 1
   ran on 2026-10-26/27; no Part A probe has run). No implementation task
