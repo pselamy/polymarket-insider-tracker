@@ -38,6 +38,7 @@ def _trade() -> TradeEvent:
 async def test_a_trade_over_the_thresholds_is_dropped_when_its_confidence_is_below_the_floor() -> (
     None
 ):
+    # Arrange
     metadata = FakeMetadataSync()
     metadata.fallback = MarketMetadata(
         condition_id="market_edge",
@@ -48,20 +49,45 @@ async def test_a_trade_over_the_thresholds_is_dropped_when_its_confidence_is_bel
     )
     detector = _TimidDetector(metadata)
 
+    # Act
     signal = await detector.analyze(
         _trade(), daily_volume=Decimal("1000000"), book_depth=Decimal("100000")
     )
 
+    # Assert
     assert signal is None
 
 
 def test_a_negative_volume_threshold_yields_no_niche_boost_and_a_floored_confidence() -> None:
+    # Arrange
     detector = SizeAnomalyDetector(FakeMetadataSync(), volume_threshold=-0.02)
 
-    confidence, factors = detector.calculate_confidence(
+    # Act
+    confidence, _ = detector.calculate_confidence(
         volume_impact=0.05, book_impact=0.0, is_niche=True
     )
 
+    # Assert
     assert confidence == 0.0
+
+
+def test_a_negative_volume_threshold_does_not_add_a_niche_factor() -> None:
+    # Arrange
+    detector = SizeAnomalyDetector(FakeMetadataSync(), volume_threshold=-0.02)
+
+    # Act
+    _, factors = detector.calculate_confidence(volume_impact=0.05, book_impact=0.0, is_niche=True)
+
+    # Assert
     assert set(factors) == {"volume_impact"}
+
+
+def test_a_negative_volume_threshold_produces_a_negative_volume_factor() -> None:
+    # Arrange
+    detector = SizeAnomalyDetector(FakeMetadataSync(), volume_threshold=-0.02)
+
+    # Act
+    _, factors = detector.calculate_confidence(volume_impact=0.05, book_impact=0.0, is_niche=True)
+
+    # Assert
     assert factors["volume_impact"] < 0
