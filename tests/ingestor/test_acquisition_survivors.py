@@ -1,5 +1,7 @@
 """Offline regression cases for acquisition boundary propagation."""
 
+import asyncio
+
 import httpx
 import pytest
 
@@ -54,8 +56,18 @@ def test_invalid_page_limit_explains_range() -> None:
         V2TradesSource(client, url="https://example.test", coverage="all", max_pages=0)
 
 
-async def test_default_budget_uses_injected_clock_and_sleep() -> None:
+async def test_default_budget_uses_injected_clock_and_sleep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Arrange
+    real_sleep = asyncio.sleep
+
+    async def bounded_sleep(seconds: float) -> None:
+        if seconds >= 1:
+            raise RuntimeError("unexpected real budget sleep")
+        await real_sleep(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", bounded_sleep)
     clock = FakeClock(100.0)
     server = FakeV2TradesServer(clock=clock)
     source = V2TradesSource(
