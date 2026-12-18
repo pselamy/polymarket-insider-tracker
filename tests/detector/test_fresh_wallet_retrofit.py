@@ -1,5 +1,6 @@
 """Additional fresh-wallet boundary and evaluation invariants."""
 
+import logging
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import cast
@@ -63,3 +64,88 @@ async def test_evaluation_preserves_timestamp_and_classification(
 
     # Assert
     assert (result.evaluated_at, result.classification, result.boundary) == (instant, expected, 5)
+
+
+@pytest.mark.parametrize("boundary", [1, 2**53 - 1])
+def test_boundary_accepts_both_limits(boundary: int) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+
+    # Act
+    detector = FreshWalletDetector(analyzer, fresh_transaction_boundary=boundary)
+
+    # Assert
+    assert detector.fresh_transaction_boundary == boundary
+
+
+@pytest.mark.parametrize("nonce", [0, 2**53 - 2])
+def test_legacy_nonce_accepts_both_limits(nonce: int) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+
+    # Act
+    with pytest.deprecated_call():
+        detector = FreshWalletDetector(analyzer, max_nonce=nonce)
+
+    # Assert
+    assert detector.fresh_transaction_boundary == nonce + 1
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"max_nonce": True}, "max_nonce must be an integer, not boolean"),
+        ({"max_nonce": -1}, "max_nonce must be a non-negative integer"),
+        (
+            {"fresh_transaction_boundary": True},
+            "fresh_transaction_boundary must be an integer, not boolean",
+        ),
+        (
+            {"max_nonce": 5, "fresh_transaction_boundary": 5},
+            "Conflicting parameters: fresh_transaction_boundary=5 does not match max_nonce=5 (expected 6)",
+        ),
+    ],
+)
+def test_constructor_errors_have_exact_message(kwargs: dict[str, int], message: str) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+
+    # Act
+    with pytest.raises(ValueError) as error:
+        FreshWalletDetector(analyzer, **kwargs)
+
+    # Assert
+    assert str(error.value) == message
+
+
+@pytest.mark.parametrize(
+    ("size", "nonce", "expected"),
+    [
+        ("100", 2, "Trade trade123 below minimum size: 50.0 < 1000"),
+        (
+            "3000",
+            5,
+            "Wallet 0x1234567890123456789012345678901234567890 is not fresh (nonce=5, age=24.0)",
+        ),
+        (
+            "3000",
+            2,
+            "Fresh wallet signal: wallet=0x12345678..., market=market123..., size=1500.0, confidence=0.50",
+        ),
+    ],
+)
+async def test_evaluation_logs_its_decision(
+    size: str, nonce: int, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+    analyzer.register(create_wallet_profile(nonce=nonce))
+    detector = FreshWalletDetector(analyzer)
+    trade = create_trade_event(size=Decimal(size))
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger="polymarket_insider_tracker.detector.fresh_wallet"):
+        await detector.evaluate(trade, evaluated_at=datetime(2026, 1, 2, tzinfo=UTC))
+
+    # Assert
+    assert caplog.messages == [expected]
