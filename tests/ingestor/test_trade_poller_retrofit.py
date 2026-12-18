@@ -15,6 +15,11 @@ from polymarket_insider_tracker.ingestor.observation_boundary import (
     ProofResult,
 )
 from polymarket_insider_tracker.ingestor.page_analysis import PageAnalysis
+from polymarket_insider_tracker.ingestor.source_types import (
+    ResponseHeaders,
+    TradesPage,
+    TradesRequest,
+)
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     TradePoller,
@@ -593,3 +598,103 @@ async def test_restart_advances_the_saved_request_end(fake_redis: FakeAsyncRedis
 
     # Assert
     assert server.requests[0].params["end"] == str(saved_end + 1)
+
+
+@pytest.mark.parametrize("missing", ["start", "oldest"])
+def test_gap_requires_both_interval_endpoints(fake_redis: FakeAsyncRedis, missing: str) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._provisional = None if missing == "start" else 10
+    proof = ProofResult(reach=False, continuity=False, oldest=None if missing == "oldest" else 20)
+
+    # Act / Assert
+    with pytest.raises(AssertionError):
+        poller._open_gap(None, proof)
+
+
+@pytest.mark.parametrize("operation", ["retain", "advance"])
+async def test_completed_delivery_is_persisted_after_stop(
+    fake_redis: FakeAsyncRedis, operation: str
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+
+    async def stop_after_delivery(_trade: TradeEvent) -> None:
+        poller._stop_event.set()
+
+    poller = TradePoller(
+        stop_after_delivery,
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+    )
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    analysis = PageAnalysis(cutoff=now)
+    analysis.add_rows([trade_row(timestamp=now)], now=now)
+    page = TradesPage(
+        request=TradesRequest(offset=0, taker_only=False, start=0, end=now),
+        rows=(),
+        received_at=clock(),
+        attempts=1,
+        http_status=200,
+        body_sha256="",
+        headers=ResponseHeaders(None, None, None),
+    )
+
+    # Act
+    if operation == "retain":
+        await poller._retain_provisionally(page, analysis)
+    else:
+        await poller._advance_proven(page, analysis)
+
+    # Assert
+    assert (
+        poller.boundary.checkpoint is not None
+        and poller.boundary.checkpoint.last_request_end == now
+    )
+
+
+async def test_provisional_page_reports_provider_lag(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    analysis = PageAnalysis(cutoff=now)
+    analysis.add_rows([trade_row(timestamp=now - 3)], now=now)
+    page = TradesPage(
+        request=TradesRequest(offset=0, taker_only=False, start=0, end=now),
+        rows=(),
+        received_at=clock(),
+        attempts=1,
+        http_status=200,
+        body_sha256="",
+        headers=ResponseHeaders(None, None, None),
+    )
+
+    # Act
+    await poller._retain_provisionally(page, analysis)
+
+    # Assert
+    assert poller.status.provider_lag_seconds == 3
