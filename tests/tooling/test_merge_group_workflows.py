@@ -1,9 +1,10 @@
 """Workflow trigger and concurrency contracts shared by every workflow.
 
-Every workflow keeps the merge_group trigger the GitHub merge queue depends on, and only the
-latest commit of a pull request runs CI: pull-request runs are grouped per pull request and cancel
-in progress, while pushes to main, merge-queue entries and manual runs are grouped per commit and
-never cancelled (docs/relentless-ci-adoption.md, "CI run cancellation").
+CI workflows keep the merge_group trigger the GitHub merge queue depends on, and only the
+latest commit of a pull request runs CI. Manual-only workflows are outside the merge queue.
+Pull-request runs are grouped per pull request and cancel in progress, while pushes to main,
+merge-queue entries and manual runs are grouped per commit and never cancelled
+(docs/relentless-ci-adoption.md, "CI run cancellation").
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import yaml
 
 WORKFLOW_DIRECTORY = Path(__file__).parents[2] / ".github" / "workflows"
 WORKFLOW_FILES = ("ci.yml", "relentless-ci.yml", "mutation.yml")
+MANUAL_ONLY_WORKFLOW_FILES = ("quickstart-timing.yml",)
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -31,7 +33,12 @@ def _load(name: str) -> dict[str, Any]:
 
 def test_every_workflow_file_is_covered_by_the_merge_group_contract() -> None:
     present = {path.name for path in WORKFLOW_DIRECTORY.glob("*.yml")}
-    assert present == set(WORKFLOW_FILES)
+    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES)
+
+
+@pytest.mark.parametrize("name", MANUAL_ONLY_WORKFLOW_FILES)
+def test_manual_only_workflow_has_no_other_triggers(name: str) -> None:
+    assert _load(name)["on"] == {"workflow_dispatch": ""}
 
 
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
