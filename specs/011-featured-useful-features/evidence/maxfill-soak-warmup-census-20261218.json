@@ -1,0 +1,133 @@
+{
+  "mark": "2026-12-18T16:14:16Z",
+  "n_useful": 14,
+  "contracts": {
+    "fully_enriched": 7,
+    "live_as_of": 7
+  },
+  "nested_under_core": 0,
+  "useful_status": {
+    "gated": 14
+  },
+  "field_nonnull": {
+    "lambda_percentile": 14,
+    "size_over_implied_depth": 4,
+    "co_trading_score": 14,
+    "similar_size_count_5m": 14,
+    "insider_knowledge_phase": 14,
+    "lifetime_skill_pvalue": 5,
+    "lifetime_realized_pnl": 2,
+    "lifetime_roi": 2,
+    "size_vs_wallet_median": 5,
+    "bot_cadence_score": 5,
+    "wallet_round_trip_share": 5
+  },
+  "field_status": {
+    "lifetime_dormancy_days": {
+      "gated_hydrate": 9,
+      "missing_lifetime_ts": 5
+    },
+    "lifetime_skill_pvalue": {
+      "gated_hydrate": 9,
+      "ok": 5
+    },
+    "lifetime_realized_pnl": {
+      "gated_hydrate": 9,
+      "ok": 2,
+      "realized_pnl_missing": 3
+    },
+    "lifetime_roi": {
+      "gated_hydrate": 9,
+      "ok": 2,
+      "roi_inputs_missing": 3
+    },
+    "size_vs_wallet_median": {
+      "gated_hydrate": 9,
+      "ok": 5
+    },
+    "bot_cadence_score": {
+      "gated_hydrate": 9,
+      "ok": 5
+    },
+    "wallet_round_trip_share": {
+      "gated_hydrate": 9,
+      "ok": 5
+    },
+    "lambda_percentile": {
+      "gated_lambda": 14
+    },
+    "size_over_implied_depth": {
+      "gated_lambda": 14
+    },
+    "co_trading_score": {
+      "gated_funding_cluster": 14
+    },
+    "prior_category_win_rate": {
+      "gated_hydrate": 14
+    },
+    "wallet_self_cluster_share": {
+      "gated_funding_cluster": 14
+    },
+    "similar_size_count_5m": {
+      "ok": 14
+    },
+    "insider_knowledge_phase": {
+      "ok": 14
+    }
+  },
+  "wallets_since_mark": [
+    [
+      "partial",
+      true,
+      true,
+      true,
+      true,
+      6
+    ],
+    [
+      "hit",
+      true,
+      true,
+      true,
+      true,
+      3
+    ]
+  ],
+  "work": [
+    [
+      "pending",
+      "classifier_control",
+      9
+    ],
+    [
+      "completed",
+      "insert_time",
+      7
+    ],
+    [
+      "abandoned",
+      "classifier_control",
+      5
+    ],
+    [
+      "pending",
+      "insert_time",
+      4
+    ],
+    [
+      "pending",
+      "hydrate_upgrade",
+      3
+    ],
+    [
+      "completed",
+      "hydrate_upgrade",
+      2
+    ],
+    [
+      "abandoned",
+      "insert_time",
+      1
+    ]
+  ]
+}

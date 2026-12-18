@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -403,7 +403,14 @@ def _hydrate_map(payload: object | None) -> dict[str, Any] | None:
 def _hydrate_ts(hydrate: dict[str, Any] | None, key: str) -> datetime | None:
     if hydrate is None:
         return None
-    return _parse_ts(hydrate.get(key))
+    value = hydrate.get(key)
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return datetime.fromtimestamp(value, tz=UTC)
+    if isinstance(value, float):
+        return datetime.fromtimestamp(int(value), tz=UTC)
+    return _parse_ts(value)
 
 
 def _hydrate_decimal(hydrate: dict[str, Any] | None, key: str) -> Decimal | None:
