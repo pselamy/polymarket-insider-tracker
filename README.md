@@ -385,6 +385,14 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 ## Development
 
+Install the git hooks and run the complete hook set with the locked runner:
+
+```bash
+uv sync --locked --all-extras
+uv run --locked prek install
+uv run --locked prek run --all-files
+```
+
 ```bash
 uv run python scripts/verify.py --profile static
 uv run python scripts/verify.py --profile compatibility
