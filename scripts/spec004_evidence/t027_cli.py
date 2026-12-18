@@ -30,6 +30,7 @@ from scripts.spec004_evidence import t027_partb as pb
 from scripts.spec004_evidence import t027_walk as tw
 from scripts.spec004_evidence.json_shapes import Obj, as_array, as_int, as_object, as_text
 from scripts.spec004_evidence.t027_budget import RequestBudget
+from scripts.spec004_evidence.t027_receipt_builder import build as build_receipt
 from scripts.spec004_evidence.t027_receipts import recording_client
 
 ROWS_PER_PAGE = 1000
@@ -391,6 +392,12 @@ def sample_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def receipt_command(args: argparse.Namespace) -> int:
+    receipt = build_receipt(args.manifest, args.run_dir)
+    args.out.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description="T027 Part B sample, plan, walk and judge commands.")
     sub = top.add_subparsers(dest="command", required=True)
@@ -419,6 +426,10 @@ def parser() -> argparse.ArgumentParser:
     judge.add_argument("--plan", type=Path, required=True)
     judge.add_argument("--provenance", type=Path)
     judge.add_argument("--out", type=Path, required=True)
+    receipt = sub.add_parser("receipt")
+    receipt.add_argument("--manifest", type=Path, required=True)
+    receipt.add_argument("--run-dir", type=Path, required=True)
+    receipt.add_argument("--out", type=Path, required=True)
     return top
 
 
@@ -427,6 +438,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "plan": plan_command,
     "walk": walk_command,
     "judge": judge_command,
+    "receipt": receipt_command,
 }
 
 
