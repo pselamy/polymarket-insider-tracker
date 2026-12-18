@@ -10,4 +10,8 @@ The job reports these passing node IDs (all in `tests/integration/test_redis_con
 
 The job also passed `tests/integration/test_wallet_relationships_migration.py::test_wallet_relationships_migration_round_trip` using a disposable database. The services profile's `runtime-migrations` phase (a script phase, not a pytest node) reported a temporary database, migration states `005_drop_wallet_relationships`, `004_terminal_errors`, `005_drop_wallet_relationships`, a successful async query, and successful cleanup. This shows an upgrade to head, a one-revision downgrade, and re-upgrade in the disposable database.
 
-**T020 remains unchecked.** The log does not show a downgrade of the whole schema to base followed by a full re-upgrade. The wallet-relationships round trip and the `005` → `004` → `005` phase do not establish that broader exercise.
+**Historical qualification:** The earlier log does not show a downgrade of the whole schema to base followed by a full re-upgrade. The wallet-relationships round trip and the `005` → `004` → `005` phase do not establish that broader exercise.
+
+## Whole-schema completion (2026-12-18)
+
+The successful main push [CI run 50247602951](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/50247602951) and its [PostgreSQL and Redis required checks job](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/50247602951/job/154974890772) ran at commit `41904495ae7edf64c8f7c4132fe1a84711287b29`. The job log reports `tests/integration/test_schema_migration_roundtrip.py::test_whole_schema_migration_round_trip PASSED`. In a disposable PostgreSQL database, the test verified that downgrade to `base` left no application tables and that the re-upgrade to head reproduced the reflected schema. Together with the earlier parity evidence, this completes T020.

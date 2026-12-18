@@ -207,6 +207,7 @@ Named files, entry points, dependency order:
   gate-opening change. Depends on a T027 PASS receipt, T015b and the post-T027 literals of T021–T026.
 - [x] T020 Real PostgreSQL/Redis parity + migration downgrade exercise (disposable DB only)
   *Existing CI receipt (2026-12-18)*: [PostgreSQL and Redis required checks](https://github.com/pselamy/polymarket-insider-tracker/actions/runs/50218501321/job/154880040523) on main ancestor `ba4bcf9b1f06ece28f0f711dc715908d9a545040` passed the 52-case real Redis contract, including real PostgreSQL stamped/volume-less persistence, old-row reads and Redis expiry; its services profile also upgraded, downgraded and re-upgraded a disposable PostgreSQL database with cleanup, and the separate relationships schema round trip passed. No T020 service exercise was run on this host. This evidence does not complete T019a.
+  *Whole-schema completion (2026-12-18)*: The [services receipt](evidence/t020-services-receipt.md#whole-schema-completion-2026-12-18) records the passing main CI test of downgrade to base and re-upgrade of the entire reflected schema.
 - [ ] T027 **ENTRY GATE for the wallet group** — wallet-subject qualification receipt (needs explicit
   authorization for read-only anonymous probes; Patrick authorised Part B on 2026-10-25 and its run 1
   ran on 2026-10-26/27; no Part A probe has run). No implementation task
