@@ -463,13 +463,14 @@ async def test_delivery_accumulates_callback_duration(
         clock=clock,
         sleeper=clock.sleep,
     )
-    analysis = PageAnalysis(cutoff=int(clock()))
-    analysis.add_rows(
-        [trade_row(timestamp=int(clock()), transaction=i) for i in (1, 2)], now=int(clock())
-    )
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=0)))
+    await poller.run_cycle()
+    clock.advance(1)
+    for transaction in (1, 2):
+        server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=transaction)))
 
     # Act
-    await poller._deliver(list(analysis.observations.values()))
+    await poller.run_cycle()
 
     # Assert
     assert poller.status.processing_lag_seconds == 2 * duration
@@ -511,15 +512,24 @@ async def test_callback_failure_logs_short_identity_and_error(
         clock=clock,
         sleeper=clock.sleep,
     )
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=1)))
+    await poller.run_cycle()
+    clock.advance(1)
+    row = trade_row(timestamp=int(clock()), transaction=2)
     analysis = PageAnalysis(cutoff=int(clock()))
-    analysis.add_rows([trade_row(timestamp=int(clock()))], now=int(clock()))
+    analysis.add_rows([row], now=int(clock()))
     (observation,) = analysis.observations.values()
+    server.publish(v2_row(row))
 
     # Act
-    await poller._deliver_one(observation)
+    await poller.run_cycle()
 
     # Assert
-    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+    assert [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.getMessage().startswith("trade callback failed")
+    ] == [
         (
             logging.ERROR,
             f"trade callback failed for {observation.identity[:12]}: delivery unavailable",
@@ -793,34 +803,81 @@ async def test_overdue_cycle_does_not_add_a_minimum_delay(fake_redis: FakeAsyncR
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    sleeping = asyncio.Event()
+    delays: list[float] = []
+
+    def advance_during_cycle(state: IngestionState) -> None:
+        if state is IngestionState.RUNNING:
+            clock.advance(100)
+
+    async def record_delay(delay: float) -> None:
+        delays.append(delay)
+        sleeping.set()
+        await asyncio.Event().wait()
+
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=record_delay,
+        on_state_change=advance_during_cycle,
     )
-    before = clock()
 
     # Act
-    await poller._wait_for_next_cycle(before - 100)
+    task = asyncio.create_task(poller.start())
+    try:
+        async with asyncio.timeout(1):
+            await sleeping.wait()
+    finally:
+        async with asyncio.timeout(1):
+            await poller.stop()
+            await task
 
     # Assert
-    assert clock() == before
+    assert delays == [0.0]
 
 
 async def test_interruptible_operation_registers_its_task(fake_redis: FakeAsyncRedis) -> None:
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
-    )
+    sleeping = asyncio.Event()
+    cancelled = asyncio.Event()
 
-    async def current_operation() -> bool:
-        return poller._interruptible is asyncio.current_task()
+    async def hold_cycle(_delay: float) -> None:
+        sleeping.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=hold_cycle,
+    )
+    task = asyncio.create_task(poller.start())
+    async with asyncio.timeout(1):
+        await sleeping.wait()
 
     # Act
-    registered = await poller._interruptibly(current_operation())
+    try:
+        async with asyncio.timeout(1):
+            await poller.stop()
+            await task
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     # Assert
-    assert registered is True
+    assert cancelled.is_set()
 
 
 async def test_resolved_outcomes_record_progress(fake_redis: FakeAsyncRedis) -> None:
