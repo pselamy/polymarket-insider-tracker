@@ -193,6 +193,8 @@ class V2TradesSource:
         max_pages: int = MAX_WALK_PAGES,
         max_retries: int = MAX_RETRIES,
     ) -> None:
+        if not 1 <= max_pages <= MAX_WALK_PAGES:
+            raise ValueError(f"max_pages must be between 1 and {MAX_WALK_PAGES}")
         self._url = url
         self._taker_only = coverage == "taker-only"
         self._clock = clock

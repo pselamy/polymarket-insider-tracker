@@ -125,6 +125,8 @@ class CursorWalk:
         max_retries: int = MAX_RETRIES,
         is_cancelled: CancellationCheck | None = None,
     ) -> None:
+        if not 1 <= max_pages <= MAX_WALK_PAGES:
+            raise ValueError(f"max_pages must be between 1 and {MAX_WALK_PAGES}")
         self._transport = transport
         self._budget = budget if budget is not None else AttemptBudget()
         self._clock = clock
