@@ -68,7 +68,7 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `trades_10m`, `trades_1h` | 3 | trade_features | useful_market_counts | FP-once full 7d admitted tape (no row cap) | ready | tests/ingestor/test_useful_market_counts.py |
 | `unique_traders_24h` | 3 | trade_features | useful_market_counts | full 7d admitted tape (no row cap) | ready | tests/ingestor/test_useful_market_counts.py |
 | `buy_imbalance_1h` | 3 | trade_features | useful_signed_flow | convention-signed; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py |
-| `first_funding_token` | 4 | trade_features | useful_funding_cluster | null when decode fails / no exact funder | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
+| `first_funding_token` | 4 | trade_features | useful_funding_cluster | null when decode fails / no exact funder; never ok+null | gated_funding_cluster / funding_token_missing | tests/ingestor/test_useful_funding_cluster.py |
 | `lifetime_last_trade_ts` | 4 | trade_features | useful_lifetime | hydrate dualism | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `lifetime_is_first_trade` | 4 | trade_features | useful_lifetime | true only on hydrate hit empty walk | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `lifetime_volume_usdc` | 4 | trade_features | useful_lifetime | hydrate dualism | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
