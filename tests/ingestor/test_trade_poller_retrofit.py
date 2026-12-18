@@ -210,14 +210,32 @@ async def test_state_transition_logs_old_and_new_state_at_expected_level(
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
+    now = int(clock())
+    if state is IngestionState.POSSIBLE_DATA_LOSS:
+        await poller.boundary.advance(
+            boundary_time=now - 10,
+            origin=BoundaryOrigin.FIRST_START,
+            last_request_end=now - 10,
+            identities={},
+        )
+        server.publish(v2_row(trade_row(timestamp=now)))
+    if state is IngestionState.DEGRADED:
+        server.fail_next(server_error(503), times=5)
+    if state is IngestionState.FAILED:
+        server.fail_next(terminal(403))
     caplog.set_level(logging.INFO)
 
     # Act
-    poller._set_state(state)
+    await poller.run_cycle()
 
     # Assert
-    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
-        (level, f"ingestion state: stopped -> {state.value}")
+    assert [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.getMessage().startswith("ingestion state:")
+    ] == [
+        (logging.INFO, "ingestion state: stopped -> starting"),
+        (level, f"ingestion state: starting -> {state.value}"),
     ]
 
 
