@@ -7,6 +7,7 @@ from fakeredis import FakeAsyncRedis
 from hypothesis import given
 from hypothesis import strategies as st
 
+from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.observation_boundary import (
     BoundaryOrigin,
     LossEvent,
@@ -434,3 +435,65 @@ def test_record_analysis_keeps_zero_as_the_latest_seen_timestamp(
 
     # Assert
     assert poller._tallies.latest_seen_at == 0
+
+
+async def test_delivery_accumulates_callback_duration(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+
+    async def slow_callback(_trade: TradeEvent) -> None:
+        clock.advance(2)
+
+    poller = TradePoller(
+        slow_callback,
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+    )
+    analysis = PageAnalysis(cutoff=int(clock()))
+    analysis.add_rows(
+        [trade_row(timestamp=int(clock()), transaction=i) for i in (1, 2)], now=int(clock())
+    )
+
+    # Act
+    await poller._deliver(list(analysis.observations.values()))
+
+    # Assert
+    assert poller.status.processing_lag_seconds == 4.0
+
+
+async def test_callback_failure_logs_short_identity_and_error(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+
+    async def fail_callback(_trade: TradeEvent) -> None:
+        raise RuntimeError("delivery unavailable")
+
+    poller = TradePoller(
+        fail_callback,
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+    )
+    analysis = PageAnalysis(cutoff=int(clock()))
+    analysis.add_rows([trade_row(timestamp=int(clock()))], now=int(clock()))
+    (observation,) = analysis.observations.values()
+
+    # Act
+    await poller._deliver_one(observation)
+
+    # Assert
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (
+            logging.ERROR,
+            f"trade callback failed for {observation.identity[:12]}: delivery unavailable",
+        )
+    ]
