@@ -1,16 +1,15 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 30,
+    "revision": 31,
     "created_at": "2026-12-14",
-    "updated_at": "2026-12-17",
-    "command": "backlog-catchup-dec17b",
+    "updated_at": "2026-12-18",
+    "command": "backlog-catchup-dec18",
     "changed": [
       "meta",
-      "evidence",
+      "coverage",
       "stories",
-      "tasks",
-      "decisions"
+      "tasks"
     ]
   },
   "project": {
@@ -27,8 +26,9 @@
       "Live GitHub tracker snapshot covers all active open issues, published epics #268, #270-#271, and #240 (plus closed epic #269), published stories #272-#308, bug #311, prek story #315, open PRs, and merged records/Feature-005 PRs (#252, #262-#267, #309, #310, #312, #313, #314); older historical closed issues and PRs were not enumerated.",
       "External screenshot image linked in issue #93 (https://github.com/user-attachments/assets/592867ca-e30f-4cd8-8b4e-a680bc8b400b) was not fetched.",
       "External owner coordination notes referenced by #251 are outside the repository and were not accessed.",
-      "Live external probes (Polymarket Data API, Gamma API T018, Polygon RPC, Discord/Telegram) and clean-checkout <5-minute timing (NFR-004) have not been executed yet.",
-      "mutmut==3.8.0 (pinned in .github/workflows/mutation.yml:84) native support for score floors, survivor exit codes, or config-level equivalent-mutant handling beyond [tool.mutmut] keys in pyproject.toml:188-267 and inline '# pragma: no mutate' noted in docs/relentless-ci-adoption.md:1295 has not yet been verified against live tool execution."
+      "The T018 Gamma schema probe and warm-cache clean-checkout timing receipt were recorded in PRs #377 and #378; a cold-cache timing was not measured. This backlog does not assert new Polymarket Data API, Polygon RPC, Discord, or Telegram live probes.",
+      "mutmut==3.8.0 (pinned in .github/workflows/mutation.yml:84) native support for score floors, survivor exit codes, or config-level equivalent-mutant handling beyond [tool.mutmut] keys in pyproject.toml:188-267 and inline '# pragma: no mutate' noted in docs/relentless-ci-adoption.md:1295 has not yet been verified against live tool execution.",
+      "GitHub parent-issue API returned no parent for #366, #368, #369, #374, #376, and #382 as of 2026-12-18; backlog epic associations are inferred from scope, not asserted tracker hierarchy."
     ]
   },
   "evidence": {
@@ -5214,7 +5214,7 @@
       "id": "S3.9",
       "parent": "E3",
       "title": "Execute and record clean-checkout <5-minute foundation timing receipt (NFR-004, NFR-005)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Independently verifiable timing exercise separated from walkthrough authoring (S3.8) with explicit network/cache/interval bounds per README.md:29-33.",
       "size": "S",
@@ -5240,7 +5240,8 @@
         "C14",
         "C32"
       ],
-      "existing_id": "#297"
+      "existing_id": "#297",
+      "status_reason": "Issue #297 closed by PR #378 (3a49ce806a7b6c8ae8007ba91cb54e92443bbeea), following timing workflow PR #371 (4f9d5846df9eb93059ddde790c55bccdd027dc93). PIT-NFR-016 delivered: 18.2 s, warm cache; cold cache not measured."
     },
     {
       "id": "S3.10",
@@ -5533,7 +5534,7 @@
       "id": "S5.3",
       "parent": "E5",
       "title": "Retrofit second measured module (ingestor/trade_rows.py) without modifying mutation_gate.py and queue remaining per-module sub-issues under #240",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Advances #240 retrofits cleanly to ingestor/trade_rows.py under the reviewed S5.1 design note without extending scripts/mutation_gate.py, and queues individual per-module sub-issues.",
       "size": "M",
@@ -5557,7 +5558,7 @@
         "C32"
       ],
       "existing_id": "#308",
-      "status_reason": "Issue #308 remains open and in progress; PR #364 addressed separately filed defect #363, without completing the retrofit."
+      "status_reason": "Issue #308 closed by PR #372 (dd2416e8a65cea8530c2f8e18c674a802070674c), which also closed #368. The PR explicitly did not create the remaining module sub-issues; T5.3.2 remains open despite issue closure. Four proposed equivalent mutants remain subject to review."
     },
     {
       "id": "S1.9",
@@ -5790,7 +5791,8 @@
         "C15",
         "C32"
       ],
-      "existing_id": "#301"
+      "existing_id": "#301",
+      "status_reason": "Issue #301 remains open. T018 and PIT-FR-092 delivered by PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1); T020 remains incomplete. PR #381 records partial service evidence and #383 proposes the whole-schema round trip for #382; both are open."
     },
     {
       "id": "S4.5a",
@@ -6014,7 +6016,8 @@
       ],
       "evidence": [
         "C32"
-      ]
+      ],
+      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner has not authorized the budget and the run has not been performed."
     },
     {
       "id": "S3.13",
@@ -6046,7 +6049,7 @@
       "parent": "E3",
       "existing_id": "#330",
       "title": "Resolve zero deduplication window configuration failure",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track the GitHub issue under its parent epic #270.",
       "size": "S",
@@ -6064,7 +6067,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #330 remains open; zero passes configuration validation but Redis rejects zero expiry."
+      "status_reason": "Issue #330 closed by PR #373 (ba4bcf9b1f06ece28f0f711dc715908d9a545040); PIT-DEC-032 requires a positive deduplication window and supplies the migration note."
     },
     {
       "id": "S3.15",
@@ -6195,6 +6198,132 @@
         "C32"
       ],
       "status_reason": "Issue #363 closed completed; PR #364 merged as c433491a7f27f7ce40273778c021fbd52e789e24. GitHub reports no parent issue; E3 is the topical backlog placement."
+    },
+    {
+      "id": "S3.18",
+      "parent": "E3",
+      "existing_id": "#366",
+      "title": "Bound provider decimals and reject unsafe values",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Bound provider decimals and reject unsafe values.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #366."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #367 (4f4a1e3416cb903d47765c016ea0466182e36fc9) closed #366 with bounded provider decimals and a compatibility note. GitHub reports no parent issue; backlog epic association is inferred from scope."
+    },
+    {
+      "id": "S5.7",
+      "parent": "E5",
+      "existing_id": "#368",
+      "title": "Split remaining multi-assertion ingestor tests",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Split remaining multi-assertion ingestor tests.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #368."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #372 (dd2416e8a65cea8530c2f8e18c674a802070674c) closed #368 with test separation. GitHub reports no parent issue; backlog epic association is inferred from scope."
+    },
+    {
+      "id": "S3.19",
+      "parent": "E3",
+      "existing_id": "#369",
+      "title": "Canonicalize signed zero in observation identities",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Canonicalize signed zero in observation identities.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #369."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #370 (a6786fa03c289d7d1fe0142f20bb3aedff42f51c) closed #369; retained identity changes are documented. GitHub reports no parent issue; backlog epic association is inferred from scope."
+    },
+    {
+      "id": "S3.20",
+      "parent": "E3",
+      "existing_id": "#374",
+      "title": "Align documented validation diagnostics with CLI output",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Align documented validation diagnostics with CLI output.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #374."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #379 (1a268a07e7bbb8329338bc1cf6cb0e29f13c9656) closed #374, correcting documented sanitized messages and adding drift coverage. GitHub reports no parent issue; backlog epic association is inferred from scope."
+    },
+    {
+      "id": "S4.7",
+      "parent": "E4",
+      "existing_id": "#376",
+      "title": "Build enforcing T027 Part B run harness",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "M",
+      "benefit": "Build enforcing T027 Part B run harness.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #376."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #376 remains open. Step 1 merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a); step 2 PR #384 is open. Remaining enforcement and owner authorization are required before a run. GitHub reports no parent issue; backlog epic association is inferred from scope."
+    },
+    {
+      "id": "S4.8",
+      "parent": "E4",
+      "existing_id": "#382",
+      "title": "Exercise whole-schema PostgreSQL migration round trip for T020",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "M",
+      "benefit": "Exercise whole-schema PostgreSQL migration round trip for T020.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the outcome and acceptance criteria recorded in GitHub issue #382."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #382 and PR #383 remain open; a merged CI receipt is required before T020 can be completed. GitHub reports no parent issue; backlog epic association is inferred from scope."
     }
   ],
   "tasks": [
@@ -7132,7 +7261,7 @@
       "id": "T3.9.1",
       "parent": "S3.9",
       "title": "Execute clean-checkout foundation timing (README.md:29-33 rules) and record receipt in specs/005/evidence/verification.md",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Captures reproducible <300 s setup evidence at current HEAD with explicit cache/network/interval boundaries.",
       "size": "S",
@@ -7143,7 +7272,8 @@
       "verification": "specs/005-readme-promised-cli/evidence/verification.md records clean checkout, pre-pulled Postgres/Redis images, uv cache state, allowed package download vs zero product-service contacts (Polymarket/Polygon/Discord/Telegram), per-step durations from uv sync through --config-check, and total < 300 s.",
       "evidence": [
         "C14"
-      ]
+      ],
+      "status_reason": "Issue #297 closed by PR #378 (3a49ce806a7b6c8ae8007ba91cb54e92443bbeea), following timing workflow PR #371 (4f9d5846df9eb93059ddde790c55bccdd027dc93). PIT-NFR-016 delivered: 18.2 s, warm cache; cold cache not measured."
     },
     {
       "id": "T3.10.1",
@@ -7501,7 +7631,7 @@
       "id": "T5.3.1",
       "parent": "S5.3",
       "title": "Retrofit ingestor/trade_rows.py tests to kill all 11 killable survivors and apply D9 config/evidence rule without modifying mutation_gate.py",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Closes all 11 measured killable survivors in ingestor/trade_rows.py under the reviewed S5.1 design note.",
       "size": "M",
@@ -7513,7 +7643,7 @@
         "C02",
         "C19"
       ],
-      "status_reason": "Issue #308 is open and in progress; PR #364 separately fixed #363 without completing this task."
+      "status_reason": "PR #372 (dd2416e8a65cea8530c2f8e18c674a802070674c) completed the retrofit; its new measurement reports 374 detected non-equivalent mutants and four proposed equivalents for review."
     },
     {
       "id": "T5.3.2",
@@ -7532,7 +7662,8 @@
       "verification": "Tracked child sub-issues queued under #240 beginning with measured candidates detector/evidence_document.py, detector/scoring_config.py, and alerter/_redis_port.py.",
       "evidence": [
         "C19"
-      ]
+      ],
+      "status_reason": "PR #372 explicitly says the remaining module tracking issues were not created; this task remains open although #308 was closed."
     },
     {
       "id": "T1.9.1",
@@ -7777,19 +7908,20 @@
     {
       "id": "T4.1b.1",
       "parent": "S4.1b",
-      "title": "Execute authorized bounded live Gamma T018 probe (PIT-FR-092) and disposable PG/Redis T020 parity receipt",
-      "status": "open",
+      "title": "Record authorized bounded live Gamma T018 probe (PIT-FR-092)",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Closes PIT-FR-092 and pre-T027 T019a convergence once external probing is authorized.",
       "size": "S",
       "covers": [
         "AC1"
       ],
-      "verification": "T018 live Gamma schema qualification receipt and T020 disposable PG/Redis parity + downgrade receipt committed under specs/004-truthful-detection-contract/evidence/.",
+      "verification": "T018 live Gamma schema qualification receipt committed under specs/004-truthful-detection-contract/evidence/.",
       "evidence": [
         "C14",
         "C15"
-      ]
+      ],
+      "status_reason": "PR #377 (81e73d136cb30070a99d99423bc9538cb4b5ccf1) delivered T018 and PIT-FR-092; issue #301 remains open for T020."
     },
     {
       "id": "T4.5a.1",
@@ -7968,21 +8100,19 @@
     {
       "id": "T4.6.1",
       "parent": "S4.6",
-      "title": "Fresh pre-registered T027 Part B wallet qualification run",
-      "status": "open",
+      "title": "Merge T027 Part B pre-registration",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Complete the owner-approved issue.",
       "size": "M",
       "covers": [
-        "AC1",
-        "AC2",
-        "AC3",
-        "AC4"
+        "AC1"
       ],
-      "verification": "Verify the acceptance criteria of #325.",
+      "verification": "Pre-registration fixes the subjects, caps, criteria and judge procedure before any requests.",
       "evidence": [
         "C32"
-      ]
+      ],
+      "status_reason": "PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration."
     },
     {
       "id": "T3.13.1",
@@ -8006,7 +8136,7 @@
       "id": "T3.14.1",
       "parent": "S3.14",
       "title": "Resolve zero deduplication window configuration failure",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Complete the tracked issue.",
       "size": "S",
@@ -8018,7 +8148,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #330 remains open; zero passes configuration validation but Redis rejects zero expiry."
+      "status_reason": "Issue #330 closed by PR #373 (ba4bcf9b1f06ece28f0f711dc715908d9a545040); PIT-DEC-032 requires a positive deduplication window and supplies the migration note."
     },
     {
       "id": "T3.15.1",
@@ -8122,6 +8252,163 @@
         "C32"
       ],
       "status_reason": "Issue #363 closed completed; PR #364 merged as c433491a7f27f7ce40273778c021fbd52e789e24. GitHub reports no parent issue; E3 is the topical backlog placement."
+    },
+    {
+      "id": "T4.1b.2",
+      "parent": "S4.1b",
+      "title": "Complete real PostgreSQL and Redis T020 parity and whole-schema downgrade receipt",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Complete the remaining disposable service and migration evidence for #301.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Record the merged CI receipt for the whole-schema downgrade and re-upgrade in the T020 evidence and tick T020.",
+      "evidence": [
+        "C14",
+        "C15",
+        "C32"
+      ],
+      "status_reason": "Issue #382 and PRs #381 and #383 remain open; existing service evidence does not establish a whole-schema downgrade."
+    },
+    {
+      "id": "T4.6.2",
+      "parent": "S4.6",
+      "title": "Obtain written budget authorization and record the qualification run verdict",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "The run and verdict require owner authorization and the enforcing harness.",
+      "size": "M",
+      "covers": [
+        "AC2",
+        "AC3",
+        "AC4"
+      ],
+      "verification": "Record written authorization and a reproducible verdict with hashes; keep wallet scoring disabled until PASS.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #325 remains open; budget authorization and the run are outstanding."
+    },
+    {
+      "id": "T3.18.1",
+      "parent": "S3.18",
+      "title": "Bound provider decimals and reject unsafe values",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #366.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #367 (4f4a1e3416cb903d47765c016ea0466182e36fc9) closed #366 with bounded provider decimals and a compatibility note."
+    },
+    {
+      "id": "T5.7.1",
+      "parent": "S5.7",
+      "title": "Split remaining multi-assertion ingestor tests",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #368.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #372 (dd2416e8a65cea8530c2f8e18c674a802070674c) closed #368 with test separation."
+    },
+    {
+      "id": "T3.19.1",
+      "parent": "S3.19",
+      "title": "Canonicalize signed zero in observation identities",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #369.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #370 (a6786fa03c289d7d1fe0142f20bb3aedff42f51c) closed #369; retained identity changes are documented."
+    },
+    {
+      "id": "T3.20.1",
+      "parent": "S3.20",
+      "title": "Align documented validation diagnostics with CLI output",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #374.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #379 (1a268a07e7bbb8329338bc1cf6cb0e29f13c9656) closed #374, correcting documented sanitized messages and adding drift coverage."
+    },
+    {
+      "id": "T4.7.1",
+      "parent": "S4.7",
+      "title": "Build enforcing T027 Part B run harness",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #376.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #376 remains open. Step 1 merged in PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a); step 2 PR #384 is open. Remaining enforcement and owner authorization are required before a run."
+    },
+    {
+      "id": "T4.8.1",
+      "parent": "S4.8",
+      "title": "Exercise whole-schema PostgreSQL migration round trip for T020",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #382.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #382 and PR #383 remain open; a merged CI receipt is required before T020 can be completed."
+    },
+    {
+      "id": "T4.7.2",
+      "parent": "S4.7",
+      "title": "Guard preregistered capture and history requests",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the merged first step of the enforcing harness.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Unclamped read-1 planning and request guards are covered by offline tests.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #380 (9c7ed1f5a1213bf861637a96db1aac0f4987fa5a) merged step 1; issue #376 remains open for remaining enforcement."
     }
   ],
   "decisions": [
