@@ -1,0 +1,111 @@
+name: Quick-start timing receipt
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  timing:
+    name: Measure quick start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_PYTHON: "3.13"
+      NO_PROXY: "*"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.11.26"
+          enable-cache: false
+          github-token: ""
+      - name: Prepare untimed prerequisites
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e .venv
+          uv python install 3.13
+          docker compose pull postgres redis
+          printf '%s\n' '0.0.0.0 polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com discord.com discordapp.com api.telegram.org' | sudo tee -a /etc/hosts >/dev/null
+          for host in polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com discord.com discordapp.com api.telegram.org; do
+            test "$(getent ahostsv4 "$host" | awk 'NR == 1 {print $1}')" = 0.0.0.0
+          done
+          cache_dir=$(uv cache dir)
+          if [ -d "$cache_dir" ] && [ -n "$(find "$cache_dir" -mindepth 1 -print -quit)" ]; then
+            echo 'UV_CACHE_STATE=warm' >> "$GITHUB_ENV"
+          else
+            echo 'UV_CACHE_STATE=cold' >> "$GITHUB_ENV"
+          fi
+          echo "RECEIPT_PYTHON=$("$(uv python find 3.13)" --version)" >> "$GITHUB_ENV"
+      - name: Time foundation quick start
+        run: |
+          set -euo pipefail
+          export no_proxy="$NO_PROXY"
+          timings="$RUNNER_TEMP/quickstart-timings.tsv"
+          : > "$timings"
+          start=$(date +%s.%N)
+          end=$start
+          finish() {
+            export RECEIPT_START="$start" RECEIPT_END="$end" TIMINGS_FILE="$timings"
+            python3 - <<'PY'
+          import json, os, platform
+          from decimal import Decimal
+
+          with open(os.environ['TIMINGS_FILE'], encoding='utf-8') as stream:
+              steps = [dict(zip(('step', 'seconds', 'exit_code'), line.rstrip('\n').split('\t'))) for line in stream]
+          for step in steps:
+              step['seconds'] = float(step['seconds'])
+              step['exit_code'] = int(step['exit_code'])
+          receipt = {
+              'commit_sha': os.environ['GITHUB_SHA'],
+              'host_os': platform.platform(),
+              'architecture': platform.machine(),
+              'python_version': os.environ['RECEIPT_PYTHON'],
+              'uv_cache': os.environ['UV_CACHE_STATE'],
+              'product_service_hosts_blocked': True,
+              'steps': steps,
+              'total_seconds': float(Decimal(os.environ['RECEIPT_END']) - Decimal(os.environ['RECEIPT_START'])),
+          }
+          with open('quickstart-timing.json', 'w', encoding='utf-8') as stream:
+              json.dump(receipt, stream, indent=2)
+              stream.write('\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
+              stream.write('## Quick-start timing receipt\n\n```json\n')
+              json.dump(receipt, stream, indent=2)
+              stream.write('\n```\n')
+          PY
+          }
+          trap finish EXIT
+          timed() {
+            local label=$1 begin status=0
+            shift
+            begin=$(date +%s.%N)
+            "$@" || status=$?
+            end=$(date +%s.%N)
+            printf '%s\t%s\t%s\n' "$label" "$(awk -v a="$begin" -v b="$end" 'BEGIN {printf "%.9f", b-a}')" "$status" >> "$timings"
+            return "$status"
+          }
+          timed 'uv sync --locked --all-extras' uv sync --locked --all-extras
+          timed 'cp .env.example .env' cp .env.example .env
+          timed 'docker compose up -d --wait postgres redis' docker compose up -d --wait postgres redis
+          timed 'runtime services' uv run --env-file .env python scripts/runtime_services.py --phase all
+          timed 'alembic upgrade head' uv run --env-file .env alembic upgrade head
+          timed 'config check' uv run --env-file .env polymarket-insider-tracker --config-check
+          awk -v a="$start" -v b="$end" 'BEGIN {exit !(b-a < 300)}'
+      - name: Upload receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quickstart-timing
+          path: quickstart-timing.json
+          if-no-files-found: warn
+          retention-days: 30
