@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal, TypeGuard
+from typing import Literal, TypeGuard, cast
 
 import pytest
 
@@ -568,7 +568,7 @@ class TestDiscordEmbed:
         # Act
         wallet_field = _embed_field(result, "Wallet")
         # Assert
-        assert "0x1234" in wallet_field["value"]
+        assert "0x1234" in cast(dict[str, str], wallet_field)["value"]
 
     def test_embed_includes_wallet_age_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that wallet age is shown when fresh wallet signal present."""
@@ -588,7 +588,7 @@ class TestDiscordEmbed:
         # Act
         wallet_field = _embed_field(result, "Wallet")
         # Assert
-        assert "Age:" in wallet_field["value"]
+        assert "Age:" in cast(dict[str, str], wallet_field)["value"]
 
     def test_embed_includes_trade_details_check_1(
         self, high_risk_assessment: RiskAssessment
@@ -612,7 +612,7 @@ class TestDiscordEmbed:
         # Act
         trade_field = _embed_field(result, "Trade")
         # Assert
-        assert "BUY" in trade_field["value"]
+        assert "BUY" in cast(dict[str, str], trade_field)["value"]
 
     def test_embed_includes_trade_details_check_3(
         self, high_risk_assessment: RiskAssessment
@@ -624,7 +624,7 @@ class TestDiscordEmbed:
         # Act
         trade_field = _embed_field(result, "Trade")
         # Assert
-        assert "Yes" in trade_field["value"]
+        assert "Yes" in cast(dict[str, str], trade_field)["value"]
 
     def test_embed_includes_signals_field_check_1(
         self, high_risk_assessment: RiskAssessment
@@ -648,7 +648,7 @@ class TestDiscordEmbed:
         # Act
         signals_field = _embed_field(result, "Signals")
         # Assert
-        assert "Fresh Wallet" not in signals_field["value"]
+        assert "Fresh Wallet" not in cast(dict[str, str], signals_field)["value"]
 
     def test_embed_includes_signals_field_check_3(
         self, high_risk_assessment: RiskAssessment
@@ -660,7 +660,7 @@ class TestDiscordEmbed:
         # Act
         signals_field = _embed_field(result, "Signals")
         # Assert
-        assert "Large Position" in signals_field["value"]
+        assert "Large Position" in cast(dict[str, str], signals_field)["value"]
 
     def test_detailed_embed_includes_confidence(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that detailed mode includes confidence breakdown."""
