@@ -712,7 +712,7 @@ async def test_completed_delivery_is_persisted_after_stop(
     server = FakeV2TradesServer(clock=clock)
 
     async def stop_after_delivery(_trade: TradeEvent) -> None:
-        poller._stop_event.set()
+        await poller.stop()
 
     poller = TradePoller(
         stop_after_delivery,
