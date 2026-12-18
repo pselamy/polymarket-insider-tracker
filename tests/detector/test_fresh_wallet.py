@@ -804,7 +804,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))  # $1000 notional
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert confidence == BASE_CONFIDENCE
@@ -816,7 +816,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))  # $1000 notional
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert factors == {"base": BASE_CONFIDENCE}
@@ -828,7 +828,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         expected = BASE_CONFIDENCE + BRAND_NEW_BONUS
         # Assert
@@ -841,9 +841,8 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + BRAND_NEW_BONUS
         # Assert
         assert factors["brand_new"] == BRAND_NEW_BONUS
 
@@ -854,7 +853,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         expected = BASE_CONFIDENCE + VERY_YOUNG_BONUS
         # Assert
@@ -867,9 +866,8 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + VERY_YOUNG_BONUS
         # Assert
         assert factors["very_young"] == VERY_YOUNG_BONUS
 
@@ -883,7 +881,7 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         expected = BASE_CONFIDENCE + LARGE_TRADE_BONUS
         # Assert
@@ -899,9 +897,8 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + LARGE_TRADE_BONUS
         # Assert
         assert factors["large_trade"] == LARGE_TRADE_BONUS
 
@@ -915,7 +912,7 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         expected = BASE_CONFIDENCE + BRAND_NEW_BONUS + VERY_YOUNG_BONUS + LARGE_TRADE_BONUS
         # Assert
@@ -931,9 +928,8 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + BRAND_NEW_BONUS + VERY_YOUNG_BONUS + LARGE_TRADE_BONUS
         # Assert
         assert factors["brand_new"] == BRAND_NEW_BONUS
 
@@ -947,9 +943,8 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + BRAND_NEW_BONUS + VERY_YOUNG_BONUS + LARGE_TRADE_BONUS
         # Assert
         assert factors["very_young"] == VERY_YOUNG_BONUS
 
@@ -963,9 +958,8 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
-        BASE_CONFIDENCE + BRAND_NEW_BONUS + VERY_YOUNG_BONUS + LARGE_TRADE_BONUS
         # Assert
         assert factors["large_trade"] == LARGE_TRADE_BONUS
 
@@ -991,7 +985,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert "very_young" not in factors
@@ -1003,7 +997,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert confidence == BASE_CONFIDENCE
@@ -1018,7 +1012,7 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
         # Exactly at threshold should NOT get bonus
         # Assert
@@ -1034,7 +1028,7 @@ class TestConfidenceScoring:
         )
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         # Exactly at threshold should NOT get bonus
         # Assert
@@ -1047,7 +1041,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        _, factors = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert "very_young" not in factors
@@ -1059,7 +1053,7 @@ class TestConfidenceScoring:
         trade = create_trade_event(size=Decimal("2000"))
 
         # Act
-        confidence, factors = detector.calculate_confidence(profile, trade)
+        confidence, _ = detector.calculate_confidence(profile, trade)
 
         # Assert
         assert confidence == BASE_CONFIDENCE
