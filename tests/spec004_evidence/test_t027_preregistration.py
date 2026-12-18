@@ -178,6 +178,26 @@ def test_history_attaches_allow_list_before_transport(
     )
     ledger = t027_budget.RequestBudget(tmp_path, "capture", create=True)
     asyncio.run(ledger(httpx.Request("GET", "https://example.test")))
+    (tmp_path / "requests.jsonl").write_text(
+        json.dumps(
+            {
+                "phase": "capture",
+                "outcome": "ReadTimeout",
+                "body_sha256": None,
+                "body_length": None,
+                "started_utc": "test",
+                "started_monotonic": 0,
+                "ended_utc": "test",
+                "ended_monotonic": 0,
+                "method": "GET",
+                "url": "https://example.test",
+                "query": [],
+                "attempt": 1,
+                "error": "ReadTimeout",
+            }
+        )
+        + "\n"
+    )
     monkeypatch.setattr(t027_walk, "first_params", forbidden_params)
 
     # Act / Assert

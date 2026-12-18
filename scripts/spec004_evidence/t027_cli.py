@@ -30,6 +30,7 @@ from scripts.spec004_evidence import t027_partb as pb
 from scripts.spec004_evidence import t027_walk as tw
 from scripts.spec004_evidence.json_shapes import Obj, as_array, as_int, as_object, as_text
 from scripts.spec004_evidence.t027_budget import RequestBudget
+from scripts.spec004_evidence.t027_receipts import recording_client
 
 ROWS_PER_PAGE = 1000
 MIN_PAGE_CAP = 2
@@ -151,12 +152,9 @@ async def walk_all(
     out: IO[str],
     clock: Callable[[], float] = time.time,
 ) -> None:
-    client.event_hooks["request"].append(guard.allow_request)
     run_dir = getattr(args, "run_dir", None) or args.sample.parent
-    client.event_hooks["request"].append(
-        RequestBudget(run_dir, "read1" if args.read == 1 else "read2", clock=clock)
-    )
-    async with client:
+    budget_hook = RequestBudget(run_dir, "read1" if args.read == 1 else "read2", clock=clock)
+    async with recording_client(client, run_dir, budget_hook) as client:
         walker = tw.Walker(
             client=client, read=args.read, end=end, budget=budget, out=out, raw_dir=args.raw_dir
         )
