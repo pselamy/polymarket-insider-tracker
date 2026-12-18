@@ -4,11 +4,52 @@ import logging
 
 import pytest
 from fakeredis import FakeAsyncRedis
+from hypothesis import given, strategies as st
 
 from polymarket_insider_tracker.ingestor.observation_boundary import LossEvent, LossReason
-from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
+from polymarket_insider_tracker.ingestor.trade_poller import (
+    IngestionState,
+    TradePoller,
+    _scrub_poller_text,
+)
 from tests.fakes import FakeClock, FakeV2TradesServer, make_test_settings, server_error, terminal
 from tests.ingestor._poller_harness import RecordingTradeCallback, build_poller
+
+
+@given(st.text(alphabet="0123456789abcdefABCDEF", min_size=40, max_size=40))
+def test_wallet_scrub_has_a_stable_marker(address: str) -> None:
+    # Arrange
+    diagnostic = f"wallet 0x{address} failed"
+
+    # Act
+    result = _scrub_poller_text(diagnostic)
+
+    # Assert
+    assert result == "wallet 0x… failed"
+
+
+@given(st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=1))
+def test_query_scrub_has_a_stable_marker(query: str) -> None:
+    # Arrange
+    diagnostic = f"request ?{query} failed"
+
+    # Act
+    result = _scrub_poller_text(diagnostic)
+
+    # Assert
+    assert result == "request ?… failed"
+
+
+@pytest.mark.parametrize("label", ["Invalid port:", "Port out of range"])
+def test_port_scrub_has_a_stable_marker(label: str) -> None:
+    # Arrange
+    diagnostic = f"{label} 'token'"
+
+    # Act
+    result = _scrub_poller_text(diagnostic)
+
+    # Assert
+    assert result == "invalid request port: '***'"
 
 
 async def test_consecutive_failed_cycles_accumulate(fake_redis: FakeAsyncRedis) -> None:
