@@ -134,3 +134,38 @@ async def test_source_request_window_uses_explicit_reference_time() -> None:
 
     # Assert
     assert count == 0
+
+
+async def test_factory_uses_supplied_retry_clock_and_randomness() -> None:
+    # Arrange
+    import httpx
+
+    clock = FakeClock(float(NOW))
+    attempts = 0
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(503, request=request)
+        return httpx.Response(
+            200,
+            json={"data": [], "pagination": {"next_cursor": None, "has_more": False}},
+            request=request,
+        )
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(reply))
+    source = make_trades_source(
+        client,
+        url="https://example.test",
+        coverage="all",
+        clock=clock,
+        sleeper=clock.sleep,
+        random_source=lambda: 0.25,
+    )
+
+    # Act
+    await source.fetch_primary(boundary_time=None, horizon_seconds=600)
+
+    # Assert
+    assert clock.sleeps == [0.25]
