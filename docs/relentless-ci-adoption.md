@@ -1039,9 +1039,10 @@ scan found 8 matches in the current files (also present in history, so part of t
 removed by renaming test identifiers (see `docs/security.md`). The vendored `quality/security.py` is
 unchanged; the deviations are documented in `docs/security.md`.
 
-## Pre-commit hooks
+## Git hooks
 
-The `black`, `ruff` and `mypy` hooks in `.pre-commit-config.yaml` are `repo: local` hooks that run the
+The pinned `prek` runner uses `.pre-commit-config.yaml`. The `black`, `ruff` and `mypy` hooks are
+`repo: local` hooks that run the
 locked project tools (`uv run --locked --all-extras ...`) with the same commands and scopes as
 `quality/checks.json`, so versions come from `uv.lock` and cannot drift from CI. The generic
 `pre-commit-hooks` checks remain remote. `tests/tooling/test_precommit_drift.py` fails if a hook's
