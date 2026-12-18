@@ -30,20 +30,12 @@ def produce_funding_cluster_useful(
     id_gate = useful_identity_ready(owner_address=owner_address)
     fund_status = FIELD_OK if fund_gate.ready else "gated_funding_cluster"
     id_status = FIELD_OK if id_gate.ready else "gated_identity"
-    # Persist tape CPs early; field_status follows funding-cluster analysis readiness.
     values: dict[str, Any] = {
         "counterparty_wallets": counterparty_wallets,
         "first_funding_token": first_funding_token if fund_gate.ready else None,
         "wallet_self_cluster_share": None,
         "co_trading_score": None,
         "same_owner_signer": owner_address if id_gate.ready else None,
-        "similar_size_count_5m": None,
-        "similar_size_count_24h": None,
-        "similar_size_count_72h": None,
-        "exact_size_count_5m": None,
-        "exact_size_count_24h": None,
-        "exact_size_count_72h": None,
-        "cross_market_same_event": None,
     }
     field_status = {
         "counterparty_wallets": fund_status,
@@ -51,12 +43,5 @@ def produce_funding_cluster_useful(
         "wallet_self_cluster_share": fund_status,
         "co_trading_score": fund_status,
         "same_owner_signer": id_status,
-        "similar_size_count_5m": fund_status,
-        "similar_size_count_24h": fund_status,
-        "similar_size_count_72h": fund_status,
-        "exact_size_count_5m": fund_status,
-        "exact_size_count_24h": fund_status,
-        "exact_size_count_72h": fund_status,
-        "cross_market_same_event": fund_status,
     }
     return ProducerResult(status="gated", values=values, field_status=field_status)

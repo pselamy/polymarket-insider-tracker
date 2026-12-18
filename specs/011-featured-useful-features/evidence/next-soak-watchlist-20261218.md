@@ -1,0 +1,13 @@
+# Next featuring-audit soak — watchlist (post-`88bad64`)
+
+No soak now. On the **next** Useful/featuring soak, verify these after the honesty remediations:
+
+| Watch | Expect on new FE rows (`b.v20+`) |
+| --- | --- |
+| `insider_knowledge_phase` | Non-null `early`/`mid`/`late` when market open+end present; else `lifecycle_bounds_missing` — **not** `heuristic_uncomputed` |
+| `counterparty_wallets` | Values may persist; `field_status` = `gated_funding_cluster` until exact-funding gate clears (`ok` only when gate ready) |
+| Wash volumes | `volume_24h_ex_wash` / `size_vs_volume_24h_ex_wash` are **numbers**, not JSON strings; status stays `gated_wash` until exclusions complete |
+| Sibling shape | Still `payload.useful` beside `core`; 0 nested |
+| §6 Path A size / cross-market | `similar_size_*` / `exact_size_*` numeric under `ok` (not null+`gated_funding_cluster`); `cross_market_same_event` bool or `event_map_missing`; cluster scores still gated |
+
+Also keep eyes on (non-blocking): monitor-queue drops on restart; FE `wallet_created_at` fill; insert vs `hydrate_upgrade` latency split.

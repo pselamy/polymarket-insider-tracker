@@ -11,6 +11,11 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 - [`useful-ops-deep-critical-analysis-20261218.md`](./useful-ops-deep-critical-analysis-20261218.md) — deep critical analysis (011-first) for the ops soak
 - [`useful-ops-deep-census-20261218.json`](./useful-ops-deep-census-20261218.json) — full-wall machine census for that analysis
 - [`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md) — remediations for the three soon-list watches
+- [`next-soak-watchlist-20261218.md`](./next-soak-watchlist-20261218.md) — what to verify on the next soak (no soak now)
+- [`section6-decide-20261218.md`](./section6-decide-20261218.md) — §6 Path A locked + implemented (tape sync-entry)
+- [`pathA-soak-20261218.md`](./pathA-soak-20261218.md) — 45m Path A + honesty-watch verification soak
+- [`pathA-soak-census-20261218.json`](./pathA-soak-census-20261218.json) — machine census for that soak
+- [`pathA-soak-start-20261218.md`](./pathA-soak-start-20261218.md) — soak start + warm-up
 - [`useful-ops-proof-20261218.md`](./useful-ops-proof-20261218.md) — featuring-audit live ops proof (`payload["useful"]` beside Core)
 - [`useful-ops-proof-census-20261218.json`](./useful-ops-proof-census-20261218.json) — early (T+4m) census for that soak mark
 - [`converge-phase10-20261217.md`](./converge-phase10-20261217.md) — Phase 10 converge

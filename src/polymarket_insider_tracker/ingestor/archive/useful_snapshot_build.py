@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -39,15 +40,18 @@ from polymarket_insider_tracker.storage.repos import MarketsRepository
 __all__ = ["build_useful_producer_result_for_trade"]
 
 _PRIOR_LIMIT = 500
+_SIBLING_TRADE_LIMIT = 100
+_SIBLING_CONDITION_CAP = 25
 
 
 async def build_useful_producer_result_for_trade(
     session: AsyncSession, trade: TradeModel
 ) -> Any:
     """Async Useful snapshot builder (same pass as Core materialize)."""
-    market_open, market_end = await _market_lifecycle_ts(session, trade)
+    market_open, market_end, event_id = await _market_context_ts(session, trade)
     market_priors = await _load_market_priors(session, trade)
     wallet_priors = await _load_wallet_priors(session, trade)
+    sibling_fills = await _sibling_wallet_fills(session, trade, event_id)
     funding = await _latest_funding(session, trade.proxy_wallet)
     exact, protocol_only, owner, token = _funding_fields(funding)
     lifetime = await _lifetime_fields(session, trade)
@@ -83,22 +87,37 @@ async def build_useful_producer_result_for_trade(
         kyle_lambda_1h=signed["lambda_1h"],
         kyle_lambda_24h=signed["lambda_24h"],
         buy_imbalance_1h=signed["imbalance"],
+        subject_event_id=event_id,
+        sibling_wallet_fills=sibling_fills,
     )
     return build_useful_producer_result(inputs)
 
 
-async def _market_lifecycle_ts(
+async def _market_context_ts(
     session: AsyncSession, trade: TradeModel
-) -> tuple[datetime | None, datetime | None]:
+) -> tuple[datetime | None, datetime | None, str | None]:
     row = await MarketsRepository(session).latest_at_or_before(
         trade.condition_id, trade.trade_ts
     )
     if row is None or not isinstance(row.raw_market_json, dict):
-        return None, None
+        return None, None, None
     raw = row.raw_market_json
     open_ts = _first_ts(raw, ("createdAt", "created_at", "startDate", "start_date"))
     end_ts = _first_ts(raw, ("endDate", "end_date", "closedTime", "closed_time"))
-    return open_ts, end_ts
+    return open_ts, end_ts, _event_id_from_raw(raw)
+
+
+def _event_id_from_raw(raw: object | None) -> str | None:
+    if not isinstance(raw, dict):
+        return None
+    events = raw.get("events")
+    if not isinstance(events, list) or not events:
+        return None
+    first = events[0]
+    if not isinstance(first, dict):
+        return None
+    event_id = first.get("id")
+    return str(event_id) if event_id is not None else None
 
 
 def _first_ts(raw: dict[str, Any], keys: tuple[str, ...]) -> datetime | None:
@@ -157,6 +176,82 @@ async def _load_wallet_priors(session: AsyncSession, trade: TradeModel) -> list[
         .limit(_PRIOR_LIMIT)
     )
     return [_row_to_market_fill(row) for row in result.all()]
+
+
+async def _sibling_wallet_fills(
+    session: AsyncSession, trade: TradeModel, event_id: str | None
+) -> list[MarketCountFill]:
+    if not event_id or not trade.proxy_wallet:
+        return []
+    result = await session.execute(
+        select(
+            TradeModel.trade_ts,
+            TradeModel.proxy_wallet,
+            TradeModel.notional_usdc,
+            TradeModel.fill_fingerprint,
+            TradeModel.side,
+            TradeModel.price,
+            TradeModel.condition_id,
+        )
+        .where(TradeModel.proxy_wallet == trade.proxy_wallet)
+        .where(TradeModel.condition_id != trade.condition_id)
+        .where(TradeModel.trade_ts < trade.trade_ts)
+        .where(TradeModel.trade_ts >= trade.trade_ts - timedelta(days=7))
+        .order_by(TradeModel.trade_ts.desc())
+        .limit(_SIBLING_TRADE_LIMIT)
+    )
+    return await _filter_sibling_rows(session, trade, event_id, result.all())
+
+
+async def _filter_sibling_rows(
+    session: AsyncSession,
+    trade: TradeModel,
+    event_id: str,
+    rows: Sequence[tuple[object, ...]],
+) -> list[MarketCountFill]:
+    repo = MarketsRepository(session)
+    event_by_cid: dict[str, str | None] = {}
+    out: list[MarketCountFill] = []
+    for row in rows:
+        fill = await _sibling_fill_if_same_event(
+            repo, trade, event_id, event_by_cid, row
+        )
+        if fill is not None:
+            out.append(fill)
+    return out
+
+
+async def _sibling_fill_if_same_event(
+    repo: MarketsRepository,
+    trade: TradeModel,
+    event_id: str,
+    event_by_cid: dict[str, str | None],
+    row: tuple[object, ...],
+) -> MarketCountFill | None:
+    *fill_parts, condition_id = row
+    cid = str(condition_id or "")
+    if not cid:
+        return None
+    mapped = await _event_id_for_condition(repo, trade, event_by_cid, cid)
+    if mapped != event_id:
+        return None
+    return _row_to_market_fill(tuple(fill_parts))
+
+
+async def _event_id_for_condition(
+    repo: MarketsRepository,
+    trade: TradeModel,
+    event_by_cid: dict[str, str | None],
+    cid: str,
+) -> str | None:
+    if cid in event_by_cid:
+        return event_by_cid[cid]
+    if len(event_by_cid) >= _SIBLING_CONDITION_CAP:
+        return None
+    market = await repo.latest_at_or_before(cid, trade.trade_ts)
+    raw = None if market is None else market.raw_market_json
+    event_by_cid[cid] = _event_id_from_raw(raw)
+    return event_by_cid[cid]
 
 
 def _row_to_market_fill(row: tuple[object, ...]) -> MarketCountFill:

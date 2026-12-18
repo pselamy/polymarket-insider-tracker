@@ -1,0 +1,71 @@
+{
+  "at": "2026-12-18T15:49:04.542342+00:00",
+  "mark": "2026-12-18T15:00:07Z",
+  "end": "2026-12-18T15:45:07Z",
+  "census": {
+    "since_mark": 194,
+    "both": 194,
+    "nested": 0,
+    "live": 97,
+    "full": 97,
+    "wash_number": 190,
+    "wash_string": 0,
+    "cp_gated": 193,
+    "cp_ok": 1,
+    "similar_ok": 194,
+    "similar_gated": 0,
+    "similar_nn": 194,
+    "exact_ok": 194,
+    "phase_ok": 192,
+    "phase_missing": 2,
+    "phase_uncomputed": 0,
+    "cross_ok": 192,
+    "cross_missing": 2,
+    "cross_true": 16,
+    "cotrade_gated": 193
+  },
+  "phases": {
+    "early": 10,
+    "late": 160,
+    "mid": 22,
+    "null": 2
+  },
+  "similar_size_5m_full_values": {
+    "n": 97,
+    "min": 0,
+    "max": 58,
+    "nonzero": 42
+  },
+  "enrichment": [
+    {
+      "trigger": "classifier_control",
+      "status": "completed",
+      "n": 50
+    },
+    {
+      "trigger": "classifier_control",
+      "status": "pending",
+      "n": 5
+    },
+    {
+      "trigger": "hydrate_upgrade",
+      "status": "completed",
+      "n": 39
+    },
+    {
+      "trigger": "insert_time",
+      "status": "completed",
+      "n": 46
+    },
+    {
+      "trigger": "insert_time",
+      "status": "pending",
+      "n": 1
+    },
+    {
+      "trigger": "regime_upgrade",
+      "status": "completed",
+      "n": 1
+    }
+  ]
+}

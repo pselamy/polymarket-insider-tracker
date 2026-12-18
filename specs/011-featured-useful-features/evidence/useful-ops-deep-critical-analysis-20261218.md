@@ -186,7 +186,7 @@ Monitor-queue drops and shutdown session warnings are **process hygiene**, not U
 
 1. ~~Exporter / CP `field_status=ok` vs matrix gate~~ — **done** 2026-12-18: CP status follows funding-cluster gate ([`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md)).
 2. ~~`insider_knowledge_phase`~~ — **done** 2026-12-18: early/mid/late lifecycle heuristic in `useful_clocks`.
-3. **§6 counts:** implement or explicitly mark staged/not-ready in matrix evidence if stubs remain intentional.
+3. ~~§6 counts~~ — **Path A** 2026-12-18: tape `useful_sync_entry` (±10% similar / $0.01 exact); cluster scores still gated ([`section6-decide-20261218.md`](./section6-decide-20261218.md)).
 4. ~~Wash numeric types~~ — **done** 2026-12-18: wash volumes persist as floats.
 5. **Ops:** monitor-queue capacity on restart; optional append end-of-wall census refresh into ops-proof receipt (deep census already covers full wall).
 

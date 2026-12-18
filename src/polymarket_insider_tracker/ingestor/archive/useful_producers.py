@@ -23,6 +23,9 @@ from polymarket_insider_tracker.ingestor.archive.useful_market_counts import (
 from polymarket_insider_tracker.ingestor.archive.useful_signed_flow import (
     produce_signed_flow_useful,
 )
+from polymarket_insider_tracker.ingestor.archive.useful_sync_entry import (
+    produce_sync_entry_useful,
+)
 from polymarket_insider_tracker.ingestor.archive.useful_tape_peers import (
     TapePeerFill,
     produce_tape_peer_useful,
@@ -74,6 +77,8 @@ class UsefulBuildInputs:
     buy_imbalance_1h: float | None = None
     lambda_percentile: float | None = None
     size_over_implied_depth: float | None = None
+    subject_event_id: str | None = None
+    sibling_wallet_fills: Sequence[MarketCountFill] = ()
 
 
 def register_useful_producer(spec: ProducerSpec) -> None:
@@ -153,6 +158,14 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             counterparty_wallets=inputs.counterparty_wallets,
             first_funding_token=inputs.first_funding_token,
         ),
+        produce_sync_entry_useful(
+            trade_ts=inputs.trade_ts,
+            side=inputs.side,
+            notional_usdc=inputs.notional_usdc,
+            market_priors=inputs.market_count_priors,
+            subject_event_id=inputs.subject_event_id,
+            sibling_wallet_fills=inputs.sibling_wallet_fills,
+        ),
     ]
     return _combine_useful_results(parts)
 
@@ -204,6 +217,24 @@ def _register_defaults() -> None:
             producer_id="useful_market_counts",
             field_ids=frozenset({"trades_10m", "trades_1h", "unique_traders_24h"}),
             stage="tape_clock",
+            run=None,
+        )
+    )
+    register_useful_producer(
+        ProducerSpec(
+            producer_id="useful_sync_entry",
+            field_ids=frozenset(
+                {
+                    "similar_size_count_5m",
+                    "similar_size_count_24h",
+                    "similar_size_count_72h",
+                    "exact_size_count_5m",
+                    "exact_size_count_24h",
+                    "exact_size_count_72h",
+                    "cross_market_same_event",
+                }
+            ),
+            stage="sync_entry",
             run=None,
         )
     )

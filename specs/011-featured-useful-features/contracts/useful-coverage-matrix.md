@@ -88,9 +88,9 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `adding_into_rise` | 5 | trade_features | useful_tape_peers | Partial without prior prints | ready | tests/ingestor/test_useful_tape_peers.py |
 | `co_trading_score` | 6 | trade_features | useful_funding_cluster | fail closed without cluster inputs | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
 | `same_owner_signer` | 6 | trade_features | useful_funding_cluster | gated_identity without owner_address | gated_identity | tests/ingestor/test_useful_funding_cluster.py |
-| `similar_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_funding_cluster | fail closed without tape/cluster | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
-| `exact_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_funding_cluster | fail closed without tape/cluster | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
-| `cross_market_same_event` | 6 | trade_features | useful_funding_cluster | fail closed without event map | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
+| `similar_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_sync_entry | side-filter → FP-once; ±10% notional band | ready | tests/ingestor/test_useful_sync_entry.py |
+| `exact_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_sync_entry | side-filter → FP-once; quantized notional ($0.01) | ready | tests/ingestor/test_useful_sync_entry.py |
+| `cross_market_same_event` | 6 | trade_features | useful_sync_entry | wallet same-direction on event siblings; Partial if event map missing | ready | tests/ingestor/test_useful_sync_entry.py |
 
 ## Change control
 
