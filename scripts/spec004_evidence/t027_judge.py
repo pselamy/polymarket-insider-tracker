@@ -1,5 +1,6 @@
-"""Offline, partial T027 judgment from byte-exact physical request receipts."""
+"""Offline T027 judgment from byte-exact physical request receipts."""
 
+import hashlib
 import json
 import zlib
 from dataclasses import replace
@@ -202,6 +203,141 @@ def check_plan(directory: Path, truth: dict[str, set[str]]) -> None:
         raise ValueError("frozen plan differs from capture")
 
 
+def commitments(directory: Path) -> Obj:
+    receipt = as_object(json.loads((directory / "receipt.json").read_text()))
+    files = {
+        "frame_file": "frame.json",
+        "sample_file": "sample.json",
+        "trades": "trades.jsonl",
+        "status": "status.jsonl",
+    }
+    for key, name in files.items():
+        check_commitment(directory / name, receipt[key])
+    plans = as_array(receipt["plans"])
+    if len(plans) != 1:
+        raise ValueError("expected one committed plan")
+    check_commitment(directory / "plan.json", plans[0])
+    sample = as_object(json.loads((directory / "sample.json").read_text()))
+    if (
+        receipt["frame"] != json.loads((directory / "frame.json").read_text())
+        or receipt["seed"] != sample["seed"]
+        or receipt["ordered_sample"] != sample["sample"]
+        or receipt["plan_contents"] != [json.loads((directory / "plan.json").read_text())]
+    ):
+        raise ValueError("receipt frozen contents mismatch")
+    if receipt["verdict_ceiling"] not in ("PASS", "INCONCLUSIVE"):
+        raise ValueError("invalid verdict ceiling")
+    return receipt
+
+
+def check_commitment(path: Path, value: object) -> None:
+    commitment = as_object(value)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != as_text(commitment["sha256"]):
+        raise ValueError(f"commitment mismatch: {path.name}")
+
+
+def address_results(
+    truth: dict[str, set[str]], walks: dict[tuple[int, str], pb.Walk]
+) -> list[pb.AddressResult]:
+    return [
+        pb.address_result(address, identities, walks)
+        for address, identities in truth.items()
+        if (1, address) in walks
+    ]
+
+
+def q4_subject(result: pb.AddressResult) -> Obj:
+    return {
+        "address": result.address,
+        "gap_seconds": result.read_gap_seconds,
+        "measured": result.q4_measured(),
+        "pass": result.q4_measured() and result.stable(),
+    }
+
+
+def q4(truth: dict[str, set[str]], walks: dict[tuple[int, str], pb.Walk]) -> Obj:
+    subjects = [
+        q4_subject(result) for result in address_results(truth, walks) if result.q4_population()
+    ]
+    numerator = sum(item["pass"] is True for item in subjects)
+    return {
+        "numerator": numerator,
+        "denominator": len(subjects),
+        "pass": numerator == len(subjects),
+        "subjects": subjects,
+        "limitation": "empty complete-history population" if not subjects else None,
+    }
+
+
+def q5_subject(result: pb.AddressResult) -> Obj:
+    return {
+        "address": result.address,
+        "k": result.truth,
+        "count": result.read1.trade_count,
+        "violation": result.boundary_violation(pb.B_DEFAULT),
+    }
+
+
+def replay_results(walks: dict[tuple[int, str], pb.Walk]) -> list[pb.ReplayResult]:
+    first = next((walk.pages[0] for (read, _), walk in walks.items() if read == 1), None)
+    return [] if first is None else pb.q5a(first, pb.B_DEFAULT)
+
+
+def replay_document(case: pb.ReplayResult) -> Obj:
+    return {
+        "name": case.name,
+        "complete": case.complete,
+        "low_activity": case.low_activity,
+        "pass": case.holds,
+    }
+
+
+def replay_passed(replay: list[pb.ReplayResult]) -> bool:
+    return bool(replay) and all(case.holds for case in replay)
+
+
+def boundary_subjects(
+    truth: dict[str, set[str]], walks: dict[tuple[int, str], pb.Walk]
+) -> list[Obj]:
+    return [
+        q5_subject(result)
+        for result in address_results(truth, walks)
+        if result.q5b_population(pb.B_DEFAULT)
+    ]
+
+
+def q5(truth: dict[str, set[str]], walks: dict[tuple[int, str], pb.Walk]) -> Obj:
+    replay = replay_results(walks)
+    subjects = boundary_subjects(truth, walks)
+    violations = sum(item["violation"] is True for item in subjects)
+    return {
+        "pass": replay_passed(replay) and violations == 0,
+        "replay": [replay_document(case) for case in replay],
+        "numerator": violations,
+        "denominator": len(subjects),
+        "subjects": subjects,
+        "limitation": "empty live boundary population" if not subjects else None,
+    }
+
+
+def verdict(result: Obj, ceiling: str) -> tuple[str, list[str]]:
+    failures = [
+        key for key in ("q1", "q2", "q3", "q4", "q5") if as_object(result[key])["pass"] is not True
+    ]
+    reasons = [f"{key.upper()} failed" for key in failures]
+    if as_object(result["coverage"])["pass"] is not True:
+        return "INCONCLUSIVE", ["coverage below threshold", *reasons]
+    if ceiling == "INCONCLUSIVE":
+        return "INCONCLUSIVE", ["receipt verdict ceiling is INCONCLUSIVE", *reasons]
+    return failed_or_passed(reasons)
+
+
+def failed_or_passed(reasons: list[str]) -> tuple[str, list[str]]:
+    if reasons:
+        return "FAIL", reasons
+    return "PASS", ["coverage and Q1–Q5 passed; commitments and request index verified"]
+
+
 def load(directory: Path) -> Obj:
     errors = verify_index(directory)
     if errors:
@@ -214,7 +350,14 @@ def load(directory: Path) -> Obj:
     truth = pb.ground_truth(trades, window, sample)
     check_plan(directory, truth)
     walks = history(records, bodies, window.t1 + 1)
-    return {"coverage": coverage(window), "q1": q1(truth, walks), "q2": q2(walks), "q3": q3(walks)}
+    return {
+        "coverage": coverage(window),
+        "q1": q1(truth, walks),
+        "q2": q2(walks),
+        "q3": q3(walks),
+        "q4": q4(truth, walks),
+        "q5": q5(truth, walks),
+    }
 
 
 def judge(directory: Path) -> Obj:
@@ -223,12 +366,17 @@ def judge(directory: Path) -> Obj:
         "q1": None,
         "q2": None,
         "q3": None,
-        "q4_q5": "not implemented",
+        "q4": None,
+        "q5": None,
         "verdict": "INCONCLUSIVE",
         "reasons": [],
     }
     try:
+        committed = commitments(directory)
         receipt.update(load(directory))
+        receipt["verdict"], receipt["reasons"] = verdict(
+            receipt, as_text(committed["verdict_ceiling"])
+        )
     except (OSError, ValueError, TypeError, KeyError, IndexError, EOFError, zlib.error) as exc:
         receipt["reasons"] = [f"{type(exc).__name__}: {exc}"]
     return receipt

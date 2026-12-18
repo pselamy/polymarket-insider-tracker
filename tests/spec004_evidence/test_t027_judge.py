@@ -2,12 +2,16 @@
 
 import hashlib
 import json
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from scripts.spec004_evidence import t027_judge as judge
 from scripts.spec004_evidence import t027_partb as pb
+from scripts.spec004_evidence import t027_receipt_builder
 from scripts.spec004_evidence.json_shapes import as_array, as_object, as_text
 from scripts.spec004_evidence.t027_budget import RequestBudget
 
@@ -94,6 +98,119 @@ def setup_run(
 
     with sqlite3.connect(path / "request-budget.sqlite3") as db:
         db.execute("INSERT INTO attempts VALUES (?, ?)", ("read1", T0 + 90000))
+    commit_inputs(path)
+
+
+def commit_inputs(path: Path, ceiling: str = "PASS") -> None:
+    manifest = {
+        "frame": "frame.json",
+        "sample": "sample.json",
+        "seed": judge.SEED,
+        "plans": ["plan.json"],
+        "trades": "trades.jsonl",
+        "status": "status.jsonl",
+    }
+    manifest_path = path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest))
+    receipt = t027_receipt_builder.build(manifest_path, path)
+    receipt["verdict_ceiling"] = ceiling
+    (path / "receipt.json").write_text(json.dumps(receipt))
+
+
+def add_read2(path: Path, *, change: bool = False) -> None:
+    import sqlite3
+
+    record = json.loads((path / "requests.jsonl").read_text())
+    if change:
+        body = json.dumps(v2_envelope([])).encode()
+        digest = hashlib.sha256(body).hexdigest()
+        (path / "bodies" / digest).write_bytes(body)
+        record["body_sha256"] = digest
+        record["body_length"] = len(body)
+    record["phase"] = "read2"
+    record["started_utc"] = datetime.fromtimestamp(T0 + 93600, UTC).isoformat()
+    with (path / "requests.jsonl").open("a") as output:
+        output.write(json.dumps(record) + "\n")
+    with sqlite3.connect(path / "request-budget.sqlite3") as db:
+        db.execute("INSERT INTO attempts VALUES (?, ?)", ("read2", T0 + 93600))
+
+
+def test_synthetic_pass(tmp_path: Path) -> None:
+    # Arrange
+    setup_run(tmp_path, 5, 5)
+    add_read2(tmp_path)
+    # Act
+    result = judge.judge(tmp_path)
+    # Assert
+    assert result["verdict"] == "PASS"
+
+
+def test_q4_failure(tmp_path: Path) -> None:
+    # Arrange
+    setup_run(tmp_path, 5, 5)
+    add_read2(tmp_path, change=True)
+    # Act
+    result = judge.judge(tmp_path)
+    # Assert
+    assert result["verdict"] == "FAIL" and as_object(result["q4"])["numerator"] == 0
+
+
+def test_q5_failure(tmp_path: Path) -> None:
+    # Arrange
+    setup_run(tmp_path, 5, 4)
+    add_read2(tmp_path)
+    # Act
+    result = judge.judge(tmp_path)
+    # Assert
+    assert result["verdict"] == "FAIL" and as_object(result["q5"])["numerator"] == 1
+
+
+def test_commitment_mismatch(tmp_path: Path) -> None:
+    # Arrange
+    setup_run(tmp_path, 5, 5)
+    (tmp_path / "trades.jsonl").write_text((tmp_path / "trades.jsonl").read_text() + " ")
+    # Act
+    result = judge.judge(tmp_path)
+    # Assert
+    assert result["verdict"] == "INCONCLUSIVE" and "commitment mismatch" in str(result["reasons"])
+
+
+def test_inconclusive_ceiling(tmp_path: Path) -> None:
+    # Arrange
+    setup_run(tmp_path, 5, 5)
+    add_read2(tmp_path)
+    commit_inputs(tmp_path, "INCONCLUSIVE")
+    # Act
+    result = judge.judge(tmp_path)
+    # Assert
+    assert result["verdict"] == "INCONCLUSIVE"
+
+
+@given(
+    st.sampled_from(
+        [
+            "receipt.json",
+            "frame.json",
+            "sample.json",
+            "plan.json",
+            "trades.jsonl",
+            "status.jsonl",
+            "requests.jsonl",
+            "request-budget.sqlite3",
+        ]
+    )
+)
+def test_missing_required_input_never_passes(name: str) -> None:
+    # Arrange
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)
+        setup_run(path, 5, 5)
+        add_read2(path)
+        (path / name).unlink()
+        # Act
+        result = judge.judge(path)
+    # Assert
+    assert result["verdict"] != "PASS"
 
 
 @pytest.mark.parametrize(("returned", "expected"), [(100, True), (99, True), (98, False)])
@@ -150,6 +267,7 @@ def test_coverage_below_threshold(tmp_path: Path) -> None:
     (tmp_path / "status.jsonl").write_text(
         json.dumps({"boundary_time": T0}) + "\n" + json.dumps({"boundary_time": T0 + 71999}) + "\n"
     )
+    commit_inputs(tmp_path)
     # Act
     result = judge.judge(tmp_path)
     # Assert
