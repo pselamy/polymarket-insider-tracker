@@ -86,3 +86,30 @@ def test_cross_market_wallet_hit() -> None:
     )
     assert result.values["cross_market_same_event"] is True
     assert result.field_status["cross_market_same_event"] == "ok"
+
+
+def test_cross_market_prefers_precomputed_hit() -> None:
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+    result = produce_sync_entry_useful(
+        trade_ts=now,
+        side="BUY",
+        notional_usdc=Decimal("50"),
+        market_priors=(),
+        subject_event_id="evt1",
+        sibling_wallet_fills=(),
+        cross_market_same_event=True,
+    )
+    assert result.values["cross_market_same_event"] is True
+
+
+def test_cross_market_precomputed_false_without_sibling_list() -> None:
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+    result = produce_sync_entry_useful(
+        trade_ts=now,
+        side="BUY",
+        notional_usdc=Decimal("50"),
+        market_priors=(),
+        subject_event_id="evt1",
+        cross_market_same_event=False,
+    )
+    assert result.values["cross_market_same_event"] is False

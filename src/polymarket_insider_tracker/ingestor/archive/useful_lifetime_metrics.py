@@ -23,8 +23,8 @@ __all__ = [
 ]
 
 SKILL_PVALUE_FORMULA_VERSION = "useful.skill.v1"
-BOT_CADENCE_FORMULA_VERSION = "useful.bot_cadence.v1"
-ROUND_TRIP_FORMULA_VERSION = "useful.round_trip.v1"
+BOT_CADENCE_FORMULA_VERSION = "useful.bot_cadence.v2"
+ROUND_TRIP_FORMULA_VERSION = "useful.round_trip.v2"
 
 _ROUND_TRIP_WINDOW = timedelta(minutes=10)
 _NEAR_FLAT = Decimal("0.05")
@@ -45,7 +45,7 @@ def size_vs_wallet_median(
 
 
 def bot_cadence_score_v1(prior_fills: Sequence[MarketCountFill]) -> float | None:
-    """1 / (1 + CV of inter-arrival seconds); higher = more regular."""
+    """1 / (1 + CV of inter-arrival seconds) over newest-500 prior fills (v2)."""
     gaps = _positive_gaps(sorted(f.trade_ts for f in prior_fills))
     if len(gaps) < 2:
         return None
@@ -70,7 +70,7 @@ def lifetime_roi_v1(*, realized_pnl: float | None, cost_basis: float | None) -> 
 
 
 def wallet_round_trip_share_v1(prior_fills: Sequence[MarketCountFill]) -> float | None:
-    """Share of prior notional in near-flat opposite-side pairs within 10m."""
+    """Share of newest-500 prior notional in near-flat opposite-side pairs within 10m (v2)."""
     total = _positive_notional_sum(prior_fills)
     if total <= 0:
         return None

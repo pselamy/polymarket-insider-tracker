@@ -53,6 +53,26 @@ def test_tape_peers_with_priors() -> None:
     assert result.field_status["share_of_side_volume"] == "ok"
 
 
+def test_precomputed_first_entry_and_hedged_override_wallet_list() -> None:
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    result = produce_tape_peer_useful(
+        trade_ts=now,
+        side="BUY",
+        notional_usdc=Decimal("10"),
+        price=Decimal("0.5"),
+        proxy_wallet="w1",
+        fills_in_tx=1,
+        receipt_ok=True,
+        prior_wallet_fills=(),
+        prior_market_fills=(),
+        secs_since_first_entry=(7200, "ok"),
+        hedged=(True, "ok"),
+    )
+    assert result.values["secs_since_first_entry"] == 7200
+    assert result.values["hedged"] is True
+    assert result.field_status["hedged"] == "ok"
+
+
 def test_share_of_side_first_print_is_one() -> None:
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
     result = produce_tape_peer_useful(

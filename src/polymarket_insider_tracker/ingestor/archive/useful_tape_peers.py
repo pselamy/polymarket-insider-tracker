@@ -45,10 +45,14 @@ def produce_tape_peer_useful(
     prior_market_fills: Sequence[TapePeerFill],
     outcome_side_prior: Decimal | None = None,
     outcome_wallet_side_prior: Decimal | None = None,
+    secs_since_first_entry: tuple[int | None, str] | None = None,
+    hedged: tuple[bool | None, str] | None = None,
 ) -> ProducerResult:
     """In-market peers + fills_in_tx honesty."""
     fills_val, fills_status = _fills_in_tx(fills_in_tx, receipt_ok)
-    first_entry = _secs_since_first_entry(trade_ts, proxy_wallet, prior_wallet_fills)
+    first_entry = secs_since_first_entry or _secs_since_first_entry(
+        trade_ts, proxy_wallet, prior_wallet_fills
+    )
     share, share_status = _resolve_share(
         notional_usdc,
         side=side,
@@ -57,14 +61,14 @@ def produce_tape_peer_useful(
         outcome_side_prior=outcome_side_prior,
         outcome_wallet_side_prior=outcome_wallet_side_prior,
     )
-    hedged, hedged_status = _hedged(side, prior_wallet_fills)
+    hedged_val, hedged_status = hedged or _hedged(side, prior_wallet_fills)
     rising, rising_status = _adding_into_rise(side, price, prior_market_fills)
     split, split_status = _split_order(prior_wallet_fills)
     values = {
         "fills_in_tx": fills_val,
         "secs_since_first_entry": first_entry[0],
         "share_of_side_volume": share,
-        "hedged": hedged,
+        "hedged": hedged_val,
         "adding_into_rise": rising,
         "split_order_pattern": split,
     }

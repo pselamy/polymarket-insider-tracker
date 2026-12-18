@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK
 from polymarket_insider_tracker.ingestor.archive.funding_cluster_query import (
     payload_first_funder,
 )
@@ -39,6 +40,9 @@ from polymarket_insider_tracker.ingestor.archive.useful_tape_metrics import (
     window_fills,
 )
 from polymarket_insider_tracker.ingestor.archive.useful_tape_peers import TapePeerFill
+from polymarket_insider_tracker.ingestor.archive.useful_wallet_size import (
+    load_wallet_prior_median_notional,
+)
 from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import is_stub_hydrate_payload
 from polymarket_insider_tracker.storage.models import (
     ArchiveWalletModel,
@@ -49,18 +53,19 @@ from polymarket_insider_tracker.storage.repos import MarketsRepository
 
 __all__ = ["build_useful_producer_result_for_trade"]
 
-_PRIOR_LIMIT = 500
-_SIBLING_TRADE_LIMIT = 100
-_SIBLING_CONDITION_CAP = 25
+# Newest-N contract for cadence / round-trip only (explicit formula window).
+_ARCHIVE_CADENCE_FILL_LIMIT = 500
 
 
 async def build_useful_producer_result_for_trade(session: AsyncSession, trade: TradeModel) -> Any:
     """Async Useful snapshot builder (same pass as Core materialize)."""
     market_open, market_end, event_id = await _market_context_ts(session, trade)
     market_priors = await _load_market_priors(session, trade)
-    wallet_priors = await _load_wallet_priors(session, trade)
+    wallet_priors = await _load_wallet_priors_for_split(session, trade)
     archive_wallet = await _load_archive_wallet_fills(session, trade)
-    sibling_fills = await _sibling_wallet_fills(session, trade, event_id)
+    cross_hit = await _cross_market_same_event(session, trade, event_id)
+    first_entry = await _secs_since_first_entry(session, trade)
+    hedged = await _hedged_in_market(session, trade)
     funding = await _latest_funding(session, trade.proxy_wallet)
     exact, protocol_only, owner, token = _funding_fields(funding)
     lifetime = await _lifetime_fields(session, trade)
@@ -68,6 +73,9 @@ async def build_useful_producer_result_for_trade(session: AsyncSession, trade: T
     wash, signed = _wash_and_signed(trade, market_priors)
     fills_in_tx = await _fills_in_tx_count(session, trade)
     side_prior, wallet_prior = await _outcome_share_priors(session, trade)
+    wallet_median = await load_wallet_prior_median_notional(
+        session, proxy_wallet=str(trade.proxy_wallet or ""), trade_ts=trade.trade_ts
+    )
     inputs = UsefulBuildInputs(
         trade_ts=trade.trade_ts,
         side=str(trade.side or ""),
@@ -112,9 +120,12 @@ async def build_useful_producer_result_for_trade(session: AsyncSession, trade: T
             market_priors=market_priors,
         ),
         subject_event_id=event_id,
-        sibling_wallet_fills=sibling_fills,
+        cross_market_same_event=cross_hit,
         outcome_side_prior=side_prior,
         outcome_wallet_side_prior=wallet_prior,
+        secs_since_first_entry=first_entry,
+        hedged=hedged,
+        wallet_median_notional=wallet_median,
     )
     return build_useful_producer_result(inputs)
 
@@ -187,6 +198,7 @@ def _parse_ts(value: object) -> datetime | None:
 
 
 async def _load_market_priors(session: AsyncSession, trade: TradeModel) -> list[MarketCountFill]:
+    """Full 7d admitted tape on this condition (no row cap)."""
     start = trade.trade_ts - timedelta(days=7)
     result = await session.execute(
         select(
@@ -201,12 +213,14 @@ async def _load_market_priors(session: AsyncSession, trade: TradeModel) -> list[
         .where(TradeModel.trade_ts >= start)
         .where(TradeModel.trade_ts < trade.trade_ts)
         .order_by(TradeModel.trade_ts.desc())
-        .limit(_PRIOR_LIMIT)
     )
     return [_row_to_market_fill(row) for row in result.all()]
 
 
-async def _load_wallet_priors(session: AsyncSession, trade: TradeModel) -> list[MarketCountFill]:
+async def _load_wallet_priors_for_split(
+    session: AsyncSession, trade: TradeModel
+) -> list[MarketCountFill]:
+    """Newest in-market wallet fills for split_order_pattern only."""
     result = await session.execute(
         select(
             TradeModel.trade_ts,
@@ -220,7 +234,7 @@ async def _load_wallet_priors(session: AsyncSession, trade: TradeModel) -> list[
         .where(TradeModel.proxy_wallet == trade.proxy_wallet)
         .where(TradeModel.trade_ts < trade.trade_ts)
         .order_by(TradeModel.trade_ts.desc())
-        .limit(_PRIOR_LIMIT)
+        .limit(_ARCHIVE_CADENCE_FILL_LIMIT)
     )
     return [_row_to_market_fill(row) for row in result.all()]
 
@@ -228,7 +242,7 @@ async def _load_wallet_priors(session: AsyncSession, trade: TradeModel) -> list[
 async def _load_archive_wallet_fills(
     session: AsyncSession, trade: TradeModel
 ) -> list[MarketCountFill]:
-    """Cross-market archive priors for wallet median / cadence / round-trip."""
+    """Newest 500 archive fills — defined window for cadence / round-trip."""
     if not trade.proxy_wallet:
         return []
     result = await session.execute(
@@ -243,70 +257,109 @@ async def _load_archive_wallet_fills(
         .where(TradeModel.proxy_wallet == trade.proxy_wallet)
         .where(TradeModel.trade_ts < trade.trade_ts)
         .order_by(TradeModel.trade_ts.desc())
-        .limit(_PRIOR_LIMIT)
+        .limit(_ARCHIVE_CADENCE_FILL_LIMIT)
     )
     return [_row_to_market_fill(row) for row in result.all()]
 
 
-async def _sibling_wallet_fills(
-    session: AsyncSession, trade: TradeModel, event_id: str | None
-) -> list[MarketCountFill]:
-    if not event_id or not trade.proxy_wallet:
-        return []
-    result = await session.execute(
-        select(
-            TradeModel.trade_ts,
-            TradeModel.proxy_wallet,
-            TradeModel.notional_usdc,
-            TradeModel.fill_fingerprint,
-            TradeModel.side,
-            TradeModel.price,
-            TradeModel.condition_id,
+async def _secs_since_first_entry(
+    session: AsyncSession, trade: TradeModel
+) -> tuple[int | None, str]:
+    if not trade.proxy_wallet or not trade.condition_id or trade.trade_ts is None:
+        return None, "no_prior_entry"
+    first = (
+        await session.execute(
+            select(func.min(TradeModel.trade_ts))
+            .where(TradeModel.condition_id == trade.condition_id)
+            .where(TradeModel.proxy_wallet == trade.proxy_wallet)
+            .where(TradeModel.trade_ts < trade.trade_ts)
         )
+    ).scalar_one_or_none()
+    if first is None:
+        return None, "no_prior_entry"
+    return int((trade.trade_ts - first).total_seconds()), FIELD_OK
+
+
+async def _hedged_in_market(session: AsyncSession, trade: TradeModel) -> tuple[bool | None, str]:
+    side = str(trade.side or "").upper()
+    if not trade.proxy_wallet or not trade.condition_id or not side:
+        return None, "hedge_evidence_missing"
+    opposite = "SELL" if side == "BUY" else "BUY"
+    hit = await _wallet_condition_side_exists(session, trade, opposite)
+    if hit:
+        return True, FIELD_OK
+    if not await _wallet_condition_side_exists(session, trade, None):
+        return None, "hedge_evidence_missing"
+    return False, FIELD_OK
+
+
+async def _wallet_condition_side_exists(
+    session: AsyncSession, trade: TradeModel, side: str | None
+) -> bool:
+    stmt = (
+        select(TradeModel.observation_id)
+        .where(TradeModel.condition_id == trade.condition_id)
+        .where(TradeModel.proxy_wallet == trade.proxy_wallet)
+        .where(TradeModel.trade_ts < trade.trade_ts)
+        .limit(1)
+    )
+    if side is not None:
+        stmt = stmt.where(TradeModel.side == side)
+    return (await session.execute(stmt)).first() is not None
+
+
+async def _cross_market_same_event(
+    session: AsyncSession, trade: TradeModel, event_id: str | None
+) -> bool | None:
+    """True when wallet has same-side fill on a sibling condition in the same event (7d)."""
+    if not event_id or not trade.proxy_wallet or trade.trade_ts is None:
+        return None
+    side = str(trade.side or "").upper()
+    if not side:
+        return False
+    result = await session.execute(
+        select(TradeModel.condition_id, TradeModel.side)
         .where(TradeModel.proxy_wallet == trade.proxy_wallet)
         .where(TradeModel.condition_id != trade.condition_id)
         .where(TradeModel.trade_ts < trade.trade_ts)
         .where(TradeModel.trade_ts >= trade.trade_ts - timedelta(days=7))
-        .order_by(TradeModel.trade_ts.desc())
-        .limit(_SIBLING_TRADE_LIMIT)
     )
-    return await _filter_sibling_rows(session, trade, event_id, result.all())
+    return await _any_same_event_side(session, trade, event_id, side, result.all())
 
 
-async def _filter_sibling_rows(
+async def _any_same_event_side(
     session: AsyncSession,
     trade: TradeModel,
     event_id: str,
-    rows: Sequence[tuple[object, ...]],
-) -> list[MarketCountFill]:
+    side: str,
+    rows: Sequence[tuple[object, object]],
+) -> bool:
     repo = MarketsRepository(session)
     event_by_cid: dict[str, str | None] = {}
-    out: list[MarketCountFill] = []
     for row in rows:
-        fill = await _sibling_fill_if_same_event(repo, trade, event_id, event_by_cid, row)
-        if fill is not None:
-            out.append(fill)
-    return out
+        if await _row_matches_event(repo, trade, event_id, side, event_by_cid, row):
+            return True
+    return False
 
 
-async def _sibling_fill_if_same_event(
+async def _row_matches_event(
     repo: MarketsRepository,
     trade: TradeModel,
     event_id: str,
+    side: str,
     event_by_cid: dict[str, str | None],
-    row: tuple[object, ...],
-) -> MarketCountFill | None:
-    *fill_parts, condition_id = row
+    row: tuple[object, object],
+) -> bool:
+    condition_id, fill_side = row
+    if str(fill_side or "").upper() != side:
+        return False
     cid = str(condition_id or "")
     if not cid:
-        return None
-    mapped = await _event_id_for_condition(repo, trade, event_by_cid, cid)
-    if mapped != event_id:
-        return None
-    return _row_to_market_fill(tuple(fill_parts))
+        return False
+    return await _event_id_cached(repo, trade, event_by_cid, cid) == event_id
 
 
-async def _event_id_for_condition(
+async def _event_id_cached(
     repo: MarketsRepository,
     trade: TradeModel,
     event_by_cid: dict[str, str | None],
@@ -314,8 +367,6 @@ async def _event_id_for_condition(
 ) -> str | None:
     if cid in event_by_cid:
         return event_by_cid[cid]
-    if len(event_by_cid) >= _SIBLING_CONDITION_CAP:
-        return None
     market = await repo.latest_at_or_before(cid, trade.trade_ts)
     raw = None if market is None else market.raw_market_json
     event_by_cid[cid] = _event_id_from_raw(raw)

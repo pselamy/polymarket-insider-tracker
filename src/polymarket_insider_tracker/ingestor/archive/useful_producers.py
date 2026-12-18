@@ -85,9 +85,13 @@ class UsefulBuildInputs:
     size_over_implied_depth: float | None = None
     co_trading_score: float | None = None
     subject_event_id: str | None = None
+    cross_market_same_event: bool | None = None
     sibling_wallet_fills: Sequence[MarketCountFill] = ()
     outcome_side_prior: Decimal | None = None
     outcome_wallet_side_prior: Decimal | None = None
+    secs_since_first_entry: tuple[int | None, str] | None = None
+    hedged: tuple[bool | None, str] | None = None
+    wallet_median_notional: Decimal | None = None
 
 
 def register_useful_producer(spec: ProducerSpec) -> None:
@@ -140,6 +144,8 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             prior_market_fills=inputs.tape_peer_priors,
             outcome_side_prior=inputs.outcome_side_prior,
             outcome_wallet_side_prior=inputs.outcome_wallet_side_prior,
+            secs_since_first_entry=inputs.secs_since_first_entry,
+            hedged=inputs.hedged,
         ),
         produce_lifetime_useful(
             wallet_hydrate_status=inputs.wallet_hydrate_status,
@@ -154,6 +160,7 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             lifetime_realized_pnl=inputs.lifetime_realized_pnl,
             lifetime_cost_basis=inputs.lifetime_cost_basis,
             archive_wallet_fills=inputs.archive_wallet_fills,
+            wallet_median_notional=inputs.wallet_median_notional,
         ),
         produce_wash_useful(
             wash_exclusions_complete=inputs.wash_exclusions_complete,
@@ -183,6 +190,7 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             notional_usdc=inputs.notional_usdc,
             market_priors=inputs.market_count_priors,
             subject_event_id=inputs.subject_event_id,
+            cross_market_same_event=inputs.cross_market_same_event,
             sibling_wallet_fills=inputs.sibling_wallet_fills,
         ),
     ]

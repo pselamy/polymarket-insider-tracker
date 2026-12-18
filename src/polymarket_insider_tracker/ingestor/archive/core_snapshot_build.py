@@ -354,6 +354,7 @@ async def _archive_wallet_result(
 async def _archive_prior_fills(
     session: AsyncSession, trade: TradeModel
 ) -> list[ArchiveWalletPriorFill]:
+    """Uncapped FP-once archive priors (newest-first de-dupe); no row limit."""
     result = await session.execute(
         select(
             TradeModel.condition_id,
@@ -369,7 +370,6 @@ async def _archive_prior_fills(
             TradeModel.log_index.desc().nulls_first(),
             TradeModel.observation_id.desc(),
         )
-        .limit(200)
     )
     selected = _match_once_condition_notionals(result.all())
     return await _priors_with_market_keys(session, trade, selected)
@@ -406,15 +406,28 @@ async def _priors_with_market_keys(
     selected: list[tuple[str, Decimal]],
 ) -> list[ArchiveWalletPriorFill]:
     repo = MarketsRepository(session)
-    out: list[ArchiveWalletPriorFill] = []
-    for condition_id, notional in selected:
+    keys = await _market_keys_by_condition(repo, trade, {cid for cid, _ in selected})
+    return [
+        ArchiveWalletPriorFill(
+            event_id=keys[cid][0],
+            series_slug=keys[cid][1],
+            notional_usdc=notional,
+        )
+        for cid, notional in selected
+    ]
+
+
+async def _market_keys_by_condition(
+    repo: MarketsRepository,
+    trade: TradeModel,
+    condition_ids: set[str],
+) -> dict[str, tuple[str | None, str | None]]:
+    out: dict[str, tuple[str | None, str | None]] = {}
+    for condition_id in condition_ids:
         market = await repo.latest_at_or_before(condition_id, trade.trade_ts)
-        out.append(
-            ArchiveWalletPriorFill(
-                event_id=_event_id_from_raw(None if market is None else market.raw_market_json),
-                series_slug=None if market is None else market.series_slug,
-                notional_usdc=notional,
-            )
+        out[condition_id] = (
+            _event_id_from_raw(None if market is None else market.raw_market_json),
+            None if market is None else market.series_slug,
         )
     return out
 

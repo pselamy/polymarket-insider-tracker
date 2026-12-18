@@ -19,6 +19,7 @@ from polymarket_insider_tracker.ingestor.archive.useful_lifetime_metrics import 
 )
 from polymarket_insider_tracker.ingestor.archive.useful_market_counts import MarketCountFill
 from polymarket_insider_tracker.ingestor.archive.useful_readiness import useful_hydrate_ready
+from polymarket_insider_tracker.ingestor.archive.useful_wallet_size import ratio_to_median
 
 __all__ = ["produce_lifetime_useful"]
 
@@ -37,6 +38,7 @@ def produce_lifetime_useful(
     lifetime_realized_pnl: float | None = None,
     lifetime_cost_basis: float | None = None,
     archive_wallet_fills: Sequence[MarketCountFill] = (),
+    wallet_median_notional: Decimal | None = None,
 ) -> ProducerResult:
     """Write lifetime Useful fields; field_status reflects hydrate honesty."""
     gate = useful_hydrate_ready(wallet_hydrate_status=wallet_hydrate_status)
@@ -54,6 +56,7 @@ def produce_lifetime_useful(
         lifetime_realized_pnl=lifetime_realized_pnl,
         lifetime_cost_basis=lifetime_cost_basis,
         archive_wallet_fills=archive_wallet_fills,
+        wallet_median_notional=wallet_median_notional,
     )
     return ProducerResult(status="gated", values=values, field_status=field_status)
 
@@ -72,6 +75,7 @@ def _lifetime_payload(
     lifetime_realized_pnl: float | None,
     lifetime_cost_basis: float | None,
     archive_wallet_fills: Sequence[MarketCountFill],
+    wallet_median_notional: Decimal | None,
 ) -> tuple[dict[str, Any], dict[str, str]]:
     status_code = FIELD_OK if hydrate_ok else "gated_hydrate"
     is_first, first_status = _is_first_trade(hydrate_ok, prior_trade_count)
@@ -82,7 +86,9 @@ def _lifetime_payload(
     pnl, pnl_status = _pnl(hydrate_ok, lifetime_realized_pnl)
     roi, roi_status = _roi(hydrate_ok, lifetime_realized_pnl, lifetime_cost_basis)
     dorm, dorm_status = _dormancy(hydrate_ok, trade_ts, lifetime_last_trade_ts)
-    median_ratio, median_status = _median_ratio(hydrate_ok, trade_notional, archive_wallet_fills)
+    median_ratio, median_status = _median_ratio(
+        hydrate_ok, trade_notional, archive_wallet_fills, wallet_median_notional
+    )
     cadence, cadence_status = _cadence(hydrate_ok, archive_wallet_fills)
     round_trip, round_status = _round_trip(hydrate_ok, archive_wallet_fills)
     values: dict[str, Any] = {
@@ -194,10 +200,14 @@ def _median_ratio(
     hydrate_ok: bool,
     trade_notional: Decimal | None,
     fills: Sequence[MarketCountFill],
+    wallet_median_notional: Decimal | None,
 ) -> tuple[float | None, str]:
     if not hydrate_ok:
         return None, "gated_hydrate"
-    value = size_vs_wallet_median(trade_notional=trade_notional, prior_fills=fills)
+    if wallet_median_notional is not None:
+        value = ratio_to_median(trade_notional, wallet_median_notional)
+    else:
+        value = size_vs_wallet_median(trade_notional=trade_notional, prior_fills=fills)
     if value is None:
         return None, "wallet_median_missing"
     return value, FIELD_OK

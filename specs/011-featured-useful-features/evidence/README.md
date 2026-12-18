@@ -23,7 +23,8 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 - [`useful-ops-deep-census-20261218.json`](./useful-ops-deep-census-20261218.json) — full-wall machine census for that analysis
 - [`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md) — remediations for the three soon-list watches
 - [`outcome-share-hydrate-align-20261218.md`](./outcome-share-hydrate-align-20261218.md) — uncapped outcome share + trade hydrate restamp
-- [`next-soak-watchlist-20261218.md`](./next-soak-watchlist-20261218.md) — next soak watches (outcome share uncapped + hydrate align)
+- [`prior-cap-remediation-plan-20261218.md`](./prior-cap-remediation-plan-20261218.md) — silent newest-N prior caps remediated (market/archive/sibling/Core)
+- [`next-soak-watchlist-20261218.md`](./next-soak-watchlist-20261218.md) — next soak watches (prior-cap + outcome share + hydrate)
 - [`section6-decide-20261218.md`](./section6-decide-20261218.md) — §6 Path A locked + implemented (tape sync-entry)
 - [`g053-close-20261218.md`](./g053-close-20261218.md) — G-053 Closed receipt (matrix + soaks + fixtures)
 - [`pathA-soak-20261218.md`](./pathA-soak-20261218.md) — 45m Path A + honesty-watch verification soak

@@ -28,7 +28,8 @@ def produce_sync_entry_useful(
     notional_usdc: Decimal | None,
     market_priors: Sequence[MarketCountFill],
     subject_event_id: str | None,
-    sibling_wallet_fills: Sequence[MarketCountFill],
+    sibling_wallet_fills: Sequence[MarketCountFill] = (),
+    cross_market_same_event: bool | None = None,
 ) -> ProducerResult:
     """Side-filter → fingerprint-once size counts; wallet-scoped cross-market."""
     values: dict[str, object] = {}
@@ -45,6 +46,7 @@ def produce_sync_entry_useful(
         side=side,
         subject_event_id=subject_event_id,
         sibling_wallet_fills=sibling_wallet_fills,
+        cross_market_same_event=cross_market_same_event,
     )
     values["cross_market_same_event"] = cross
     field_status["cross_market_same_event"] = cross_status
@@ -142,9 +144,12 @@ def _cross_market(
     side: str,
     subject_event_id: str | None,
     sibling_wallet_fills: Sequence[MarketCountFill],
+    cross_market_same_event: bool | None,
 ) -> tuple[bool | None, str]:
     if not subject_event_id:
         return None, "event_map_missing"
+    if cross_market_same_event is not None:
+        return cross_market_same_event, FIELD_OK
     want = side.upper()
     hit = any((f.side or "").upper() == want for f in sibling_wallet_fills)
     return hit, FIELD_OK
