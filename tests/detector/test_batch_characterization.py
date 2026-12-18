@@ -120,25 +120,57 @@ class TestFreshWalletBatchContract:
 
         assert [signal.trade_event.trade_id for signal in signals] == expected
 
-    async def test_failed_trade_is_dropped_and_logged(
+    @pytest.fixture
+    async def failed_wallet_batch(
         self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    ) -> tuple[list[str], str, list[logging.LogRecord]]:
         analyzer = FakeWalletAnalyzer()
         analyzer.profiles["0xgood"] = fresh_profile("0xgood")
         analyzer.failures["0xbad"] = RuntimeError("rpc https://secret.internal?k=abc123")
         trades = [make_trade("good", wallet="0xgood"), make_trade("bad", wallet="0xbad")]
-
         with caplog.at_level(logging.WARNING):
             caplog.clear()
             signals = await FreshWalletDetector(analyzer).analyze_batch(trades)
+        return [signal.trade_event.trade_id for signal in signals], caplog.text, caplog.records
 
-        assert [signal.trade_event.trade_id for signal in signals] == ["good"]
-        assert "Failed to analyze trade bad" in caplog.text
-        assert "abc123" not in caplog.text
+    async def test_failed_wallet_trade_is_dropped(
+        self, failed_wallet_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        ids, _, _ = failed_wallet_batch
+
+        # Assert
+        assert ids == ["good"]
+
+    async def test_failed_wallet_trade_is_logged(
+        self, failed_wallet_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        _, text, _ = failed_wallet_batch
+
+        # Assert
+        assert "Failed to analyze trade bad" in text
+
+    async def test_failed_wallet_trade_log_redacts_credentials(
+        self, failed_wallet_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        _, text, _ = failed_wallet_batch
+
+        # Assert
+        assert "abc123" not in text
+
+    async def test_failed_wallet_trade_uses_detector_logger(
+        self, failed_wallet_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        _, _, records = failed_wallet_batch
+
+        # Assert
         assert any(
             record.name == FreshWalletDetector.__module__
             and "Failed to analyze trade bad" in record.getMessage()
-            for record in caplog.records
+            for record in records
         )
 
     async def test_empty_batch_is_empty(self) -> None:
@@ -168,22 +200,46 @@ class TestSizeAnomalyBatchContract:
 
         assert signals == []
 
-    async def test_failed_trade_is_dropped_and_logged(
+    @pytest.fixture
+    async def failed_size_batch(
         self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    ) -> tuple[list[str], str, list[logging.LogRecord]]:
         sync = AbortingMetadataSync("market_bad")
         trades = [make_trade("good", market="market_ok"), make_trade("bad", market="market_bad")]
-
         with caplog.at_level(logging.WARNING):
             caplog.clear()
             signals = await SizeAnomalyDetector(sync).analyze_batch(trades)
+        return [signal.trade_event.trade_id for signal in signals], caplog.text, caplog.records
 
-        assert [signal.trade_event.trade_id for signal in signals] == ["good"]
-        assert "Failed to analyze trade bad" in caplog.text
+    async def test_failed_size_trade_is_dropped(
+        self, failed_size_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        ids, _, _ = failed_size_batch
+
+        # Assert
+        assert ids == ["good"]
+
+    async def test_failed_size_trade_is_logged(
+        self, failed_size_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        _, text, _ = failed_size_batch
+
+        # Assert
+        assert "Failed to analyze trade bad" in text
+
+    async def test_failed_size_trade_uses_detector_logger(
+        self, failed_size_batch: tuple[list[str], str, list[logging.LogRecord]]
+    ) -> None:
+        # Arrange / Act
+        _, _, records = failed_size_batch
+
+        # Assert
         assert any(
             record.name == SizeAnomalyDetector.__module__
             and "Failed to analyze trade bad" in record.getMessage()
-            for record in caplog.records
+            for record in records
         )
 
     async def test_empty_batch_is_empty(self) -> None:
