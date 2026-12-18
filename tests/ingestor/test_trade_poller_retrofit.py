@@ -939,3 +939,49 @@ async def test_stop_from_loop_task_signals_without_joining(fake_redis: FakeAsync
 
     # Assert
     assert poller._stop_event.is_set()
+
+
+async def test_loop_can_stop_itself_through_start(
+    fake_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    async def stop_from_loop() -> None:
+        await poller.stop()
+
+    monkeypatch.setattr(poller, "_loop", stop_from_loop)
+
+    # Act
+    async with asyncio.timeout(1):
+        await poller.start()
+
+    # Assert
+    assert poller.state is IngestionState.STOPPED
+
+
+async def test_completed_start_reports_boolean_not_running(
+    fake_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    async def stop_from_loop() -> None:
+        await poller.stop()
+
+    monkeypatch.setattr(poller, "_loop", stop_from_loop)
+
+    # Act
+    async with asyncio.timeout(1):
+        await poller.start()
+
+    # Assert
+    assert poller.is_running is False
