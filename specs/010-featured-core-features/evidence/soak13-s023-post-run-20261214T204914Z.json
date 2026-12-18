@@ -1,0 +1,58 @@
+{
+  "mark": "2026-12-14T18:49:14Z",
+  "end_planned_2h": "2026-12-14T20:49:14Z",
+  "end": "2026-12-14T20:49:14Z",
+  "git": "b503eff",
+  "note": "Durable soak_wall_stopper fired SIGTERM on time. Feature pin b.v16; D-001 lookback 250k / RPC 64 / heavy 200·120; D-002 creation + T050 route in process.",
+  "volume_2h": {
+    "trades": 288675,
+    "eligible": 393,
+    "elig_ok": 256,
+    "elig_partial": 136,
+    "elig_not_attempted": 1,
+    "elig_failed": 0,
+    "elig_skipped_budget": 0
+  },
+  "hydrate_eligible_2h": {
+    "hit": 218,
+    "miss": 0,
+    "partial": 170,
+    "skipped_budget": 4
+  },
+  "new_wallet_dims_2h": {
+    "n": 235,
+    "hit": 57,
+    "partial": 178,
+    "trunc_partial": 178,
+    "trunc_share": 0.7574468085106383,
+    "hit_share": 0.2425531914893617,
+    "hit_null": 0
+  },
+  "new_proxy_funding_2h": {
+    "n": 57,
+    "hit": 1,
+    "miss": 56,
+    "partial": 0,
+    "exact_true": 0,
+    "has_created": 0,
+    "has_owner": 0
+  },
+  "fe_cohort": {
+    "n": 392,
+    "feature_version": "b.v16",
+    "funding_hit": 2,
+    "first_funder_filled": 2,
+    "funding_route_ok": 1,
+    "wallet_created_at_filled": 0
+  },
+  "pass_criteria": {
+    "s023_2h_not_attempted_ok": false,
+    "s023_2h_not_attempted": 1,
+    "s023_note": "Single NA at 20:46:01Z (~3m before wall); treat as near-pass / late-stop residue, not mid-window stall.",
+    "skipped_budget_receipt": 0,
+    "hydrate_skipped_budget_eligible": 4,
+    "elig_hydrate_hit_share_2h": 0.5618556701030928,
+    "ok_null_honesty_cleared": true
+  },
+  "generated_at": "2026-12-14T20:52:00Z"
+}

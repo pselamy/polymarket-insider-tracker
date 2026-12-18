@@ -19,6 +19,7 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     BIAS_REGIME_UNMAPPED,
     BIAS_SIBLING_PRICES_MISSING,
     EXPLAINED_PRIOR_PRINT_ABSENT,
+    EXPLAINED_VOLUME_WINDOW_EMPTY,
     FIELD_OK,
     core_status_from_fields,
 )
@@ -31,6 +32,7 @@ __all__ = [
     "PRIOR_PRINTS_ORDER_SQL",
     "MarketContextCoreInputs",
     "TapePricePrint",
+    "blocked_price_before_lags",
     "could_outcome_be_knowable",
     "is_deadline_contract",
     "lag_blocked_by_prior_prints_limit",
@@ -96,8 +98,8 @@ def produce_market_context_core(inputs: MarketContextCoreInputs) -> ProducerResu
     }
     field_status["is_deadline_contract"] = FIELD_OK
     field_status["proposal_pending"] = FIELD_OK
-    field_status["volume_1h_rebuilt"] = FIELD_OK
-    field_status["volume_24h_rebuilt"] = FIELD_OK
+    field_status["volume_1h_rebuilt"] = _volume_status(values["volume_1h_rebuilt"])
+    field_status["volume_24h_rebuilt"] = _volume_status(values["volume_24h_rebuilt"])
     values["outcome_rank_in_event"] = _outcome_rank(inputs, field_status)
     before = _price_before_fields(inputs, field_status)
     values.update(before)
@@ -122,6 +124,24 @@ def lag_blocked_by_prior_prints_limit(
         return True
     oldest = min(row.trade_ts for row in prints)
     return oldest > cutoff
+
+
+def blocked_price_before_lags(
+    *,
+    truncated: bool,
+    prints: Sequence[TapePricePrint],
+    trade_ts: datetime,
+) -> tuple[timedelta, ...]:
+    """Lags whose ``price_before_*`` would stamp ``prior_prints_limit`` under ``truncated``."""
+    if not truncated:
+        return ()
+    return tuple(
+        lag
+        for _field_id, lag in _PRICE_LAGS
+        if lag_blocked_by_prior_prints_limit(
+            truncated=True, prints=prints, trade_ts=trade_ts, lag=lag
+        )
+    )
 
 
 def could_outcome_be_knowable(regime: str | None) -> bool | None:
@@ -287,6 +307,10 @@ def _sum_volume(notionals: Sequence[Decimal]) -> Decimal | None:
     if not notionals:
         return None
     return sum(notionals, start=Decimal(0)).quantize(Decimal("0.000001"))
+
+
+def _volume_status(value: object) -> str:
+    return FIELD_OK if value is not None else EXPLAINED_VOLUME_WINDOW_EMPTY
 
 
 def _drift(trade_price: Decimal, before: Decimal | None) -> Decimal | None:

@@ -8,7 +8,11 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK, core_status_from_fields
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_BURST_NOT_FORMED,
+    FIELD_OK,
+    core_status_from_fields,
+)
 from polymarket_insider_tracker.ingestor.archive.core_order import (
     sorted_by_tape_order,
     tape_order_key,
@@ -65,10 +69,17 @@ def produce_same_side_burst_core(inputs: SameSideBurstInputs) -> ProducerResult:
     field_status["burst_notional_2h"] = FIELD_OK
     burst = _active_burst(fills, normalized)
     values.update(burst)
+    burst_reason = _burst_field_status(burst)
     for key in ("burst_id", "is_burst_originator", "secs_after_burst_start"):
-        field_status[key] = FIELD_OK
+        field_status[key] = burst_reason
     status = core_status_from_fields(field_status)
     return ProducerResult(status=status, values=values, field_status=field_status)
+
+
+def _burst_field_status(burst: dict[str, Any]) -> str:
+    if burst.get("burst_id") is not None:
+        return FIELD_OK
+    return EXPLAINED_BURST_NOT_FORMED
 
 
 def _normalize_inputs(inputs: SameSideBurstInputs) -> SameSideBurstInputs:

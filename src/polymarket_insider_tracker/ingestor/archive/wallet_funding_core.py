@@ -17,8 +17,10 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     EXPLAINED_FUNDING_LOOKUP_PARTIAL,
     EXPLAINED_FUNDING_LOOKUP_PENDING,
     EXPLAINED_FUNDING_LOOKUP_SKIPPED_BUDGET,
+    EXPLAINED_FUNDING_PROTOCOL_ONLY,
     EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED,
     EXPLAINED_IDENTITY_NOT_PRODUCED,
+    EXPLAINED_INEXACT_FUNDING_CLOCK,
     EXPLAINED_WALLET_HYDRATE_FAILED,
     EXPLAINED_WALLET_HYDRATE_MISS,
     EXPLAINED_WALLET_HYDRATE_PARTIAL,
@@ -64,9 +66,33 @@ _FUNDING_DETAIL_FIELDS = (
     "first_funding_exact",
     "first_funder",
     "first_funded_tx_hash",
+    "first_funding_usdc",
     "last_funder",
     "last_deposit_usdc",
     "funding_to_notional_ratio",
+)
+_CAPITAL_KIND_FIELDS = (
+    "funding_capital_kind",
+    "has_external_inbound",
+    "has_protocol_inbound",
+    "external_inbound_count",
+    "protocol_inbound_count",
+    "first_protocol_funder",
+    "last_protocol_funder",
+)
+_GENESIS_META_FIELDS = (
+    "funding_exactness_reason",
+    "creation_in_window",
+)
+_EXTERNAL_FUNDER_FIELDS = frozenset(
+    {
+        "first_funder",
+        "first_funded_tx_hash",
+        "first_funding_usdc",
+        "last_funder",
+        "last_deposit_usdc",
+        "funding_to_notional_ratio",
+    }
 )
 _CLUSTER_FIELDS = (
     "wallets_same_first_funder",
@@ -165,11 +191,23 @@ def _core_values(inputs: WalletFundingCoreInputs) -> dict[str, Any]:
         "first_funder": first_funder,
         "first_funded_at": first_funded_at,
         "first_funded_tx_hash": _funding_str(funding, "first_funded_tx_hash"),
+        "first_funding_usdc": _funding_str(funding, "first_funding_usdc"),
         "last_funder": _funding_str(funding, "last_funder"),
         "last_deposit_at": last_deposit_at,
         "last_deposit_usdc": last_deposit_usdc,
-        "funding_route": None,  # needs first-funding tx classify; Transfer path leaves null
-        "secs_funding_to_first_bet": _secs_between(first_funded_at, first_trade_ts),
+        "funding_route": _funding_str(funding, "funding_route"),
+        "funding_capital_kind": _funding_str(funding, "funding_capital_kind"),
+        "has_external_inbound": _funding_bool(funding, "has_external_inbound"),
+        "has_protocol_inbound": _funding_bool(funding, "has_protocol_inbound"),
+        "external_inbound_count": _funding_int(funding, "external_inbound_count"),
+        "protocol_inbound_count": _funding_int(funding, "protocol_inbound_count"),
+        "first_protocol_funder": _funding_str(funding, "first_protocol_funder"),
+        "last_protocol_funder": _funding_str(funding, "last_protocol_funder"),
+        "funding_exactness_reason": _funding_exactness_reason(funding),
+        "creation_in_window": _funding_bool(funding, "creation_in_window"),
+        "secs_funding_to_first_bet": _secs_funding_to_first_bet(
+            inputs, first_funded_at, first_trade_ts
+        ),
         "last_deposit_to_trade_secs": _secs_to_trade(inputs.trade_ts, last_deposit_at),
         "funding_to_notional_ratio": _funding_ratio(inputs.trade_notional_usdc, last_deposit_usdc),
         "wallets_same_first_funder": cluster["wallets_same_first_funder"],
@@ -193,16 +231,21 @@ def _field_status(
     status["funding_route"] = _route_status(values["funding_route"])
     _stamp_lifetime(status, inputs, values)
     _stamp_funding_details(status, inputs, values)
+    _stamp_capital_kind(status, inputs, values)
+    _stamp_genesis_meta(status, inputs, values)
     status["first_funded_at"] = _clock_status(
         inputs, values["first_funded_at"], funding, "first_funded_block", "first_funded_tx_hash"
     )
     status["last_deposit_at"] = _clock_status(
         inputs, values["last_deposit_at"], funding, "last_funded_block", "first_funded_tx_hash"
     )
-    status["secs_funding_to_first_bet"] = _derived_secs_status(
+    status["secs_funding_to_first_bet"] = _secs_funding_status(
+        inputs,
         values["secs_funding_to_first_bet"],
         clock_reason=status["first_funded_at"],
         hydrate_reason=status["lifetime_first_trade_ts"],
+        funded_at=values["first_funded_at"],
+        first_trade_ts=values["lifetime_first_trade_ts"],
     )
     status["last_deposit_to_trade_secs"] = _derived_secs_status(
         values["last_deposit_to_trade_secs"],
@@ -250,8 +293,25 @@ def _funding_detail_status(
 ) -> str:
     if values[key] is not None:
         return FIELD_OK
+    protocol_reason = _protocol_only_external_reason(key, values)
+    if protocol_reason is not None:
+        return protocol_reason
     if inputs.funding_lookup_status != "hit":
         return _funding_incomplete_reason(inputs.funding_lookup_status)
+    return _hit_null_funding_detail(key, values, status)
+
+
+def _protocol_only_external_reason(key: str, values: Mapping[str, Any]) -> str | None:
+    if key not in _EXTERNAL_FUNDER_FIELDS:
+        return None
+    if values.get("funding_capital_kind") != "protocol_only":
+        return None
+    return EXPLAINED_FUNDING_PROTOCOL_ONLY
+
+
+def _hit_null_funding_detail(
+    key: str, values: Mapping[str, Any], status: Mapping[str, str]
+) -> str:
     if key == "funding_to_notional_ratio":
         # Null ratio with a deposit present is incomputable/sparse, not missing evidence.
         if values["last_deposit_usdc"] is not None:
@@ -259,6 +319,45 @@ def _funding_detail_status(
         return status.get("last_deposit_usdc", EXPLAINED_FUNDING_HIT_NO_EVIDENCE)
     # Hit with null funder/tx/deposit/exact is not analysis-safe as ok (soak6 S-018).
     return EXPLAINED_FUNDING_HIT_NO_EVIDENCE
+
+
+def _stamp_capital_kind(
+    status: dict[str, str], inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> None:
+    for key in _CAPITAL_KIND_FIELDS:
+        status[key] = _capital_kind_status(key, inputs, values)
+
+
+def _stamp_genesis_meta(
+    status: dict[str, str], inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> None:
+    for key in _GENESIS_META_FIELDS:
+        status[key] = _genesis_meta_status(key, inputs, values)
+
+
+def _capital_kind_status(
+    key: str, inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> str:
+    if values[key] is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status in {"hit", "miss", "partial"}:
+        # Completed Transfer scan: protocol funder nulls are sparse when kind is external/empty.
+        if key in {"first_protocol_funder", "last_protocol_funder"}:
+            return FIELD_OK
+        # Pre-v3 payloads lack capital-kind keys until Transfer rescan.
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    return _funding_incomplete_reason(inputs.funding_lookup_status)
+
+
+def _genesis_meta_status(
+    key: str, inputs: WalletFundingCoreInputs, values: Mapping[str, Any]
+) -> str:
+    if values[key] is not None:
+        return FIELD_OK
+    if inputs.funding_lookup_status in {"hit", "miss", "partial"}:
+        # Pre-v3 / incomplete payloads may omit genesis meta until Transfer rescan.
+        return _funding_incomplete_reason(inputs.funding_lookup_status)
+    return _funding_incomplete_reason(inputs.funding_lookup_status)
 
 
 def _clock_status(
@@ -270,6 +369,8 @@ def _clock_status(
 ) -> str:
     if clock is not None:
         return FIELD_OK
+    if _funding_str(funding, "funding_capital_kind") == "protocol_only":
+        return EXPLAINED_FUNDING_PROTOCOL_ONLY
     if inputs.funding_lookup_status != "hit":
         return _funding_incomplete_reason(inputs.funding_lookup_status)
     if _has_block_or_tx(funding, block_key, tx_key):
@@ -409,6 +510,35 @@ def _secs_between(start_iso: str | None, end_iso: str | None) -> float | None:
     return (datetime.fromisoformat(end_iso) - datetime.fromisoformat(start_iso)).total_seconds()
 
 
+def _secs_funding_to_first_bet(
+    inputs: WalletFundingCoreInputs,
+    first_funded_at: str | None,
+    first_trade_ts: str | None,
+) -> float | None:
+    """Withhold negative deltas unless first funding is exact (soak9 inexact hazard)."""
+    secs = _secs_between(first_funded_at, first_trade_ts)
+    if secs is None:
+        return None
+    if secs < 0 and inputs.first_funding_exact is not True:
+        return None
+    return secs
+
+
+def _secs_funding_status(
+    inputs: WalletFundingCoreInputs,
+    value: float | None,
+    *,
+    clock_reason: str,
+    hydrate_reason: str,
+    funded_at: str | None,
+    first_trade_ts: str | None,
+) -> str:
+    raw = _secs_between(funded_at, first_trade_ts)
+    if raw is not None and raw < 0 and inputs.first_funding_exact is not True:
+        return EXPLAINED_INEXACT_FUNDING_CLOCK
+    return _derived_secs_status(value, clock_reason=clock_reason, hydrate_reason=hydrate_reason)
+
+
 def _secs_to_trade(trade_ts: datetime | None, start_iso: str | None) -> float | None:
     if trade_ts is None or start_iso is None:
         return None
@@ -433,6 +563,25 @@ def _funding_str(funding: dict[str, Any] | None, key: str) -> str | None:
         return None
     value = funding.get(key)
     return value if isinstance(value, str) and value else None
+
+
+def _funding_exactness_reason(funding: dict[str, Any] | None) -> str | None:
+    """Core name for payload ``exactness_reason`` (Transfer genesis / lookback honesty)."""
+    return _funding_str(funding, "exactness_reason")
+
+
+def _funding_bool(funding: dict[str, Any] | None, key: str) -> bool | None:
+    if funding is None:
+        return None
+    value = funding.get(key)
+    return value if isinstance(value, bool) else None
+
+
+def _funding_int(funding: dict[str, Any] | None, key: str) -> int | None:
+    if funding is None:
+        return None
+    value = funding.get(key)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _hydrate_map(inputs: WalletFundingCoreInputs) -> dict[str, Any] | None:

@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_ARCHIVE_PRIORS_ABSENT,
     EXPLAINED_CATEGORY_KEY_MISSING,
     EXPLAINED_EVENT_KEY_MISSING,
     FIELD_OK,
@@ -60,7 +61,7 @@ def _category_status(series_slug: str | None, value: object) -> str:
         return FIELD_OK
     if series_slug is None:
         return EXPLAINED_CATEGORY_KEY_MISSING
-    return FIELD_OK
+    return EXPLAINED_ARCHIVE_PRIORS_ABSENT
 
 
 def _event_status(event_id: str | None, value: object) -> str:
@@ -68,7 +69,7 @@ def _event_status(event_id: str | None, value: object) -> str:
         return FIELD_OK
     if event_id is None:
         return EXPLAINED_EVENT_KEY_MISSING
-    return FIELD_OK
+    return EXPLAINED_ARCHIVE_PRIORS_ABSENT
 
 
 def _share(

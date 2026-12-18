@@ -24,15 +24,14 @@ Unset any shell-exported `ARCHIVE_*` overrides before `uv run --env-file .env.fe
 ### D-001 — True funding hit rate (empty lookback)
 
 - **Smell:** Most ≥$5k non-hits are `inbound_count=0` in ~80k-block Transfer lookback ([miss-mix receipt](./funding-hit-rate-miss-mix-20261205T153140Z.json)).
-- **Not this soak:** archive-capable RPC + longer `max_lookback_blocks`; broader funding routes; delayed re-enrich for young wallets.
-- **This soak:** monitor only — RPC=24 may cut `truncated`/`partial`; miss/`inbound_count=0` expected to stay high (§C).
+- **Landed 2026-12-14:** `ARCHIVE_FUNDING_MAX_LOOKBACK_BLOCKS` + young-miss rescan ([`d001-funding-lookback-t048-20261214.md`](./d001-funding-lookback-t048-20261214.md)). Live hit-rate delta still observe-on-soak.
+- **This soak:** monitor §C; featuring-audit pin 250k lookback / RPC 64.
 
 ### D-002 — Cluster / exact funding unlock (A-014 creation)
 
 - **Smell:** `first_funding_exact` never true; `exactness_reason` dominated by `missing_wallet_created_at`; cluster fields correctly null.
-- **Not this soak:** wallet creation / Dune writer to populate `wallet_created_at` (and owner/type); genesis rematerialize; matrix ready-flip for cluster / `funded_by_prior_winner`.
-- **Pointers:** [`deferred-funding-identity-honesty-followup.md`](./deferred-funding-identity-honesty-followup.md); 007 backlog A-014.
-- **This soak:** count `first_funding_exact=true` (expect ~0); do not fake-pass cluster fill (§E).
+- **Landed 2026-12-14:** on-chain `wallet_created_at` via code binsearch ([`d002-wallet-creation-t049-20261214.md`](./d002-wallet-creation-t049-20261214.md)). Owner/type still Dune-deferred. Cluster ready-flip waits for exact volume.
+- **This soak:** count `first_funding_exact=true` (expect >0 when creation in lookback); do not fake-pass cluster fill (§E).
 
 ### D-003 — Funding-miss backfill drain that actually rematerializes targets
 

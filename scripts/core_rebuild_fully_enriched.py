@@ -183,7 +183,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--database-url", default="")
     parser.add_argument("--limit", type=int, default=5000)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--expect-feature-version", default="b.v14")
+    parser.add_argument("--expect-feature-version", default="b.v20")
     parser.add_argument("--i-am-using-disposable-db", action="store_true")
     return parser
 

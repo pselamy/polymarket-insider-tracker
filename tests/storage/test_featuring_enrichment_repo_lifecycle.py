@@ -17,7 +17,12 @@ from polymarket_insider_tracker.storage.models import Base, TradeModel
 from polymarket_insider_tracker.storage.repos import FeaturingEnrichmentRepository
 
 
-def _trade(trade_ts: datetime, observation_id: str = "obs-life") -> TradeModel:
+def _trade(
+    trade_ts: datetime,
+    observation_id: str = "obs-life",
+    *,
+    featuring_reason: str | None = "eligible",
+) -> TradeModel:
     return TradeModel(
         trade_ts=trade_ts,
         observation_id=observation_id,
@@ -43,6 +48,7 @@ def _trade(trade_ts: datetime, observation_id: str = "obs-life") -> TradeModel:
         info_knowability_regime=None,
         knowability_label_source=None,
         raw_row_json=None,
+        featuring_reason=featuring_reason,
     )
 
 
@@ -139,6 +145,41 @@ async def test_claim_prefers_insert_time_over_older_regime_upgrade() -> None:
         assert claimed is not None
         assert claimed.observation_id == "obs-live"
         assert claimed.trigger == "insert_time"
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_claim_prefers_eligible_insert_over_older_control() -> None:
+    """S-023: eligible live work before classifier_control catch-up samples."""
+    engine, factory = await _memory()
+    older = datetime(2026, 11, 20, 12, 0, 0, tzinfo=UTC)
+    newer = datetime(2026, 11, 25, 12, 0, 0, tzinfo=UTC)
+    async with factory() as session:
+        session.add(
+            _trade(older, "obs-control", featuring_reason="classifier_control")
+        )
+        session.add(_trade(newer, "obs-elig", featuring_reason="eligible"))
+        await session.commit()
+        repo = FeaturingEnrichmentRepository(session)
+        await repo.enqueue_work(
+            observation_id="obs-control",
+            trade_ts=older,
+            enrichment_budget_version="b.v1",
+            trigger="classifier_control",
+            enqueued_at=older,
+        )
+        await repo.enqueue_work(
+            observation_id="obs-elig",
+            trade_ts=newer,
+            enrichment_budget_version="b.v1",
+            trigger="insert_time",
+            enqueued_at=newer,
+        )
+        claimed = await repo.claim_next_pending(now=newer)
+        assert claimed is not None
+        assert claimed.observation_id == "obs-elig"
+        assert claimed.trigger == "insert_time"
+        assert await repo.count_pending_insert_time() == 0
     await engine.dispose()
 
 

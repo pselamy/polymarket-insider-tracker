@@ -22,6 +22,7 @@ from polymarket_insider_tracker.ingestor.archive.funding_cluster_query import (
     exact_funder_cohort_async,
     payload_first_funder,
 )
+from polymarket_insider_tracker.ingestor.archive.funding_sync import funding_payload_current
 from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
     funding_payload_has_protocol_funder,
 )
@@ -30,6 +31,7 @@ from polymarket_insider_tracker.ingestor.archive.market_context_core import (
     PRIOR_PRINTS_LOOKBACK,
     MarketContextCoreInputs,
     TapePricePrint,
+    blocked_price_before_lags,
     produce_market_context_core,
     stabilize_prior_prints,
 )
@@ -94,7 +96,6 @@ async def build_core_producer_result(session: AsyncSession, trade: TradeModel) -
             exposure_increases=str(trade.side or "").upper() == "BUY",
             trade_ts=trade.trade_ts,
             end_date=end_date,
-            market_notionals_fp_once=notionals_24h,
             market_volume_fp_once=volume,
             wash_cleaned_denominator=False,
         )
@@ -186,8 +187,8 @@ def _trade_arm_status(trade_status: str | None, dimension_status: str | None) ->
 
 
 def _funding_arm_binds_payload(status: str | None) -> bool:
-    """Only hit/partial arms may attach proxy_funding payload into Core."""
-    return status in {"hit", "partial"}
+    """Hit/partial/miss may attach proxy_funding when trade and dim agree."""
+    return status in {"hit", "partial", "miss"}
 
 
 def _hydrate_arm_binds_payload(status: str | None) -> bool:
@@ -212,11 +213,41 @@ def _bound_hydrate_dim(
 def _bound_funding_dim(
     funding: ProxyFundingModel | None, fund_status: str | None
 ) -> tuple[ProxyFundingModel | None, str | None]:
-    """Attach funding payload only when trade allows and protocol funders are absent."""
+    """Attach funding dim when trade and latest dim agree on a bindable status.
+
+    Hit/partial: require matching success class; drop protocol ``first_funder`` payloads
+    (S-028). Miss: require agreed miss + current Transfer schema so creation/capital/
+    genesis sidecars reach Core (soak14 Fail B) without leaking a later hit onto a miss
+    trade (S-030).
+    """
     if not _funding_arm_binds_payload(fund_status) or funding is None:
         return None, fund_status
+    if fund_status == "miss":
+        return _bound_funding_miss_dim(funding, fund_status)
+    return _bound_funding_success_dim(funding, fund_status)
+
+
+def _bound_funding_success_dim(
+    funding: ProxyFundingModel, fund_status: str
+) -> tuple[ProxyFundingModel | None, str | None]:
+    if funding.funding_lookup_status not in {"hit", "partial"}:
+        # S-030: stale trade hit must demote to the latest dim status (no payload).
+        return None, funding.funding_lookup_status
     if funding_payload_has_protocol_funder(funding.payload):
         # Keep arm status; omit payload so Core stamps funding_hit_no_evidence (S-028).
+        return None, fund_status
+    return funding, fund_status
+
+
+def _bound_funding_miss_dim(
+    funding: ProxyFundingModel, fund_status: str
+) -> tuple[ProxyFundingModel | None, str | None]:
+    if funding.funding_lookup_status != "miss":
+        # Trade miss must not attach a later hit/partial dim.
+        return None, fund_status
+    if not funding_payload_current(funding.payload):
+        return None, fund_status
+    if funding_payload_has_protocol_funder(funding.payload):
         return None, fund_status
     return funding, fund_status
 
@@ -486,7 +517,60 @@ def _to_same_side_fills(fills: Sequence[WalletInMarketFill]) -> list[SameSideFil
 async def _prior_price_prints(
     session: AsyncSession, trade: TradeModel
 ) -> tuple[list[TapePricePrint], bool]:
+    """Load newest-first priors; dual-query lag cutoffs when the cap hides them."""
     window_start = trade.trade_ts - PRIOR_PRINTS_LOOKBACK
+    rows = await _fetch_prior_print_page(
+        session, trade, window_start=window_start, at_or_before=None
+    )
+    truncated = len(rows) >= PRIOR_PRINTS_LIMIT
+    prints = stabilize_prior_prints(rows)
+    if not truncated:
+        return prints, False
+    rows, prints = await _supplement_prior_prints_at_lags(
+        session, trade, window_start=window_start, rows=rows, prints=prints
+    )
+    still_blocked = bool(
+        blocked_price_before_lags(truncated=True, prints=prints, trade_ts=trade.trade_ts)
+    )
+    return prints, still_blocked
+
+
+async def _supplement_prior_prints_at_lags(
+    session: AsyncSession,
+    trade: TradeModel,
+    *,
+    window_start: datetime,
+    rows: list[TapePricePrint],
+    prints: list[TapePricePrint],
+) -> tuple[list[TapePricePrint], list[TapePricePrint]]:
+    """Fetch newest page at each blocked lag cutoff so hot markets can still resolve."""
+    merged = list(rows)
+    for lag in blocked_price_before_lags(truncated=True, prints=prints, trade_ts=trade.trade_ts):
+        cutoff = trade.trade_ts - lag
+        extra = await _fetch_prior_print_page(
+            session, trade, window_start=window_start, at_or_before=cutoff
+        )
+        if not extra:
+            continue
+        merged.extend(extra)
+        prints = stabilize_prior_prints(merged)
+    return merged, prints
+
+
+async def _fetch_prior_print_page(
+    session: AsyncSession,
+    trade: TradeModel,
+    *,
+    window_start: datetime,
+    at_or_before: datetime | None,
+) -> list[TapePricePrint]:
+    upper = trade.trade_ts if at_or_before is None else at_or_before
+    # Inclusive upper for lag anchors (definitional last print at/before cutoff).
+    upper_clause = (
+        TradeModel.trade_ts < trade.trade_ts
+        if at_or_before is None
+        else TradeModel.trade_ts <= upper
+    )
     result = await session.execute(
         select(
             TradeModel.trade_ts,
@@ -497,6 +581,7 @@ async def _prior_price_prints(
         )
         .where(TradeModel.condition_id == trade.condition_id)
         .where(TradeModel.trade_ts >= window_start)
+        .where(upper_clause)
         .where(TradeModel.trade_ts < trade.trade_ts)
         .where(TradeModel.fill_fingerprint.is_not(None))
         .order_by(
@@ -506,11 +591,15 @@ async def _prior_price_prints(
         )
         .limit(PRIOR_PRINTS_LIMIT)
     )
-    rows: list[TapePricePrint] = []
-    for trade_ts, token_id, price, fingerprint, observation_id in result.all():
+    return _tape_prints_from_rows(result.all())
+
+
+def _tape_prints_from_rows(rows: Sequence[object]) -> list[TapePricePrint]:
+    out: list[TapePricePrint] = []
+    for trade_ts, token_id, price, fingerprint, observation_id in rows:
         if fingerprint is None or price is None or token_id is None:
             continue
-        rows.append(
+        out.append(
             TapePricePrint(
                 trade_ts=trade_ts,
                 token_id=str(token_id),
@@ -519,8 +608,7 @@ async def _prior_price_prints(
                 observation_id=str(observation_id),
             )
         )
-    truncated = len(rows) >= PRIOR_PRINTS_LIMIT
-    return stabilize_prior_prints(rows), truncated
+    return out
 
 
 async def _market_fp_notionals(

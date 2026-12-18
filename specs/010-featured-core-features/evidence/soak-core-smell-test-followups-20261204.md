@@ -47,8 +47,8 @@
 | S-026 | Polymarket protocol contracts (`0xc417…`: 219 wallets, `0x4d97…` CTF: 34 wallets) recorded as `first_funder` / `last_deposit_usdc` (payouts mistaken for external funding) | **PASS on new scans (soak7); residual reuse logged as S-028** | soak7 new `proxy_funding` (283 rows): **0** protocol first_funders. FE still 8 reused pre-soak poisoned dims. |
 | S-027 | Hydrate arm reuse returns pre-fix `hit` wallet dims with `lifetime_is_first_trade IS NULL`, so Core still stamps null+`ok` (soak7: 32/113 hits) | **CONFIRMED PASS (soak9)** | soak9 FE: **0** hit+null+`ok`; new wallets **0** hit+null. Bind + reuse + stamp honesty. [`soak9-2h-20261213.md`](./soak9-2h-20261213.md). |
 | S-028 | Funding arm reuse returns pre-filter `proxy_funding` rows whose `first_funder`/`last_funder` are Polymarket protocol contracts (soak7: 8 FE rows) | **CONFIRMED PASS (soak9)** | soak9 FE: **0** protocol funders; new `proxy_funding` **341 / 0** protocol. |
-| S-029 | Hydrate/funding **truncated partial** dims sibling-reused forever after first trade burned page/RPC budget | **PARTIAL (soak9)** | Reuse refusal held; under `b.v2` new dims still **684 trunc partial / 221 hit**. Hit share ↑ (36%→45%) but heavy tail unbound. |
-| S-030 | Shared-arm funding reuse stamps trade `funding_lookup_status=hit` from a **sibling trade** while **latest `proxy_funding` is `miss`** (soak9: **20/21** FE “hits”) | **FIX NOW** | Upstream: S-028 protocol rescan wiped settlement-proxy hits → miss dims; then miss allows sibling reuse of stale trade `hit`. Per-row: **20/20** B_sibling_reuse. Evidence: [`soak9-deep-critical-analysis-20261213.md`](./soak9-deep-critical-analysis-20261213.md). |
+| S-029 | Hydrate/funding **truncated partial** dims sibling-reused forever after first trade burned page/RPC budget | **IMPROVED (soak11)** | Reuse refusal held. Selective heavy **PASS** vs soak9: trunc **75%→42%**, new-dim hit **24%→58%**, elig hit **46%→84%** ([`soak11-heavy-20261214.md`](./soak11-heavy-20261214.md)). Residual trunc ≈199k trades (beyond heavy 200). S-023 lag under heavy walks still open. |
+| S-030 | Shared-arm funding reuse stamps trade `funding_lookup_status=hit` from a **sibling trade** while **latest `proxy_funding` is `miss`** (soak9: **20/21** FE “hits”) | **PASS (soak10)** | Dim-authoritative reuse + bind demote. Force + soak10 (~22m): skew **0**; see [`soak10-batch-20261214.md`](./soak10-batch-20261214.md). |
 
 ---
 
@@ -81,15 +81,16 @@ Evidence: [`soak9-2h-20261213.md`](./soak9-2h-20261213.md), [`soak9-critical-ana
 | S-019 / 24h | **IMPROVED** `price_before_24h` ~49% (was 2.9%) |
 | S-023 | **PASS** first 2h (0 not_attempted); **27 not_attempted** on overrun tail |
 | S-027 / S-028 | **PASS** 0 / 0 |
-| S-029 / T047 | **PARTIAL** — hydrate hit 36%→45%; truncated new dims still majority |
+| S-029 / T047 | **IMPROVED (soak11)** — trunc 75%→42%; elig hydrate hit 46%→84%; extreme 199k tail remains |
 | CV-023 | **PASS** category ~92% (was 0%) |
 
 ## Next live run checklist (minimum)
 
-1. **S-030:** Fix funding shared-arm reuse to follow latest dim (not stale sibling hit); add regression test trade=hit/dim=miss.
-2. Decide T047 follow-up: hold `b.v2`, selective heavier budget, or accept stratify-on-hit for heavy wallets.
-3. Keep enrichment capacity ahead of hydrate wall (avoid S-023 not_attempted under load).
-4. Regression watch: S-016/S-017/S-027/S-028; category/series on **new** warms; profiler POA spam.
+1. **soak10 batch PASS** — S-030 skew 0; `prior_prints_limit` on 24h **0/27** FE ([`soak10-batch-20261214.md`](./soak10-batch-20261214.md)).
+2. **T047 + S-023 (soak12)** — planned 2h `not_attempted=0`; trunc↓/hit↑ vs soak9 hold ([`soak12-s023-20261214.md`](./soak12-s023-20261214.md)).
+3. **Size-ratio analytics contract shipped** — [`../contracts/size-ratio-analytics.md`](../contracts/size-ratio-analytics.md).
+4. **D-002 / D-001 / T050 landed** — creation writer, lookback pin, funding_route classifier (unit-proved; live exact/route fill on next funding-capable soak).
+5. Regression watch: S-016/S-017/S-023/S-027/S-028/S-030; category/series; profiler POA spam.
 
 ---
 

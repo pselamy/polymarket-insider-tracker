@@ -12,6 +12,7 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     EXPLAINED_FUNDING_LOOKUP_MISS,
     EXPLAINED_FUNDING_LOOKUP_PARTIAL,
     EXPLAINED_FUNDING_LOOKUP_PENDING,
+    EXPLAINED_FUNDING_PROTOCOL_ONLY,
     EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED,
     EXPLAINED_IDENTITY_NOT_PRODUCED,
     EXPLAINED_WALLET_HYDRATE_PARTIAL,
@@ -83,6 +84,45 @@ def test_hit_hydrate_emits_lifetime_fields() -> None:
     assert result.field_status["funding_route"] == EXPLAINED_FUNDING_ROUTE_NOT_PRODUCED
     assert result.field_status["funding_cluster_id"] == EXPLAINED_EXACT_FUNDING_REQUIRED
     assert result.field_status["first_funded_at"] == FIELD_OK
+
+
+def test_inexact_negative_secs_funding_withheld() -> None:
+    """Soak9 hazard: inexact lookback funding after first trade must not emit negatives."""
+    from polymarket_insider_tracker.ingestor.archive.core_bias import (
+        EXPLAINED_INEXACT_FUNDING_CLOCK,
+    )
+
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="hit",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            trade_ts=datetime(2025, 12, 15, tzinfo=UTC),
+            lifetime_is_first_trade=False,
+            hydrate_payload={
+                "source": "data_api_v2",
+                "trade_count": 10,
+                "market_count": 2,
+                "first_trade_ts": int(datetime(2025, 1, 27, tzinfo=UTC).timestamp()),
+                "truncated": False,
+            },
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v2",
+                "inbound_count": 1,
+                "first_funder": "0xabc",
+                "first_funded_at": "2025-12-13T05:33:26+00:00",
+                "first_funded_tx_hash": "0xdead",
+                "funding_route": "direct",
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["secs_funding_to_first_bet"] is None
+    assert result.field_status["secs_funding_to_first_bet"] == EXPLAINED_INEXACT_FUNDING_CLOCK
+    assert result.values["funding_route"] == "direct"
+    assert result.field_status["funding_route"] == FIELD_OK
 
 
 def test_hit_hydrate_with_null_first_trade_is_not_ok() -> None:
@@ -270,3 +310,82 @@ def test_post_trade_last_deposit_does_not_emit_negative_secs() -> None:
         )
     )
     assert result.values["last_deposit_to_trade_secs"] is None
+
+
+def test_protocol_only_capital_kind_explains_external_nulls() -> None:
+    """b.v17: protocol-only lookbacks keep first_funder null with funding_protocol_only."""
+    protocol = "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1"
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="miss",
+            archive_start_at=None,
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v3",
+                "inbound_count": 0,
+                "external_inbound_count": 0,
+                "protocol_inbound_count": 1,
+                "has_external_inbound": False,
+                "has_protocol_inbound": True,
+                "funding_capital_kind": "protocol_only",
+                "first_protocol_funder": protocol,
+                "last_protocol_funder": protocol,
+                "exactness_reason": "protocol_only_inbound",
+                "creation_in_window": False,
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=None,
+        )
+    )
+    assert result.values["first_funder"] is None
+    assert result.values["funding_capital_kind"] == "protocol_only"
+    assert result.values["first_protocol_funder"] == protocol
+    assert result.values["protocol_inbound_count"] == 1
+    assert result.values["funding_exactness_reason"] == "protocol_only_inbound"
+    assert result.values["creation_in_window"] is False
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_PROTOCOL_ONLY
+    assert result.field_status["first_funded_at"] == EXPLAINED_FUNDING_PROTOCOL_ONLY
+    assert result.field_status["last_deposit_usdc"] == EXPLAINED_FUNDING_PROTOCOL_ONLY
+    assert result.field_status["first_funding_usdc"] == EXPLAINED_FUNDING_PROTOCOL_ONLY
+    assert result.field_status["funding_capital_kind"] == FIELD_OK
+    assert result.field_status["first_protocol_funder"] == FIELD_OK
+    assert result.field_status["has_protocol_inbound"] == FIELD_OK
+    assert result.field_status["funding_exactness_reason"] == FIELD_OK
+    assert result.field_status["creation_in_window"] == FIELD_OK
+
+
+def test_genesis_meta_and_first_funding_usdc_on_external_hit() -> None:
+    """b.v19: exactness sidecar + birth deposit size on external hit."""
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="hit",
+            archive_start_at=None,
+            funding_payload={
+                "writer": "transfer_logs",
+                "writer_schema": "transfer_logs_v3",
+                "inbound_count": 1,
+                "external_inbound_count": 1,
+                "protocol_inbound_count": 0,
+                "has_external_inbound": True,
+                "has_protocol_inbound": False,
+                "funding_capital_kind": "external",
+                "first_funder": "0xabc",
+                "first_funded_tx_hash": "0xdead",
+                "first_funding_usdc": "100.5",
+                "last_funder": "0xabc",
+                "last_deposit_usdc": "100.5",
+                "exactness_reason": "creation_outside_lookback",
+                "creation_in_window": False,
+            },
+            funding_source="transfer_logs",
+            first_funding_exact=False,
+        )
+    )
+    assert result.values["first_funding_usdc"] == "100.5"
+    assert result.values["funding_exactness_reason"] == "creation_outside_lookback"
+    assert result.values["creation_in_window"] is False
+    assert result.field_status["first_funding_usdc"] == FIELD_OK
+    assert result.field_status["funding_exactness_reason"] == FIELD_OK
+    assert result.field_status["creation_in_window"] == FIELD_OK

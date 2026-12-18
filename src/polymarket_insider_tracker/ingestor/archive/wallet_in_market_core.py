@@ -8,7 +8,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK, core_status_from_fields
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_INVENTORY_FLAT,
+    FIELD_OK,
+    core_status_from_fields,
+)
 from polymarket_insider_tracker.ingestor.archive.core_order import sorted_by_tape_order
 from polymarket_insider_tracker.ingestor.archive.core_producers import ProducerResult
 
@@ -47,18 +51,23 @@ class WalletInMarketInputs:
 def produce_wallet_in_market_core(inputs: WalletInMarketInputs) -> ProducerResult:
     """Materialize §5 Core fields from admitted-tape wallet/side history."""
     fills = sorted_by_tape_order(list(inputs.wallet_fills))
-    field_status = {
-        "fills_in_market_so_far": FIELD_OK,
-        "avg_entry_price": FIELD_OK,
-        "wallet_entry_rank": FIELD_OK,
-    }
+    avg_entry = _avg_entry_price(fills)
     values: dict[str, Any] = {
         "fills_in_market_so_far": len(fills),
-        "avg_entry_price": _avg_entry_price(fills),
+        "avg_entry_price": avg_entry,
         "wallet_entry_rank": _wallet_entry_rank(inputs),
+    }
+    field_status = {
+        "fills_in_market_so_far": FIELD_OK,
+        "avg_entry_price": _avg_entry_status(avg_entry),
+        "wallet_entry_rank": FIELD_OK,
     }
     status = core_status_from_fields(field_status)
     return ProducerResult(status=status, values=values, field_status=field_status)
+
+
+def _avg_entry_status(value: object) -> str:
+    return FIELD_OK if value is not None else EXPLAINED_INVENTORY_FLAT
 
 
 def _avg_entry_price(fills: Sequence[WalletInMarketFill]) -> Decimal | None:

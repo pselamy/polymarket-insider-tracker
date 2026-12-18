@@ -34,7 +34,7 @@ Null alone is not an explanation (Data.md Partial rule).
 | Class | Codes (initial) | Top-level `core.status` |
 | --- | --- | --- |
 | Bias (can hide or change a value) | `prior_prints_limit`, `rejected_wash_denominator`, `regime_unmapped` | `degraded` (or hard `rejected_*`) |
-| Explained null (producer contract) | `buy_side_exposure_proxy`, `sibling_prices_missing`, `prior_print_absent`, `identity_not_produced`, `funding_route_not_produced`, `wallet_hydrate_partial`, `wallet_hydrate_miss`, `wallet_hydrate_failed`, `wallet_hydrate_pending`, `wallet_hydrate_skipped_budget`, `funding_lookup_partial`, `funding_lookup_miss`, `funding_lookup_failed`, `funding_lookup_pending`, `funding_lookup_skipped_budget`, `funding_clock_missing`, `funding_hit_no_evidence`, `exact_funding_required`, `category_key_missing`, `event_key_missing` | does **not** force `degraded` |
+| Explained null (producer contract) | `buy_side_exposure_proxy`, `sibling_prices_missing`, `prior_print_absent`, `volume_window_empty`, `archive_priors_absent`, `burst_not_formed`, `inventory_flat`, `identity_not_produced`, `funding_route_not_produced`, `wallet_hydrate_partial`, `wallet_hydrate_miss`, `wallet_hydrate_failed`, `wallet_hydrate_pending`, `wallet_hydrate_skipped_budget`, `funding_lookup_partial`, `funding_lookup_miss`, `funding_lookup_failed`, `funding_lookup_pending`, `funding_lookup_skipped_budget`, `funding_clock_missing`, `funding_hit_no_evidence`, `funding_protocol_only`, `exact_funding_required`, `category_key_missing`, `event_key_missing` | does **not** force `degraded` |
 | Complete | `ok` | `ok` when no bias codes fire |
 
 ### `prior_prints_limit`
@@ -61,9 +61,18 @@ Wash-cleaned volume offered as Core `size_vs_volume_24h` denominator → reject 
 
 `outcome_rank_in_event` null when trade-time Gamma `outcomePrices` / token ids are absent or the trade token is not in that map (Data.md: missing siblings → null).
 
-### Sparse §5 / §6 tape Core (`ok` + null)
+### Sparse §5 / §6 tape Core (named nulls under `b.v16+`)
 
-Under `feature_version` ≥ `b.v6`, wallet-in-market and same-side/burst producers emit `field_status=ok` with null when inventory is flat after the subject fill, no active burst (<3 matching-side wallets in a quiet-bounded 2h span), or a window has no prior matching wallets. No new bias reason codes for those sparse cases.
+Under `feature_version` ≥ `b.v16`, sparse §5/§6 nulls MUST NOT use bare `ok`:
+
+| Code | When |
+| --- | --- |
+| `inventory_flat` | `avg_entry_price` null because inventory ≤ 0 after the subject fill |
+| `burst_not_formed` | `burst_id` / `is_burst_originator` / `secs_after_burst_start` null because <3 matching-side wallets in a quiet-bounded 2h span |
+| `volume_window_empty` | `volume_1h_rebuilt` / `volume_24h_rebuilt` null because FP-once window has no notionals; also `size_vs_volume_24h` when 24h FP-once volume is missing/≤0 (`b.v18+`) |
+| `archive_priors_absent` | `event_concentration` / `category_concentration` null when the subject key is present but archive prior notional total is 0 |
+
+Same-side wallet window counts remain `ok` with value `0` (definitionally complete). Pre-`b.v16` rows may still show `ok`+null for the cases above.
 
 ### Wallet/funding explained nulls (`feature_version` ≥ `b.v9`)
 
@@ -77,11 +86,12 @@ Never stamp `ok` for nulls that mean “arm/producer did not supply this”:
 | `funding_lookup_partial` / `funding_lookup_miss` / `funding_lookup_failed` / `funding_lookup_pending` / `funding_lookup_skipped_budget` | `funding_source` / funder / deposit / cluster null because funding lookup status is the named non-hit state |
 | `funding_clock_missing` | `first_funded_at` / `last_deposit_at` (and derived `secs_*`) null while funding hit still has block and/or tx evidence |
 | `funding_hit_no_evidence` | funding status is `hit`, but inbound evidence for the field is absent — clocks without block/tx, **and** null `funding_source` / funder / tx hash / deposit fields (never stamp those `ok` on hit+null). `funding_to_notional_ratio` inherits deposit absence; if a deposit exists but the ratio is still null, leave `ok` (incomputable/sparse). |
+| `funding_protocol_only` | Transfer scan found only Polymarket protocol/settlement USDC inbounds (no external); external `first_funder` / clocks / deposits stay null. Capital-kind sidecar fields (`funding_capital_kind`, protocol counts/funders) may still be `ok`. |
 | `exact_funding_required` | cluster / fanout / prior-winner null because `first_funding_exact` is not true |
 | `category_key_missing` | `category_concentration` null because subject `series_slug` is absent |
 | `event_key_missing` | `event_concentration` null because subject `event_id` is absent |
 
-`funding_hit_no_evidence` and `event_key_missing` land under `feature_version` `b.v11`. Granular hydrate/funding non-hit reason split lands under `feature_version` `b.v12`. `prior_print_absent` and hit+null funder-detail honesty land under `feature_version` `b.v14`.
+`funding_hit_no_evidence` and `event_key_missing` land under `feature_version` `b.v11`. Granular hydrate/funding non-hit reason split lands under `feature_version` `b.v12`. `prior_print_absent` and hit+null funder-detail honesty land under `feature_version` `b.v14`. `size_vs_market_median_24h` retirement lands under `b.v15`. Named sparse nulls (`volume_window_empty`, `archive_priors_absent`, `burst_not_formed`, `inventory_flat`) land under `b.v16`. Dual capital-kind funding (`funding_capital_kind`, protocol sidecar, `funding_protocol_only`, writer schema `transfer_logs_v3`) lands under `b.v17`. `size_vs_volume_24h` empty-denominator → `volume_window_empty` lands under `b.v18`. Genesis honesty sidecars (`funding_exactness_reason`, `creation_in_window`) and Core `first_funding_usdc` (birth deposit, distinct from `last_deposit_usdc`) land under `b.v19`. Agreed funding **`miss`** dims with current `transfer_logs_v3` payload (plus identity columns) bind into Core under `b.v20` so creation/capital/genesis sidecars are not stuck behind hit-only attach.
 
 Honest sparse nulls under a successful arm (e.g. hydrate `hit` but optional skill key absent; exact funding with high fanout → no cluster id) stay `ok`.
 

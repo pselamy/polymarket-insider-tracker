@@ -18,6 +18,7 @@ from polymarket_insider_tracker.profiler.chain import PolygonClient
 from polymarket_insider_tracker.profiler.entities import EntityRegistry
 from polymarket_insider_tracker.profiler.entity_data import EntityType
 from polymarket_insider_tracker.profiler.funding import (
+    DEFAULT_CHUNK_SIZE_BLOCKS,
     DEFAULT_MAX_LOOKBACK_BLOCKS,
     TRANSFER_EVENT_SIGNATURE,
     USDC_BRIDGED,
@@ -159,6 +160,63 @@ class TestFundingTracerTrace:
         assert result.chain == []
         assert result.origin_type == "unknown"
         assert result.hop_count == 0
+        assert result.scan_incomplete is False
+
+    async def test_trace_chunk_failure_does_not_adopt_a_later_funder(self) -> None:
+        logs = TransferLogIndex()
+        start = CHAIN_HEAD - DEFAULT_MAX_LOOKBACK_BLOCKS
+        logs.fail_chunk(start, RuntimeError("rpc down"))
+        logs.add_transfer(
+            USDC_BRIDGED,
+            transfer_to(
+                TEST_WALLET,
+                TEST_SOURCE,
+                block_number=start + DEFAULT_CHUNK_SIZE_BLOCKS + 10,
+                seed=1,
+            ),
+        )
+        tracer = _tracer(logs)
+
+        result = await tracer.trace(TEST_WALLET)
+
+        assert result.scan_incomplete is True
+        assert result.chain == []
+        assert result.origin_type == "incomplete"
+        assert await tracer.get_first_usdc_transfer(TEST_WALLET) is None
+
+    async def test_trace_keeps_proven_hop_when_the_next_scan_fails(self) -> None:
+        intermediate = "0x" + "22" * 20
+        start = CHAIN_HEAD - DEFAULT_MAX_LOOKBACK_BLOCKS
+        logs = TransferLogIndex()
+        logs.add_transfer(
+            USDC_BRIDGED,
+            transfer_to(TEST_WALLET, intermediate, block_number=start + 10, seed=1),
+        )
+        logs.fail_chunk(start + DEFAULT_CHUNK_SIZE_BLOCKS, RuntimeError("later chunk"))
+        tracer = _tracer(logs)
+
+        result = await tracer.trace(TEST_WALLET)
+
+        assert result.scan_incomplete is True
+        assert result.origin_type == "incomplete"
+        assert result.hop_count == 1
+        assert result.chain[0].from_address == intermediate.lower()
+
+    async def test_trace_reads_logs_from_the_logs_client(self) -> None:
+        primary_logs = TransferLogIndex()
+        funding_logs = TransferLogIndex()
+        funding_logs.add_transfer(USDC_BRIDGED, transfer_to(TEST_WALLET, TEST_SOURCE, seed=7))
+        primary = polygon_client_on(FakeEth(block_number=CHAIN_HEAD, logs=primary_logs))
+        logs_client = polygon_client_on(FakeEth(block_number=CHAIN_HEAD, logs=funding_logs))
+        tracer = FundingTracer(primary, logs_client=logs_client)
+
+        result = await tracer.trace(TEST_WALLET)
+
+        assert result.scan_incomplete is False
+        assert result.hop_count == 1
+        assert result.chain[0].from_address == TEST_SOURCE.lower()
+        assert primary_logs.queries == []
+        assert funding_logs.queries
 
     async def test_trace_finds_cex_origin(self, entity_registry: EntityRegistry) -> None:
         """Test trace finds CEX as funding origin."""
@@ -264,12 +322,17 @@ class TestGetFirstUsdcTransfer:
 
 
 class TestFirstTokenTransferFailure:
-    """A failing log query degrades to "no transfer" instead of aborting the trace."""
+    """A failed log scan is an incomplete hop, not a proven miss."""
 
     async def test_unreachable_chain_yields_no_first_transfer(self) -> None:
         tracer = _polygon_tracer(FakeEth(always_fail=True))
 
         assert await tracer.get_first_usdc_transfer(TEST_WALLET) is None
+        result = await tracer.trace(TEST_WALLET)
+
+        assert result.scan_incomplete is True
+        assert result.chain == []
+        assert result.origin_type == "incomplete"
 
 
 class TestGetTransferLogs:
@@ -375,6 +438,14 @@ class TestGetTransferLogs:
 
         assert result == [good_log]
         assert len(logs.queries) == 3
+        outcome = await scanner.scan_transfer_logs(
+            to_address=TEST_WALLET,
+            token_address=USDC_BRIDGED,
+            from_block=1_000_000,
+            to_block=1_018_000,
+        )
+        assert outcome.incomplete is True
+        assert outcome.logs == [good_log]
 
     async def test_get_transfer_logs_resolves_latest_via_block_number(self) -> None:
         """to_block='latest' resolves via eth.block_number and from_block=0 is clamped."""
@@ -548,6 +619,18 @@ class TestGetSuspiciousnessScore:
         score = funding_tracer.get_suspiciousness_score(chain)
 
         assert score == 0.3
+
+    def test_incomplete_scan_is_not_scored_as_a_proven_miss(
+        self, funding_tracer: FundingTracer
+    ) -> None:
+        chain = FundingChain(
+            target_address=TEST_WALLET,
+            origin_type="incomplete",
+            hop_count=0,
+            scan_incomplete=True,
+        )
+
+        assert funding_tracer.get_suspiciousness_score(chain) == 0.5
 
     def test_unknown_no_transfers_high_score(self, funding_tracer: FundingTracer) -> None:
         """Test unknown origin with no transfers is most suspicious."""

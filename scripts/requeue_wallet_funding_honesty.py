@@ -75,7 +75,7 @@ _SELECT_STALE_ARMS_ONE_PER_WALLET = text("""
           AND (w.hydrate_payload ->> 'closed_sort') = 'timestamp_asc'
         )
         OR f.funding_payload IS NULL
-        OR (f.funding_payload ->> 'writer_schema') IS DISTINCT FROM 'transfer_logs_v2'
+        OR (f.funding_payload ->> 'writer_schema') IS DISTINCT FROM 'transfer_logs_v3'
       )
     ORDER BY t.proxy_wallet, t.trade_ts DESC
     LIMIT :limit_n
@@ -92,7 +92,7 @@ _SELECT_UPGRADEABLE_ARMS_ONE_PER_WALLET = text("""
           WHEN w.wallet_hydrate_status = 'hit' AND w.lifetime_is_first_trade IS NULL
             THEN 0
           WHEN f.funding_payload IS NOT NULL
-            AND (f.funding_payload ->> 'writer_schema') = 'transfer_logs_v2'
+            AND (f.funding_payload ->> 'writer_schema') IS DISTINCT FROM 'transfer_logs_v3'
             AND (
               lower(coalesce(f.funding_payload ->> 'first_funder', '')) IN (
                 '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
@@ -138,7 +138,7 @@ _SELECT_UPGRADEABLE_ARMS_ONE_PER_WALLET = text("""
           )
           OR (
             f.funding_payload IS NOT NULL
-            AND (f.funding_payload ->> 'writer_schema') = 'transfer_logs_v2'
+            AND (f.funding_payload ->> 'writer_schema') IS DISTINCT FROM 'transfer_logs_v3'
             AND (
               lower(coalesce(f.funding_payload ->> 'first_funder', '')) IN (
                 '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
@@ -438,7 +438,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Final refresh: one trade per wallet with stale hydrate "
-            "(missing closed_sort=timestamp_asc keys) or funding (writer_schema!=transfer_logs_v2)"
+            "(missing closed_sort=timestamp_asc keys) or funding (writer_schema!=transfer_logs_v3)"
         ),
     )
     parser.add_argument(

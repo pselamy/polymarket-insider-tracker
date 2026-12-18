@@ -1,0 +1,63 @@
+{
+  "mark": "2026-12-14T22:09:56Z",
+  "end_planned_2h": "2026-12-15T00:09:56Z",
+  "end": "2026-12-15T00:09:56Z",
+  "git": "b503eff",
+  "note": "b.v19 genesis sidecars + Alchemy D-002 + D-001 lookback 250k / RPC 64 / heavy 200\u00b7120; hydrate clock fix; durable stopper SIGTERM on time.",
+  "volume_2h": {
+    "trades": 281852,
+    "eligible": 390,
+    "elig_ok": 35,
+    "elig_partial": 8,
+    "elig_not_attempted": 347,
+    "elig_failed": 0,
+    "elig_skipped_budget": 0
+  },
+  "hydrate_eligible_2h": {
+    "hit": 16,
+    "miss": 1,
+    "partial": 13,
+    "skipped_budget": 13
+  },
+  "new_wallet_dims_2h": {
+    "n": 11,
+    "hit": 0,
+    "partial": 10,
+    "trunc_partial": 10,
+    "hit_null": 0,
+    "skipped_budget": 0,
+    "trunc_share": 0.9090909090909091,
+    "hit_share": 0.0
+  },
+  "new_proxy_funding_2h": {
+    "n": 29,
+    "hit": 0,
+    "miss": 29,
+    "partial": 0,
+    "exact_true": 0,
+    "has_created": 29,
+    "has_owner": 0
+  },
+  "fe_cohort": {
+    "n": 43,
+    "feature_version": "b.v19",
+    "funding_hit": 0,
+    "first_funder_filled": 0,
+    "funding_route_ok": 0,
+    "wallet_created_at_filled": 0,
+    "first_funding_usdc_filled": 0,
+    "exact_true": 0
+  },
+  "pass_criteria": {
+    "s023_2h_not_attempted_ok": false,
+    "s023_2h_not_attempted": 347,
+    "s023_note": "FAIL: 347/390 not_attempted; enrichment completed 43 in wall (serial + expensive arms).",
+    "skipped_budget_receipt": 0,
+    "hydrate_skipped_budget_eligible": 13,
+    "elig_hydrate_hit_share_2h": 0.5517241379310345,
+    "ok_null_honesty_cleared": true,
+    "d002_created_at_on_new_dims": true,
+    "external_funding_hits_on_new_dims": 0
+  },
+  "generated_at": "2026-12-15T21:38:01Z"
+}

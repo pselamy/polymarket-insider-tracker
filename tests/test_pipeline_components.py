@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable
 import pytest
 
 from polymarket_insider_tracker import pipeline_components
-from polymarket_insider_tracker.config import Settings
+from polymarket_insider_tracker.config import PolygonSettings, Settings
 from polymarket_insider_tracker.detector.models import SizeAnomalySignal
 from polymarket_insider_tracker.detector.scorer import SignalBundle
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
@@ -13,10 +13,13 @@ from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
 from polymarket_insider_tracker.pipeline_components import (
     PipelineComponents,
     build_components,
+    build_funding_tracer,
     ping_redis,
 )
+from polymarket_insider_tracker.profiler.chain import PolygonClient
 from polymarket_insider_tracker.storage.database import DatabaseManager
 from tests.closeness import is_close
+from tests.fakes import FakeAsyncWeb3, FakeEth
 from tests.fakes.pipeline import make_test_settings
 
 
@@ -178,3 +181,30 @@ async def test_ping_redis_awaits_an_awaitable_reply() -> None:
 async def test_ping_redis_rejects_a_reply_that_cannot_be_awaited() -> None:
     with pytest.raises(TypeError, match="not awaitable"):
         await ping_redis(_SyncPing())
+
+
+def test_funding_tracer_sends_logs_to_publicnode() -> None:
+    settings = make_test_settings().model_copy(
+        update={
+            "polygon": PolygonSettings.model_validate(
+                {
+                    "POLYGON_RPC_URL": "https://polygon-mainnet.g.alchemy.com/v2/test-key",
+                    "POLYGON_FALLBACK_RPC_URL": "https://polygon-bor.publicnode.com",
+                }
+            )
+        }
+    )
+    client = PolygonClient(settings.polygon.rpc_url, web3=FakeAsyncWeb3(FakeEth()))
+
+    tracer = build_funding_tracer(settings, client)
+
+    assert tracer.log_provider_label == "polygon-bor.publicnode.com"
+
+
+def test_funding_tracer_keeps_logs_on_the_primary_client() -> None:
+    settings = make_test_settings()
+    client = PolygonClient(settings.polygon.rpc_url, web3=FakeAsyncWeb3(FakeEth()))
+
+    tracer = build_funding_tracer(settings, client)
+
+    assert tracer.log_provider_label == "funding"

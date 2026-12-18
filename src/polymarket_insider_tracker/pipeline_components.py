@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, TypeVar
+from urllib.parse import urlparse
 
 from redis.asyncio import Redis
 
@@ -33,6 +34,9 @@ from polymarket_insider_tracker.detector.scorer import RiskScorer
 from polymarket_insider_tracker.detector.scoring_config import DetectorConfig
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
 from polymarket_insider_tracker.ingestor.archive import gap_ledger
+from polymarket_insider_tracker.ingestor.archive.funding_logs_endpoint import (
+    select_funding_logs_rpc_url,
+)
 from polymarket_insider_tracker.ingestor.archive.health import ArchiveHealthSignals
 from polymarket_insider_tracker.ingestor.archive.metrics import PrometheusArchiveMetrics
 from polymarket_insider_tracker.ingestor.archive.workers import MarketWarmCoordinator
@@ -52,6 +56,7 @@ from polymarket_insider_tracker.ingestor.observation_boundary import (
 )
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
 from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
+from polymarket_insider_tracker.profiler._funding_rpc import build_funding_logs_host
 from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
 from polymarket_insider_tracker.profiler.chain import PolygonClient
 from polymarket_insider_tracker.profiler.funding import FundingTracer
@@ -191,6 +196,17 @@ async def build_components(
         raise
 
 
+def build_funding_tracer(settings: Settings, polygon_client: PolygonClient) -> FundingTracer:
+    """Send tracer ``eth_getLogs`` to the non-Alchemy funding host when one is configured."""
+    primary = settings.polygon.rpc_url
+    logs_url = select_funding_logs_rpc_url(primary, settings.polygon.fallback_rpc_url)
+    if logs_url == primary:
+        return FundingTracer(polygon_client)
+    host = urlparse(logs_url).hostname or "unknown"
+    logger.info("funding_trace_logs_rpc selected host=%s", host)
+    return FundingTracer(polygon_client, logs_client=build_funding_logs_host(logs_url))
+
+
 def _assemble(
     settings: Settings,
     redis: Redis,
@@ -218,7 +234,7 @@ def _assemble(
     wallet_analyzer = WalletAnalyzer(polygon_client, redis=redis)
 
     logger.debug("Initializing funding tracer...")
-    funding_tracer = FundingTracer(polygon_client)
+    funding_tracer = build_funding_tracer(settings, polygon_client)
 
     logger.debug("Initializing detectors...")
     fresh_detector = FreshWalletDetector(wallet_analyzer)

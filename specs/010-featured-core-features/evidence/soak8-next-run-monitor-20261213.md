@@ -22,6 +22,8 @@
 | **S-017** | Prior prints absent → `prior_print_absent`, not ok+null | PASS | **0** ok+null on `price_before_*` / `price_drift_1h` |
 | **S-018** | Funding hit + null funder/tx → `funding_hit_no_evidence` | PASS | **0** hit+null funder with `ok` |
 | **S-023** | Eligible enrichment attempted | 312/312 | **100%** receipt-ok eligible enriched (watch **460** pre-start pending backlog + queue lag under heavier hydrate) |
+| **S-030** | Trade funding `hit` while latest dim `miss` | soak9 **20/21** | **0** on new FE after fix (dim-authoritative reuse + bind demote) |
+| **Prior prints dual-query** | `price_before_24h` = `prior_prints_limit` | soak9 **76** / 3 hot conditions | ↓ when supplemental lag-cutoff page can see ≤24h print; residual limit only if still capped |
 
 ---
 
@@ -38,9 +40,9 @@
 
 | Check | Soak7 → pre-soak | Notes |
 | --- | ---: | --- |
-| Pins loaded | 25/15s → **50/45s wall 120 `b.v2`** | Fail soak evidence if process still on old budget |
-| `wallet_hydrate_status` (hit / partial / miss / failed / skipped_budget) | hit 113, **partial 171** | Expect ↑ hit / ↓ truncated partial vs soak7 on **new** enrich; pre-soak drain still **~25% partial** |
-| `partial` with `payload.truncated=true` | count | If still high at 50/45s, page/time still binds → consider `b.v3` only after this soak |
+| Pins loaded | **50/45s + HEAVY 200/120s wall 180 `b.v2`** | Fail if heavy env unset; see [`enrichment-budget-heavy-selective-20261214.md`](./enrichment-budget-heavy-selective-20261214.md) |
+| `wallet_hydrate_status` (hit / partial / miss / failed / skipped_budget) | soak9 hit ~45% | Expect ↑ hit / ↓ truncated partial vs soak9 on **new** enrich under selective heavy |
+| `partial` with `payload.truncated=true` | soak9 **684**/911 new | Must fall vs soak9; residual heavies may still trunc above 200 pages |
 | Enrichment lag / `skipped_budget` | soak7 miss/fail/skip 28 | Must not rise sharply (heavier hydrate vs wall/RPC) — S-023 watch |
 | `lifetime_*` fill on hydrate **hit** | stratify | Non-null where walk complete; **ok_null=0** (pre-soak already 0) |
 | `lifetime_is_first_trade` **True** on hits | **0** soak7 | Observe — may be cohort truth; do not fake True |

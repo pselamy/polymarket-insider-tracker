@@ -378,6 +378,81 @@ async def test_partial_truncated_blocks_sibling_hydrate_reuse() -> None:
 
 
 @pytest.mark.asyncio
+async def test_funding_reuses_latest_dim_miss_not_sibling_hit() -> None:
+    """S-030: stale sibling trade hit must not stamp when latest dim is miss."""
+    engine, factory, _ = await memory_factory()
+    ts = stamp()
+    later = ts + timedelta(minutes=1)
+    calls = {"funding": 0}
+
+    async def funding_should_not_run(context: object) -> str:
+        calls["funding"] += 1
+        return "hit"
+
+    async with factory() as session:
+        from datetime import UTC, datetime
+
+        from polymarket_insider_tracker.storage.models import ProxyFundingModel
+        from tests.ingestor.featured_enrichment_harness import market_row
+
+        session.add(market_row(condition_id="cond-1", known_at=ts - timedelta(hours=1)))
+        first = trade_row(observation_id="obs-s030-1", trade_ts=ts, wallet="0xs030")
+        first.funding_lookup_status = "hit"
+        session.add(first)
+        session.add(
+            ProxyFundingModel(
+                proxy_wallet="0xs030",
+                known_at=datetime.now(UTC),
+                funding_lookup_status="miss",
+                funding_source="transfer_logs",
+                owner_address=None,
+                wallet_type=None,
+                wallet_created_at=None,
+                first_funding_exact=None,
+                payload={
+                    "writer": "transfer_logs",
+                    "writer_schema": "transfer_logs_v2",
+                    "inbound_count": 0,
+                    "truncated": False,
+                    "pruned": False,
+                    "genesis_bound": None,
+                    "creation_block": None,
+                    "covered_from_block": None,
+                    "creation_in_window": False,
+                    "exactness_reason": "missing_wallet_created_at",
+                },
+            )
+        )
+        second = trade_row(
+            observation_id="obs-s030-2",
+            trade_ts=later,
+            wallet="0xs030",
+            tx="0xs030b",
+        )
+        session.add(second)
+        await session.flush()
+        archive = ArchiveSettings(ARCHIVE_ENABLED=True, ARCHIVE_FEATURING_ENABLED=True)
+        runners = default_arm_runners()
+        runners["funding"] = funding_should_not_run  # type: ignore[assignment]
+        work = EnrichmentWorkItemModel(
+            observation_id="obs-s030-2",
+            trade_ts=later,
+            enrichment_budget_version="b.v1",
+            status="claimed",
+            trigger="insert_time",
+            enqueued_at=later,
+        )
+        session.add(work)
+        await session.flush()
+        result = await enrich_work_item(session, work, archive=archive, runners=runners)
+        assert result.statuses["funding"] == "miss"
+        assert calls["funding"] == 0
+        await session.refresh(second)
+        assert second.funding_lookup_status == "miss"
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_protocol_funder_blocks_sibling_funding_reuse() -> None:
     """S-028: sibling funding reuse must not keep Polymarket protocol funders."""
     engine, factory, _ = await memory_factory()

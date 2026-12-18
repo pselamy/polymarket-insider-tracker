@@ -26,7 +26,7 @@ __all__ = [
 
 _STUB_WRITER = "transfer_logs_stub"
 _SUCCESS = frozenset({"hit", "miss", "partial", "ok"})
-WRITER_SCHEMA_CURRENT = "transfer_logs_v2"
+WRITER_SCHEMA_CURRENT = "transfer_logs_v3"
 
 FundingLookupRunner = Callable[[ArmContext], Awaitable["FundingLookupResult"]]
 
@@ -51,8 +51,9 @@ async def run_funding_arm(context: ArmContext) -> str:
     """Transfer-log lookup when a runner is injected; else honest pending stub."""
     existing = await _latest_funding(context)
     can_upgrade = context.fetch_funding is not None
-    if existing is not None and _reusable_funding(existing, can_upgrade=can_upgrade):
-        return existing.funding_lookup_status
+    reused = await _reuse_or_defer_funding(context, existing, can_upgrade=can_upgrade)
+    if reused is not None:
+        return reused
     if context.fetch_funding is None:
         await append_proxy_funding(
             context,
@@ -65,6 +66,23 @@ async def run_funding_arm(context: ArmContext) -> str:
         return "pending"
     if not context.ledger.can_spend_rpc():
         return "skipped_budget"
+    return await _lookup_and_append(context, existing)
+
+
+async def _reuse_or_defer_funding(
+    context: ArmContext, existing: ProxyFundingModel | None, *, can_upgrade: bool
+) -> str | None:
+    if existing is None:
+        return None
+    if _reusable_funding(existing, can_upgrade=can_upgrade):
+        return existing.funding_lookup_status
+    if await _defer_creation_rescan(context, existing):
+        return existing.funding_lookup_status
+    return None
+
+
+async def _lookup_and_append(context: ArmContext, existing: ProxyFundingModel | None) -> str:
+    assert context.fetch_funding is not None
     result = await context.fetch_funding(context)
     await append_proxy_funding(
         context,
@@ -134,16 +152,92 @@ def funding_payload_scan_incomplete(payload: object | None) -> bool:
     return payload.get("truncated") is True or payload.get("pruned") is True
 
 
+_SETTLED_WITHOUT_CREATION = frozenset({"no_code_at_head", "invalid_address"})
+_YOUNG_WALLET_REENRICH_SECS = 7 * 24 * 3600
+# Within the young-miss window, do not re-burn Transfer scans on every trade.
+_YOUNG_MISS_RESCAN_COOLDOWN_SECS = 30 * 60
+# After the young window, a miss is rescanned once a day so a later deposit is collected.
+_MATURE_MISS_RESCAN_SECS = 24 * 3600
+
+
 def funding_dim_blocks_reuse(row: ProxyFundingModel, *, can_upgrade: bool) -> bool:
     """When True, inner lookup and sibling reuse must not short-circuit."""
     if not can_upgrade:
         return False
     if _protocol_funder_needs_rescan(row.payload, can_upgrade=True):
         return True
-    return (
-        row.funding_lookup_status == "partial"
-        and funding_payload_scan_incomplete(row.payload)
+    if _funding_miss_needs_rescan(row):
+        return True
+    if _creation_needs_rescan(row):
+        return True
+    return row.funding_lookup_status == "partial" and funding_payload_scan_incomplete(row.payload)
+
+
+def _creation_needs_rescan(row: ProxyFundingModel) -> bool:
+    """A null creation time is unfinished unless the search settled on no code."""
+    if row.wallet_created_at is not None:
+        return False
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    return payload.get("creation_reason") not in _SETTLED_WITHOUT_CREATION
+
+
+async def _defer_creation_rescan(context: ArmContext, row: ProxyFundingModel) -> bool:
+    """Skip a creation-only funding redo while live insert_time work is already deep.
+
+    Reuse stays blocked for null-creation rows, so the search returns on a later
+    attempt. Truncated / young-miss / protocol upgrades are not deferred.
+    """
+    if not _creation_only_upgrade(row):
+        return False
+    return await _insert_time_backlog_deep(context)
+
+
+def _creation_only_upgrade(row: ProxyFundingModel) -> bool:
+    if not _creation_needs_rescan(row):
+        return False
+    if _funding_miss_needs_rescan(row):
+        return False
+    if row.funding_lookup_status == "partial" and funding_payload_scan_incomplete(row.payload):
+        return False
+    return not _protocol_funder_needs_rescan(row.payload, can_upgrade=True)
+
+
+async def _insert_time_backlog_deep(context: ArmContext) -> bool:
+    from polymarket_insider_tracker.ingestor.archive.enrichment import (
+        INSERT_TIME_BACKLOG_PRESSURE,
     )
+    from polymarket_insider_tracker.storage.repos import FeaturingEnrichmentRepository
+
+    pending = await FeaturingEnrichmentRepository(context.session).count_pending_insert_time()
+    return pending >= INSERT_TIME_BACKLOG_PRESSURE
+
+
+def _funding_miss_needs_rescan(row: ProxyFundingModel) -> bool:
+    """Rescan a miss on a cooldown so a later deposit is not frozen in.
+
+    Young wallets use a 30-minute cooldown. Older misses wait a day so repeat
+    trades do not each repeat the Transfer walk.
+    """
+    created_at = row.wallet_created_at
+    if row.funding_lookup_status != "miss" or created_at is None:
+        return False
+    return _miss_cooldown_elapsed(created_at, row.known_at, now=datetime.now(UTC))
+
+
+def _miss_cooldown_elapsed(created_at: datetime, known_at: datetime, *, now: datetime) -> bool:
+    elapsed = (now - _as_utc(known_at)).total_seconds()
+    if _wallet_in_young_miss_window(created_at, now=now):
+        return elapsed >= _YOUNG_MISS_RESCAN_COOLDOWN_SECS
+    return elapsed >= _MATURE_MISS_RESCAN_SECS
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _wallet_in_young_miss_window(created_at: datetime, *, now: datetime) -> bool:
+    age = (now - _as_utc(created_at)).total_seconds()
+    return 0 <= age < _YOUNG_WALLET_REENRICH_SECS
 
 
 def _reusable_funding(row: ProxyFundingModel, *, can_upgrade: bool) -> bool:

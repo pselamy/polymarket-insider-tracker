@@ -49,7 +49,6 @@ def test_single_trade_buy_sets_prob_payoff_max_profit() -> None:
             exposure_increases=True,
             trade_ts=ts,
             end_date=ts + timedelta(hours=2),
-            market_notionals_fp_once=[Decimal("10"), Decimal("20")],
             market_volume_fp_once=Decimal("30"),
         )
     )
@@ -57,7 +56,8 @@ def test_single_trade_buy_sets_prob_payoff_max_profit() -> None:
     assert result.values["bet_outcome_prob"] == Decimal("0.25")
     assert result.values["payoff_multiple"] == Decimal("4.000000")
     assert result.values["max_profit_usdc"] == Decimal("75.000000")
-    assert result.values["size_vs_market_median_24h"] == Decimal("1.666667")
+    assert "size_vs_market_median_24h" not in result.values
+    assert "size_vs_market_median_24h" not in result.field_status
     assert result.values["size_vs_volume_24h"] == Decimal("0.833333")
     assert result.values["secs_to_deadline"] == 7200.0
 
@@ -72,7 +72,6 @@ def test_single_trade_rejects_wash_cleaned_denominator() -> None:
             exposure_increases=True,
             trade_ts=ts,
             end_date=None,
-            market_notionals_fp_once=[Decimal("5")],
             market_volume_fp_once=Decimal("5"),
             wash_cleaned_denominator=True,
         )
@@ -91,7 +90,6 @@ def test_single_trade_sell_nulls_prob_family() -> None:
             exposure_increases=False,
             trade_ts=ts,
             end_date=ts + timedelta(hours=1),
-            market_notionals_fp_once=[Decimal("10")],
             market_volume_fp_once=Decimal("10"),
         )
     )
@@ -114,15 +112,14 @@ def test_single_trade_price_zero_nulls_payoff() -> None:
             exposure_increases=True,
             trade_ts=ts,
             end_date=None,
-            market_notionals_fp_once=[],
             market_volume_fp_once=None,
         )
     )
     assert result.values["bet_outcome_prob"] == Decimal("0")
     assert result.values["payoff_multiple"] is None
     assert result.values["max_profit_usdc"] == Decimal("10.000000")
-    assert result.values["size_vs_market_median_24h"] is None
     assert result.values["size_vs_volume_24h"] is None
+    assert result.field_status["size_vs_volume_24h"] == "volume_window_empty"
     assert result.values["secs_to_deadline"] is None
 
 
@@ -136,7 +133,6 @@ def test_single_trade_price_one_zero_max_profit() -> None:
             exposure_increases=True,
             trade_ts=ts,
             end_date=None,
-            market_notionals_fp_once=[Decimal("8")],
             market_volume_fp_once=Decimal("8"),
         )
     )
@@ -170,11 +166,9 @@ def test_single_trade_empty_window_and_shared_fp_denominator() -> None:
             exposure_increases=True,
             trade_ts=ts,
             end_date=None,
-            market_notionals_fp_once=notionals,
             market_volume_fp_once=sum(notionals, start=Decimal(0)),
         )
     )
-    assert result.values["size_vs_market_median_24h"] == Decimal("0.133333")
     assert result.values["size_vs_volume_24h"] == Decimal("0.066667")
 
 

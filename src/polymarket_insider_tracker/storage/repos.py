@@ -1284,27 +1284,63 @@ class FeaturingEnrichmentRepository:
         return result.scalar_one_or_none()
 
     async def claim_next_pending(self, *, now: datetime) -> EnrichmentWorkItemModel | None:
-        # Live inserts before hot-window backfill so featuring lag stays bounded.
-        trigger_rank = case(
-            (EnrichmentWorkItemModel.trigger == "insert_time", 0),
-            (EnrichmentWorkItemModel.trigger == "classifier_control", 0),
-            (EnrichmentWorkItemModel.trigger == "retry", 1),
-            (EnrichmentWorkItemModel.trigger == "regime_upgrade", 2),
-            else_=3,
-        )
-        result = await self.session.execute(
-            select(EnrichmentWorkItemModel)
-            .where(EnrichmentWorkItemModel.status == "pending")
-            .order_by(trigger_rank.asc(), EnrichmentWorkItemModel.enqueued_at.asc())
-            .limit(1)
-        )
-        model = result.scalar_one_or_none()
+        """Claim next pending work, preferring eligible insert_time over control/backfill."""
+        model = await self._select_next_pending_work()
         if model is None:
             return None
         model.status = "running"
         model.started_at = now
         await self.session.flush()
         return model
+
+    async def count_pending_insert_time(self) -> int:
+        """Count pending insert_time work (live featuring lag pressure)."""
+        result = await self.session.execute(
+            select(func.count())
+            .select_from(EnrichmentWorkItemModel)
+            .where(EnrichmentWorkItemModel.status == "pending")
+            .where(EnrichmentWorkItemModel.trigger == "insert_time")
+        )
+        return int(result.scalar_one())
+
+    async def _select_next_pending_work(self) -> EnrichmentWorkItemModel | None:
+        # Eligible live inserts before control samples and hot-window backfill (S-023).
+        eligible_rank = case(
+            (TradeModel.featuring_reason == "eligible", 0),
+            else_=1,
+        )
+        trigger_rank = case(
+            (EnrichmentWorkItemModel.trigger == "insert_time", 0),
+            (EnrichmentWorkItemModel.trigger == "retry", 1),
+            (EnrichmentWorkItemModel.trigger == "hydrate_upgrade", 2),
+            (EnrichmentWorkItemModel.trigger == "classifier_control", 3),
+            (EnrichmentWorkItemModel.trigger == "regime_upgrade", 4),
+            else_=5,
+        )
+        stmt = (
+            select(EnrichmentWorkItemModel)
+            .outerjoin(
+                TradeModel,
+                and_(
+                    TradeModel.observation_id == EnrichmentWorkItemModel.observation_id,
+                    TradeModel.trade_ts == EnrichmentWorkItemModel.trade_ts,
+                ),
+            )
+            .where(EnrichmentWorkItemModel.status == "pending")
+            .order_by(
+                eligible_rank.asc(),
+                trigger_rank.asc(),
+                EnrichmentWorkItemModel.enqueued_at.asc(),
+            )
+            .limit(1)
+        )
+        # Parallel enrichment workers need SKIP LOCKED so two sessions do not claim
+        # the same pending row. SQLite unit fakes omit row locks.
+        bind = self.session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update(of=EnrichmentWorkItemModel, skip_locked=True)
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
 
     async def complete_work(self, work_id: int, *, finished_at: datetime) -> None:
         await self._set_work_terminal(work_id, status="completed", finished_at=finished_at)

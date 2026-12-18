@@ -5,7 +5,10 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from polymarket_insider_tracker.ingestor.archive.funding_sync import funding_payload_current
+from polymarket_insider_tracker.ingestor.archive.funding_sync import (
+    funding_dim_blocks_reuse,
+    funding_payload_current,
+)
 from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import (
     hydrate_dim_blocks_reuse,
     hydrate_payload_current,
@@ -28,17 +31,12 @@ async def load_shared_arm_reuse(session: AsyncSession, trade: TradeModel) -> dic
 
     FR-017 still spends receipt RPC once per tx via ``CachingReceiptFetcher``; each
     observation decodes its own wallet/token fields from the cached receipt.
+
+    Funding reuses the **latest dim status** (S-030), not a sibling trade stamp.
+    Hydrate still reuses a sibling trade status when the latest dim allows it.
     """
     reuse: dict[str, str] = {}
-    await _maybe_reuse_arm(
-        session,
-        trade,
-        reuse=reuse,
-        arm="funding",
-        allowed=_FUNDING_REUSE,
-        column="funding_lookup_status",
-        allowed_dim=_funding_reuse_allowed,
-    )
+    await _maybe_reuse_funding_from_dim(session, trade, reuse)
     await _maybe_reuse_arm(
         session,
         trade,
@@ -49,6 +47,19 @@ async def load_shared_arm_reuse(session: AsyncSession, trade: TradeModel) -> dic
         allowed_dim=_hydrate_reuse_allowed,
     )
     return reuse
+
+
+async def _maybe_reuse_funding_from_dim(
+    session: AsyncSession, trade: TradeModel, reuse: dict[str, str]
+) -> None:
+    """Stamp funding from the latest reusable proxy_funding row (authoritative)."""
+    row = await _latest_funding_dim(session, trade.proxy_wallet)
+    if row is None or not funding_payload_current(row.payload):
+        return
+    if funding_dim_blocks_reuse(row, can_upgrade=True):
+        return
+    if row.funding_lookup_status in _FUNDING_REUSE:
+        reuse["funding"] = row.funding_lookup_status
 
 
 async def _maybe_reuse_arm(
@@ -81,19 +92,14 @@ async def _hydrate_reuse_allowed(session: AsyncSession, trade: TradeModel) -> bo
     return not hydrate_dim_blocks_reuse(row, can_upgrade=True)
 
 
-async def _funding_reuse_allowed(session: AsyncSession, trade: TradeModel) -> bool:
-    from polymarket_insider_tracker.ingestor.archive.funding_sync import funding_dim_blocks_reuse
-
+async def _latest_funding_dim(session: AsyncSession, proxy_wallet: str) -> ProxyFundingModel | None:
     result = await session.execute(
         select(ProxyFundingModel)
-        .where(ProxyFundingModel.proxy_wallet == trade.proxy_wallet)
+        .where(ProxyFundingModel.proxy_wallet == proxy_wallet)
         .order_by(ProxyFundingModel.known_at.desc())
         .limit(1)
     )
-    row = result.scalar_one_or_none()
-    if row is None or not funding_payload_current(row.payload):
-        return False
-    return not funding_dim_blocks_reuse(row, can_upgrade=True)
+    return result.scalar_one_or_none()
 
 
 async def apply_tape_pair_assist(session: AsyncSession, trade: TradeModel) -> list[str]:

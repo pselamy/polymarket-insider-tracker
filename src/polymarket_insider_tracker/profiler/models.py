@@ -183,6 +183,7 @@ class FundingChain:
         origin_type: Classification of the origin (cex, bridge, unknown, contract).
         hop_count: Number of hops from target to origin.
         traced_at: When the trace was performed.
+        scan_incomplete: True when a log chunk failed, so a missing hop is not a proven miss.
     """
 
     target_address: str
@@ -191,6 +192,7 @@ class FundingChain:
     origin_type: str = "unknown"
     hop_count: int = 0
     traced_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    scan_incomplete: bool = False
 
     @property
     def is_cex_origin(self) -> bool:

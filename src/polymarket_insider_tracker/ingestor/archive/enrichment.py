@@ -30,6 +30,8 @@ __all__ = [
     "ArmRunner",
     "BudgetLedger",
     "EnrichmentAttemptResult",
+    "HYDRATE_UPGRADE_TRIGGER",
+    "INSERT_TIME_BACKLOG_PRESSURE",
     "enrich_work_item",
     "run_enrichment_attempt",
 ]
@@ -38,6 +40,10 @@ __all__ = [
 ARM_ORDER = ("markets", "receipt", "funding", "hydrate")
 DEGRADE_ARMS = frozenset({"hydrate", "funding", "receipt"})
 RPC_ARMS = frozenset({"receipt", "funding"})
+# Live insert_time depth that warrants deferring non-critical rescans / upgrades.
+INSERT_TIME_BACKLOG_PRESSURE = 3
+# Lower-priority claim trigger for truncated-hydrate completion (after insert_time/retry).
+HYDRATE_UPGRADE_TRIGGER = "hydrate_upgrade"
 
 ArmRunner = Callable[["ArmContext"], Awaitable[str]]
 
@@ -53,6 +59,9 @@ class BudgetLedger:
     rpc_used: int = 0
     hydrate_pages_used: int = 0
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    # Hydrate page-time budget starts when the hydrate arm begins — not when
+    # funding/creation burned attempt wall-clock (Alchemy smoke 2026-12-14).
+    hydrate_started_at: datetime | None = None
 
     @classmethod
     def from_settings(cls, archive: ArchiveSettings) -> BudgetLedger:
@@ -77,9 +86,17 @@ class BudgetLedger:
     def can_spend_hydrate_page(self) -> bool:
         return self.hydrate_pages_used < self.hydrate_pages
 
+    def mark_hydrate_clock_start(self, *, now: datetime | None = None) -> None:
+        """Start hydrate seconds only once, at hydrate-arm entry."""
+        if self.hydrate_started_at is not None:
+            return
+        self.hydrate_started_at = now if now is not None else datetime.now(UTC)
+
     def hydrate_time_exhausted(self, *, now: datetime | None = None) -> bool:
+        if self.hydrate_started_at is None:
+            return False
         current = now if now is not None else datetime.now(UTC)
-        elapsed = (current - self.started_at).total_seconds()
+        elapsed = (current - self.hydrate_started_at).total_seconds()
         return elapsed >= self.hydrate_seconds
 
 
@@ -95,6 +112,7 @@ class ArmContext:
     fetch_hydrate_json: HydrateJsonFetcher | None = None
     fetch_hydrate: HydrateWalkRunner | None = None
     fetch_funding: FundingLookupRunner | None = None
+    work_trigger: str = "insert_time"
 
 
 @dataclass(frozen=True)
@@ -159,6 +177,7 @@ async def enrich_work_item(
         fetch_hydrate_json=fetch_hydrate_json,
         fetch_hydrate=fetch_hydrate,
         fetch_funding=fetch_funding,
+        work_trigger=work.trigger,
     )
     reuse = await load_shared_arm_reuse(session, trade)
     statuses = await _execute_arms(context, runners, reuse=reuse)
@@ -279,7 +298,11 @@ def _simulate_arm(
 
 
 def _simulate_degradable(arm: str, *, skip: frozenset[str], ledger: BudgetLedger) -> str:
-    if arm in skip or _budget_blocks(arm, ledger):
+    if arm in skip:
+        return "skipped_budget"
+    if arm == "hydrate":
+        ledger.mark_hydrate_clock_start()
+    if _budget_blocks(arm, ledger):
         return "skipped_budget"
     _charge_simulated(arm, ledger)
     # Match stub arm honesty (real ok/partial only after producers exist).

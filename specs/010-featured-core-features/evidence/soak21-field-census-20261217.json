@@ -1,0 +1,1572 @@
+{
+  "mark": "2026-12-17T22:43:51Z",
+  "end": "2026-12-18T00:43:51Z",
+  "feature_version": "b.v20",
+  "git": "b503eff",
+  "process_note": "concurrency 1; archive and tracer eth_getLogs on publicnode; creation eth_getCode on Alchemy; failed archive chunk sets truncated; failed tracer chunk is incomplete",
+  "volume": {
+    "trades": 229144,
+    "elig": 354,
+    "elig_ok": 242,
+    "elig_partial": 112,
+    "elig_na": 0,
+    "elig_other": 0
+  },
+  "work_enqueued": [
+    {
+      "status": "completed",
+      "trigger": "insert_time",
+      "n": 354
+    },
+    {
+      "status": "completed",
+      "trigger": "regime_upgrade",
+      "n": 1
+    },
+    {
+      "status": "completed",
+      "trigger": "hydrate_upgrade",
+      "n": 124
+    },
+    {
+      "status": "pending",
+      "trigger": "regime_upgrade",
+      "n": 7
+    },
+    {
+      "status": "pending",
+      "trigger": "classifier_control",
+      "n": 108
+    },
+    {
+      "status": "completed",
+      "trigger": "classifier_control",
+      "n": 49
+    },
+    {
+      "status": "pending",
+      "trigger": "hydrate_upgrade",
+      "n": 67
+    }
+  ],
+  "pending_now": {
+    "pending_now": 182,
+    "pending_insert": 0
+  },
+  "enrichment_duration_secs": {
+    "n": 354,
+    "min": 0.063831,
+    "p50": 7.06415,
+    "p90": 21.496002,
+    "max": 39.903669
+  },
+  "not_attempted_n": 0,
+  "not_attempted_first": [],
+  "not_attempted_last": null,
+  "eligible_minute_buckets": [
+    {
+      "minute": "2026-12-17 22:44:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:45:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:46:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:48:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:49:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:50:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:55:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:58:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 22:59:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:00:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:01:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:02:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:03:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:10:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:14:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:15:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:17:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:19:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:20:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:21:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:22:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:23:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:24:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:28:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:32:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:33:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:34:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:35:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:36:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:38:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:42:00+00:00",
+      "done": 8,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:43:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:44:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:45:00+00:00",
+      "done": 11,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:46:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:47:00+00:00",
+      "done": 15,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:48:00+00:00",
+      "done": 14,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:49:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:50:00+00:00",
+      "done": 10,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:51:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:52:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:53:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:54:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:55:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:56:00+00:00",
+      "done": 13,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:58:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-17 23:59:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:00:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:01:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:02:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:03:00+00:00",
+      "done": 9,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:04:00+00:00",
+      "done": 5,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:05:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:06:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:07:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:08:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:09:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:10:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:11:00+00:00",
+      "done": 6,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:12:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:13:00+00:00",
+      "done": 11,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:14:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:15:00+00:00",
+      "done": 16,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:16:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:17:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:18:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:19:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:20:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:21:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:22:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:27:00+00:00",
+      "done": 8,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:28:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:30:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:31:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:32:00+00:00",
+      "done": 4,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:33:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:35:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:36:00+00:00",
+      "done": 1,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:37:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:38:00+00:00",
+      "done": 3,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:39:00+00:00",
+      "done": 2,
+      "na": 0
+    },
+    {
+      "minute": "2026-12-18 00:40:00+00:00",
+      "done": 6,
+      "na": 0
+    }
+  ],
+  "eligible_10min_buckets": [
+    {
+      "bucket": "2026-12-17 22:40:00+00:00",
+      "done": 10,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 22:50:00+00:00",
+      "done": 17,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:00:00+00:00",
+      "done": 13,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:10:00+00:00",
+      "done": 7,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:20:00+00:00",
+      "done": 12,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:30:00+00:00",
+      "done": 17,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:40:00+00:00",
+      "done": 64,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-17 23:50:00+00:00",
+      "done": 59,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-18 00:00:00+00:00",
+      "done": 51,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-18 00:10:00+00:00",
+      "done": 57,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-18 00:20:00+00:00",
+      "done": 15,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-18 00:30:00+00:00",
+      "done": 26,
+      "na": 0
+    },
+    {
+      "bucket": "2026-12-18 00:40:00+00:00",
+      "done": 6,
+      "na": 0
+    }
+  ],
+  "rpc": {
+    "rpc_rate_limit_lines": 0,
+    "getlogs_fail_lines": 24,
+    "funding_trace_incomplete": 24,
+    "creation_unresolved": 0,
+    "creation_get_code_failed": 0,
+    "creation_head_failed": 0
+  },
+  "new_proxy_funding_groups": [
+    {
+      "status": "miss",
+      "n": 86,
+      "has_created": 86,
+      "has_owner": 0,
+      "exact_true": 0,
+      "exactness": "creation_outside_lookback",
+      "kind": "no_usdc_in_window",
+      "truncated": "false",
+      "pruned": "false",
+      "schema": "transfer_logs_v3",
+      "inbound": "0"
+    },
+    {
+      "status": "miss",
+      "n": 37,
+      "has_created": 37,
+      "has_owner": 0,
+      "exact_true": 0,
+      "exactness": "protocol_only_inbound",
+      "kind": "protocol_only",
+      "truncated": "false",
+      "pruned": "false",
+      "schema": "transfer_logs_v3",
+      "inbound": "0"
+    },
+    {
+      "status": "miss",
+      "n": 2,
+      "has_created": 2,
+      "has_owner": 0,
+      "exact_true": 0,
+      "exactness": "no_inbound",
+      "kind": "no_usdc_in_window",
+      "truncated": "false",
+      "pruned": "false",
+      "schema": "transfer_logs_v3",
+      "inbound": "0"
+    }
+  ],
+  "creation_origin": {
+    "n": 125,
+    "carried_same": 23,
+    "fresh_no_prior": 42,
+    "fresh_prior_null": 60,
+    "fresh_changed": 0,
+    "still_null": 0,
+    "null_no_prior": 0
+  },
+  "new_wallets": [
+    {
+      "status": "partial",
+      "truncated": "true",
+      "n": 304
+    },
+    {
+      "status": "hit",
+      "truncated": "false",
+      "n": 42
+    }
+  ],
+  "feature_versions_on_completed": [
+    {
+      "order_as_of_contract": "fully_enriched",
+      "feature_version": "b.v20",
+      "count": 354
+    },
+    {
+      "order_as_of_contract": "live_as_of",
+      "feature_version": "b.v20",
+      "count": 354
+    }
+  ],
+  "full": {
+    "n": 354,
+    "hydrate": {
+      "partial": 214,
+      "hit": 139,
+      "skipped_budget": 1
+    },
+    "funding": {
+      "miss": 354
+    },
+    "receipt": {
+      "partial": 112,
+      "ok": 242
+    },
+    "sides": {
+      "BUY": 333,
+      "SELL": 21
+    },
+    "repair": {
+      "not_needed": 309,
+      "ok": 35,
+      "not_attempted": 10
+    },
+    "notional": {
+      "ge_5000": 253,
+      "3k_5k": 101
+    },
+    "named_sparse_reasons": {
+      "funding_lookup_miss": 6038,
+      "ok": 15046,
+      "identity_not_produced": 765,
+      "burst_not_formed": 66,
+      "volume_window_empty": 24,
+      "wallet_hydrate_partial": 1768,
+      "funding_route_not_produced": 354,
+      "funding_protocol_only": 880,
+      "prior_print_absent": 438,
+      "archive_priors_absent": 18,
+      "category_key_missing": 5,
+      "buy_side_exposure_proxy": 63,
+      "inventory_flat": 15,
+      "wallet_hydrate_skipped_budget": 8
+    },
+    "ok_null_fields": {
+      "last_protocol_funder": 266,
+      "first_protocol_funder": 266
+    },
+    "capital_kind_values": {
+      "no_usdc_in_window": 242,
+      "protocol_only": 88,
+      "None": 24
+    },
+    "exactness_reason_values": {
+      "creation_outside_lookback": 206,
+      "protocol_only_inbound": 88,
+      "None": 24,
+      "missing_wallet_created_at": 33,
+      "no_inbound": 3
+    },
+    "creation_in_window_values": {
+      "False": 324,
+      "None": 24,
+      "True": 6
+    },
+    "route_values": {
+      "None": 354
+    },
+    "could_outcome": {
+      "True": 354
+    },
+    "has_protocol_inbound": {
+      "False": 242,
+      "True": 88,
+      "None": 24
+    },
+    "has_external_inbound": {
+      "False": 330,
+      "None": 24
+    },
+    "negative_secs_to_deadline": 49,
+    "size_vs_volume_over_100": 3,
+    "hydrate_hit_missing_first_trade_clock": 7,
+    "dim_vs_core": {
+      "has_dim": 354,
+      "dim_created": 297,
+      "core_created": 297,
+      "both_created": 297,
+      "dim_capital": 330,
+      "core_capital": 330,
+      "capital_equal": 330
+    },
+    "echo": {
+      "hydrate_ok": 347,
+      "funding_ok": 354,
+      "protocol_flagged": 88
+    },
+    "trade_column_nulls": {
+      "transaction_hash": 0,
+      "proxy_wallet": 0,
+      "condition_id": 0,
+      "token_id": 0,
+      "outcome": 45,
+      "outcome_index": 45,
+      "outcome_repaired": 319,
+      "outcome_index_repaired": 319,
+      "outcome_repair_status": 0,
+      "side": 0,
+      "onchain_direction": 0,
+      "price": 0,
+      "size_shares": 0,
+      "notional_usdc": 0,
+      "source": 0,
+      "block_number": 0,
+      "log_index": 0,
+      "fill_fingerprint": 0,
+      "info_knowability_regime": 0,
+      "knowability_label_source": 0,
+      "gamma_enrichment_status": 0,
+      "funding_lookup_status": 0,
+      "wallet_hydrate_status": 0,
+      "receipt_status": 0,
+      "featuring_reason": 0,
+      "archive_start_at": 0
+    },
+    "fields": {
+      "archive_start_at": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        }
+      },
+      "avg_entry_price": {
+        "fill_pct": 95.8,
+        "filled": 339,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 339,
+          "inventory_flat": 15
+        },
+        "min": 0.059256,
+        "p50": 0.52,
+        "max": 0.999
+      },
+      "bet_outcome_prob": {
+        "fill_pct": 94.1,
+        "filled": 333,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 333,
+          "buy_side_exposure_proxy": 21
+        },
+        "min": 0.19,
+        "p50": 0.52,
+        "max": 0.999
+      },
+      "burst_id": {
+        "fill_pct": 93.8,
+        "filled": 332,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "burst_not_formed": 22,
+          "ok": 332
+        }
+      },
+      "burst_notional_2h": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 3352.71975,
+        "p50": 51416.571285,
+        "max": 1364155.630306
+      },
+      "category_concentration": {
+        "fill_pct": 96.3,
+        "filled": 341,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 341,
+          "category_key_missing": 5,
+          "archive_priors_absent": 8
+        },
+        "min": 0.0,
+        "p50": 0.5503065851836932,
+        "max": 1.0
+      },
+      "cluster_same_side_share": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "cluster_wallets_in_this_market": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "could_outcome_be_knowable": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 1.0,
+        "p50": 1.0,
+        "max": 1.0
+      },
+      "counterparty_in_same_cluster": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "creation_in_window": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 1.0
+      },
+      "event_concentration": {
+        "fill_pct": 97.2,
+        "filled": 344,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 344,
+          "archive_priors_absent": 10
+        },
+        "min": 0.0,
+        "p50": 0.08632782327610124,
+        "max": 1.0
+      },
+      "external_inbound_count": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 0.0
+      },
+      "fills_in_market_so_far": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 1.0,
+        "p50": 3.0,
+        "max": 98.0
+      },
+      "first_funded_at": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "first_funded_tx_hash": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "first_funder": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "first_funding_exact": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "first_funding_usdc": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "first_protocol_funder": {
+        "fill_pct": 24.9,
+        "filled": 88,
+        "ok_null": 266,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        }
+      },
+      "funded_by_prior_winner": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "funder_fanout": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "funding_capital_kind": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        }
+      },
+      "funding_cluster_id": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "funding_cluster_size": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      },
+      "funding_exactness_reason": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        }
+      },
+      "funding_lookup_status": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        }
+      },
+      "funding_route": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_route_not_produced": 354
+        }
+      },
+      "funding_source": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        }
+      },
+      "funding_to_notional_ratio": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "has_external_inbound": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 0.0
+      },
+      "has_protocol_inbound": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 1.0
+      },
+      "is_burst_originator": {
+        "fill_pct": 93.8,
+        "filled": 332,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "burst_not_formed": 22,
+          "ok": 332
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 1.0
+      },
+      "is_deadline_contract": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 1.0
+      },
+      "last_deposit_at": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "last_deposit_to_trade_secs": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "last_deposit_usdc": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "last_funder": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "last_protocol_funder": {
+        "fill_pct": 24.9,
+        "filled": 88,
+        "ok_null": 266,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        }
+      },
+      "lifetime_expected_wins": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 0.0,
+        "p50": 49.055499999999995,
+        "max": 5096.368299999958
+      },
+      "lifetime_first_trade_ts": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        }
+      },
+      "lifetime_is_first_trade": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 0.0
+      },
+      "lifetime_markets": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 1.0,
+        "p50": 217.0,
+        "max": 14458.0
+      },
+      "lifetime_resolved_bets": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 0.0,
+        "p50": 100.0,
+        "max": 9728.0
+      },
+      "lifetime_trades": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 4.0,
+        "p50": 1433.0,
+        "max": 45000.0
+      },
+      "lifetime_wins": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 0.0,
+        "p50": 86.0,
+        "max": 7953.0
+      },
+      "max_profit_usdc": {
+        "fill_pct": 94.1,
+        "filled": 333,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 333,
+          "buy_side_exposure_proxy": 21
+        },
+        "min": 3.66,
+        "p50": 6667.8282,
+        "max": 402046.515804
+      },
+      "outcome_rank_in_event": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 1.0,
+        "p50": 1.0,
+        "max": 2.0
+      },
+      "owner_address": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "identity_not_produced": 354
+        }
+      },
+      "payoff_multiple": {
+        "fill_pct": 94.1,
+        "filled": 333,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 333,
+          "buy_side_exposure_proxy": 21
+        },
+        "min": 1.001001,
+        "p50": 1.923077,
+        "max": 5.263158
+      },
+      "price_before_1h": {
+        "fill_pct": 66.9,
+        "filled": 237,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 237,
+          "prior_print_absent": 117
+        },
+        "min": 0.18,
+        "p50": 0.53,
+        "max": 0.996
+      },
+      "price_before_1m": {
+        "fill_pct": 99.2,
+        "filled": 351,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 351,
+          "prior_print_absent": 3
+        },
+        "min": 0.19,
+        "p50": 0.52,
+        "max": 0.999
+      },
+      "price_before_24h": {
+        "fill_pct": 43.2,
+        "filled": 153,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 153,
+          "prior_print_absent": 201
+        },
+        "min": 0.084,
+        "p50": 0.51,
+        "max": 0.996
+      },
+      "price_drift_1h": {
+        "fill_pct": 66.9,
+        "filled": 237,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 237,
+          "prior_print_absent": 117
+        },
+        "min": -0.180765,
+        "p50": 0.0,
+        "max": 0.230811
+      },
+      "proposal_pending": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 0.0
+      },
+      "protocol_inbound_count": {
+        "fill_pct": 93.2,
+        "filled": 330,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 330,
+          "funding_lookup_miss": 24
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 14.0
+      },
+      "same_side_wallets_2h": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 24.0,
+        "max": 260.0
+      },
+      "same_side_wallets_30m": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 16.0,
+        "max": 164.0
+      },
+      "same_side_wallets_5m": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 4.0,
+        "max": 59.0
+      },
+      "secs_after_burst_start": {
+        "fill_pct": 93.8,
+        "filled": 332,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "burst_not_formed": 22,
+          "ok": 332
+        },
+        "min": 0.0,
+        "p50": 3775.0,
+        "max": 6997.0
+      },
+      "secs_funding_to_first_bet": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 266,
+          "funding_protocol_only": 88
+        }
+      },
+      "secs_to_deadline": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": -7227.0,
+        "p50": 2289.0,
+        "max": 8998565.0
+      },
+      "size_vs_volume_24h": {
+        "fill_pct": 98.0,
+        "filled": 347,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "volume_window_empty": 7,
+          "ok": 347
+        },
+        "min": 0.001301,
+        "p50": 0.164706,
+        "max": 795.6892
+      },
+      "volume_1h_rebuilt": {
+        "fill_pct": 97.2,
+        "filled": 344,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "volume_window_empty": 10,
+          "ok": 344
+        },
+        "min": 20.092593,
+        "p50": 51439.988365,
+        "max": 2381822.088621
+      },
+      "volume_24h_rebuilt": {
+        "fill_pct": 98.0,
+        "filled": 347,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "volume_window_empty": 7,
+          "ok": 347
+        },
+        "min": 5.0,
+        "p50": 51439.988365,
+        "max": 2404917.969392
+      },
+      "wallet_age_at_trade": {
+        "fill_pct": 37.3,
+        "filled": 132,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "wallet_hydrate_partial": 221,
+          "ok": 132,
+          "wallet_hydrate_skipped_budget": 1
+        },
+        "min": 2195.0,
+        "p50": 5049400.0,
+        "max": 77604272.0
+      },
+      "wallet_created_at": {
+        "fill_pct": 83.9,
+        "filled": 297,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 297,
+          "identity_not_produced": 57
+        }
+      },
+      "wallet_entry_rank": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 1.0,
+        "p50": 19.0,
+        "max": 264.0
+      },
+      "wallet_history_complete": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        },
+        "min": 0.0,
+        "p50": 0.0,
+        "max": 1.0
+      },
+      "wallet_hydrate_status": {
+        "fill_pct": 100.0,
+        "filled": 354,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "ok": 354
+        }
+      },
+      "wallet_type": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "identity_not_produced": 354
+        }
+      },
+      "wallets_same_first_funder": {
+        "fill_pct": 0.0,
+        "filled": 0,
+        "ok_null": 0,
+        "missing_status": 0,
+        "status": {
+          "funding_lookup_miss": 354
+        }
+      }
+    }
+  },
+  "generated_at": "2026-12-18T02:35:09Z"
+}

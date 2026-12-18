@@ -1,4 +1,4 @@
-"""Single-trade Core producers (prob, payoff, size ratios, deadline secs)."""
+"""Single-trade Core producers (prob, payoff, size vs volume, deadline secs)."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from statistics import median
 from typing import Any
 
 from polymarket_insider_tracker.ingestor.archive.core_bias import (
     BIAS_BUY_SIDE_EXPOSURE_PROXY,
     BIAS_WASH_DENOMINATOR,
+    EXPLAINED_VOLUME_WINDOW_EMPTY,
     FIELD_OK,
     core_status_from_fields,
 )
@@ -36,7 +36,6 @@ class SingleTradeCoreInputs:
     exposure_increases: bool
     trade_ts: datetime
     end_date: datetime | None
-    market_notionals_fp_once: Sequence[Decimal]
     market_volume_fp_once: Decimal | None
     wash_cleaned_denominator: bool = False
 
@@ -87,12 +86,11 @@ def produce_single_trade_core(inputs: SingleTradeCoreInputs) -> ProducerResult:
         "bet_outcome_prob": bet_prob,
         "payoff_multiple": _payoff(bet_prob),
         "max_profit_usdc": _max_profit(inputs, bet_prob),
-        "size_vs_market_median_24h": _size_vs_median(inputs),
         "size_vs_volume_24h": _size_vs_volume(inputs),
         "secs_to_deadline": _secs_to_deadline(inputs),
     }
-    field_status["size_vs_market_median_24h"] = FIELD_OK
-    field_status["size_vs_volume_24h"] = FIELD_OK
+    # size_vs_market_median_24h retired in b.v15 — not meaningful under featuring notional gate.
+    field_status["size_vs_volume_24h"] = _size_vs_volume_status(values["size_vs_volume_24h"])
     field_status["secs_to_deadline"] = FIELD_OK
     status = core_status_from_fields(field_status)
     return ProducerResult(status=status, values=values, field_status=field_status)
@@ -113,7 +111,6 @@ def _empty_fields() -> dict[str, None]:
         "bet_outcome_prob": None,
         "payoff_multiple": None,
         "max_profit_usdc": None,
-        "size_vs_market_median_24h": None,
         "size_vs_volume_24h": None,
         "secs_to_deadline": None,
     }
@@ -141,20 +138,16 @@ def _max_profit(inputs: SingleTradeCoreInputs, prob: Decimal | None) -> Decimal 
     return (inputs.size_shares * (Decimal(1) - inputs.price)).quantize(Decimal("0.000001"))
 
 
-def _size_vs_median(inputs: SingleTradeCoreInputs) -> Decimal | None:
-    if not inputs.market_notionals_fp_once:
-        return None
-    med = Decimal(str(median(inputs.market_notionals_fp_once)))
-    if med <= 0:
-        return None
-    return (inputs.notional_usdc / med).quantize(Decimal("0.000001"))
-
-
 def _size_vs_volume(inputs: SingleTradeCoreInputs) -> Decimal | None:
     volume = inputs.market_volume_fp_once
     if volume is None or volume <= 0:
         return None
     return (inputs.notional_usdc / volume).quantize(Decimal("0.000001"))
+
+
+def _size_vs_volume_status(value: Decimal | None) -> str:
+    # Empty / missing FP-once 24h volume is a sparse null, not analysis-safe ok (soak13).
+    return FIELD_OK if value is not None else EXPLAINED_VOLUME_WINDOW_EMPTY
 
 
 def _secs_to_deadline(inputs: SingleTradeCoreInputs) -> float | None:

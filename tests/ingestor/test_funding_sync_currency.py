@@ -9,11 +9,14 @@ from polymarket_insider_tracker.ingestor.archive.funding_sync import (
 )
 
 
-def test_funding_payload_current_requires_v2() -> None:
-    assert funding_payload_current({"writer": "transfer_logs", "writer_schema": "transfer_logs_v2"})
+def test_funding_payload_current_requires_v3() -> None:
+    assert funding_payload_current({"writer": "transfer_logs", "writer_schema": "transfer_logs_v3"})
+    assert not funding_payload_current(
+        {"writer": "transfer_logs", "writer_schema": "transfer_logs_v2"}
+    )
     assert not funding_payload_current(
         {"writer": "transfer_logs", "writer_schema": "transfer_logs_v1"}
     )
-    assert WRITER_SCHEMA_CURRENT == "transfer_logs_v2"
+    assert WRITER_SCHEMA_CURRENT == "transfer_logs_v3"
     assert is_stub_funding_payload({"writer": "transfer_logs_stub"})
     assert not funding_payload_current({"writer": "transfer_logs_stub"})

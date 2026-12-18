@@ -227,6 +227,27 @@ class TestTransferLogScanner:
         assert len(result) == 2
         assert len(logs.queries) == 1
 
+    async def test_head_chunk_invalid_range_retries_below_the_tip(self) -> None:
+        logs = TransferLogIndex()
+        tip_error = RuntimeError("{'code': -32000, 'message': 'invalid block range params'}")
+        logs.fail_chunk(200, tip_error, to_block=250)
+        older = transfer_to(TEST_WALLET, TEST_SOURCE, block_number=50, seed=0xAA)
+        logs.add_transfer(funding.USDC_BRIDGED, older)
+        scanner = _scanner(logs, chunk_size_blocks=100)
+
+        result = await scanner.scan_transfer_logs(
+            to_address=TEST_WALLET,
+            token_address=funding.USDC_BRIDGED,
+            from_block=0,
+            to_block=250,
+        )
+
+        assert result.incomplete is False
+        assert result.logs == [older]
+        assert result.end_block == 242
+        assert (200, 250) in {(query.from_block, query.to_block) for query in logs.queries}
+        assert (200, 242) in {(query.from_block, query.to_block) for query in logs.queries}
+
     async def test_skips_flaky_chunk(self) -> None:
         logs = TransferLogIndex()
         logs.fail_chunk(1_000_000, RuntimeError("RPC hiccup"))
@@ -234,14 +255,15 @@ class TestTransferLogScanner:
         logs.add_transfer(funding.USDC_BRIDGED, good_log)
         scanner = _scanner(logs)
 
-        result = await scanner.get_transfer_logs(
+        result = await scanner.scan_transfer_logs(
             to_address=TEST_WALLET,
             token_address=funding.USDC_BRIDGED,
             from_block=1_000_000,
             to_block=1_018_000,
         )
 
-        assert result == [good_log]
+        assert result.incomplete is True
+        assert result.logs == [good_log]
         assert len(logs.queries) == 3
 
     async def test_breaks_on_pruned_history(self) -> None:

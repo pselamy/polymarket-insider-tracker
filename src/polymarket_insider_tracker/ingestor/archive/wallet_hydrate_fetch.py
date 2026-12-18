@@ -15,14 +15,17 @@ from polymarket_insider_tracker.ingestor.v2_page import V2PageRequest, parse_v2_
 
 __all__ = [
     "DATA_API_V2_BASE",
+    "HYDRATE_PAGE_LIMIT",
     "HydrateWalkResult",
     "HydrateJsonFetcher",
     "build_http_hydrate_fetcher",
+    "stats_trades_hint",
     "walk_lifetime_hydrate",
 ]
 
 DATA_API_V2_BASE = OFFICIAL_V2_TRADES_URL.rsplit("/trades", 1)[0]
 _PAGE_LIMIT = 100
+HYDRATE_PAGE_LIMIT = _PAGE_LIMIT
 
 HydrateJsonFetcher = Callable[[str, Mapping[str, str]], Awaitable[object]]
 
@@ -42,24 +45,114 @@ async def walk_lifetime_hydrate(
     trade_ts: datetime,
     page_budget: int,
     fetch_json: HydrateJsonFetcher,
+    page_budget_heavy: int | None = None,
 ) -> HydrateWalkResult:
-    """Walk user-stats + user trades with ``end`` at trade_ts under a page budget."""
-    if page_budget < 1:
+    """Walk user-stats + user trades with ``end`` at trade_ts under a page budget.
+
+    When ``page_budget_heavy`` is set and user-stats ``trades`` exceeds what the
+    standard budget can finish, escalate to the heavy page cap (T047 selective).
+    """
+    if page_budget < 1 and not (page_budget_heavy and page_budget_heavy > 0):
         return _result("skipped_budget", None, {"source": "data_api_v2", "truncated": True}, 0)
+    return await _walk_with_transport_retry(
+        proxy_wallet=proxy_wallet,
+        trade_ts=trade_ts,
+        page_budget=max(0, page_budget),
+        page_budget_heavy=page_budget_heavy,
+        fetch_json=fetch_json,
+    )
+
+
+def stats_trades_hint(stats: Mapping[str, Any] | None) -> int | None:
+    """Best-effort lifetime trade count from Data API user-stats."""
+    if stats is None:
+        return None
+    raw = stats.get("trades")
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    return int(raw)
+
+
+def _page_budget_for_stats(
+    *, page_budget: int, page_budget_heavy: int | None, stats: Mapping[str, Any]
+) -> int:
+    """Escalate to heavy pages when user-stats trades cannot fit the standard cap."""
+    if page_budget_heavy is None or page_budget_heavy <= page_budget:
+        return page_budget
+    hint = stats_trades_hint(stats)
+    if hint is None:
+        return page_budget
+    # One page is spent on user-stats before the trades walk.
+    standard_trade_capacity = max(0, page_budget - 1) * _PAGE_LIMIT
+    if hint > standard_trade_capacity:
+        return page_budget_heavy
+    return page_budget
+
+
+async def _walk_with_transport_retry(
+    *,
+    proxy_wallet: str,
+    trade_ts: datetime,
+    page_budget: int,
+    page_budget_heavy: int | None,
+    fetch_json: HydrateJsonFetcher,
+) -> HydrateWalkResult:
     try:
         return await _walk_body(
             proxy_wallet=proxy_wallet,
             trade_ts=trade_ts,
             page_budget=page_budget,
+            page_budget_heavy=page_budget_heavy,
+            fetch_json=fetch_json,
+        )
+    except httpx.HTTPError:
+        return await _retry_walk_once(
+            proxy_wallet=proxy_wallet,
+            trade_ts=trade_ts,
+            page_budget=page_budget,
+            page_budget_heavy=page_budget_heavy,
+            fetch_json=fetch_json,
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        return _failed_walk(exc)
+
+
+async def _retry_walk_once(
+    *,
+    proxy_wallet: str,
+    trade_ts: datetime,
+    page_budget: int,
+    page_budget_heavy: int | None,
+    fetch_json: HydrateJsonFetcher,
+) -> HydrateWalkResult:
+    try:
+        return await _walk_body(
+            proxy_wallet=proxy_wallet,
+            trade_ts=trade_ts,
+            page_budget=page_budget,
+            page_budget_heavy=page_budget_heavy,
             fetch_json=fetch_json,
         )
     except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
-        return _result(
-            "failed",
-            None,
-            {"source": "data_api_v2", "error": type(exc).__name__},
-            0,
-        )
+        return _failed_walk(exc)
+
+
+def _first_trade_clock(
+    walk: _TradeWalkStats, trade_ts: datetime, *, status: str, empty: bool
+) -> int | None:
+    """Prior trades keep their earliest timestamp; a complete empty walk uses this trade."""
+    if status == "hit" and empty:
+        return int(trade_ts.timestamp())
+    return walk.first_trade_ts
+
+
+def _failed_walk(exc: Exception) -> HydrateWalkResult:
+    return _result(
+        "failed",
+        None,
+        {"source": "data_api_v2", "error": type(exc).__name__},
+        0,
+    )
 
 
 async def _walk_body(
@@ -67,6 +160,7 @@ async def _walk_body(
     proxy_wallet: str,
     trade_ts: datetime,
     page_budget: int,
+    page_budget_heavy: int | None,
     fetch_json: HydrateJsonFetcher,
 ) -> HydrateWalkResult:
     end_epoch = int(trade_ts.timestamp())
@@ -80,17 +174,22 @@ async def _walk_body(
             {"source": "data_api_v2", "user_stats": None, "trade_count": 0},
             pages,
         )
+    budget = _page_budget_for_stats(
+        page_budget=page_budget, page_budget_heavy=page_budget_heavy, stats=stats
+    )
+    if budget < 1:
+        return _result("skipped_budget", None, {"source": "data_api_v2", "truncated": True}, 0)
     walk = await _walk_trades(
         proxy_wallet=proxy_wallet,
         end_epoch=end_epoch,
-        page_budget=page_budget,
+        page_budget=budget,
         pages_used=pages,
         fetch_json=fetch_json,
     )
     closed = await _walk_closed_positions(
         proxy_wallet=proxy_wallet,
         end_epoch=end_epoch,
-        page_budget=page_budget,
+        page_budget=budget,
         pages_used=walk.pages,
         fetch_json=fetch_json,
     )
@@ -125,6 +224,7 @@ def _completed_walk(
     status = "partial" if truncated else "hit"
     empty = walk.trade_count == 0 and not truncated
     first = empty if status == "hit" else None
+    first_ts = _first_trade_clock(walk, trade_ts, status=status, empty=empty)
     return _result(
         status,
         first,
@@ -133,7 +233,7 @@ def _completed_walk(
             "user_stats": stats,
             "trade_count": walk.trade_count,
             "market_count": walk.market_count,
-            "first_trade_ts": walk.first_trade_ts,
+            "first_trade_ts": first_ts,
             "resolved_bets": closed.resolved_bets,
             "wins": closed.wins,
             "expected_wins": closed.expected_wins,
@@ -252,9 +352,7 @@ class _ClosedTally:
         return _ClosedWalkStats(self.resolved, self.wins, expected, truncated, pages)
 
 
-def _closed_params(
-    proxy_wallet: str, *, end_epoch: int, cursor: str | None
-) -> dict[str, str]:
+def _closed_params(proxy_wallet: str, *, end_epoch: int, cursor: str | None) -> dict[str, str]:
     # TIMESTAMP spine avoids REALIZED_PNL-first pages biasing wins under page caps.
     params = {
         "user": proxy_wallet,
@@ -301,9 +399,7 @@ def _accumulate_trade_rows(
     return trade_count + len(rows), markets, earliest
 
 
-def _fold_trade_row(
-    row: object, *, markets: set[str], earliest: int | None
-) -> int | None:
+def _fold_trade_row(row: object, *, markets: set[str], earliest: int | None) -> int | None:
     if not isinstance(row, Mapping):
         return earliest
     market = _row_market_id(row)

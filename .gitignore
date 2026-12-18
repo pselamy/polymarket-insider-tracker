@@ -76,6 +76,8 @@ celerybeat.pid
 # Environment
 .env
 .env.local
+.env.featuring-audit
+.env.*.local
 .venv
 env/
 venv/

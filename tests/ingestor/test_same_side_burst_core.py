@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_BURST_NOT_FORMED,
+    FIELD_OK,
+)
 from polymarket_insider_tracker.ingestor.archive.same_side_burst_core import (
     SameSideBurstInputs,
     SameSideFill,
@@ -80,3 +83,6 @@ def test_no_burst_with_two_wallets() -> None:
     )
     assert result.values["burst_id"] is None
     assert result.values["is_burst_originator"] is None
+    assert result.field_status["burst_id"] == EXPLAINED_BURST_NOT_FORMED
+    assert result.field_status["is_burst_originator"] == EXPLAINED_BURST_NOT_FORMED
+    assert result.field_status["secs_after_burst_start"] == EXPLAINED_BURST_NOT_FORMED

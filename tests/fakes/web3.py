@@ -89,23 +89,28 @@ class TransferLogIndex:
 
     def __init__(self) -> None:
         self._transfers: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        self._faults: dict[int, Exception] = {}
+        self._faults: dict[int, tuple[Exception, int | None]] = {}
         self.queries: list[LogQuery] = []
 
     def add_transfer(self, token: str, log: dict[str, Any]) -> None:
         key = (token.lower(), _topic_hex(log["topics"][2]))
         self._transfers.setdefault(key, []).append(log)
 
-    def fail_chunk(self, from_block: int, error: Exception) -> None:
-        self._faults[from_block] = error
+    def fail_chunk(self, from_block: int, error: Exception, *, to_block: int | None = None) -> None:
+        """Fail a window starting at ``from_block``.
+
+        ``to_block`` limits the fault to that exact end, so a shorter retry of the
+        same start can succeed.
+        """
+        self._faults[from_block] = (error, to_block)
 
     async def __call__(self, filter_params: FilterParams) -> list[dict[str, Any]]:
         query = _record(filter_params)
         self.queries.append(query)
         from_block, to_block = query.from_block, query.to_block
         fault = self._faults.get(from_block)
-        if fault is not None:
-            raise fault
+        if fault is not None and (fault[1] is None or fault[1] == to_block):
+            raise fault[0]
         key = (query.address.lower(), query.required_topic(2))
         return [
             log

@@ -14,15 +14,17 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypeGuard
+from typing import TYPE_CHECKING, Protocol, TypeGuard
+from urllib.parse import urlparse
 
 from eth_typing import HexStr
 from web3 import AsyncWeb3
+from web3.providers import AsyncHTTPProvider
 
 from polymarket_insider_tracker.redaction import redact_exception_message
+from polymarket_insider_tracker.rpc_rate_limit import warn_rpc_rate_limit
 
 if TYPE_CHECKING:
-    from polymarket_insider_tracker.profiler.chain import PolygonClient
     from polymarket_insider_tracker.profiler.rpc_handle import Web3Handle
 
 logger = logging.getLogger(__name__)
@@ -43,6 +45,8 @@ TRANSFER_EVENT_TOPIC = HexStr("0x" + TRANSFER_EVENT_SIGNATURE.hex().removeprefix
 # llamarpc) cap the range at 10_000 blocks per call; pick a window slightly
 # under the cap so off-by-one differences between providers don't trip us up.
 DEFAULT_CHUNK_SIZE_BLOCKS = 9_000
+# Public nodes sometimes reject eth_getLogs whose toBlock is the just-read head.
+_UNINDEXED_TIP_BLOCKS = 8
 # Polygon block time is ~2.0s. publicnode (the most common free RPC) prunes
 # log history aggressively — empirically only ~100k blocks (~55 hours) are
 # served before requests start returning "History has been pruned". We default
@@ -59,6 +63,72 @@ _PRUNED_HISTORY_MARKERS: tuple[str, ...] = (
     "missing trie node",
     "older than",
 )
+
+
+class TransferLogHost(Protocol):
+    """The RPC surface a Transfer-log scan needs: one slot, then ``eth_getLogs``."""
+
+    async def acquire_rate_limit(self) -> None:
+        """Wait for a request slot. A dedicated logs host may no-op."""
+        ...
+
+    def select_web3(self) -> Web3Handle:
+        """Return the handle that serves ``eth_getLogs`` for this scan."""
+        ...
+
+
+class FundingLogsHost:
+    """Web3 host for Transfer ``eth_getLogs`` on one chosen endpoint."""
+
+    def __init__(self, w3: Web3Handle, *, provider_label: str) -> None:
+        self._w3 = w3
+        self.provider_label = provider_label
+
+    async def acquire_rate_limit(self) -> None:
+        return None
+
+    def select_web3(self) -> Web3Handle:
+        return self._w3
+
+
+def _rpc_host_label(url: str) -> str:
+    host = urlparse(url).hostname
+    return host or "funding"
+
+
+def build_funding_logs_host(rpc_url: str) -> FundingLogsHost:
+    """Build a logs-only host. Callers pass a non-Alchemy URL when one is configured."""
+    handle: Web3Handle = AsyncWeb3(AsyncHTTPProvider(rpc_url))
+    return FundingLogsHost(handle, provider_label=_rpc_host_label(rpc_url))
+
+
+def _funding_provider_label(polygon_client: object) -> str:
+    """Ops label for rate-limit lines (host when the lightweight funding host sets it)."""
+    label = getattr(polygon_client, "provider_label", None)
+    return label if isinstance(label, str) and label else "funding"
+
+
+def _is_invalid_block_range(err: BaseException) -> bool:
+    """True when a node rejects the tip block as not yet indexed for getLogs."""
+    return "invalid block range" in str(err).lower()
+
+
+def _transfer_query(to_address: str, token_address: str) -> tuple[str, list[HexStr | None]]:
+    padded_to = HexStr("0x" + to_address.lower().replace("0x", "").zfill(64))
+    topics: list[HexStr | None] = [TRANSFER_EVENT_TOPIC, None, padded_to]
+    return AsyncWeb3.to_checksum_address(token_address), topics
+
+
+def _outcome_from_fetch(
+    fetched: _ChunkFetch, from_block: int, to_block: int
+) -> TransferScanOutcome:
+    if fetched.stop:
+        return TransferScanOutcome([], True, from_block, to_block)
+    if fetched.failed:
+        return TransferScanOutcome([], False, from_block, to_block, incomplete=True)
+    logs = [dict(log) for log in fetched.logs or []]
+    end = to_block if fetched.covered_to is None else fetched.covered_to
+    return TransferScanOutcome(logs, False, from_block, end)
 
 
 def is_pruned_history_error(err: BaseException) -> bool:
@@ -128,6 +198,17 @@ class TransferScanOutcome:
     pruned: bool
     start_block: int
     end_block: int
+    incomplete: bool = False
+
+
+@dataclass(frozen=True)
+class _ChunkFetch:
+    """One chunk: logs, a prune stop, or a hole that leaves the walk incomplete."""
+
+    logs: Sequence[Mapping[str, object]] | None
+    stop: bool = False
+    failed: bool = False
+    covered_to: int | None = None
 
 
 class TransferLogScanner:
@@ -135,7 +216,7 @@ class TransferLogScanner:
 
     def __init__(
         self,
-        polygon_client: PolygonClient,
+        polygon_client: TransferLogHost,
         *,
         chunk_size_blocks: int = DEFAULT_CHUNK_SIZE_BLOCKS,
         max_lookback_blocks: int = DEFAULT_MAX_LOOKBACK_BLOCKS,
@@ -147,6 +228,16 @@ class TransferLogScanner:
     @property
     def max_lookback_blocks(self) -> int:
         return self._max_lookback_blocks
+
+    @property
+    def chunk_size_blocks(self) -> int:
+        return self._chunk_size_blocks
+
+    async def resolve_scan_bounds(
+        self, from_block: int | str, to_block: int | str
+    ) -> tuple[int, int]:
+        """Resolve symbolic bounds the same way a multi-chunk scan does."""
+        return await self._resolve_block_range(from_block, to_block)
 
     async def get_transfer_logs(
         self,
@@ -181,20 +272,35 @@ class TransferLogScanner:
         ``from_block=0`` rewrites to ``latest - max_lookback_blocks``. Pruned
         history short-circuits the walk (``pruned=True``).
         """
-        padded_to = HexStr("0x" + to_address.lower().replace("0x", "").zfill(64))
-        topics: list[HexStr | None] = [
-            TRANSFER_EVENT_TOPIC,
-            None,
-            padded_to,
-        ]
-        contract_address = AsyncWeb3.to_checksum_address(token_address)
+        contract_address, topics = _transfer_query(to_address, token_address)
         start_block, end_block = await self._resolve_block_range(from_block, to_block)
         if start_block > end_block:
             return TransferScanOutcome([], False, start_block, end_block)
-        logs, pruned = await self._scan_log_chunks(
+        logs, pruned, incomplete, covered_end = await self._scan_log_chunks(
             contract_address, topics, start_block, end_block, to_address, limit
         )
-        return TransferScanOutcome(logs, pruned, start_block, end_block)
+        return TransferScanOutcome(logs, pruned, start_block, covered_end, incomplete=incomplete)
+
+    async def fetch_chunk_logs(
+        self,
+        to_address: str,
+        token_address: str,
+        from_block: int,
+        to_block: int,
+        *,
+        at_head: bool,
+    ) -> TransferScanOutcome:
+        """One ``eth_getLogs`` chunk. A head chunk retries an unindexed tip."""
+        contract_address, topics = _transfer_query(to_address, token_address)
+        fetched = await self._fetch_chunk_with_handling(
+            contract_address,
+            topics,
+            from_block,
+            to_block,
+            to_address,
+            at_head=at_head,
+        )
+        return _outcome_from_fetch(fetched, from_block, to_block)
 
     async def _fetch_chunk_with_handling(
         self,
@@ -203,8 +309,10 @@ class TransferLogScanner:
         chunk_start: int,
         chunk_end: int,
         to_address: str,
-    ) -> tuple[Sequence[Mapping[str, object]] | None, bool]:
-        """Fetch logs for a chunk, returning (logs, should_stop)."""
+        *,
+        at_head: bool,
+    ) -> _ChunkFetch:
+        """Fetch logs for a chunk. A non-prune error is a hole, not an empty window."""
         try:
             logs = await self._fetch_logs_chunk(
                 contract_address=contract_address,
@@ -212,24 +320,104 @@ class TransferLogScanner:
                 from_block=chunk_start,
                 to_block=chunk_end,
             )
-            return logs, False
-        except Exception as e:
-            if is_pruned_history_error(e):
-                logger.info(
-                    "eth_getLogs chunk %d-%d outside archive horizon for %s; stopping trace",
-                    chunk_start,
-                    chunk_end,
-                    to_address,
-                )
-                return None, True
-            logger.warning(
-                "eth_getLogs chunk %d-%d failed for %s: %s",
+            return _ChunkFetch(logs)
+        except Exception as exc:
+            return await self._failed_chunk(
+                exc,
+                contract_address,
+                topics,
                 chunk_start,
                 chunk_end,
                 to_address,
-                redact_exception_message(e),
+                at_head=at_head,
             )
-            return None, False
+
+    async def _failed_chunk(
+        self,
+        exc: Exception,
+        contract_address: str,
+        topics: list[HexStr | None],
+        chunk_start: int,
+        chunk_end: int,
+        to_address: str,
+        *,
+        at_head: bool,
+    ) -> _ChunkFetch:
+        if is_pruned_history_error(exc):
+            logger.info(
+                "eth_getLogs chunk %d-%d outside archive horizon for %s; stopping trace",
+                chunk_start,
+                chunk_end,
+                to_address,
+            )
+            return _ChunkFetch(None, stop=True)
+        recovered = await self._retry_unindexed_head(
+            exc,
+            contract_address,
+            topics,
+            chunk_start,
+            chunk_end,
+            at_head=at_head,
+        )
+        if recovered is not None:
+            return recovered
+        self._warn_chunk_failure(exc, chunk_start, chunk_end, to_address)
+        return _ChunkFetch(None, failed=True)
+
+    async def _retry_unindexed_head(
+        self,
+        exc: Exception,
+        contract_address: str,
+        topics: list[HexStr | None],
+        chunk_start: int,
+        chunk_end: int,
+        *,
+        at_head: bool,
+    ) -> _ChunkFetch | None:
+        """Retry a head chunk whose toBlock the node has not indexed yet."""
+        if not at_head or not _is_invalid_block_range(exc):
+            return None
+        same = await self._refetch_logs(contract_address, topics, chunk_start, chunk_end)
+        if same is not None:
+            return _ChunkFetch(same)
+        shortened = chunk_end - _UNINDEXED_TIP_BLOCKS
+        if shortened < chunk_start:
+            return None
+        logs = await self._refetch_logs(contract_address, topics, chunk_start, shortened)
+        if logs is None:
+            return None
+        return _ChunkFetch(logs, covered_to=shortened)
+
+    async def _refetch_logs(
+        self,
+        contract_address: str,
+        topics: list[HexStr | None],
+        chunk_start: int,
+        chunk_end: int,
+    ) -> list[Mapping[str, object]] | None:
+        try:
+            return await self._fetch_logs_chunk(
+                contract_address=contract_address,
+                topics=topics,
+                from_block=chunk_start,
+                to_block=chunk_end,
+            )
+        except Exception:
+            return None
+
+    def _warn_chunk_failure(
+        self, exc: Exception, chunk_start: int, chunk_end: int, to_address: str
+    ) -> None:
+        provider = _funding_provider_label(self.polygon_client)
+        if warn_rpc_rate_limit(provider=provider, method="eth_getLogs", exc=exc):
+            return
+        logger.warning(
+            "eth_getLogs chunk %d-%d failed for %s: %s",
+            chunk_start,
+            chunk_end,
+            to_address,
+            redact_exception_message(exc),
+        )
 
     def _append_chunk_logs(
         self,
@@ -253,25 +441,79 @@ class TransferLogScanner:
         end_block: int,
         to_address: str,
         limit: int,
-    ) -> tuple[list[dict[str, object]], bool]:
+    ) -> tuple[list[dict[str, object]], bool, bool, int]:
         results: list[dict[str, object]] = []
         chunk_size = max(1, self._chunk_size_blocks)
         chunk_start = start_block
         pruned = False
+        incomplete = False
+        covered_end = end_block
 
         while chunk_start <= end_block:
-            chunk_end = min(chunk_start + chunk_size - 1, end_block)
-            chunk_logs, should_stop = await self._fetch_chunk_with_handling(
-                contract_address, topics, chunk_start, chunk_end, to_address
+            chunk_start, pruned, incomplete, covered_end, done = await self._walk_one_chunk(
+                results,
+                contract_address,
+                topics,
+                chunk_start,
+                end_block,
+                to_address,
+                limit,
+                chunk_size,
+                pruned,
+                incomplete,
+                covered_end,
             )
-            if should_stop:
-                pruned = True
+            if done:
                 break
-            if self._append_chunk_logs(results, chunk_logs, limit):
-                break
-            chunk_start = chunk_end + 1
 
-        return results, pruned
+        return results, pruned, incomplete, covered_end
+
+    async def _walk_one_chunk(
+        self,
+        results: list[dict[str, object]],
+        contract_address: str,
+        topics: list[HexStr | None],
+        chunk_start: int,
+        end_block: int,
+        to_address: str,
+        limit: int,
+        chunk_size: int,
+        pruned: bool,
+        incomplete: bool,
+        covered_end: int,
+    ) -> tuple[int, bool, bool, int, bool]:
+        chunk_end = min(chunk_start + chunk_size - 1, end_block)
+        fetched = await self._fetch_chunk_with_handling(
+            contract_address,
+            topics,
+            chunk_start,
+            chunk_end,
+            to_address,
+            at_head=chunk_end == end_block,
+        )
+        chunk_pruned, chunk_incomplete, done = self._absorb_chunk(results, fetched, limit)
+        if fetched.covered_to is not None:
+            covered_end = fetched.covered_to
+        return (
+            chunk_end + 1,
+            pruned or chunk_pruned,
+            incomplete or chunk_incomplete,
+            covered_end,
+            done,
+        )
+
+    def _absorb_chunk(
+        self,
+        results: list[dict[str, object]],
+        fetched: _ChunkFetch,
+        limit: int,
+    ) -> tuple[bool, bool, bool]:
+        """Return (pruned, incomplete, stop_walk) for one fetched chunk."""
+        if fetched.stop:
+            return True, False, True
+        if fetched.failed:
+            return False, True, False
+        return False, False, self._append_chunk_logs(results, fetched.logs, limit)
 
     async def _resolve_block_range(
         self,

@@ -77,7 +77,7 @@
 
 ## Decision 10 — Analyze remediations (2026-11-30)
 
-**Decision:** Wave-1 Core derived producers are the six Data.md §2 Core `trade_features` fields (`bet_outcome_prob`, `payoff_multiple`, `max_profit_usdc`, `size_vs_market_median_24h`, `size_vs_volume_24h`, `secs_to_deadline`). FR-006 weak-only primary bar is an explicit readiness gate + fixture. Wash-cleaned volume is forbidden as the Core `size_vs_volume_24h` denominator (FR-011) alongside featured-only bases.
+**Decision:** Wave-1 Core derived producers are the Data.md §2 Core `trade_features` fields (`bet_outcome_prob`, `payoff_multiple`, `max_profit_usdc`, `size_vs_volume_24h`, `secs_to_deadline`). `size_vs_market_median_24h` was in the original six and is **retired at `b.v15`** (not meaningful under the featuring notional gate). FR-006 weak-only primary bar is an explicit readiness gate + fixture. Wash-cleaned volume is forbidden as the Core `size_vs_volume_24h` denominator (FR-011) alongside featured-only bases.
 
 **Rationale:** Speckit-analyze findings U1–U3.
 

@@ -42,9 +42,9 @@
 | ID | Root cause | Fields | Action | Owner | Live pass |
 | --- | --- | --- | --- | --- | --- |
 | **CV-010** | Scratch lacks ≥24h **continuous fingerprinted tape** | `price_before_24h`, weakly `price_before_1h` | Run continuous ingest ≥24h before trusting 24h features; optional weak-FP historical backfill (spec decision) | Ops | `price_before_24h` fill tracks count of tokens with FP prior ≥24h |
-| **CV-011** | Heavy wallets exceed hydrate page/time budget (trades+closed positions share budget) | All `lifetime_*` | **Done on scratch:** `b.v2` = pages **50** / **45s** / wall **120** ([`enrichment-budget-b.v2-20261213.md`](./enrichment-budget-b.v2-20261213.md)); prove on next soak | Config + evidence | ↓ `partial` with `truncated=true` at same wallet mix |
+| **CV-011** | Heavy wallets exceed hydrate page/time budget (soak9: **trades walk** binds; all trunc `trade_count`≥7k) | All `lifetime_*` | `b.v2` standard 50/45s + **selective heavy** 200/120s + wall 180 ([`enrichment-budget-heavy-selective-20261214.md`](./enrichment-budget-heavy-selective-20261214.md)); not blind `b.v3` | Config + evidence | ↓ trunc-partial share / ↑ hydrate hit vs soak9; S-023 stable |
 | **CV-012** | Enrichment wall / RPC cap skips arms (`skipped_budget`) | Arms + dependent Core | Measure per-item wall; tune `ARCHIVE_ENRICHMENT_RPC_CAP` / worker interval (S-023 regression watch) | Ops | 100% eligible enriched; `skipped_budget` not rising |
-| **CV-013** | Transfer lookback finds no **external** inbound (protocol filtered) | Funding detail family | **D-001:** archive-capable RPC, longer `max_lookback_blocks`, young-wallet delayed re-enrich — not re-including protocol payouts | Build (D-001) | ↑ non-null `first_funder` **without** protocol addresses |
+| **CV-013** | Transfer lookback finds no **external** inbound (protocol filtered) | Funding detail family | **D-001** lookback + **`b.v17` capital-kind sidecar** (`protocol_only` vs `no_usdc_in_window`; keep `first_funder` external-only) | Build (D-001 live); capital-kind landed 2026-12-14 | ↑ non-null `first_funder` without protocol; stratify protocol-only misses |
 
 ---
 
@@ -52,8 +52,8 @@
 
 | ID | Root cause | Fields | Action | Depends | Live pass |
 | --- | --- | --- | --- | --- | --- |
-| **CV-020** | No wallet creation writer (Dune / factory) | `owner_address`, `wallet_type`, `wallet_created_at` | **A-014 / D-002** creation path → `proxy_funding` columns → rematerialize | Deferred register | Non-null identity where chain provides it; `identity_not_produced` only when truly absent |
-| **CV-021** | No tx route classifier | `funding_route` | Classify `first_funded_tx_hash` (direct vs deposit/bridge); stamp non-null only when hash + decode succeed | CV-013 hits + spec | `funding_route_not_produced` only when hash absent |
+| **CV-020** | No wallet creation writer (Dune / factory); soak13 `InvalidAddress` on mixed-case proxy | `owner_address`, `wallet_type`, `wallet_created_at` | **D-002** creation path + **checksum before `get_code`** ([`d002-wallet-creation-t049-20261214.md`](./d002-wallet-creation-t049-20261214.md)) | Live prove | Non-null `wallet_created_at` where proxy has code; `identity_not_produced` only when truly absent |
+| **CV-021** | No tx route classifier; soak13 route starved after creation RPCs | `funding_route` | T050 classify + attach **before** block clocks; normalize tx/`to` ([`t050-funding-route-20261214.md`](./t050-funding-route-20261214.md)) | CV-013 hits | `funding_route` on hits with tx unless budget skip logged |
 | **CV-022** | `first_funding_exact` never true (no genesis block) | Cluster family (8 fields), `first_funding_exact`, exact-gated skills | Genesis transfer + `wallet_created_at` (**D-002**) | CV-020 | `first_funding_exact=true` > 0 on scratch with creation coverage |
 | **CV-023** | Subject `markets.series_slug` null (nested Gamma miss + true one-offs) | `category_concentration` | **(1) Done:** nested `events[0].seriesSlug` extract + `backfill_series_slug_from_raw.py` ([`series-slug-audit-20261213.md`](./series-slug-audit-20261213.md)). **(2)** Deferred: knowability/tag fallback for markets with no series | Gamma audit | ↑ `markets_with_series_slug_pct`; ↓ `category_key_missing` |
 | **CV-024** | Dust deposit vs large trade | `funding_to_notional_ratio` extremes | **D-004:** versioned floor or window policy in Data.md — no silent clamp | Human spec | Documented reason codes; fewer >100 outliers if policy emits bound reason |
@@ -105,9 +105,9 @@
 | **T045** | `core_field_fill_spotcheck.py` + soak before/after receipts | All |
 | **T046** | Gamma `seriesSlug` audit on FE markets (CV-023 step 1) | Category fill |
 | **T047** | Budget pin bump proposal for hydrate pages/time (CV-011) | Lifetime hit rate |
-| **T048** | D-001 lookback/RPC design doc + implementation slice | Funding fill |
-| **T049** | D-002 / A-014 creation writer slice | Identity, exact, cluster |
-| **T050** | `funding_route` classifier slice (CV-021) | Route fill |
+| **T048** | D-001 lookback/RPC — **landed** [`d001-funding-lookback-t048-20261214.md`](./d001-funding-lookback-t048-20261214.md) | Funding fill |
+| **T049** | D-002 creation writer — **landed** [`d002-wallet-creation-t049-20261214.md`](./d002-wallet-creation-t049-20261214.md) | Identity, exact, cluster |
+| **T050** | `funding_route` classifier — **landed** [`t050-funding-route-20261214.md`](./t050-funding-route-20261214.md) | Route fill |
 
 ---
 

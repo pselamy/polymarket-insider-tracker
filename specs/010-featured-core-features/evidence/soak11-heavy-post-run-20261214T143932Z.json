@@ -1,0 +1,70 @@
+{
+  "mark": "2026-12-14T13:54:10Z",
+  "end": "2026-12-14T14:39:32Z",
+  "git": "b503eff",
+  "pins": {
+    "budget_version": "b.v2",
+    "hydrate_pages": "50",
+    "hydrate_pages_heavy": "200",
+    "hydrate_seconds": "45",
+    "hydrate_seconds_heavy": "120",
+    "wall_seconds": "180"
+  },
+  "trades": 93451,
+  "eligible": 79,
+  "receipt_status": {
+    "ok": 25,
+    "partial": 13,
+    "not_attempted": 41,
+    "failed": 0
+  },
+  "fully_enriched": 38,
+  "hydrate_status_eligible_receipt": {
+    "hit": 32,
+    "partial": 6
+  },
+  "budget_fe": {
+    "b.v2": 38
+  },
+  "work": {
+    "enqueued": 140,
+    "completed": 73,
+    "pending_now": 511,
+    "running_now": 0
+  },
+  "new_wallet_dims": {
+    "total": 55,
+    "hit": 32,
+    "partial": 23,
+    "trunc_partial": 23,
+    "trunc_share": 0.41818181818181815,
+    "hit_share": 0.5818181818181818,
+    "trunc_top_trade_counts": [
+      199000.0,
+      199000.0,
+      199000.0,
+      199000.0,
+      199000.0,
+      199000.0,
+      199000.0,
+      199000.0
+    ]
+  },
+  "vs_soak9": {
+    "soak9_trunc_partial": 684,
+    "soak9_new_dims": 911,
+    "soak9_trunc_share": 0.7508232711306256,
+    "soak9_hit": 221,
+    "soak9_hit_share": 0.24259055982436883,
+    "soak9_elig_hydrate_hit_share": 0.4581861012956419
+  },
+  "pass_criteria": {
+    "trunc_share_down": true,
+    "hit_share_up": true,
+    "elig_hydrate_hit_up": true,
+    "elig_hydrate_hit_share": 0.8421052631578947,
+    "s023_not_attempted_ok": false,
+    "not_attempted": 41
+  },
+  "generated_at": "2026-12-14T14:42:04Z"
+}

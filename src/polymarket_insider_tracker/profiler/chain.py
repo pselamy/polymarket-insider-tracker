@@ -34,6 +34,7 @@ from polymarket_insider_tracker.profiler.rpc_handle import (
     erc20_balance_of,
 )
 from polymarket_insider_tracker.redaction import redact_exception_message
+from polymarket_insider_tracker.rpc_rate_limit import warn_rpc_rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -236,14 +237,15 @@ class PolygonClient:
                 return await call(w3.eth)
             except Web3Exception as e:
                 last_error = e
-                logger.warning(
-                    "%s RPC %s failed (attempt %d/%d): %s",
-                    provider_name,
-                    func_name,
-                    attempt + 1,
-                    self._max_retries,
-                    redact_exception_message(e),
-                )
+                if not warn_rpc_rate_limit(provider=provider_name, method=func_name, exc=e):
+                    logger.warning(
+                        "%s RPC %s failed (attempt %d/%d): %s",
+                        provider_name,
+                        func_name,
+                        attempt + 1,
+                        self._max_retries,
+                        redact_exception_message(e),
+                    )
                 delay = await self._sleep_retry_backoff(attempt, delay)
         return RpcFailure(last_error)
 
@@ -442,6 +444,7 @@ class PolygonClient:
             w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
             balance = await erc20_balance_of(w3, token_address, address, erc20_abi)
         except Web3Exception as e:
+            warn_rpc_rate_limit(provider="Primary", method="balanceOf", exc=e)
             raise RPCError(f"Failed to get token balance: {redact_exception_message(e)}") from e
 
         # Cache result

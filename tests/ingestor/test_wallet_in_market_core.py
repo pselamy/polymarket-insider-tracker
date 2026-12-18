@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK
+from polymarket_insider_tracker.ingestor.archive.core_bias import (
+    EXPLAINED_INVENTORY_FLAT,
+    FIELD_OK,
+)
 from polymarket_insider_tracker.ingestor.archive.wallet_in_market_core import (
     WalletInMarketFill,
     WalletInMarketInputs,
@@ -72,3 +75,4 @@ def test_sell_to_flat_nulls_avg_entry() -> None:
     )
     assert result.values["fills_in_market_so_far"] == 2
     assert result.values["avg_entry_price"] is None
+    assert result.field_status["avg_entry_price"] == EXPLAINED_INVENTORY_FLAT

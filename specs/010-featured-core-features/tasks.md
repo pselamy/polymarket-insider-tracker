@@ -156,9 +156,9 @@
 - [x] T045 Land `scripts/core_field_fill_spotcheck.py`; store before/after JSON receipts on featuring-audit scratch — CV-005; **live receipt pending**
 - [x] T046 Audit FE `markets.series_slug` vs Gamma `seriesSlug`; nested `events[0]` extract + backfill — CV-023; evidence [`evidence/series-slug-audit-20261213.md`](./evidence/series-slug-audit-20261213.md) (pass-1 top-level miss corrected; warm + `backfill_series_slug_from_raw.py`)
 - [x] T047 Versioned enrichment budget bump on featuring-audit — CV-011; pin `b.v2` pages **50** / **45s** / wall **120** ([`evidence/enrichment-budget-b.v2-20261213.md`](./evidence/enrichment-budget-b.v2-20261213.md)); **soak proof pending next run**
-- [ ] T048 Implement D-001 external funding lookback/RPC slice per [pre-soak-deferred-register-20261205.md](./evidence/pre-soak-deferred-register-20261205.md) — CV-013
-- [ ] T049 Implement D-002 / A-014 wallet creation writer — CV-020/CV-022
-- [ ] T050 Implement `funding_route` classifier from `first_funded_tx_hash` — CV-021
+- [x] T048 Implement D-001 external funding lookback/RPC slice per [pre-soak-deferred-register-20261205.md](./evidence/pre-soak-deferred-register-20261205.md) — CV-013 ([evidence/d001-funding-lookback-t048-20261214.md](./evidence/d001-funding-lookback-t048-20261214.md))
+- [x] T049 Implement D-002 / A-014 wallet creation writer — CV-020/CV-022 ([evidence/d002-wallet-creation-t049-20261214.md](./evidence/d002-wallet-creation-t049-20261214.md))
+- [x] T050 Implement `funding_route` classifier from `first_funded_tx_hash` — CV-021 ([evidence/t050-funding-route-20261214.md](./evidence/t050-funding-route-20261214.md))
 
 ---
 

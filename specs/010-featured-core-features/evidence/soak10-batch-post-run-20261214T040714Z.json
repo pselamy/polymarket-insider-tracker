@@ -1,0 +1,47 @@
+{
+  "mark": "2026-12-14T03:45:32Z",
+  "end": "2026-12-14T04:07:14Z",
+  "git": "b503eff",
+  "trades": 40317,
+  "eligible": 28,
+  "receipt_ok_partial": 27,
+  "fully_enriched": 27,
+  "receipt_status": {
+    "not_attempted": 1,
+    "partial": 17,
+    "ok": 10
+  },
+  "funding_status_eligible_receipt": {
+    "miss": 27
+  },
+  "hydrate_status_eligible_receipt": {
+    "hit": 19,
+    "partial": 8
+  },
+  "budget_fe": {
+    "b.v2": 27
+  },
+  "s030": {
+    "trade_funding_hit": 0,
+    "hit_dim_miss": 0,
+    "hit_dim_hit": 0,
+    "pass": true
+  },
+  "prior_prints_24h": {
+    "ok": 13,
+    "absent": 14,
+    "prior_prints_limit": 0,
+    "n_fe": 27
+  },
+  "honesty": {
+    "s027_hit_null_ok": 0,
+    "s028_protocol_on_fe": 0,
+    "s017_ok_null": 0,
+    "funding_hit_no_evidence": 0
+  },
+  "not_attempted_eligible": 1,
+  "new_proxy_funding": {
+    "proto": 0,
+    "n": 46
+  }
+}

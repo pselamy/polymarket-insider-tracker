@@ -1,0 +1,81 @@
+{
+  "mark": "2026-12-14T15:00:58Z",
+  "end_planned_2h": "2026-12-14T17:00:58Z",
+  "end": "2026-12-14T17:44:07Z",
+  "git": "b503eff",
+  "note": "Stopper died; manually SIGTERM after ~2h43m overrun. Wave0 claim/heavy-defer in process; D-001/D-002 env pins not in this process.",
+  "volume_2h": {
+    "trades": 262727,
+    "eligible": 128,
+    "elig_ok": 72,
+    "elig_partial": 56,
+    "elig_not_attempted": 0,
+    "elig_failed": 0,
+    "elig_skipped_budget": 0
+  },
+  "volume_full": {
+    "trades": 363214,
+    "eligible": 254,
+    "elig_ok": 135,
+    "elig_partial": 107,
+    "elig_not_attempted": 12,
+    "elig_failed": 0,
+    "elig_skipped_budget": 0
+  },
+  "hydrate_eligible_2h": {
+    "hit": 95,
+    "miss": 2,
+    "partial": 31
+  },
+  "hydrate_eligible_full": {
+    "hit": 158,
+    "miss": 2,
+    "partial": 82
+  },
+  "new_wallet_dims_2h": {
+    "n": 155,
+    "hit": 65,
+    "partial": 88,
+    "trunc_partial": 88,
+    "trunc_share": 0.567741935483871,
+    "hit_share": 0.41935483870967744
+  },
+  "new_wallet_dims_full": {
+    "n": 236,
+    "hit": 94,
+    "partial": 140,
+    "trunc_partial": 140,
+    "trunc_share": 0.5932203389830508,
+    "hit_share": 0.3983050847457627
+  },
+  "work": {
+    "enqueued": 495,
+    "completed": 370,
+    "pending_now": 171,
+    "running_now": 0
+  },
+  "na_timing_full": {
+    "last_completed": "2026-12-14T17:41:26+00:00",
+    "first_na": "2026-12-14T17:41:26+00:00",
+    "last_na": "2026-12-14T17:42:46+00:00",
+    "n_na": 12
+  },
+  "vs_soak9": {
+    "trunc_share": 0.7508232711306256,
+    "elig_hydrate_hit_share": 0.4581861012956419
+  },
+  "vs_soak11": {
+    "trunc_share": 0.418,
+    "elig_hydrate_hit_share": 0.842,
+    "not_attempted": 41
+  },
+  "pass_criteria": {
+    "s023_2h_not_attempted_ok": true,
+    "s023_full_not_attempted": 12,
+    "skipped_budget_flat": true,
+    "elig_hydrate_hit_share_2h": 0.753968253968254,
+    "elig_hydrate_hit_share_full": 0.6583333333333333,
+    "trunc_share_down_vs_soak9_full": true
+  },
+  "generated_at": "2026-12-14T17:44:43Z"
+}

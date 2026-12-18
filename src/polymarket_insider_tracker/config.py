@@ -20,14 +20,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from polymarket_insider_tracker.archive_defaults import (
     DEFAULT_CLASSIFIER_CONTROL_SAMPLE_RATE,
     DEFAULT_ENRICHMENT_BUDGET_VERSION,
+    DEFAULT_ENRICHMENT_CONCURRENCY,
     DEFAULT_ENRICHMENT_HYDRATE_PAGES,
+    DEFAULT_ENRICHMENT_HYDRATE_PAGES_HEAVY,
     DEFAULT_ENRICHMENT_HYDRATE_SECONDS,
+    DEFAULT_ENRICHMENT_HYDRATE_SECONDS_HEAVY,
     DEFAULT_ENRICHMENT_RPC_CAP,
     DEFAULT_ENRICHMENT_WALL_SECONDS,
     DEFAULT_FEATURE_VERSION,
     DEFAULT_FEATURING_CONFIG_VERSION,
     DEFAULT_FEATURING_NOTIONAL_CUTOFF_USDC,
     DEFAULT_FINGERPRINT_VERSION,
+    DEFAULT_FUNDING_MAX_LOOKBACK_BLOCKS,
     DEFAULT_HOT_WINDOW_DAYS,
     DEFAULT_KNOWABILITY_MODEL_MAX_CALLS_PER_DAY,
 )
@@ -490,6 +494,40 @@ class ArchiveSettings(BaseSettings):
         description="Provisional wall budget for lifetime hydrate arm",
         ge=1,
     )
+    enrichment_hydrate_pages_heavy: int = Field(
+        default=DEFAULT_ENRICHMENT_HYDRATE_PAGES_HEAVY,
+        alias="ARCHIVE_ENRICHMENT_HYDRATE_PAGES_HEAVY",
+        description=(
+            "Selective page cap for heavy/truncated hydrate wallets (0=disabled). "
+            "Used when a prior dim is truncated or user-stats trades exceed the standard budget."
+        ),
+        ge=0,
+    )
+    enrichment_hydrate_seconds_heavy: int = Field(
+        default=DEFAULT_ENRICHMENT_HYDRATE_SECONDS_HEAVY,
+        alias="ARCHIVE_ENRICHMENT_HYDRATE_SECONDS_HEAVY",
+        description=(
+            "Selective hydrate arm seconds for heavy/truncated wallets (0=disabled). "
+            "Must stay within enrichment_wall_seconds."
+        ),
+        ge=0,
+    )
+    enrichment_concurrency: int = Field(
+        default=DEFAULT_ENRICHMENT_CONCURRENCY,
+        alias="ARCHIVE_ENRICHMENT_CONCURRENCY",
+        description="Number of concurrent enrichment claim loops (1=serial)",
+        ge=1,
+        le=8,
+    )
+    funding_max_lookback_blocks: int = Field(
+        default=DEFAULT_FUNDING_MAX_LOOKBACK_BLOCKS,
+        alias="ARCHIVE_FUNDING_MAX_LOOKBACK_BLOCKS",
+        description=(
+            "Transfer-log lookback cap for funding arm (0=profiler default 80_000). "
+            "Raise on archive-capable RPC for D-001 hit-rate."
+        ),
+        ge=0,
+    )
     fingerprint_version: str = Field(
         default=DEFAULT_FINGERPRINT_VERSION,
         alias="ARCHIVE_FINGERPRINT_VERSION",
@@ -650,6 +688,9 @@ class Settings(BaseSettings):
             "enrichment_rpc_cap": str(archive.enrichment_rpc_cap),
             "enrichment_hydrate_pages": str(archive.enrichment_hydrate_pages),
             "enrichment_hydrate_seconds": str(archive.enrichment_hydrate_seconds),
+            "enrichment_hydrate_pages_heavy": str(archive.enrichment_hydrate_pages_heavy),
+            "enrichment_hydrate_seconds_heavy": str(archive.enrichment_hydrate_seconds_heavy),
+            "enrichment_concurrency": str(archive.enrichment_concurrency),
             "fingerprint_version": archive.fingerprint_version,
             "feature_version": archive.feature_version,
             "hot_window_days": str(archive.hot_window_days),

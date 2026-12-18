@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from polymarket_insider_tracker.ingestor.archive.core_bias import (
     EXPLAINED_FUNDING_LOOKUP_MISS,
     EXPLAINED_WALLET_HYDRATE_MISS,
+    FIELD_OK,
 )
 from polymarket_insider_tracker.ingestor.archive.core_snapshot_build import (
     _bound_funding_dim,
@@ -28,10 +29,10 @@ def test_trade_arm_status_prefers_trade_over_dimension() -> None:
     assert _trade_arm_status("hit", "miss") == "hit"
 
 
-def test_funding_payload_only_binds_on_hit_or_partial() -> None:
+def test_funding_payload_binds_on_hit_partial_or_miss() -> None:
     assert _funding_arm_binds_payload("hit") is True
     assert _funding_arm_binds_payload("partial") is True
-    assert _funding_arm_binds_payload("miss") is False
+    assert _funding_arm_binds_payload("miss") is True
     assert _funding_arm_binds_payload("pending") is False
     assert _funding_arm_binds_payload("not_attempted") is False
     assert _funding_arm_binds_payload(None) is False
@@ -73,6 +74,101 @@ def test_bound_funding_drops_protocol_payload() -> None:
     bound, status = _bound_funding_dim(funding, "hit")
     assert bound is None
     assert status == "hit"
+
+
+def test_bound_funding_demotes_trade_hit_when_dim_miss() -> None:
+    """S-030: stale trade hit must not keep hit when latest dim is miss."""
+    funding = ProxyFundingModel(
+        proxy_wallet="0xabc",
+        known_at=datetime(2026, 12, 1, tzinfo=UTC),
+        funding_lookup_status="miss",
+        funding_source="transfer_logs",
+        payload={
+            "writer": "transfer_logs",
+            "writer_schema": "transfer_logs_v2",
+            "inbound_count": 0,
+            "exactness_reason": "missing_wallet_created_at",
+        },
+    )
+    bound, status = _bound_funding_dim(funding, "hit")
+    assert bound is None
+    assert status == "miss"
+
+
+def test_bound_funding_miss_attaches_current_schema_sidecars() -> None:
+    """soak14 Fail B: agreed miss + transfer_logs_v3 carries creation/genesis meta."""
+    created = datetime(2026, 11, 1, tzinfo=UTC)
+    funding = ProxyFundingModel(
+        proxy_wallet="0xabc",
+        known_at=datetime(2026, 12, 1, tzinfo=UTC),
+        funding_lookup_status="miss",
+        funding_source="transfer_logs",
+        wallet_created_at=created,
+        payload={
+            "writer": "transfer_logs",
+            "writer_schema": "transfer_logs_v3",
+            "inbound_count": 0,
+            "funding_capital_kind": "no_usdc_in_window",
+            "exactness_reason": "creation_outside_lookback",
+            "creation_in_window": False,
+            "has_external_inbound": False,
+            "has_protocol_inbound": False,
+            "external_inbound_count": 0,
+            "protocol_inbound_count": 0,
+        },
+    )
+    bound, status = _bound_funding_dim(funding, "miss")
+    assert bound is funding
+    assert status == "miss"
+    result = produce_wallet_funding_core(
+        WalletFundingCoreInputs(
+            wallet_hydrate_status="miss",
+            funding_lookup_status="miss",
+            archive_start_at=None,
+            funding_payload=bound.payload,
+            funding_source=bound.funding_source,
+            first_funding_exact=bound.first_funding_exact,
+            wallet_created_at=bound.wallet_created_at,
+        )
+    )
+    assert result.values["wallet_created_at"] == created.isoformat()
+    assert result.values["funding_capital_kind"] == "no_usdc_in_window"
+    assert result.values["funding_exactness_reason"] == "creation_outside_lookback"
+    assert result.values["creation_in_window"] is False
+    assert result.field_status["wallet_created_at"] == FIELD_OK
+    assert result.field_status["funding_capital_kind"] == FIELD_OK
+    assert result.field_status["funding_exactness_reason"] == FIELD_OK
+    assert result.field_status["first_funder"] == EXPLAINED_FUNDING_LOOKUP_MISS
+
+
+def test_bound_funding_miss_refuses_stale_schema() -> None:
+    funding = ProxyFundingModel(
+        proxy_wallet="0xabc",
+        known_at=datetime(2026, 12, 1, tzinfo=UTC),
+        funding_lookup_status="miss",
+        funding_source="transfer_logs",
+        payload={"writer": "transfer_logs", "writer_schema": "transfer_logs_v2"},
+    )
+    bound, status = _bound_funding_dim(funding, "miss")
+    assert bound is None
+    assert status == "miss"
+
+
+def test_bound_funding_miss_refuses_later_hit_dim() -> None:
+    funding = ProxyFundingModel(
+        proxy_wallet="0xabc",
+        known_at=datetime(2026, 12, 1, tzinfo=UTC),
+        funding_lookup_status="hit",
+        funding_source="transfer_logs",
+        payload={
+            "writer": "transfer_logs",
+            "writer_schema": "transfer_logs_v3",
+            "first_funder": "0xabc",
+        },
+    )
+    bound, status = _bound_funding_dim(funding, "miss")
+    assert bound is None
+    assert status == "miss"
 
 
 def test_miss_status_without_payload_does_not_emit_funder() -> None:

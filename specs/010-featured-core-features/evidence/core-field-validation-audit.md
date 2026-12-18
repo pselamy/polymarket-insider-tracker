@@ -60,7 +60,7 @@ G-052 Closed requires matrix ready-or-two-gates **and** V1–V3 complete for eve
 | `bet_outcome_prob` | price when exposure increases; else null | SELL / non-increasing exposure; inventory miss labeled |
 | `payoff_multiple` | 1/prob when prob set | price 0 → null; never Inf |
 | `max_profit_usdc` | shares × (1 − price) when prob set | price 1 → 0 profit; null when prob null |
-| `size_vs_market_median_24h` | notional / median of prior-24h FP-once notionals | empty window → null; single prior; many legs same FP count once |
+| `size_vs_market_median_24h` | ~~notional / median of prior-24h FP-once notionals~~ **Retired `b.v15+`** | Omitted from Core; soak12 showed ratios unusable under ≥$3k gate — see [`size-median-retired-b.v15-20261214.md`](./size-median-retired-b.v15-20261214.md) |
 | `size_vs_volume_24h` | notional / sum FP-once prior-24h notionals | zero volume → null; **reject** wash-cleaned base; maker+taker pair once |
 | `secs_to_deadline` | end_date − trade_ts from as-of `markets.raw_market_json.endDate` | missing end_date → null; end before trade → negative allowed (observed); `b.v2` rematerialize 2026-12-01 — live **R** 500/0 ([`core-field-recompute-20261202T000931Z.json`](./core-field-recompute-20261202T000931Z.json)); legacy `b.v1` may stay null |
 
@@ -201,6 +201,18 @@ Always report rates (not only means) on disposable cohort:
 6. Featured vs non-featured legs (denominators still full admitted tape)  
 7. Binary vs multi-outcome / neg-risk if present in scratch  
 8. `live_as_of` vs `fully_enriched` payload Core agreement / expected divergence after locators  
+
+---
+
+**2026-12-14 `b.v17` dual capital-kind funding:** Transfer writer `transfer_logs_v3` keeps `first_funder` external-only and persists protocol sidecar (`funding_capital_kind`, inbound counts/booleans, `first_protocol_funder` / `last_protocol_funder`). Core stamps external funder/clock nulls as `funding_protocol_only` when kind is `protocol_only`. Evidence: [`funding-capital-kind-b.v17-20261214.md`](./funding-capital-kind-b.v17-20261214.md). Pin bump `b.v16`→`b.v17`.
+
+**2026-12-14 `b.v18` soak13 follow-ups:** (1) D-002 checksum addresses before `eth_getCode` (`invalid_address` short-circuit). (2) `size_vs_volume_24h` empty denom → `volume_window_empty`. (3) T050 attach `funding_route` before block-time RPCs + hash/`to` normalize. Evidence: [`soak13-followup-fixes-b.v18-20261214.md`](./soak13-followup-fixes-b.v18-20261214.md). Pin bump `b.v17`→`b.v18`.
+
+**2026-12-14 `b.v19` field clarity (genesis + birth deposit):** Core echoes `funding_exactness_reason` + `creation_in_window`; Transfer hit persists `first_funding_usdc` as Core birth deposit (vs `last_deposit_usdc`). Docs ban overweighting `could_outcome_be_knowable` in featured soaks; clarify `secs_to_deadline` negatives; no `deadline_state` Core field. Evidence: [`field-clarity-genesis-b.v19-20261214.md`](./field-clarity-genesis-b.v19-20261214.md). Pin bump `b.v18`→`b.v19`.
+
+**2026-12-15 soak14 deep read (`b.v19` / Alchemy / D-001+D-002):** S-023 **FAIL** (347/390 `not_attempted`; enrichment cliff ~18m; p50 ~248s/item). D-002 **dim PASS** (29/29 new `wallet_created_at`; FE wallets 43/43 on latest dim) but Core echo **FAIL** (`identity_not_produced` + genesis/capital sidecars null on FE despite populated dims). External funding still **0** hits (`no_usdc_in_window`). Honesty on completed FE holds (0 `ok`+null incl. `size_vs_volume_24h`). Evidence: [`soak14-deep-critical-analysis-20261215.md`](./soak14-deep-critical-analysis-20261215.md), [`soak14-field-census-20261215.json`](./soak14-field-census-20261215.json), [`soak14-s023-post-run-20261215T000956Z.json`](./soak14-s023-post-run-20261215T000956Z.json).
+
+**2026-12-15 `b.v20` soak14 fixes:** (1) agreed funding **miss** + `transfer_logs_v3` binds into Core (creation/capital/genesis). (2) `ARCHIVE_ENRICHMENT_CONCURRENCY` + Postgres `SKIP LOCKED` claim. (3) defer creation binsearch when pending insert_time ≥ 3. Evidence: [`soak14-fixes-b.v20-20261215.md`](./soak14-fixes-b.v20-20261215.md). Pin bump `b.v19`→`b.v20`.
 
 ---
 

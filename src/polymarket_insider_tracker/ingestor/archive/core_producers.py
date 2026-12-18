@@ -194,7 +194,6 @@ register_producer(
                 "`bet_outcome_prob`",
                 "`payoff_multiple`",
                 "`max_profit_usdc`",
-                "`size_vs_market_median_24h`",
                 "`size_vs_volume_24h`",
                 "`secs_to_deadline`",
             }

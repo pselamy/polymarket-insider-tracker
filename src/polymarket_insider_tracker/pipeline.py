@@ -479,6 +479,8 @@ class Pipeline:
         )
 
         rpc_url = str(self._settings.polygon.rpc_url)
+        fallback = self._settings.polygon.fallback_rpc_url
+        fallback_url = str(fallback) if fallback is not None else None
         receipt_fetcher = build_http_receipt_fetcher(rpc_url)
         self._archive_workers = start_archive_workers(
             self._db_manager,
@@ -488,6 +490,7 @@ class Pipeline:
             repair_health=self._outcome_repair_health,
             receipt_fetcher=receipt_fetcher,
             polygon_rpc_url=rpc_url,
+            polygon_fallback_rpc_url=fallback_url,
         )
 
     def _record_processing_error(self, message: str) -> None:

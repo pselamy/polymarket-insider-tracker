@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -36,7 +37,9 @@ from ._funding_rpc import (
     USDC_NATIVE as USDC_NATIVE,
 )
 from ._funding_rpc import (
+    TransferLogHost,
     TransferLogScanner,
+    TransferScanOutcome,
     parse_transfer_log,
 )
 from ._funding_rpc import (
@@ -49,6 +52,40 @@ if TYPE_CHECKING:
     from polymarket_insider_tracker.profiler.chain import PolygonClient
 
 logger = logging.getLogger(__name__)
+
+_INCOMPLETE_ORIGIN = "incomplete"
+_INCOMPLETE_TRACE_SCORE = 0.5
+
+
+@dataclass(frozen=True)
+class _Hop:
+    """One funding hop, including a scan that failed before a transfer could be proven."""
+
+    transfer: FundingTransfer | None
+    origin_address: str
+    origin_type: str
+    stop: bool
+    incomplete: bool = False
+
+
+def _apply_hop(chain: list[FundingTransfer], step: _Hop) -> tuple[str, str, str] | None:
+    """Append a proven transfer. ``None`` ends the walk (miss, hole, or terminal)."""
+    transfer = step.transfer
+    if step.incomplete or transfer is None:
+        return None
+    chain.append(transfer)
+    if step.stop:
+        return None
+    return transfer.from_address, step.origin_address, step.origin_type
+
+
+@dataclass(frozen=True)
+class _UsdcHit:
+    """The earliest USDC transfer, or a flag that the scan could not prove the window."""
+
+    transfer: FundingTransfer | None = None
+    incomplete: bool = False
+
 
 # Compatibility: keep the historical ``funding.<name>`` module identity so
 # existing import paths, qualnames and pickle references keep resolving.
@@ -78,11 +115,13 @@ class FundingTracer:
         usdc_addresses: list[str] | None = None,
         chunk_size_blocks: int = DEFAULT_CHUNK_SIZE_BLOCKS,
         max_lookback_blocks: int = DEFAULT_MAX_LOOKBACK_BLOCKS,
+        logs_client: TransferLogHost | None = None,
     ) -> None:
         """Initialize the funding tracer.
 
         Args:
-            polygon_client: Polygon blockchain client for queries.
+            polygon_client: Polygon blockchain client for block timestamps and
+                other non-log calls. Receipts, nonce, and balances stay here.
             entity_registry: Registry for entity classification. Creates default if None.
             max_hops: Maximum hops to trace back (default 3).
             usdc_addresses: USDC contract addresses to track. Uses defaults if None.
@@ -91,6 +130,8 @@ class FundingTracer:
             max_lookback_blocks: How far back to scan when caller passes
                 ``from_block=0``. Default ~44 hours at 2s block time, which
                 fits inside the pruned-history horizon of most public RPCs.
+            logs_client: Host for Transfer ``eth_getLogs``. When omitted, log
+                scans use ``polygon_client``.
         """
         self.polygon_client = polygon_client
         self.entity_registry = entity_registry or EntityRegistry()
@@ -99,60 +140,60 @@ class FundingTracer:
             addr.lower() for addr in (usdc_addresses or [USDC_BRIDGED, USDC_NATIVE])
         ]
         self._log_scanner = TransferLogScanner(
-            polygon_client,
+            logs_client or polygon_client,
             chunk_size_blocks=chunk_size_blocks,
             max_lookback_blocks=max_lookback_blocks,
         )
 
+    @property
+    def log_provider_label(self) -> str:
+        """Host label for the Transfer-log scans, or ``funding`` when they share the main client."""
+        label = getattr(self._log_scanner.polygon_client, "provider_label", None)
+        if isinstance(label, str) and label:
+            return label
+        return "funding"
+
+    def _terminal_origin(self, address: str) -> str | None:
+        if not self.entity_registry.is_terminal(address):
+            return None
+        return self.entity_registry.classify(address).value
+
     async def _execute_trace_hop(
         self, current_address: str, hop: int, current_origin_type: str
-    ) -> tuple[FundingTransfer | None, str, str, bool]:
-        """Execute one hop of tracing.
-
-        Returns (transfer, origin_address, origin_type, should_stop).
-        """
-        if self.entity_registry.is_terminal(current_address):
-            origin_type = self.entity_registry.classify(current_address).value
-            logger.debug(
-                "Trace terminated at known entity: %s (%s)",
-                current_address,
-                origin_type,
-            )
-            return None, current_address, origin_type, True
-
-        transfer = await self.get_first_usdc_transfer(current_address)
-        if transfer is None:
+    ) -> _Hop:
+        """One hop: a terminal stop, a proven transfer, a proven miss, or an incomplete scan."""
+        terminal = self._terminal_origin(current_address)
+        if terminal is not None:
+            logger.debug("Trace terminated at known entity: %s (%s)", current_address, terminal)
+            return _Hop(None, current_address, terminal, True)
+        found = await self._lookup_first_usdc(current_address)
+        if found.incomplete or found.transfer is None:
             logger.debug("No USDC transfer found for %s at hop %d", current_address, hop)
-            return None, current_address, current_origin_type, True
+            return _Hop(None, current_address, current_origin_type, True, found.incomplete)
+        return self._hop_after_transfer(found.transfer, current_origin_type)
 
+    def _hop_after_transfer(self, transfer: FundingTransfer, current_origin_type: str) -> _Hop:
         origin_address = transfer.from_address
-        if self.entity_registry.is_terminal(origin_address):
-            origin_type = self.entity_registry.classify(origin_address).value
-            logger.debug("Trace found terminal entity: %s (%s)", origin_address, origin_type)
-            return transfer, origin_address, origin_type, True
-
-        return transfer, origin_address, current_origin_type, False
+        terminal = self._terminal_origin(origin_address)
+        if terminal is not None:
+            logger.debug("Trace found terminal entity: %s (%s)", origin_address, terminal)
+            return _Hop(transfer, origin_address, terminal, True)
+        return _Hop(transfer, origin_address, current_origin_type, False)
 
     async def _trace_loop(
         self, start_address: str, max_hops: int
-    ) -> tuple[list[FundingTransfer], str, str]:
+    ) -> tuple[list[FundingTransfer], str, str, bool]:
         chain: list[FundingTransfer] = []
         current = start_address
         origin = start_address
         origin_type = "unknown"
-
         for hop in range(max_hops):
-            transfer, origin, origin_type, stop = await self._execute_trace_hop(
-                current, hop, origin_type
-            )
-            if not transfer:
-                break
-            chain.append(transfer)
-            current = transfer.from_address
-            if stop:
-                break
-
-        return chain, origin, origin_type
+            step = await self._execute_trace_hop(current, hop, origin_type)
+            nxt = _apply_hop(chain, step)
+            if nxt is None:
+                return chain, step.origin_address, step.origin_type, step.incomplete
+            current, origin, origin_type = nxt
+        return chain, origin, origin_type, False
 
     async def trace(
         self,
@@ -173,9 +214,16 @@ class FundingTracer:
         """
         effective_max_hops = max_hops if max_hops is not None else self.max_hops
         normalized_address = address.lower()
-        chain, origin_address, origin_type = await self._trace_loop(
+        chain, origin_address, origin_type, incomplete = await self._trace_loop(
             normalized_address, effective_max_hops
         )
+        if incomplete:
+            origin_type = _INCOMPLETE_ORIGIN
+            logger.info(
+                "funding_trace_incomplete address=%s hops=%d",
+                normalized_address,
+                len(chain),
+            )
 
         return FundingChain(
             target_address=normalized_address,
@@ -184,6 +232,7 @@ class FundingTracer:
             origin_type=origin_type,
             hop_count=len(chain),
             traced_at=datetime.now(UTC),
+            scan_incomplete=incomplete,
         )
 
     async def get_first_usdc_transfer(
@@ -201,35 +250,28 @@ class FundingTracer:
         Returns:
             First FundingTransfer if found, None otherwise.
         """
+        return (await self._lookup_first_usdc(address)).transfer
+
+    async def _lookup_first_usdc(self, address: str) -> _UsdcHit:
         normalized = address.lower()
+        for token in self._usdc_addresses:
+            hit = await self._lookup_token(normalized, token)
+            if hit.incomplete or hit.transfer is not None:
+                return hit
+        return _UsdcHit()
 
-        # Query transfers for each USDC contract
-        for usdc_address in self._usdc_addresses:
-            transfer = await self._get_first_token_transfer(
-                to_address=normalized,
-                token_address=usdc_address,
-            )
-            if transfer is not None:
-                return transfer
+    async def _lookup_token(self, to_address: str, token_address: str) -> _UsdcHit:
+        outcome = await self._scan_token(to_address, token_address)
+        if outcome is None or outcome.incomplete:
+            return _UsdcHit(incomplete=True)
+        if not outcome.logs:
+            return _UsdcHit()
+        transfer = await self._log_to_funding_transfer(outcome.logs[0], token_address)
+        return _UsdcHit(transfer=transfer)
 
-        return None
-
-    async def _get_first_token_transfer(
-        self,
-        to_address: str,
-        token_address: str,
-    ) -> FundingTransfer | None:
-        """Get the first ERC20 transfer to an address for a specific token.
-
-        Args:
-            to_address: Recipient wallet address.
-            token_address: ERC20 token contract address.
-
-        Returns:
-            First FundingTransfer if found, None otherwise.
-        """
+    async def _scan_token(self, to_address: str, token_address: str) -> TransferScanOutcome | None:
         try:
-            logs = await self._get_transfer_logs(
+            return await self._log_scanner.scan_transfer_logs(
                 to_address=to_address,
                 token_address=token_address,
                 limit=1,
@@ -241,12 +283,6 @@ class FundingTracer:
                 redact_exception_message(e),
             )
             return None
-
-        if not logs:
-            return None
-
-        log = logs[0]
-        return await self._log_to_funding_transfer(log, token_address)
 
     async def _get_transfer_logs(
         self,
@@ -364,6 +400,9 @@ class FundingTracer:
         Returns:
             Suspiciousness score from 0.0 to 1.0.
         """
+        if chain.scan_incomplete:
+            return _INCOMPLETE_TRACE_SCORE
+
         if chain.is_cex_origin:
             # CEX origin is least suspicious
             return 0.1

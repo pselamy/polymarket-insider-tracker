@@ -17,6 +17,7 @@ from polymarket_insider_tracker.ingestor.archive.core_bias import (
     BIAS_REGIME_UNMAPPED,
     BIAS_SIBLING_PRICES_MISSING,
     EXPLAINED_PRIOR_PRINT_ABSENT,
+    EXPLAINED_VOLUME_WINDOW_EMPTY,
     FIELD_OK,
     STATUS_DEGRADED,
 )
@@ -24,6 +25,7 @@ from polymarket_insider_tracker.ingestor.archive.market_context_core import (
     PRIOR_PRINTS_LOOKBACK,
     MarketContextCoreInputs,
     TapePricePrint,
+    blocked_price_before_lags,
     could_outcome_be_knowable,
     is_deadline_contract,
     outcome_rank_in_event,
@@ -180,6 +182,9 @@ def test_outcome_rank_missing_prices_is_explained_null() -> None:
     assert result.status == "ok"
     assert result.values["outcome_rank_in_event"] is None
     assert result.field_status["outcome_rank_in_event"] == BIAS_SIBLING_PRICES_MISSING
+    assert result.values["volume_1h_rebuilt"] is None
+    assert result.field_status["volume_1h_rebuilt"] == EXPLAINED_VOLUME_WINDOW_EMPTY
+    assert result.field_status["volume_24h_rebuilt"] == EXPLAINED_VOLUME_WINDOW_EMPTY
 
 
 def test_absent_prior_print_is_explained_not_ok() -> None:
@@ -240,6 +245,45 @@ def test_prior_prints_limit_nulls_blocked_lags() -> None:
     assert result.field_status["price_before_1h"] == FIELD_OK
     assert result.field_status["price_before_24h"] == BIAS_PRIOR_PRINTS_LIMIT
     assert result.field_status["price_drift_1h"] == FIELD_OK
+
+
+def test_blocked_price_before_lags_lists_only_hidden_cutoffs() -> None:
+    ts = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    prints = [
+        TapePricePrint(ts - timedelta(minutes=30), "tok", Decimal("0.40"), "fp-a"),
+        TapePricePrint(ts - timedelta(hours=2), "tok", Decimal("0.35"), "fp-b"),
+    ]
+    assert blocked_price_before_lags(truncated=False, prints=prints, trade_ts=ts) == ()
+    blocked = blocked_price_before_lags(truncated=True, prints=prints, trade_ts=ts)
+    assert blocked == (timedelta(hours=24),)
+
+
+def test_supplemented_prints_clear_24h_prior_prints_limit() -> None:
+    """Hot-market dual-query: once a print at/before 24h exists, limit bias clears."""
+    ts = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    prints = [
+        TapePricePrint(ts - timedelta(minutes=30), "tok", Decimal("0.40"), "fp-a"),
+        TapePricePrint(ts - timedelta(hours=2), "tok", Decimal("0.35"), "fp-b"),
+        TapePricePrint(ts - timedelta(hours=25), "tok", Decimal("0.30"), "fp-c"),
+    ]
+    result = produce_market_context_core(
+        MarketContextCoreInputs(
+            trade_ts=ts,
+            trade_price=Decimal("0.42"),
+            trade_token_id="tok",
+            regime=REGIME_PRIVATE_EDGE,
+            question="Will it rain?",
+            end_date_present=False,
+            raw_market_json=None,
+            token_outcomes={"tok": {"outcome": "Yes"}},
+            volume_notionals_1h_fp_once=[],
+            volume_notionals_24h_fp_once=[],
+            prior_prints_fp_once=prints,
+            prior_prints_truncated=False,
+        )
+    )
+    assert result.values["price_before_24h"] == Decimal("0.300000")
+    assert result.field_status["price_before_24h"] == FIELD_OK
 
 
 def test_legacy_regime_marks_could_outcome_unmapped() -> None:
