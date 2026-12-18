@@ -1,6 +1,8 @@
 """Additional fresh-wallet boundary and evaluation invariants."""
 
 import logging
+import warnings
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import cast
@@ -149,3 +151,73 @@ async def test_evaluation_logs_its_decision(
 
     # Assert
     assert caplog.messages == [expected]
+
+
+async def test_small_trade_evaluation_preserves_timestamp_and_classification() -> None:
+    # Arrange
+    detector = FreshWalletDetector(FakeWalletAnalyzer())
+    instant = datetime(2026, 1, 2, tzinfo=UTC)
+    trade = create_trade_event(size=Decimal("100"))
+
+    # Act
+    result = await detector.evaluate(trade, evaluated_at=instant)
+
+    # Assert
+    assert (result.evaluated_at, result.classification) == (
+        instant,
+        WalletClassification.NOT_REQUESTED,
+    )
+
+
+@pytest.mark.parametrize(
+    ("nonce", "raw_fresh", "expected_fresh"), [(2, False, True), (5, True, False)]
+)
+async def test_evaluation_records_detector_profile(
+    nonce: int, raw_fresh: bool, expected_fresh: bool
+) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+    profile = create_wallet_profile(nonce=nonce, is_fresh=raw_fresh)
+    analyzer.register(profile)
+    detector = FreshWalletDetector(analyzer, fresh_transaction_boundary=4)
+    trade = create_trade_event(size=Decimal("3000"))
+    expected = replace(profile, is_fresh=expected_fresh, fresh_threshold=4)
+
+    # Act
+    result = await detector.evaluate(trade, evaluated_at=datetime(2026, 1, 2, tzinfo=UTC))
+
+    # Assert
+    assert result.profile == expected
+
+
+async def test_signal_log_truncates_long_market(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    analyzer = FakeWalletAnalyzer()
+    analyzer.register(create_wallet_profile())
+    detector = FreshWalletDetector(analyzer)
+    trade = create_trade_event(market_id="abcdefghijklmnop", size=Decimal("3000"))
+
+    # Act
+    with caplog.at_level(logging.INFO, logger="polymarket_insider_tracker.detector.fresh_wallet"):
+        await detector.evaluate(trade, evaluated_at=datetime(2026, 1, 2, tzinfo=UTC))
+
+    # Assert
+    assert caplog.messages == [
+        "Fresh wallet signal: wallet=0x12345678..., market=abcdefghij..., size=1500.0, confidence=0.50"
+    ]
+
+
+def test_legacy_warning_uses_caller_stacklevel(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    levels: list[int] = []
+
+    def record_warning(_message: str, _category: type[Warning], stacklevel: int = 1) -> None:
+        levels.append(stacklevel)
+
+    monkeypatch.setattr(warnings, "warn", record_warning)
+
+    # Act
+    FreshWalletDetector(FakeWalletAnalyzer(), max_nonce=5)
+
+    # Assert
+    assert levels == [4]
