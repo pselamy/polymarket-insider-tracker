@@ -1,5 +1,6 @@
 """Additional evidence for poller failure reporting."""
 
+import asyncio
 import logging
 
 import pytest
@@ -733,3 +734,55 @@ async def test_boundary_write_uses_injected_clock(fake_redis: FakeAsyncRedis) ->
     assert poller.boundary.checkpoint is not None and poller.boundary.checkpoint.written_at == int(
         clock()
     )
+
+
+async def test_start_while_running_warns(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._running = True
+
+    # Act
+    await poller.start()
+
+    # Assert
+    assert [record.getMessage() for record in caplog.records] == ["Trade poller already running"]
+
+
+async def test_overdue_cycle_does_not_add_a_minimum_delay(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    before = clock()
+
+    # Act
+    await poller._wait_for_next_cycle(before - 100)
+
+    # Assert
+    assert clock() == before
+
+
+async def test_interruptible_operation_registers_its_task(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    async def current_operation() -> bool:
+        return poller._interruptible is asyncio.current_task()
+
+    # Act
+    registered = await poller._interruptibly(current_operation())
+
+    # Assert
+    assert registered is True
