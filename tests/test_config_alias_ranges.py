@@ -31,7 +31,7 @@ RANGES = {
         (str(math.nextafter(0, -math.inf)), str(math.nextafter(1, math.inf))),
         st.floats(0, 1, allow_nan=False),
     ),
-    "dedup_window_seconds": Range(("0",), ("-1",), st.integers(0, 2**53)),
+    "dedup_window_seconds": Range(("1",), ("-1", "0"), st.integers(1, 2**53)),
     "fresh_transaction_boundary": Range(
         ("1", str(2**53 - 1)), ("0", str(2**53)), st.integers(1, 2**53 - 1)
     ),
@@ -170,7 +170,7 @@ DOCUMENTED_RANGES = {
     "trades_poll_interval_seconds": "integer 1..60",
     "trades_recovery_horizon_seconds": "integer 60..3600",
     "alert_threshold": "float 0..1 inclusive",
-    "dedup_window_seconds": "integer >= 0",
+    "dedup_window_seconds": "positive integer",
     "fresh_transaction_boundary": "integer 1..9007199254740991",
     "size_volume_threshold": "finite float > 0",
     "health_port": "integer 1..65535",

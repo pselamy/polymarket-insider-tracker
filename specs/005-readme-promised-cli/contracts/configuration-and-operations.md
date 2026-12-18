@@ -12,6 +12,8 @@ Every runtime environment variable declared via `Field(alias=...)` on `Settings`
 1. The `README.md` Environment Variables table, with its requiredness, default, accepted range, and behavior; and
 2. `.env.example` (either as an active default entry or, for deprecated settings `POLYMARKET_WS_URL` and `POLYMARKET_API_KEY`, as an explicit documented comment explaining that it is deprecated and should be left unset).
 
+**Amendment for #330 (PIT-DEC-032):** `DETECTOR_DEDUP_WINDOW_SECONDS` is a positive integer in seconds, the per-`(channel, wallet, market)` Redis delivery deduplication window. Configuration loading rejects zero and negative values with `Input should be greater than 0`; zero does not disable deduplication. The default remains `3600`. Operators using zero must choose a positive value.
+
 ### Gaps Closed in Feature 005
 
 | Setting | Current State (`4380f24`) | Feature 005 Resolution |
