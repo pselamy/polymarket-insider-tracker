@@ -2,6 +2,8 @@
 
 import pytest
 
+from polymarket_insider_tracker.ingestor.acquisition import ProofCheck
+
 from polymarket_insider_tracker.ingestor._http_attempt import RequestAttempt
 from polymarket_insider_tracker.ingestor.acquisition import V2TradesSource, make_trades_source
 from tests.fakes import CountingBudget, FakeClock, FakeV2TradesServer, trade_row, v2_row
@@ -18,7 +20,7 @@ async def test_proof_factory_receives_cycle_cutoff() -> None:
         server.client(), url="https://example.test", coverage="all", clock=clock
     )
 
-    def proof(cutoff: int):
+    def proof(cutoff: int) -> ProofCheck:
         observed.append(cutoff)
         return lambda _: True
 
