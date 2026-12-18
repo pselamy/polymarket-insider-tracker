@@ -16,7 +16,7 @@
 
 - [ ] T001 Confirm activation docs in [README.md](./README.md) and [specs/README.md](../README.md); G-055 points at plan/tasks in [specs/audit/gap-register.md](../audit/gap-register.md)
 - [ ] T002 [P] Create [evidence/](./evidence/) with a short README (scratch-only disposable receipts; never burn-in)
-- [ ] T003 [P] Add explicit deferred todo text for pUSD scan expansion in [tasks.md](./tasks.md) Polish phase and keep G-055 / README aligned (FR-009)
+- [ ] T003 [P] Verify pUSD deferred follow-on is visible in G-055 + [README.md](./README.md) and matches Polish T020 (FR-009); do not invent extra backlog text beyond T020
 
 ---
 
@@ -27,6 +27,7 @@
 **⚠️ CRITICAL**: No proof/Useful story work until inbound carries `token` and the closed map exists
 
 - [ ] T004 [P] Add failing tests for label map / inbound `token` in `tests/ingestor/test_funding_transfer.py` (bridged→`USDC.e`, native→`native USDC`; unknown→None; never invent `pUSD`)
+- [ ] T004a [P] Add failing assert that a non–transfer_logs / unmappable proof path does not invent a vocabulary label and that funding-ready does not require a logs rescan solely for the token (FR-004 / FR-004a) in `tests/ingestor/test_funding_transfer.py` (or adjacent funding proof unit if clearer)
 - [ ] T005 Implement closed label helpers and constants usage in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` per [contracts/funding-token-label.md](./contracts/funding-token-label.md)
 - [ ] T006 Extend `InboundTransfer` with `token: str` and thread token through `_scan_token` / `_inbound_from_log` / merge paths in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` (FR-003; Complexipy ≤5)
 
@@ -47,7 +48,7 @@
 ### Implementation
 
 - [ ] T009 [US1] On external-hit proof assembly in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py`, set `first_funding_token` from earliest external inbound’s mapped token; keep `writer_schema=transfer_logs_v3` (FR-001, FR-010)
-- [ ] T010 [US1] Verify `src/polymarket_insider_tracker/ingestor/archive/useful_snapshot_build.py` `_funding_fields` / Useful path needs no change (or minimal if key path broken); do not weaken gates
+- [ ] T010 [US1] Confirm `src/polymarket_insider_tracker/ingestor/archive/useful_snapshot_build.py` `_funding_fields` still reads `payload["first_funding_token"]` unchanged; only edit if a failing test proves otherwise—do not weaken gates
 
 **Checkpoint**: MVP — labeled proofs + Useful honesty path ready for unit green
 
@@ -79,7 +80,7 @@
 ### Tests
 
 - [ ] T014 [P] [US3] Re-run and extend `tests/ingestor/test_funding_transfer.py` / related enrichment tests so `first_funding_exact`, funders, and amounts match pre-012 expectations for hit/miss/protocol/truncated cases
-- [ ] T015 [P] [US3] Smoke that Core funding field producers still read `first_funding_usdc` unchanged (targeted test under `tests/ingestor/` touching wallet funding core if one already exists)
+- [ ] T015 [P] [US3] Re-run `tests/ingestor/test_wallet_funding_core.py` (and `tests/ingestor/test_core_funding_arm_bind.py` if touched) to confirm Core `first_funding_usdc` / funding readiness unchanged when proof gains an additive token key
 
 ### Implementation
 

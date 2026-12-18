@@ -54,7 +54,7 @@ As a research operator, token labels are a small closed vocabulary tied to known
 1. **Given** the earliest external inbound on the bridged USDC contract, **When** labeled, **Then** `first_funding_token` equals exactly `USDC.e`.
 2. **Given** the earliest external inbound on native USDC, **When** labeled, **Then** `first_funding_token` equals exactly `native USDC`.
 3. **Given** an inbound on a contract not in the locked label map, **When** proof is written, **Then** the writer does not emit `USDC.e`, `native USDC`, or `pUSD`; token remains absent/null (Useful stays `funding_token_missing` or gated as today).
-4. **Given** a labeled pUSD first external inbound (only if that contract is scanned), **When** labeled, **Then** `first_funding_token` equals exactly `pUSD`.
+4. **Given** 012 scope (pUSD not scanned), **When** proofs are written, **Then** `pUSD` is never emitted; emitting `pUSD` is reserved for the deferred scan follow-on (G-055 / T020), not this slice.
 
 ---
 
@@ -79,7 +79,7 @@ As a platform owner, adding the token label must not weaken `first_funding_exact
 - Bridged vs native both present: earliest external wins; the other token is not written as `first_funding_token`.
 - Truncated / pruned / non-exact walks: still attach token when an external first inbound exists; exactness flags stay independent.
 - Historical funding rows without the key: Useful continues `funding_token_missing` until a refresh rewrite; no silent upgrade of stale payloads.
-- pUSD: never emit `pUSD` in this slice (scan not expanded). Record the miss as a deferred follow-on for a later step that locks the canonical contract and adds it to the log scan.
+- pUSD: never emit `pUSD` in this slice (scan not expanded). Record the miss as a deferred follow-on (G-055 / T020) for a later step that locks the canonical contract and adds it to the log scan—not an in-slice acceptance path.
 - Non–transfer_logs first-fund proof with no mappable token: leave `first_funding_token` null; do not invent or force a logs rescan for the label alone.
 
 ## Requirements *(mandatory)*
