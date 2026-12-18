@@ -365,3 +365,28 @@ async def test_restart_walk_stops_early_only_beyond_horizon(
 
     # Assert
     assert result is expected
+
+
+@pytest.mark.parametrize("age", [599, 600])
+async def test_restart_within_horizon_clears_pending_check(
+    fake_redis: FakeAsyncRedis, age: int
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    await poller.boundary.advance(
+        boundary_time=int(clock()) - age,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=int(clock()) - age,
+        identities={},
+    )
+    poller._restart_check_pending = True
+
+    # Act
+    poller._restart_is_beyond_horizon()
+
+    # Assert
+    assert poller._restart_check_pending is False
