@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -68,30 +69,80 @@ def read_document(text: str) -> Document004:
 
 
 class TestScorerOutputUnchanged:
-    def test_scorer_writes_the_neutral_bonus_3_golden_bytes(self) -> None:
+    def test_scorer_writes_the_neutral_bonus_3_golden_bytes_case_1(self) -> None:
+        RiskScorer(alert_threshold=0.8)
+        # New rows are 004.1 documents built around exactly these pure-configuration bytes.
+        # Assert
+        assert SCORING_ALGORITHM_VERSION == VERSION_004_1
+
+    def test_scorer_writes_the_neutral_bonus_3_golden_bytes_case_2(self) -> None:
+        # Arrange
+        # Act
         scorer = RiskScorer(alert_threshold=0.8)
         # New rows are 004.1 documents built around exactly these pure-configuration bytes.
-        assert SCORING_ALGORITHM_VERSION == VERSION_004_1
+        # Assert
         assert scorer.scoring_config == GOLDEN_PURE
 
-    def test_003_1_row_reads_back_and_reserializes_byte_identically(self) -> None:
+    def test_003_1_row_reads_back_and_reserializes_byte_identically_case_1(self) -> None:
+        # Arrange
+        # Act
         scorer = RiskScorer(alert_threshold=0.8)
         config = read_scoring_config(VERSION_003, scorer.scoring_config)
+        # Assert
         assert isinstance(config, PureConfig)
+
+    def test_003_1_row_reads_back_and_reserializes_byte_identically_case_2(self) -> None:
+        # Arrange
+        # Act
+        scorer = RiskScorer(alert_threshold=0.8)
+        config = cast(PureConfig, read_scoring_config(VERSION_003, scorer.scoring_config))
+        # Assert
         assert config.alert_threshold == Decimal("0.800")
+
+    def test_003_1_row_reads_back_and_reserializes_byte_identically_case_3(self) -> None:
+        # Arrange
+        # Act
+        scorer = RiskScorer(alert_threshold=0.8)
+        config = cast(PureConfig, read_scoring_config(VERSION_003, scorer.scoring_config))
+        # Assert
         assert config.multi_signal_bonus_3 == Decimal("1")
+
+    def test_003_1_row_reads_back_and_reserializes_byte_identically_case_4(self) -> None:
+        # Arrange
+        # Act
+        scorer = RiskScorer(alert_threshold=0.8)
+        config = cast(PureConfig, read_scoring_config(VERSION_003, scorer.scoring_config))
+        # Assert
         assert config.weights == {
             "fresh_wallet": Decimal("0.4"),
             "niche_market": Decimal("0.25"),
             "size_anomaly": Decimal("0.35"),
         }
+
+    def test_003_1_row_reads_back_and_reserializes_byte_identically(self) -> None:
+        # Arrange
+        # Act
+        scorer = RiskScorer(alert_threshold=0.8)
+        config = cast(PureConfig, read_scoring_config(VERSION_003, scorer.scoring_config))
+        # Assert
         assert serialize_pure_config(config) == scorer.scoring_config
 
-    def test_custom_weights_row_round_trips(self) -> None:
+    def test_custom_weights_row_round_trips_case_1(self) -> None:
+        # Arrange
+        # Act
         with pytest.warns(DeprecationWarning):
             scorer = RiskScorer(weights={"fresh_wallet": 0.5})
         config = read_scoring_config(VERSION_003, scorer.scoring_config)
+        # Assert
         assert isinstance(config, PureConfig)
+
+    def test_custom_weights_row_round_trips_case_2(self) -> None:
+        # Arrange
+        # Act
+        with pytest.warns(DeprecationWarning):
+            scorer = RiskScorer(weights={"fresh_wallet": 0.5})
+        config = cast(PureConfig, read_scoring_config(VERSION_003, scorer.scoring_config))
+        # Assert
         assert serialize_pure_config(config) == scorer.scoring_config
 
 
