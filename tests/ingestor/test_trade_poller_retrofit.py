@@ -310,3 +310,29 @@ async def test_failed_outcome_repair_logs_the_lookup_error(
         and record.getMessage() == "metadata lookup failed during outcome repair: cache unavailable"
         for record in caplog.records
     )
+
+
+async def test_provided_outcome_does_not_trigger_metadata_lookup(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    metadata = FakeMetadataSync()
+    metadata.failures["0xmarket"] = RuntimeError("unexpected lookup")
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+        metadata=metadata,
+    )
+    server.publish(v2_row(trade_row(timestamp=int(clock()))))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert "unexpected lookup" not in caplog.text
