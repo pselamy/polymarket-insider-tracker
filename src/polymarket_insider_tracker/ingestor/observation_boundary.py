@@ -62,6 +62,13 @@ class BoundarySchemaError(Exception):
     """The durable checkpoint has an unknown schema or the boundary is unusable; terminal."""
 
 
+def _checkpoint_fields(raw: Mapping[bytes, bytes]) -> dict[str, str]:
+    try:
+        return {key.decode(): value.decode() for key, value in raw.items()}
+    except UnicodeDecodeError:
+        raise BoundarySchemaError("checkpoint contains non-UTF-8 bytes") from None
+
+
 @dataclass(frozen=True)
 class Checkpoint:
     """The durable complete-through boundary."""
@@ -87,7 +94,7 @@ class Checkpoint:
     @classmethod
     def from_mapping(cls, raw: Mapping[bytes, bytes]) -> Checkpoint:
         """Decode a checkpoint hash; any unknown or missing field is a schema error."""
-        fields = {key.decode(): value.decode() for key, value in raw.items()}
+        fields = _checkpoint_fields(raw)
         missing = [name for name in _REQUIRED_FIELDS if name not in fields]
         if missing:
             raise BoundarySchemaError(f"checkpoint is missing {', '.join(missing)}")
@@ -248,7 +255,10 @@ class ObservationBoundary:
                 self.identities_key, "-inf", "+inf", withscores=withscores
             )
         )
-        self._window = {member.decode(): int(score) for member, score in members}
+        try:
+            self._window = {member.decode(): int(score) for member, score in members}
+        except UnicodeDecodeError:
+            raise BoundarySchemaError("identity window contains non-UTF-8 bytes") from None
 
     async def _reload_loss_events(self) -> None:
         stored = reply_ids(

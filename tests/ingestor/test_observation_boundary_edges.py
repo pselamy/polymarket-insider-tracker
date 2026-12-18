@@ -44,11 +44,13 @@ def _complete(**overrides: str) -> dict[str, str]:
 async def test_a_complete_checkpoint_of_another_schema_version_is_terminal(
     fake_redis: FakeAsyncRedis,
 ) -> None:
+    # Arrange
     boundary = _boundary(fake_redis)
     await write_hash(
         fake_redis, boundary.checkpoint_key, _complete(schema_version=str(SCHEMA_VERSION + 1))
     )
 
+    # Act / Assert
     with pytest.raises(
         BoundarySchemaError, match=f"schema_version {SCHEMA_VERSION + 1} is unknown"
     ):
@@ -58,9 +60,11 @@ async def test_a_complete_checkpoint_of_another_schema_version_is_terminal(
 async def test_a_complete_checkpoint_with_a_non_integer_field_is_terminal(
     fake_redis: FakeAsyncRedis,
 ) -> None:
+    # Arrange
     boundary = _boundary(fake_redis)
     await write_hash(fake_redis, boundary.checkpoint_key, _complete(boundary_time="soon"))
 
+    # Act / Assert
     with pytest.raises(BoundarySchemaError, match="field is malformed"):
         await boundary.load()
 
@@ -68,6 +72,7 @@ async def test_a_complete_checkpoint_with_a_non_integer_field_is_terminal(
 async def test_retaining_before_the_checkpoint_is_loaded_leaves_it_unloaded(
     fake_redis: FakeAsyncRedis,
 ) -> None:
+    # Arrange
     writer = _boundary(fake_redis)
     await writer.advance(
         boundary_time=1_000,
@@ -77,10 +82,50 @@ async def test_retaining_before_the_checkpoint_is_loaded_leaves_it_unloaded(
     )
     fresh = _boundary(fake_redis)
 
+    # Act
     await fresh.retain(identities={"late": 1_500}, trim_floor=0, last_request_end=1_500)
 
+    # Assert
     assert fresh.checkpoint is None
+
+
+async def test_retaining_before_the_checkpoint_is_loaded_leaves_it_unloaded_check_2(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    writer = _boundary(fake_redis)
+    await writer.advance(
+        boundary_time=1_000,
+        origin=BoundaryOrigin.PROVEN,
+        last_request_end=1_000,
+        identities={"anchor": 1_000},
+    )
+    fresh = _boundary(fake_redis)
+
+    # Act
+    await fresh.retain(identities={"late": 1_500}, trim_floor=0, last_request_end=1_500)
+
+    # Assert
     assert dict(fresh.window) == {"late": 1_500}
+
+
+async def test_retaining_before_the_checkpoint_is_loaded_leaves_it_unloaded_check_3(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    writer = _boundary(fake_redis)
+    await writer.advance(
+        boundary_time=1_000,
+        origin=BoundaryOrigin.PROVEN,
+        last_request_end=1_000,
+        identities={"anchor": 1_000},
+    )
+    fresh = _boundary(fake_redis)
+
+    # Act
+    await fresh.retain(identities={"late": 1_500}, trim_floor=0, last_request_end=1_500)
+
+    # Assert
     assert await as_bytes(fake_redis.hget(fresh.checkpoint_key, "last_request_end")) == b"1500"
 
 
@@ -95,9 +140,20 @@ _LOSS_EVENT = {
 
 
 def test_a_well_formed_loss_event_round_trips() -> None:
+    # Arrange
+    # Act
     event = LossEvent.from_json(json.dumps(_LOSS_EVENT))
 
+    # Assert
     assert event.reason is LossReason.HORIZON_EXPIRED
+
+
+def test_a_well_formed_loss_event_round_trips_check_2() -> None:
+    # Arrange
+    # Act
+    event = LossEvent.from_json(json.dumps(_LOSS_EVENT))
+
+    # Assert
     assert LossEvent.from_json(event.to_json()) == event
 
 
@@ -111,6 +167,8 @@ def test_a_well_formed_loss_event_round_trips() -> None:
     ],
 )
 def test_a_loss_event_of_the_wrong_shape_is_rejected(payload: str) -> None:
+    # Arrange
+    # Act / Assert
     with pytest.raises(ValueError, match="loss event"):
         LossEvent.from_json(payload)
 
@@ -120,5 +178,7 @@ def test_a_loss_event_of_the_wrong_shape_is_rejected(payload: str) -> None:
     [b"[1]", b'"text"', b"null"],
 )
 def test_loss_event_rejects_a_non_object_document(payload: bytes) -> None:
+    # Arrange
+    # Act / Assert
     with pytest.raises(ValueError, match="not a JSON object"):
         LossEvent.from_json(payload)
