@@ -29,6 +29,7 @@ from scripts.spec004_evidence import t027_guard as guard
 from scripts.spec004_evidence import t027_partb as pb
 from scripts.spec004_evidence import t027_walk as tw
 from scripts.spec004_evidence.json_shapes import Obj, as_array, as_int, as_object, as_text
+from scripts.spec004_evidence.t027_budget import RequestBudget
 
 ROWS_PER_PAGE = 1000
 MIN_PAGE_CAP = 2
@@ -124,18 +125,20 @@ def plan_caps(path: Path) -> dict[str, int]:
 
 
 def walk_command(
-    args: argparse.Namespace, client_factory: ClientFactory = httpx.AsyncClient
+    args: argparse.Namespace,
+    client_factory: ClientFactory = httpx.AsyncClient,
+    clock: Callable[[], float] = time.time,
 ) -> int:
     guard.require_authorization(args.authorization_reference, args.request_budget)
     document = as_object(json.loads(args.sample.read_text()))
     prior = recorded_pages(args.prior)
-    caps = plan_caps(args.plan) if args.read == 1 else read2_plan(prior, time.time())
+    caps = plan_caps(args.plan) if args.read == 1 else read2_plan(prior, clock())
     if args.read == 1:
         guard.require_read1_budget(caps)
     budget = tw.Budget(tw.TOTAL_BUDGET - len(prior))
     with args.out.open("x") as out:
         end = as_int(document["walk_end"])
-        asyncio.run(walk_all(args, client_factory(), end, caps, budget, out))
+        asyncio.run(walk_all(args, client_factory(), end, caps, budget, out, clock))
     return 0
 
 
@@ -146,8 +149,13 @@ async def walk_all(
     caps: dict[str, int],
     budget: tw.Budget,
     out: IO[str],
+    clock: Callable[[], float] = time.time,
 ) -> None:
     client.event_hooks["request"].append(guard.allow_request)
+    run_dir = getattr(args, "run_dir", None) or args.sample.parent
+    client.event_hooks["request"].append(
+        RequestBudget(run_dir, "read1" if args.read == 1 else "read2", clock=clock)
+    )
     async with client:
         walker = tw.Walker(
             client=client, read=args.read, end=end, budget=budget, out=out, raw_dir=args.raw_dir
@@ -401,6 +409,7 @@ def parser() -> argparse.ArgumentParser:
     walk.add_argument("--prior", type=Path, nargs="*", default=[])
     walk.add_argument("--plan", type=Path)
     walk.add_argument("--raw-dir", type=Path)
+    walk.add_argument("--run-dir", type=Path, required=True)
     plan = sub.add_parser("plan")
     plan.add_argument("--capture", type=Path, required=True)
     plan.add_argument("--sample", type=Path, required=True)
