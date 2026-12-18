@@ -109,6 +109,10 @@ jobs:
         env:
           RUN_SERVICE_TESTS: "1"
         run: uv run pytest tests/integration/test_wallet_relationships_migration.py
+      - name: Test whole-schema migration round trip
+        env:
+          RUN_SERVICE_TESTS: "1"
+        run: uv run pytest tests/integration/test_schema_migration_roundtrip.py
       - name: Run service profile
         env:
           # The services-stories gate writes its redacted JUnit diagnostics here, unbuffered.
