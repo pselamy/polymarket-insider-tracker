@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 from polymarket_insider_tracker.detector.models import RiskAssessment, SizeAnomalySignal
 from polymarket_insider_tracker.detector.scorer import RiskScorer, SignalBundle
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
-from polymarket_insider_tracker.detector.volume_state import VolumeState
+from polymarket_insider_tracker.detector.volume_state import SizeVolumeEvidence, VolumeState
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, Token, TradeEvent
 from polymarket_insider_tracker.ingestor.volume_observation import (
     GAMMA_SOURCE,
@@ -99,45 +99,111 @@ async def _signal(
     return signal
 
 
-@pytest.mark.asyncio
-async def test_stamped_volume_is_recorded_with_the_measured_impact() -> None:
-    signal = await _signal(_metadata(_observation()))
-
+def _evidence(signal: SizeAnomalySignal) -> SizeVolumeEvidence:
     evidence = signal.volume_evidence
-    assert evidence is not None
+    if evidence is None:
+        raise RuntimeError("expected volume evidence")
+    return evidence
+
+
+@pytest.mark.asyncio
+async def test_stamped_volume_records_evidence() -> None:
+    metadata = _metadata(_observation())
+    signal = await _signal(metadata)
+    assert signal.volume_evidence is not None
+
+
+@pytest.mark.asyncio
+async def test_stamped_volume_is_available() -> None:
+    metadata = _metadata(_observation())
+    evidence = _evidence(await _signal(metadata))
     assert evidence.verdict.state is VolumeState.AVAILABLE
+
+
+@pytest.mark.asyncio
+async def test_stamped_volume_records_age() -> None:
+    metadata = _metadata(_observation())
+    evidence = _evidence(await _signal(metadata))
     assert evidence.verdict.age_seconds == "30"
+
+
+@pytest.mark.asyncio
+async def test_stamped_volume_records_measured_impact() -> None:
+    metadata = _metadata(_observation())
+    evidence = _evidence(await _signal(metadata))
     assert evidence.volume_impact_measured == Decimal("0.3250")
+
+
+@pytest.mark.asyncio
+async def test_stamped_volume_records_niche_basis_and_category_source() -> None:
+    metadata = _metadata(_observation())
+    evidence = _evidence(await _signal(metadata))
     assert (evidence.niche_basis, evidence.category_source) == ("numeric", "metadata")
 
 
 @pytest.mark.asyncio
-async def test_an_available_volume_drives_the_score_and_no_volume_scores_the_category_base() -> (
-    None
-):
-    with_volume = await _signal(_metadata(_observation()))
-    without = await _signal(_metadata())
-
-    assert (with_volume.volume_impact, with_volume.is_niche_market) == (0.325, True)
-    assert is_close(
-        with_volume.confidence, 0.75, rel_tol=1e-6, abs_tol=1e-12
-    )  # 0.5 volume term x 1.5 niche
-    assert with_volume.factors == {"volume_impact": 0.5, "niche_multiplier": 1.5}
-    assert (without.volume_impact, without.is_niche_market) == (0.0, True)
-    assert (without.confidence, without.factors) == (0.2, {"niche_base": 0.2})
+async def test_available_volume_drives_impact_and_niche() -> None:
+    metadata = _metadata(_observation())
+    signal = await _signal(metadata)
+    assert (signal.volume_impact, signal.is_niche_market) == (0.325, True)
 
 
 @pytest.mark.asyncio
-async def test_no_volume_record_names_the_reason_and_measures_nothing() -> None:
-    signal = await _signal(_metadata(reason="absent_from_complete_crawl"))
+async def test_available_volume_drives_confidence() -> None:
+    metadata = _metadata(_observation())
+    signal = await _signal(metadata)
+    assert is_close(signal.confidence, 0.75, rel_tol=1e-6, abs_tol=1e-12)
 
-    evidence = signal.volume_evidence
-    assert evidence is not None
+
+@pytest.mark.asyncio
+async def test_available_volume_drives_factors() -> None:
+    metadata = _metadata(_observation())
+    signal = await _signal(metadata)
+    assert signal.factors == {"volume_impact": 0.5, "niche_multiplier": 1.5}
+
+
+@pytest.mark.asyncio
+async def test_no_volume_has_zero_impact_and_is_niche() -> None:
+    metadata = _metadata()
+    signal = await _signal(metadata)
+    assert (signal.volume_impact, signal.is_niche_market) == (0.0, True)
+
+
+@pytest.mark.asyncio
+async def test_no_volume_scores_category_base() -> None:
+    metadata = _metadata()
+    signal = await _signal(metadata)
+    assert (signal.confidence, signal.factors) == (0.2, {"niche_base": 0.2})
+
+
+@pytest.mark.asyncio
+async def test_no_volume_record_has_evidence() -> None:
+    metadata = _metadata(reason="absent_from_complete_crawl")
+    signal = await _signal(metadata)
+    assert signal.volume_evidence is not None
+
+
+@pytest.mark.asyncio
+async def test_no_volume_record_names_the_reason() -> None:
+    metadata = _metadata(reason="absent_from_complete_crawl")
+    evidence = _evidence(await _signal(metadata))
     assert (evidence.verdict.state, evidence.verdict.reason) == (
         VolumeState.UNAVAILABLE,
         "absent_from_complete_crawl",
     )
+
+
+@pytest.mark.asyncio
+async def test_no_volume_record_measures_nothing() -> None:
+    metadata = _metadata(reason="absent_from_complete_crawl")
+    evidence = _evidence(await _signal(metadata))
     assert evidence.volume_impact_measured is None
+
+
+@pytest.mark.asyncio
+async def test_no_volume_record_uses_category_niche_basis() -> None:
+    metadata = _metadata(reason="absent_from_complete_crawl")
+    evidence = _evidence(await _signal(metadata))
     assert evidence.niche_basis == "category"
 
 
@@ -153,19 +219,37 @@ async def test_an_observed_but_unusable_volume_gives_no_size_signal(raw: str) ->
 
 
 @pytest.mark.asyncio
-async def test_a_stale_or_unqualified_volume_gives_no_size_signal() -> None:
-    assert await _detect(_metadata(_observation(age=601))) is None
-    unqualified = VolumeObservation(True, "10000", None, None)
-    assert await _detect(_metadata(unqualified)) is None
+@pytest.mark.parametrize(
+    "observation",
+    [_observation(age=601), VolumeObservation(True, "10000", None, None)],
+    ids=["stale", "unqualified"],
+)
+async def test_a_stale_or_unqualified_volume_gives_no_size_signal(
+    observation: VolumeObservation,
+) -> None:
+    metadata = _metadata(observation)
+    signal = await _detect(metadata)
+    assert signal is None
+
+
+@pytest.mark.asyncio
+async def test_explicit_daily_volume_has_evidence() -> None:
+    metadata = _metadata(_observation("abc"))
+    signal = await _signal(metadata, daily_volume=Decimal("10000"))
+    assert signal.volume_evidence is not None
 
 
 @pytest.mark.asyncio
 async def test_explicit_daily_volume_is_recorded_as_a_caller_assertion() -> None:
-    signal = await _signal(_metadata(_observation("abc")), daily_volume=Decimal("10000"))
-
-    evidence = signal.volume_evidence
-    assert evidence is not None
+    metadata = _metadata(_observation("abc"))
+    evidence = _evidence(await _signal(metadata, daily_volume=Decimal("10000")))
     assert (evidence.verdict.state, evidence.verdict.source) == (VolumeState.AVAILABLE, "caller")
+
+
+@pytest.mark.asyncio
+async def test_explicit_daily_volume_records_measured_impact() -> None:
+    metadata = _metadata(_observation("abc"))
+    evidence = _evidence(await _signal(metadata, daily_volume=Decimal("10000")))
     assert evidence.volume_impact_measured == Decimal("0.3250")
 
 

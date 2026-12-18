@@ -80,7 +80,7 @@ def sample_trade() -> TradeEvent:
 class TestSizeAnomalySignal:
     """Tests for the SizeAnomalySignal dataclass."""
 
-    def test_signal_creation(
+    def test_signal_creation_signal_trade_event_equals_sample_trade_1(
         self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
     ) -> None:
         """Test basic signal creation."""
@@ -95,11 +95,101 @@ class TestSizeAnomalySignal:
         )
 
         assert signal.trade_event == sample_trade
+
+    def test_signal_creation_signal_market_metadata_equals_sample_metadata_2(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert signal.market_metadata == sample_metadata
+
+    def test_signal_creation_signal_volume_impact_equals_0_05_3(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert signal.volume_impact == 0.05
+
+    def test_signal_creation_signal_book_impact_equals_0_1_4(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert signal.book_impact == 0.10
+
+    def test_signal_creation_signal_is_niche_market_is_true_5(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert signal.is_niche_market is True
+
+    def test_signal_creation_signal_confidence_equals_0_75_6(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert signal.confidence == 0.75
+
+    def test_signal_creation_volume_impact_in_signal_factors_7(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test basic signal creation."""
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.05,
+            book_impact=0.10,
+            is_niche_market=True,
+            confidence=0.75,
+            factors={"volume_impact": 0.4, "niche_multiplier": 1.5},
+        )
+
         assert "volume_impact" in signal.factors
 
     def test_wallet_address_property(
@@ -151,7 +241,7 @@ class TestSizeAnomalySignal:
         # notional = price * size = 0.65 * 10000 = 6500
         assert signal.trade_size_usdc == Decimal("6500.00")
 
-    def test_is_high_confidence(
+    def test_is_high_confidence_high_signal_is_high_confidence_is_true_1(
         self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
     ) -> None:
         """Test is_high_confidence threshold."""
@@ -164,6 +254,13 @@ class TestSizeAnomalySignal:
             confidence=0.70,
             factors={},
         )
+
+        assert high_signal.is_high_confidence is True
+
+    def test_is_high_confidence_low_signal_is_high_confidence_is_false_2(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test is_high_confidence threshold."""
         low_signal = SizeAnomalySignal(
             trade_event=sample_trade,
             market_metadata=sample_metadata,
@@ -174,10 +271,9 @@ class TestSizeAnomalySignal:
             factors={},
         )
 
-        assert high_signal.is_high_confidence is True
         assert low_signal.is_high_confidence is False
 
-    def test_is_very_high_confidence(
+    def test_is_very_high_confidence_very_high_is_very_high_confidence_is_true_1(
         self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
     ) -> None:
         """Test is_very_high_confidence threshold."""
@@ -190,6 +286,13 @@ class TestSizeAnomalySignal:
             confidence=0.85,
             factors={},
         )
+
+        assert very_high.is_very_high_confidence is True
+
+    def test_is_very_high_confidence_high_is_very_high_confidence_is_false_2(
+        self, sample_trade: TradeEvent, sample_metadata: MarketMetadata
+    ) -> None:
+        """Test is_very_high_confidence threshold."""
         high = SizeAnomalySignal(
             trade_event=sample_trade,
             market_metadata=sample_metadata,
@@ -200,7 +303,6 @@ class TestSizeAnomalySignal:
             factors={},
         )
 
-        assert very_high.is_very_high_confidence is True
         assert high.is_very_high_confidence is False
 
     def test_to_dict_has_exactly_the_documented_keys(
@@ -295,14 +397,25 @@ def detector(
 class TestSizeAnomalyDetectorInit:
     """Tests for SizeAnomalyDetector initialization."""
 
-    def test_default_initialization(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_default_initialization_detector_volume_threshold_equals_default_volume_threshold_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test detector initializes with default values."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         assert detector.volume_threshold == DEFAULT_VOLUME_THRESHOLD
+
+    def test_default_initialization_detector_niche_volume_threshold_equals_default_niche_volume_thres_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test detector initializes with default values."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
         assert detector.niche_volume_threshold == DEFAULT_NICHE_VOLUME_THRESHOLD
 
-    def test_custom_thresholds(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_custom_thresholds_detector_volume_threshold_equals_0_05_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test detector with custom thresholds."""
         detector = SizeAnomalyDetector(
             fake_metadata_sync,
@@ -312,10 +425,22 @@ class TestSizeAnomalyDetectorInit:
         )
 
         assert detector.volume_threshold == 0.05
+
+    def test_custom_thresholds_detector_niche_volume_threshold_equals_decimal_100000_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test detector with custom thresholds."""
+        detector = SizeAnomalyDetector(
+            fake_metadata_sync,
+            volume_threshold=0.05,
+            book_threshold=0.10,
+            niche_volume_threshold=Decimal("100000"),
+        )
+
         assert detector.niche_volume_threshold == Decimal("100000")
 
     @pytest.mark.asyncio
-    async def test_book_threshold_is_the_detectors_setting(
+    async def test_book_threshold_is_the_detectors_setting_all_signal_exists_for_signal_in_signals_1(
         self,
         detector: SizeAnomalyDetector,
         fake_metadata_sync: FakeMetadataSync,
@@ -329,6 +454,21 @@ class TestSizeAnomalyDetectorInit:
             await detector.analyze(sample_trade, book_depth=depth * 2),
         ]
         assert all(signal is not None for signal in signals)
+
+    @pytest.mark.asyncio
+    async def test_book_threshold_is_the_detectors_setting_book_impact_in_s_factors_for_s_in_signals_if_s_equals_true_false__2(
+        self,
+        detector: SizeAnomalyDetector,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        strict = SizeAnomalyDetector(fake_metadata_sync, book_threshold=0.10)
+        depth = Decimal("100000")  # a $6500 trade is 6.5% of this book; 3.25% of twice it
+        signals = [
+            await detector.analyze(sample_trade, book_depth=depth),
+            await strict.analyze(sample_trade, book_depth=depth),
+            await detector.analyze(sample_trade, book_depth=depth * 2),
+        ]
         assert ["book_impact" in s.factors for s in signals if s] == [True, False, False]
 
 
@@ -363,7 +503,7 @@ class TestVolumeImpactCalculation:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("volume", [Decimal("0"), Decimal("-1000")])
-    async def test_no_usable_volume_signals_zero_impact(
+    async def test_no_usable_volume_signals_zero_impact_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
         sample_trade: TradeEvent,
@@ -374,6 +514,21 @@ class TestVolumeImpactCalculation:
         )
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("volume", [Decimal("0"), Decimal("-1000")])
+    async def test_no_usable_volume_signals_zero_impact_signal_volume_impact_equals_0_0_2(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+        volume: Decimal,
+    ) -> None:
+        signal = await detector.analyze(
+            sample_trade, daily_volume=volume, book_depth=Decimal("32500")
+        )
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.volume_impact == 0.0
 
 
@@ -387,10 +542,29 @@ class TestBookImpactCalculation:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
+        ("depth", "_expected"),
+        [(Decimal("65000"), 0.10), (None, 0.0), (Decimal("0"), 0.0)],
+    )
+    async def test_book_impact_is_notional_over_depth_or_zero_signal_exists_1(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+        depth: Decimal | None,
+        _expected: float,
+    ) -> None:
+        """A $6500 trade over a $65000 book is 10%; no usable depth is 0."""
+        signal = await detector.analyze(
+            sample_trade, daily_volume=Decimal("65000"), book_depth=depth
+        )
+
+        assert signal is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
         ("depth", "expected"),
         [(Decimal("65000"), 0.10), (None, 0.0), (Decimal("0"), 0.0)],
     )
-    async def test_book_impact_is_notional_over_depth_or_zero(
+    async def test_book_impact_is_notional_over_depth_or_zero_is_close_signal_book_impact_expected_2(
         self,
         detector: SizeAnomalyDetector,
         sample_trade: TradeEvent,
@@ -402,7 +576,8 @@ class TestBookImpactCalculation:
             sample_trade, daily_volume=Decimal("65000"), book_depth=depth
         )
 
-        assert signal is not None
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert is_close(signal.book_impact, expected)
 
 
@@ -422,11 +597,16 @@ class TestNicheMarketDetection:
         # Volume $100k > $50k threshold
         assert _evidence(sample_metadata, Decimal("100000")).niche_basis == "none"
 
-    def test_niche_threshold_is_the_detectors_setting(
-        self, fake_metadata_sync: FakeMetadataSync, sample_metadata: MarketMetadata
+    def test_niche_threshold_is_the_detectors_setting_detector_niche_volume_threshold_equals_decimal_1000_1(
+        self, fake_metadata_sync: FakeMetadataSync
     ) -> None:
         detector = SizeAnomalyDetector(fake_metadata_sync, niche_volume_threshold=Decimal("1000"))
         assert detector.niche_volume_threshold == Decimal("1000")
+
+    def test_niche_threshold_is_the_detectors_setting_evidence_niche_basis_equals_none_2(
+        self, fake_metadata_sync: FakeMetadataSync, sample_metadata: MarketMetadata
+    ) -> None:
+        detector = SizeAnomalyDetector(fake_metadata_sync, niche_volume_threshold=Decimal("1000"))
         evidence = size_volume_evidence(
             sample_metadata,
             "metadata",
@@ -471,79 +651,229 @@ class TestNicheMarketDetection:
 class TestConfidenceScoring:
     """Tests for confidence score calculation."""
 
-    def test_confidence_volume_impact_only(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_volume_impact_only_is_close_confidence_0_5_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test confidence with only volume impact."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         # Volume impact 3x threshold = max score 0.5
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.06,  # 3x the 0.02 threshold
             book_impact=0.0,
             is_niche=False,
         )
 
         assert is_close(confidence, 0.5)
+
+    def test_confidence_volume_impact_only_volume_impact_in_factors_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with only volume impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Volume impact 3x threshold = max score 0.5
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.06,  # 3x the 0.02 threshold
+            book_impact=0.0,
+            is_niche=False,
+        )
+
         assert "volume_impact" in factors
+
+    def test_confidence_volume_impact_only_is_close_factors_volume_impact_0_5_3(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with only volume impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Volume impact 3x threshold = max score 0.5
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.06,  # 3x the 0.02 threshold
+            book_impact=0.0,
+            is_niche=False,
+        )
+
         assert is_close(factors["volume_impact"], 0.5)
 
-    def test_confidence_book_impact_only(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_book_impact_only_is_close_confidence_0_3_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test confidence with only book impact."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         # Book impact 3x threshold = max score 0.3
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.0,
             book_impact=0.15,  # 3x the 0.05 threshold
             is_niche=False,
         )
 
         assert is_close(confidence, 0.3)
+
+    def test_confidence_book_impact_only_book_impact_in_factors_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with only book impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Book impact 3x threshold = max score 0.3
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.0,
+            book_impact=0.15,  # 3x the 0.05 threshold
+            is_niche=False,
+        )
+
         assert "book_impact" in factors
+
+    def test_confidence_book_impact_only_is_close_factors_book_impact_0_3_3(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with only book impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Book impact 3x threshold = max score 0.3
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.0,
+            book_impact=0.15,  # 3x the 0.05 threshold
+            is_niche=False,
+        )
+
         assert is_close(factors["book_impact"], 0.3)
 
-    def test_confidence_combined_impacts(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_combined_impacts_is_close_confidence_0_8_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test confidence with both volume and book impact."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         # Both at 3x threshold = 0.5 + 0.3 = 0.8
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.06,
             book_impact=0.15,
             is_niche=False,
         )
 
         assert is_close(confidence, 0.8)
+
+    def test_confidence_combined_impacts_volume_impact_in_factors_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with both volume and book impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Both at 3x threshold = 0.5 + 0.3 = 0.8
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.06,
+            book_impact=0.15,
+            is_niche=False,
+        )
+
         assert "volume_impact" in factors
+
+    def test_confidence_combined_impacts_book_impact_in_factors_3(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence with both volume and book impact."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Both at 3x threshold = 0.5 + 0.3 = 0.8
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.06,
+            book_impact=0.15,
+            is_niche=False,
+        )
+
         assert "book_impact" in factors
 
-    def test_confidence_niche_multiplier(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_niche_multiplier_is_close_confidence_0_5_rel_tol_0_01_abs_tol_0_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test niche multiplier increases confidence."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         # Volume impact 2x threshold = 0.33, with 1.5x niche = 0.5
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.04,  # 2x threshold
             book_impact=0.0,
             is_niche=True,
         )
 
         assert is_close(confidence, 0.5, rel_tol=0.01, abs_tol=0)
+
+    def test_confidence_niche_multiplier_niche_multiplier_in_factors_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test niche multiplier increases confidence."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Volume impact 2x threshold = 0.33, with 1.5x niche = 0.5
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.04,  # 2x threshold
+            book_impact=0.0,
+            is_niche=True,
+        )
+
         assert "niche_multiplier" in factors
+
+    def test_confidence_niche_multiplier_factors_niche_multiplier_equals_1_5_3(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test niche multiplier increases confidence."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # Volume impact 2x threshold = 0.33, with 1.5x niche = 0.5
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.04,  # 2x threshold
+            book_impact=0.0,
+            is_niche=True,
+        )
+
         assert factors["niche_multiplier"] == 1.5
 
-    def test_confidence_niche_only_base(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_niche_only_base_confidence_equals_0_2_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test niche market with no other signals gives base confidence."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
         # No threshold exceeded, but is niche
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.01,  # Below 0.02 threshold
             book_impact=0.01,  # Below 0.05 threshold
             is_niche=True,
         )
 
         assert confidence == 0.2
+
+    def test_confidence_niche_only_base_niche_base_in_factors_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test niche market with no other signals gives base confidence."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # No threshold exceeded, but is niche
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.01,  # Below 0.02 threshold
+            book_impact=0.01,  # Below 0.05 threshold
+            is_niche=True,
+        )
+
         assert "niche_base" in factors
+
+    def test_confidence_niche_only_base_factors_niche_base_equals_0_2_3(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test niche market with no other signals gives base confidence."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # No threshold exceeded, but is niche
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.01,  # Below 0.02 threshold
+            book_impact=0.01,  # Below 0.05 threshold
+            is_niche=True,
+        )
+
         assert factors["niche_base"] == 0.2
 
     def test_confidence_clamped_to_max(self, fake_metadata_sync: FakeMetadataSync) -> None:
@@ -559,17 +889,32 @@ class TestConfidenceScoring:
 
         assert confidence == 1.0
 
-    def test_confidence_zero_no_signals(self, fake_metadata_sync: FakeMetadataSync) -> None:
+    def test_confidence_zero_no_signals_confidence_equals_0_0_1(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
         """Test confidence is zero with no signals."""
         detector = SizeAnomalyDetector(fake_metadata_sync)
 
-        confidence, factors = detector.calculate_confidence(
+        confidence, _ = detector.calculate_confidence(
             volume_impact=0.01,  # Below threshold
             book_impact=0.01,  # Below threshold
             is_niche=False,
         )
 
         assert confidence == 0.0
+
+    def test_confidence_zero_no_signals_len_factors_equals_0_2(
+        self, fake_metadata_sync: FakeMetadataSync
+    ) -> None:
+        """Test confidence is zero with no signals."""
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        _, factors = detector.calculate_confidence(
+            volume_impact=0.01,  # Below threshold
+            book_impact=0.01,  # Below threshold
+            is_niche=False,
+        )
+
         assert len(factors) == 0
 
 
@@ -582,7 +927,7 @@ class TestAnalyzeMethod:
     """Tests for the analyze method."""
 
     @pytest.mark.asyncio
-    async def test_analyze_high_volume_impact(
+    async def test_analyze_high_volume_impact_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
         sample_trade: TradeEvent,
@@ -596,11 +941,45 @@ class TestAnalyzeMethod:
         )
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_high_volume_impact_is_close_signal_volume_impact_0_1_2(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects high volume impact trade."""
+
+        # Trade notional = 6500, volume = 65000, impact = 10% > 2% threshold
+        signal = await detector.analyze(
+            sample_trade,
+            daily_volume=Decimal("65000"),
+        )
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert is_close(signal.volume_impact, 0.10)
+
+    @pytest.mark.asyncio
+    async def test_analyze_high_volume_impact_signal_confidence_above_0_1_3(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects high volume impact trade."""
+
+        # Trade notional = 6500, volume = 65000, impact = 10% > 2% threshold
+        signal = await detector.analyze(
+            sample_trade,
+            daily_volume=Decimal("65000"),
+        )
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.confidence > 0.1
 
     @pytest.mark.asyncio
-    async def test_analyze_high_book_impact(
+    async def test_analyze_high_book_impact_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
         sample_trade: TradeEvent,
@@ -614,11 +993,45 @@ class TestAnalyzeMethod:
         )
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_high_book_impact_is_close_signal_book_impact_0_2_2(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects high book impact trade."""
+
+        # Trade notional = 6500, book depth = 32500, impact = 20% > 5% threshold
+        signal = await detector.analyze(
+            sample_trade,
+            book_depth=Decimal("32500"),
+        )
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert is_close(signal.book_impact, 0.20)
+
+    @pytest.mark.asyncio
+    async def test_analyze_high_book_impact_signal_confidence_above_0_1_3(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects high book impact trade."""
+
+        # Trade notional = 6500, book depth = 32500, impact = 20% > 5% threshold
+        signal = await detector.analyze(
+            sample_trade,
+            book_depth=Decimal("32500"),
+        )
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.confidence > 0.1
 
     @pytest.mark.asyncio
-    async def test_analyze_niche_market(
+    async def test_analyze_niche_market_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
         sample_trade: TradeEvent,
@@ -629,7 +1042,35 @@ class TestAnalyzeMethod:
         signal = await detector.analyze(sample_trade)
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_niche_market_signal_is_niche_market_is_true_2(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects niche market trade."""
+
+        # Low volume market (science category with volume unknown)
+        signal = await detector.analyze(sample_trade)
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.is_niche_market is True
+
+    @pytest.mark.asyncio
+    async def test_analyze_niche_market_signal_confidence_equals_0_2_3(
+        self,
+        detector: SizeAnomalyDetector,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze detects niche market trade."""
+
+        # Low volume market (science category with volume unknown)
+        signal = await detector.analyze(sample_trade)
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.confidence == 0.2  # niche_base
 
     @pytest.mark.asyncio
@@ -657,7 +1098,7 @@ class TestAnalyzeMethod:
         assert signal is None
 
     @pytest.mark.asyncio
-    async def test_analyze_niche_only_at_min_trade_size_emits(
+    async def test_analyze_niche_only_at_min_trade_size_emits_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
     ) -> None:
@@ -679,11 +1120,61 @@ class TestAnalyzeMethod:
 
         signal = await detector.analyze(ok_trade)
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_niche_only_at_min_trade_size_emits_signal_is_niche_market_is_true_2(
+        self,
+        detector: SizeAnomalyDetector,
+    ) -> None:
+        """Niche-only trades at or above the min trade size still emit."""
+
+        ok_trade = TradeEvent(
+            market_id="market_abc123",
+            trade_id="tx_ok",
+            wallet_address="0xabc",
+            side="BUY",
+            outcome="Yes",
+            outcome_index=0,
+            price=Decimal("0.5"),
+            size=Decimal("2000"),  # $1000 notional, above default $500 floor
+            timestamp=datetime.now(UTC),
+            asset_id="token_123",
+            event_title="Niche ok trade",
+        )
+
+        signal = await detector.analyze(ok_trade)
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.is_niche_market is True
+
+    @pytest.mark.asyncio
+    async def test_analyze_niche_only_at_min_trade_size_emits_signal_confidence_equals_0_2_3(
+        self,
+        detector: SizeAnomalyDetector,
+    ) -> None:
+        """Niche-only trades at or above the min trade size still emit."""
+
+        ok_trade = TradeEvent(
+            market_id="market_abc123",
+            trade_id="tx_ok",
+            wallet_address="0xabc",
+            side="BUY",
+            outcome="Yes",
+            outcome_index=0,
+            price=Decimal("0.5"),
+            size=Decimal("2000"),  # $1000 notional, above default $500 floor
+            timestamp=datetime.now(UTC),
+            asset_id="token_123",
+            event_title="Niche ok trade",
+        )
+
+        signal = await detector.analyze(ok_trade)
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.confidence == 0.2
 
     @pytest.mark.asyncio
-    async def test_niche_min_trade_size_does_not_block_real_anomalies(
+    async def test_niche_min_trade_size_does_not_block_real_anomalies_signal_exists_1(
         self,
         detector: SizeAnomalyDetector,
     ) -> None:
@@ -706,6 +1197,32 @@ class TestAnalyzeMethod:
         # Provide small daily_volume so volume_impact exceeds 2% threshold
         signal = await detector.analyze(small_but_high_impact_trade, daily_volume=Decimal("1000"))
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_niche_min_trade_size_does_not_block_real_anomalies_signal_volume_impact_above_0_02_2(
+        self,
+        detector: SizeAnomalyDetector,
+    ) -> None:
+        """A trade that exceeds volume/book thresholds is never blocked by the niche guard."""
+
+        small_but_high_impact_trade = TradeEvent(
+            market_id="market_abc123",
+            trade_id="tx_small_impact",
+            wallet_address="0xabc",
+            side="BUY",
+            outcome="Yes",
+            outcome_index=0,
+            price=Decimal("0.5"),
+            size=Decimal("200"),  # $100 notional, below niche floor
+            timestamp=datetime.now(UTC),
+            asset_id="token_123",
+            event_title="Small but high-impact",
+        )
+
+        # Provide small daily_volume so volume_impact exceeds 2% threshold
+        signal = await detector.analyze(small_but_high_impact_trade, daily_volume=Decimal("1000"))
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.volume_impact > 0.02
 
     @pytest.mark.asyncio
@@ -750,7 +1267,7 @@ class TestAnalyzeMethod:
         assert signal is None
 
     @pytest.mark.asyncio
-    async def test_analyze_creates_minimal_metadata_on_missing(
+    async def test_analyze_creates_minimal_metadata_on_missing_await_detector_analyze_sample_trade_is_absent_1(
         self,
         fake_metadata_sync: FakeMetadataSync,
         sample_trade: TradeEvent,
@@ -762,15 +1279,66 @@ class TestAnalyzeMethod:
         # D3 (d): the placeholder category is no niche evidence, so there is no signal...
         assert await detector.analyze(sample_trade) is None
 
+    @pytest.mark.asyncio
+    async def test_analyze_creates_minimal_metadata_on_missing_signal_exists_2(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze creates minimal metadata when market not found."""
+        fake_metadata_sync.fallback = None
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # D3 (d): the placeholder category is no niche evidence, so there is no signal...
+        await detector.analyze(sample_trade)
+
         # ...but a caller-asserted volume still works with the minimal metadata.
         signal = await detector.analyze(sample_trade, daily_volume=Decimal("10000"))
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_creates_minimal_metadata_on_missing_signal_market_metadata_condition_id_equals_sample_trade_market_id_3(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze creates minimal metadata when market not found."""
+        fake_metadata_sync.fallback = None
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # D3 (d): the placeholder category is no niche evidence, so there is no signal...
+        await detector.analyze(sample_trade)
+
+        # ...but a caller-asserted volume still works with the minimal metadata.
+        signal = await detector.analyze(sample_trade, daily_volume=Decimal("10000"))
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.market_metadata.condition_id == sample_trade.market_id
+
+    @pytest.mark.asyncio
+    async def test_analyze_creates_minimal_metadata_on_missing_signal_market_metadata_category_equals_other_4(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze creates minimal metadata when market not found."""
+        fake_metadata_sync.fallback = None
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # D3 (d): the placeholder category is no niche evidence, so there is no signal...
+        await detector.analyze(sample_trade)
+
+        # ...but a caller-asserted volume still works with the minimal metadata.
+        signal = await detector.analyze(sample_trade, daily_volume=Decimal("10000"))
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.market_metadata.category == "other"
 
     @pytest.mark.asyncio
-    async def test_analyze_handles_metadata_exception(
+    async def test_analyze_handles_metadata_exception_await_detector_analyze_sample_trade_is_absent_1(
         self,
         fake_metadata_sync: FakeMetadataSync,
         sample_trade: TradeEvent,
@@ -781,9 +1349,39 @@ class TestAnalyzeMethod:
 
         # A failed lookup gives no category evidence (D3 (d)); an explicit volume still scores.
         assert await detector.analyze(sample_trade) is None
+
+    @pytest.mark.asyncio
+    async def test_analyze_handles_metadata_exception_signal_exists_2(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze handles exception when fetching metadata."""
+        fake_metadata_sync.failures[sample_trade.market_id] = Exception("Redis error")
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # A failed lookup gives no category evidence (D3 (d)); an explicit volume still scores.
+        await detector.analyze(sample_trade)
         signal = await detector.analyze(sample_trade, daily_volume=Decimal("10000"))
 
         assert signal is not None
+
+    @pytest.mark.asyncio
+    async def test_analyze_handles_metadata_exception_signal_market_metadata_category_equals_other_3(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+        sample_trade: TradeEvent,
+    ) -> None:
+        """Test analyze handles exception when fetching metadata."""
+        fake_metadata_sync.failures[sample_trade.market_id] = Exception("Redis error")
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+
+        # A failed lookup gives no category evidence (D3 (d)); an explicit volume still scores.
+        await detector.analyze(sample_trade)
+        signal = await detector.analyze(sample_trade, daily_volume=Decimal("10000"))
+
+        if signal is None:
+            pytest.fail("Expected a size anomaly signal")
         assert signal.market_metadata.category == "other"
 
     @pytest.mark.asyncio
@@ -861,7 +1459,9 @@ class TestBatchAnalysis:
         assert len(signals) == 3
 
     @pytest.mark.asyncio
-    async def test_analyze_batch_with_volume_data(self, detector: SizeAnomalyDetector) -> None:
+    async def test_analyze_batch_with_volume_data_len_signals_equals_1_1(
+        self, detector: SizeAnomalyDetector
+    ) -> None:
         """Test batch analysis uses provided volume data."""
         trades = [
             TradeEvent(
@@ -885,10 +1485,37 @@ class TestBatchAnalysis:
         )
 
         assert len(signals) == 1
+
+    @pytest.mark.asyncio
+    async def test_analyze_batch_with_volume_data_is_close_signals_0_volume_impact_0_1_2(
+        self, detector: SizeAnomalyDetector
+    ) -> None:
+        """Test batch analysis uses provided volume data."""
+        trades = [
+            TradeEvent(
+                market_id="market_abc123",
+                trade_id="tx_1",
+                wallet_address="0xwallet1",
+                side="BUY",
+                outcome="Yes",
+                outcome_index=0,
+                price=Decimal("0.50"),
+                size=Decimal("10000"),  # $5000 notional
+                timestamp=datetime.now(UTC),
+                asset_id="token_123",
+            )
+        ]
+
+        # $5000 trade / $50000 volume = 10% impact
+        signals = await detector.analyze_batch(
+            trades,
+            volume_data={"market_abc123": Decimal("50000")},
+        )
+
         assert is_close(signals[0].volume_impact, 0.10)
 
     @pytest.mark.asyncio
-    async def test_analyze_batch_handles_errors(
+    async def test_analyze_batch_handles_errors_await_detector_analyze_batch_trades_equals_1(
         self,
         fake_metadata_sync: FakeMetadataSync,
     ) -> None:
@@ -901,6 +1528,23 @@ class TestBatchAnalysis:
 
         detector = SizeAnomalyDetector(fake_metadata_sync)
         assert await detector.analyze_batch(trades) == []  # no category evidence (D3 (d))
+
+        # Both still produce signals from the asserted volume (minimal metadata fallback)
+
+    @pytest.mark.asyncio
+    async def test_analyze_batch_handles_errors_len_signals_equals_2_2(
+        self,
+        fake_metadata_sync: FakeMetadataSync,
+    ) -> None:
+        """Test batch analysis handles individual trade errors."""
+        # The first market's lookup fails; the second market is unknown.
+        fake_metadata_sync.failures["market_0"] = Exception("Error")
+        fake_metadata_sync.fallback = None
+
+        trades = indexed_trades(2)
+
+        detector = SizeAnomalyDetector(fake_metadata_sync)
+        await detector.analyze_batch(trades)
         volumes = {t.market_id: Decimal("10000") for t in trades}
         signals = await detector.analyze_batch(trades, volume_data=volumes)
 
