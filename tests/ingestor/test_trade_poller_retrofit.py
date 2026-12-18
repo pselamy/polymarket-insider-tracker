@@ -13,7 +13,6 @@ from polymarket_insider_tracker.config import TradesCoverage
 from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.observation_boundary import (
     BoundaryOrigin,
-    LossEvent,
     LossReason,
     ProofResult,
 )
@@ -222,23 +221,38 @@ async def test_state_transition_logs_old_and_new_state_at_expected_level(
     ]
 
 
-def test_loss_log_contains_the_interval_reason_and_pages(caplog: pytest.LogCaptureFixture) -> None:
+async def test_loss_log_contains_the_interval_reason_and_pages(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
     # Arrange
-    event = LossEvent(
-        from_time=10,
-        to_time=20,
-        reason=LossReason.HORIZON_EXPIRED,
-        detected_at=30,
-        recorded_at=31,
-        pages_examined=3,
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=now)))
+    await poller.run_cycle()
+    clock.advance(601)
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=1)))
 
     # Act
-    TradePoller._log_loss(event)
+    await poller.run_cycle()
 
     # Assert
-    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
-        (logging.ERROR, "loss event recorded: [10, 20] horizon-expired after 3 pages")
+    assert [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.getMessage().startswith("loss event recorded:")
+    ] == [
+        (logging.ERROR, f"loss event recorded: [{now - 10}, {now}] horizon-expired after 4 pages"),
+        (logging.ERROR, f"loss event recorded: [{now}, {now}] horizon-expired after 2 pages"),
     ]
 
 
