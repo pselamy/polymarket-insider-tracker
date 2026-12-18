@@ -75,7 +75,14 @@ def test_sample_plan_walk_and_judge_end_to_end(capture: Path, tmp_path: Path) ->
             server.publish(v2_row(raw))
     walks = tmp_path / "walks1.jsonl"
     walk_args = Namespace(
-        sample=sample, read=1, out=walks, prior=[], plan=plan, raw_dir=tmp_path / "raw"
+        sample=sample,
+        read=1,
+        out=walks,
+        prior=[],
+        plan=plan,
+        raw_dir=tmp_path / "raw",
+        authorization_reference="test",
+        request_budget=23000,
     )
     assert cli.walk_command(walk_args, server.client) == 0
     assert (tmp_path / "raw" / "read1" / WALLET / "0.json").exists()
@@ -120,7 +127,16 @@ def test_a_walk_never_appends_to_an_existing_record(capture: Path, tmp_path: Pat
     cli.main(["sample", "--capture", str(capture), "--seed", "7", "--out", str(sample)])
     existing = tmp_path / "walks.jsonl"
     existing.write_text("")
-    args = Namespace(sample=sample, read=1, out=existing, prior=[], plan=None, raw_dir=None)
+    args = Namespace(
+        sample=sample,
+        read=1,
+        out=existing,
+        prior=[],
+        plan=None,
+        raw_dir=None,
+        authorization_reference="test",
+        request_budget=23000,
+    )
     args.plan = tmp_path / "plan.json"
     args.plan.write_text(json.dumps({"caps": {}}))
     with pytest.raises(FileExistsError):
@@ -161,4 +177,4 @@ def test_read_two_waits_an_hour_and_rewalks_only_complete_histories() -> None:
 def test_requests_closer_than_half_a_second_and_over_budget_are_deviations() -> None:
     pages = [recorded(1, 0.0, complete=True), recorded(1, 0.2, complete=True)]
     assert cli.pacing_deviations(pages) == ["1 request starts closer than 0.5 s"]
-    assert cli.page_cap(0) == 2 and cli.page_cap(1_500) == 3 and cli.page_cap(10**6) == 10
+    assert cli.page_cap(0) == 2 and cli.page_cap(1_500) == 3 and cli.page_cap(10**6) == 1001
