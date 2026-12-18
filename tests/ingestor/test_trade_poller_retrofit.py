@@ -13,11 +13,13 @@ from polymarket_insider_tracker.ingestor.observation_boundary import (
     LossReason,
     ProofResult,
 )
+from polymarket_insider_tracker.ingestor.page_analysis import PageAnalysis
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     TradePoller,
     _scrub_poller_text,
 )
+from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, RowDisposition
 from tests.fakes import (
     FakeClock,
     FakeMetadataSync,
@@ -390,3 +392,45 @@ async def test_restart_within_horizon_clears_pending_check(
 
     # Assert
     assert poller._restart_check_pending is False
+
+
+def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    analysis = PageAnalysis(cutoff=int(clock()))
+    analysis.invalid = [
+        InvalidRow(RowDisposition.INVALID_SCHEMA, f"field-{i}", f"{i:016x}" + "0" * 48)
+        for i in range(7)
+    ]
+
+    # Act
+    poller._record_analysis(analysis)
+
+    # Assert
+    assert [record.getMessage() for record in caplog.records] == [
+        f"invalid trade row {i:016x}: field-{i}" for i in range(5)
+    ]
+
+
+def test_record_analysis_keeps_zero_as_the_latest_seen_timestamp(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    analysis = PageAnalysis(cutoff=0, latest_seen=0)
+
+    # Act
+    poller._record_analysis(analysis)
+
+    # Assert
+    assert poller._tallies.latest_seen_at == 0
