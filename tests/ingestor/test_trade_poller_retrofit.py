@@ -861,3 +861,81 @@ async def test_gap_at_horizon_remains_open(fake_redis: FakeAsyncRedis) -> None:
     assert poller.boundary.checkpoint is not None and poller.boundary.checkpoint.boundary_time == (
         now - 600
     )
+
+
+@pytest.mark.parametrize(
+    ("stopped", "state", "expected"),
+    [
+        (False, IngestionState.RUNNING, True),
+        (True, IngestionState.RUNNING, False),
+        (False, IngestionState.FAILED, False),
+        (True, IngestionState.FAILED, False),
+    ],
+)
+def test_loop_continues_only_while_active_and_not_failed(
+    fake_redis: FakeAsyncRedis, stopped: bool, state: IngestionState, expected: bool
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._state = state
+    if stopped:
+        poller._stop_event.set()
+
+    # Act
+    result = poller._should_continue()
+
+    # Assert
+    assert result is expected
+
+
+def test_new_poller_is_not_running(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    # Act
+    running = poller.is_running
+
+    # Assert
+    assert running is False
+
+
+async def test_stop_before_start_returns_without_waiting(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    # Act
+    async with asyncio.timeout(1):
+        await poller.stop()
+
+    # Assert
+    assert poller.state is IngestionState.STOPPED
+
+
+async def test_stop_from_loop_task_signals_without_joining(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._running = True
+    poller._loop_task = asyncio.current_task()
+
+    # Act
+    async with asyncio.timeout(1):
+        await poller.stop()
+
+    # Assert
+    assert poller._stop_event.is_set()
