@@ -1,13 +1,12 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 32,
+    "revision": 33,
     "created_at": "2026-12-14",
     "updated_at": "2026-12-18",
-    "command": "backlog-catchup-dec18b",
+    "command": "backlog-catchup-dec18c",
     "changed": [
       "meta",
-      "epics",
       "stories",
       "tasks"
     ]
@@ -5994,7 +5993,7 @@
       "parent": "E4",
       "existing_id": "#325",
       "title": "Fresh pre-registered T027 Part B wallet qualification run",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Owner decision of 2026-12-15.",
       "size": "M",
@@ -6020,7 +6019,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner has not authorized the budget and the run has not been performed."
+      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner authorized 23,000 requests on 2026-12-18 (https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7853361277). The run and verdict remain outstanding."
     },
     {
       "id": "S3.13",
@@ -6377,7 +6376,7 @@
       "parent": "E5",
       "existing_id": "#396",
       "title": "Retrofit ingestor/v2_page.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6392,14 +6391,14 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #396 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+      "status_reason": "Issue #396 closed by PR #398 (b517af392733b7ba1b0357554adca6fa4d48a43c)."
     },
     {
       "id": "S5.11",
       "parent": "E5",
       "existing_id": "#397",
       "title": "Retrofit alerter/_channel_delivery.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6414,7 +6413,225 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #397 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+      "status_reason": "Issue #397 closed by PR #400 (377c7da8f14f06e1334d2866b18c86a5468c56fe)."
+    },
+    {
+      "id": "S5.12",
+      "parent": "E5",
+      "existing_id": "#401",
+      "title": "Retrofit ingestor/v2_cursor_walk.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #401."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #401 closed by PR #406 (a04a46acc48cf7c82b1cfda80c76d478ff0ff0f8)."
+    },
+    {
+      "id": "S5.13",
+      "parent": "E5",
+      "existing_id": "#402",
+      "title": "Retrofit detector/scorer.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #402."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #402 closed by PR #405 (48766f77b4c731fd0f329ca8717d161f30c04128)."
+    },
+    {
+      "id": "S5.14",
+      "parent": "E5",
+      "existing_id": "#407",
+      "title": "Retrofit detector/size_anomaly.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #407."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #407 closed by PR #411 (55959b605bcb7cbb9df13be9e079fe08fdab4504)."
+    },
+    {
+      "id": "S5.15",
+      "parent": "E5",
+      "existing_id": "#408",
+      "title": "Retrofit ingestor/observation_boundary.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #408."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #408 closed by PR #412 (d5b2d1b7b09e7f335ad33619b8116d0d03d61394)."
+    },
+    {
+      "id": "S5.16",
+      "parent": "E5",
+      "existing_id": "#413",
+      "title": "Retrofit ingestor/acquisition.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #413."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #413 remains open."
+    },
+    {
+      "id": "S5.17",
+      "parent": "E5",
+      "existing_id": "#414",
+      "title": "Retrofit alerter/formatter.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #414."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #414 remains open."
+    },
+    {
+      "id": "S5.18",
+      "parent": "E5",
+      "existing_id": "#417",
+      "title": "Retrofit ingestor/trade_poller.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #417."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #417 remains open."
+    },
+    {
+      "id": "S5.19",
+      "parent": "E5",
+      "existing_id": "#418",
+      "title": "Retrofit detector/fresh_wallet.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the module retrofit under epic #240.",
+      "size": "M",
+      "benefit": "Record behavior-preserving test coverage and scoped mutation evidence for this module.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the test retrofit and mutation evidence acceptance criteria in GitHub issue #418."
+        }
+      ],
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #418 remains open."
+    },
+    {
+      "id": "S3.21",
+      "parent": "E3",
+      "existing_id": "#403",
+      "title": "v2_cursor_walk: max_pages above 20 is accepted, breaking the documented 20-page cycle cap",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Resolve the tracked ingestion defect and preserve the documented boundary contract.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #403."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #403 closed by PR #404 (5f203475a531cb967b824be623a284c244636aa8)."
+    },
+    {
+      "id": "S3.22",
+      "parent": "E3",
+      "existing_id": "#409",
+      "title": "Corrupt (non-UTF-8) boundary checkpoint raises UnicodeDecodeError instead of terminal BoundarySchemaError",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub has no recorded parent.",
+      "size": "S",
+      "benefit": "Resolve the tracked ingestion defect and preserve the documented boundary contract.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #409."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #409 closed by PR #410 (abb15455d302e99548029ba4fa77cf8eab1ec23a)."
     }
   ],
   "tasks": [
@@ -8368,21 +8585,19 @@
     {
       "id": "T4.6.2",
       "parent": "S4.6",
-      "title": "Obtain written budget authorization and record the qualification run verdict",
-      "status": "open",
+      "title": "Obtain written budget authorization",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "The run and verdict require owner authorization and the enforcing harness.",
       "size": "M",
       "covers": [
-        "AC2",
-        "AC3",
-        "AC4"
+        "AC2"
       ],
-      "verification": "Record written authorization and a reproducible verdict with hashes; keep wallet scoring disabled until PASS.",
+      "verification": "Record the owner’s written request budget authorization.",
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open; budget authorization and the run are outstanding."
+      "status_reason": "The owner authorized 23,000 requests on 2026-12-18 (https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7853361277)."
     },
     {
       "id": "T3.18.1",
@@ -8543,7 +8758,7 @@
       "id": "T5.10.1",
       "parent": "S5.10",
       "title": "Retrofit ingestor/v2_page.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8555,13 +8770,13 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #396 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+      "status_reason": "Issue #396 closed by PR #398 (b517af392733b7ba1b0357554adca6fa4d48a43c)."
     },
     {
       "id": "T5.11.1",
       "parent": "S5.11",
       "title": "Retrofit alerter/_channel_delivery.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8573,7 +8788,203 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #397 remains open. GitHub reports no formal parent; the issue body identifies epic #240."
+      "status_reason": "Issue #397 closed by PR #400 (377c7da8f14f06e1334d2866b18c86a5468c56fe)."
+    },
+    {
+      "id": "T4.6.3",
+      "parent": "S4.6",
+      "title": "Complete the qualification run and record its verdict",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "The run and verdict require owner authorization and the enforcing harness.",
+      "size": "M",
+      "covers": [
+        "AC3",
+        "AC4"
+      ],
+      "verification": "Record a reproducible verdict with hashes; keep wallet scoring disabled until PASS.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #325 remains open; the run and verdict are outstanding."
+    },
+    {
+      "id": "T5.12.1",
+      "parent": "S5.12",
+      "title": "Retrofit ingestor/v2_cursor_walk.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #401.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #401 closed by PR #406 (a04a46acc48cf7c82b1cfda80c76d478ff0ff0f8)."
+    },
+    {
+      "id": "T5.13.1",
+      "parent": "S5.13",
+      "title": "Retrofit detector/scorer.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #402.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #402 closed by PR #405 (48766f77b4c731fd0f329ca8717d161f30c04128)."
+    },
+    {
+      "id": "T5.14.1",
+      "parent": "S5.14",
+      "title": "Retrofit detector/size_anomaly.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #407.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #407 closed by PR #411 (55959b605bcb7cbb9df13be9e079fe08fdab4504)."
+    },
+    {
+      "id": "T5.15.1",
+      "parent": "S5.15",
+      "title": "Retrofit ingestor/observation_boundary.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #408.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #408 closed by PR #412 (d5b2d1b7b09e7f335ad33619b8116d0d03d61394)."
+    },
+    {
+      "id": "T5.16.1",
+      "parent": "S5.16",
+      "title": "Retrofit ingestor/acquisition.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #413.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #413 remains open."
+    },
+    {
+      "id": "T5.17.1",
+      "parent": "S5.17",
+      "title": "Retrofit alerter/formatter.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #414.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #414 remains open."
+    },
+    {
+      "id": "T5.18.1",
+      "parent": "S5.18",
+      "title": "Retrofit ingestor/trade_poller.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #417.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #417 remains open."
+    },
+    {
+      "id": "T5.19.1",
+      "parent": "S5.19",
+      "title": "Retrofit detector/fresh_wallet.py tests to the #240 standard with mutation evidence",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #418.",
+      "evidence": [
+        "C19",
+        "C32"
+      ],
+      "status_reason": "Issue #418 remains open."
+    },
+    {
+      "id": "T3.21.1",
+      "parent": "S3.21",
+      "title": "v2_cursor_walk: max_pages above 20 is accepted, breaking the documented 20-page cycle cap",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #403.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #403 closed by PR #404 (5f203475a531cb967b824be623a284c244636aa8)."
+    },
+    {
+      "id": "T3.22.1",
+      "parent": "S3.22",
+      "title": "Corrupt (non-UTF-8) boundary checkpoint raises UnicodeDecodeError instead of terminal BoundarySchemaError",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #409.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #409 closed by PR #410 (abb15455d302e99548029ba4fa77cf8eab1ec23a)."
     }
   ],
   "decisions": [
