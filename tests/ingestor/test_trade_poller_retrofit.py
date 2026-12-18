@@ -72,6 +72,57 @@ async def test_terminal_failure_logs_the_sanitized_error(
     )
 
 
+async def test_terminal_failure_after_transient_failure_accumulates(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    server.fail_next(server_error(503), times=5)
+    await poller.run_cycle()
+    server.fail_next(terminal(403))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert poller.status.consecutive_failures == 2
+
+
+async def test_failed_state_callback_is_logged(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+
+    def fail_callback(state: IngestionState) -> None:
+        raise ValueError(f"cannot report {state.value}")
+
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+        on_state_change=fail_callback,
+    )
+
+    # Act
+    poller._set_state(IngestionState.RUNNING)
+
+    # Assert
+    assert any(
+        record.levelno == logging.ERROR
+        and record.getMessage() == "ingestion state callback failed: cannot report running"
+        for record in caplog.records
+    )
+
+
 @pytest.mark.parametrize(
     ("state", "level"),
     [
