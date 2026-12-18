@@ -1,5 +1,7 @@
 """Offline contracts for source-to-walk configuration."""
 
+import pytest
+
 from polymarket_insider_tracker.ingestor._http_attempt import RequestAttempt
 from polymarket_insider_tracker.ingestor.acquisition import V2TradesSource, make_trades_source
 from tests.fakes import CountingBudget, FakeClock, FakeV2TradesServer, trade_row, v2_row
@@ -169,3 +171,23 @@ async def test_factory_uses_supplied_retry_clock_and_randomness() -> None:
 
     # Assert
     assert clock.sleeps == [0.25]
+
+
+@pytest.mark.parametrize("has_page,expected", [(True, 42.0), (False, float(NOW))])
+def test_combined_page_preserves_observation_time(has_page: bool, expected: float) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.v2_page import V2Page, V2PageRequest, V2Pagination
+
+    clock = FakeClock(float(NOW))
+    server = FakeV2TradesServer(clock=clock)
+    source = V2TradesSource(
+        server.client(), url="https://example.test", coverage="all", clock=clock
+    )
+    request = V2PageRequest(taker_only=False, start=1, end=2)
+    pages = (V2Page(request, (), V2Pagination(None, False), 42.0),) if has_page else ()
+
+    # Act
+    result = source._combined_page(pages, start=1, end=2, attempts=0, received=())
+
+    # Assert
+    assert result.received_at == expected
