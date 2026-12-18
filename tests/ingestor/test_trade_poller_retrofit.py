@@ -571,3 +571,25 @@ async def test_poll_uses_saved_boundary_for_start_parameter(fake_redis: FakeAsyn
 
     # Assert
     assert server.requests[0].params["start"] == str(int(clock()) - 700)
+
+
+async def test_restart_advances_the_saved_request_end(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    saved_end = int(clock())
+    await poller.boundary.advance(
+        boundary_time=saved_end - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=saved_end,
+        identities={},
+    )
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert server.requests[0].params["end"] == str(saved_end + 1)
