@@ -1,0 +1,170 @@
+"""Staged Useful producer registry and combine helpers (011)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from polymarket_insider_tracker.constants import RECEIPT_VALUE_OK
+from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK
+from polymarket_insider_tracker.ingestor.archive.core_producers import ProducerResult, ProducerSpec
+from polymarket_insider_tracker.ingestor.archive.useful_clocks import produce_clock_useful
+from polymarket_insider_tracker.ingestor.archive.useful_funding_cluster import (
+    produce_funding_cluster_useful,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_lifetime import produce_lifetime_useful
+from polymarket_insider_tracker.ingestor.archive.useful_market_counts import (
+    MarketCountFill,
+    produce_market_count_useful,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_signed_flow import (
+    produce_signed_flow_useful,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_tape_peers import (
+    TapePeerFill,
+    produce_tape_peer_useful,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_wash import produce_wash_useful
+
+__all__ = [
+    "UsefulBuildInputs",
+    "build_useful_producer_result",
+    "get_useful_producer",
+    "register_useful_producer",
+    "registered_useful_producers",
+    "useful_honesty_from_arm_status",
+]
+
+_REGISTRY: dict[str, ProducerSpec] = {}
+
+
+@dataclass(frozen=True)
+class UsefulBuildInputs:
+    trade_ts: datetime
+    side: str
+    proxy_wallet: str
+    notional_usdc: Decimal | None
+    price: Decimal | None
+    market_open_ts: datetime | None
+    receipt_status: str | None
+    fills_in_tx: int | None
+    wallet_hydrate_status: str | None
+    exact_external_funder: bool
+    protocol_only_inbound: bool
+    owner_address: str | None
+    signed_flow_kpi_published: bool
+    wash_exclusions_complete: bool
+    market_count_priors: Sequence[MarketCountFill]
+    tape_peer_priors: Sequence[TapePeerFill]
+    wallet_priors: Sequence[TapePeerFill]
+
+
+def register_useful_producer(spec: ProducerSpec) -> None:
+    if spec.producer_id in _REGISTRY:
+        raise ValueError(f"duplicate useful producer_id={spec.producer_id!r}")
+    _REGISTRY[spec.producer_id] = spec
+
+
+def get_useful_producer(producer_id: str) -> ProducerSpec | None:
+    return _REGISTRY.get(producer_id)
+
+
+def registered_useful_producers() -> Mapping[str, ProducerSpec]:
+    return dict(_REGISTRY)
+
+
+def useful_honesty_from_arm_status(arm_status: str | None) -> str:
+    if arm_status in RECEIPT_VALUE_OK:
+        return "ok"
+    if arm_status == "skipped_budget":
+        return "skipped_budget"
+    if arm_status in {None, "", "not_attempted"}:
+        return "not_attempted"
+    return str(arm_status)
+
+
+def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
+    """Run all staged Useful family producers and combine."""
+    receipt_ok = inputs.receipt_status in RECEIPT_VALUE_OK
+    parts = [
+        produce_clock_useful(
+            trade_ts=inputs.trade_ts, market_open_ts=inputs.market_open_ts
+        ),
+        produce_market_count_useful(
+            trade_ts=inputs.trade_ts,
+            notional_usdc=inputs.notional_usdc,
+            priors=inputs.market_count_priors,
+        ),
+        produce_tape_peer_useful(
+            trade_ts=inputs.trade_ts,
+            side=inputs.side,
+            notional_usdc=inputs.notional_usdc,
+            price=inputs.price,
+            proxy_wallet=inputs.proxy_wallet,
+            fills_in_tx=inputs.fills_in_tx,
+            receipt_ok=receipt_ok,
+            prior_wallet_fills=inputs.wallet_priors,
+            prior_market_fills=inputs.tape_peer_priors,
+        ),
+        produce_lifetime_useful(wallet_hydrate_status=inputs.wallet_hydrate_status),
+        produce_wash_useful(wash_exclusions_complete=inputs.wash_exclusions_complete),
+        produce_signed_flow_useful(
+            signed_flow_kpi_published=inputs.signed_flow_kpi_published
+        ),
+        produce_funding_cluster_useful(
+            exact_external_funder=inputs.exact_external_funder,
+            protocol_only_inbound=inputs.protocol_only_inbound,
+            owner_address=inputs.owner_address,
+        ),
+    ]
+    return _combine_useful_results(parts)
+
+
+def _combine_useful_results(parts: Sequence[ProducerResult]) -> ProducerResult:
+    values: dict[str, Any] = {}
+    field_status: dict[str, str] = {}
+    rollup = FIELD_OK
+    for part in parts:
+        values.update(part.values)
+        field_status.update(part.field_status)
+        rollup = _prefer_status(rollup, part.status)
+    if any(str(code).startswith("gated_") for code in field_status.values()):
+        rollup = "gated"
+    elif any(code != FIELD_OK for code in field_status.values()):
+        rollup = "partial"
+    return ProducerResult(status=rollup, values=values, field_status=field_status)
+
+
+def _prefer_status(current: str, incoming: str) -> str:
+    if incoming.startswith("rejected_"):
+        return incoming
+    if current.startswith("rejected_"):
+        return current
+    if incoming in {"gated", "partial"} and current == FIELD_OK:
+        return incoming
+    return current
+
+
+def _register_defaults() -> None:
+    register_useful_producer(
+        ProducerSpec(
+            producer_id="useful_clocks",
+            field_ids=frozenset({"hour_et", "weekday", "off_hours", "secs_since_market_open"}),
+            stage="tape_clock",
+            run=None,
+        )
+    )
+    register_useful_producer(
+        ProducerSpec(
+            producer_id="useful_market_counts",
+            field_ids=frozenset({"trades_10m", "trades_1h", "unique_traders_24h"}),
+            stage="tape_clock",
+            run=None,
+        )
+    )
+
+
+_register_defaults()

@@ -20,6 +20,10 @@ from polymarket_insider_tracker.ingestor.archive.trade_features import (
     materialize_fully_enriched,
     materialize_live_as_of,
     merge_core_payload,
+    merge_useful_payload,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_snapshot_build import (
+    build_useful_producer_result_for_trade,
 )
 from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import run_hydrate_arm
 from polymarket_insider_tracker.storage.repos import MarketsRepository
@@ -156,12 +160,20 @@ def _fingerprint_from_trade(context: ArmContext) -> FingerprintResult:
 async def _core_snapshot_payload(
     context: ArmContext, result: FingerprintResult
 ) -> dict[str, object]:
+    """Build Core+Useful payload in one pass (FR-003 / FR-003a)."""
     core = await build_core_producer_result(context.session, context.trade)
-    return merge_core_payload(
+    payload = merge_core_payload(
         {"strength": result.strength},
         core_values=core.values,
         core_status=core.status,
         field_status=core.field_status,
+    )
+    useful = await build_useful_producer_result_for_trade(context.session, context.trade)
+    return merge_useful_payload(
+        payload,
+        useful_values=useful.values,
+        useful_status=useful.status,
+        field_status=useful.field_status,
     )
 
 

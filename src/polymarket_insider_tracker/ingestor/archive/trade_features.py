@@ -16,6 +16,7 @@ __all__ = [
     "materialize_live_as_of",
     "materialize_fully_enriched",
     "merge_core_payload",
+    "merge_useful_payload",
 ]
 
 
@@ -37,6 +38,27 @@ def merge_core_payload(
     payload["core"] = {
         "status": core_status,
         "fields": {key: _jsonable(value) for key, value in core_values.items()},
+        "field_status": honesty,
+    }
+    return payload
+
+
+def merge_useful_payload(
+    base: Mapping[str, Any] | None,
+    *,
+    useful_values: Mapping[str, Any],
+    useful_status: str,
+    field_status: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Merge Useful wave payload under ``useful`` without nesting into ``core``.
+
+    Preserves any existing ``core`` (and other) keys on ``base``.
+    """
+    payload: dict[str, Any] = dict(base) if base is not None else {}
+    honesty = {key: str(value) for key, value in (field_status or {}).items()}
+    payload["useful"] = {
+        "status": useful_status,
+        "fields": {key: _jsonable(value) for key, value in useful_values.items()},
         "field_status": honesty,
     }
     return payload
