@@ -17,15 +17,12 @@ from polymarket_insider_tracker.config import DetectorSettings
 from tests.fakes.redis_await import key_count
 
 
-@pytest.mark.parametrize("args", [(), ("--config-check",)])
-def test_zero_window_rejects_startup_and_config_check(
+def _run_with_zero_window(
     tmp_path: Path, args: tuple[str, ...]
-) -> None:
-    # Arrange
+) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "DATABASE_URL": "postgresql+psycopg://test:test@localhost/test"}
     env["DETECTOR_DEDUP_WINDOW_SECONDS"] = "0"
-    # Act
-    result = subprocess.run(
+    return subprocess.run(
         [sys.executable, "-m", "polymarket_insider_tracker", *args],
         cwd=tmp_path,
         env=env,
@@ -33,8 +30,20 @@ def test_zero_window_rejects_startup_and_config_check(
         text=True,
         check=False,
     )
-    # Assert
-    assert (result.returncode, "Input should be greater than 0" in result.stderr) == (2, True)
+
+
+@pytest.mark.parametrize("args", [(), ("--config-check",)])
+def test_zero_window_rejects_startup_and_config_check(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    result = _run_with_zero_window(tmp_path, args)
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize("args", [(), ("--config-check",)])
+def test_zero_window_reports_validation_message(tmp_path: Path, args: tuple[str, ...]) -> None:
+    result = _run_with_zero_window(tmp_path, args)
+    assert "DETECTOR_DEDUP_WINDOW_SECONDS: has an invalid value" in result.stderr
 
 
 async def test_zero_window_cannot_reach_delivery_redis(
@@ -82,4 +91,4 @@ def test_zero_window_validation_message_in_process(
     validate_config()
     message = capsys.readouterr().err
     # Assert
-    assert "DETECTOR_DEDUP_WINDOW_SECONDS: Input should be greater than 0" in message
+    assert "DETECTOR_DEDUP_WINDOW_SECONDS: has an invalid value" in message
