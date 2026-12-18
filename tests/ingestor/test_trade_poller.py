@@ -579,7 +579,7 @@ class TestStatusAndMetrics:
 
         lag = status.provider_lag_seconds
         observed = {
-            "type": isinstance(status, IngestionStatus),
+            "type": type(status) is IngestionStatus,
             "initial_state": initial.state,
             "initial_boundary": initial.boundary_time,
             "initial_success": initial.last_success_at,
@@ -997,7 +997,7 @@ class TestTerminalFailures:
             "redacted": True,
             "requests": requests_before + 1,
             "state_callback": IngestionState.FAILED,
-            "trades": [],
+            "trades": list[TradeEvent](),
         }
 
         # Assert
@@ -1330,11 +1330,11 @@ class TestRestart:
             "connected": False,
             "degraded": IngestionState.DEGRADED,
             "initial_loss": (),
-            "initial_trades": [],
+            "initial_trades": list[TradeEvent](),
             "recovered": IngestionState.RUNNING,
             "origin": BoundaryOrigin.RE_ANCHORED,
             "loss_count": 1,
-            "final_trades": [],
+            "final_trades": list[TradeEvent](),
         }
         await fake_redis.aclose()
 
@@ -1431,7 +1431,7 @@ class TestRestart:
             - loss_before,
         }
         expected = {
-            "trades": [],
+            "trades": list[TradeEvent](),
             "state": IngestionState.RUNNING,
             "boundary": T0 + 654,
             "origin": BoundaryOrigin.RE_ANCHORED,
