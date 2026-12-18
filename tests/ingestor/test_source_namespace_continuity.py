@@ -10,6 +10,7 @@ cleared or silently replaced.
 from __future__ import annotations
 
 import hashlib
+from contextlib import suppress
 
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -43,55 +44,110 @@ def _boundary(redis: FakeAsyncRedis, trades_url: str, coverage: str = "all") -> 
     )
 
 
-class TestOfficialPairContinuity:
-    def test_official_v2_url_reuses_the_v1_namespace_for_each_coverage(self) -> None:
-        for coverage in COVERAGES:
-            assert _namespace(OFFICIAL_V2, coverage) == _namespace(OFFICIAL_V1, coverage)
-
-    def test_coverage_modes_stay_distinct_across_the_pair(self) -> None:
-        for trades_url in (OFFICIAL_V1, OFFICIAL_V2):
-            assert _namespace(trades_url, "all") != _namespace(trades_url, "taker-only")
-
-    async def test_v1_and_v2_boundaries_share_every_durable_key(
-        self, fake_redis: FakeAsyncRedis
-    ) -> None:
-        v1 = _boundary(fake_redis, OFFICIAL_V1)
-        v2 = _boundary(fake_redis, OFFICIAL_V2)
-
-        assert v1.checkpoint_key == v2.checkpoint_key
-        assert v1.identities_key == v2.identities_key
-        assert v1.loss_events_key == v2.loss_events_key
+@pytest.mark.parametrize("coverage", COVERAGES)
+def test_official_v2_url_reuses_the_v1_namespace_for_each_coverage(coverage: str) -> None:
+    # Arrange
+    expected = _namespace(OFFICIAL_V1, coverage)
+    # Act
+    actual = _namespace(OFFICIAL_V2, coverage)
+    # Assert
+    assert actual == expected
 
 
-class TestExistingNamespaceValuesUnchanged:
-    def test_official_v1_namespace_is_byte_identical_to_before(self) -> None:
-        for coverage in COVERAGES:
-            assert _namespace(OFFICIAL_V1, coverage) == _expected(OFFICIAL_V1, coverage)
-
-    def test_custom_namespace_is_byte_identical_to_before(self) -> None:
-        for coverage in COVERAGES:
-            assert _namespace(CUSTOM, coverage) == _expected(CUSTOM, coverage)
-
-
-class TestCustomUrlsNeverMerge:
-    def test_custom_url_is_not_merged_with_the_official_pair(self) -> None:
-        for official in (OFFICIAL_V1, OFFICIAL_V2):
-            assert _namespace(CUSTOM, "all") != _namespace(official, "all")
-
-    def test_distinct_custom_urls_are_not_merged(self) -> None:
-        assert _namespace(CUSTOM, "all") != _namespace(OTHER_CUSTOM, "all")
+@pytest.mark.parametrize("trades_url", [OFFICIAL_V1, OFFICIAL_V2])
+def test_coverage_modes_stay_distinct_across_the_pair(trades_url: str) -> None:
+    # Arrange
+    all_namespace = _namespace(trades_url, "all")
+    # Act
+    taker_namespace = _namespace(trades_url, "taker-only")
+    # Assert
+    assert all_namespace != taker_namespace
 
 
-class TestCorruptCheckpointFailsVisibly:
-    async def test_corrupt_checkpoint_on_the_shared_key_raises_and_is_never_cleared(
-        self, fake_redis: FakeAsyncRedis
-    ) -> None:
-        key = f"polymarket:ingest:{_namespace(OFFICIAL_V1, 'all')}:checkpoint"
-        await write_hash(fake_redis, key, {"schema_version": "999", "boundary_time": "1"})
+@pytest.mark.parametrize("key_name", ["checkpoint_key", "identities_key", "loss_events_key"])
+async def test_v1_and_v2_boundaries_share_every_durable_key(
+    fake_redis: FakeAsyncRedis, key_name: str
+) -> None:
+    # Arrange
+    v1 = _boundary(fake_redis, OFFICIAL_V1)
+    # Act
+    v2 = _boundary(fake_redis, OFFICIAL_V2)
+    # Assert
+    assert getattr(v1, key_name) == getattr(v2, key_name)
 
-        boundary = _boundary(fake_redis, OFFICIAL_V2)
 
-        assert boundary.checkpoint_key == key
-        with pytest.raises(BoundarySchemaError):
-            await boundary.load()
-        assert await fake_redis.exists(key) == 1
+@pytest.mark.parametrize("coverage", COVERAGES)
+def test_official_v1_namespace_is_byte_identical_to_before(coverage: str) -> None:
+    # Arrange
+    expected = _expected(OFFICIAL_V1, coverage)
+    # Act
+    actual = _namespace(OFFICIAL_V1, coverage)
+    # Assert
+    assert actual == expected
+
+
+@pytest.mark.parametrize("coverage", COVERAGES)
+def test_custom_namespace_is_byte_identical_to_before(coverage: str) -> None:
+    # Arrange
+    expected = _expected(CUSTOM, coverage)
+    # Act
+    actual = _namespace(CUSTOM, coverage)
+    # Assert
+    assert actual == expected
+
+
+@pytest.mark.parametrize("official", [OFFICIAL_V1, OFFICIAL_V2])
+def test_custom_url_is_not_merged_with_the_official_pair(official: str) -> None:
+    # Arrange
+    custom = _namespace(CUSTOM, "all")
+    # Act
+    official_namespace = _namespace(official, "all")
+    # Assert
+    assert custom != official_namespace
+
+
+def test_distinct_custom_urls_are_not_merged() -> None:
+    # Arrange
+    custom = _namespace(CUSTOM, "all")
+    # Act
+    other = _namespace(OTHER_CUSTOM, "all")
+    # Assert
+    assert custom != other
+
+
+@pytest.fixture
+async def corrupt_boundary(fake_redis: FakeAsyncRedis) -> ObservationBoundary:
+    key = f"polymarket:ingest:{_namespace(OFFICIAL_V1, 'all')}:checkpoint"
+    await write_hash(fake_redis, key, {"schema_version": "999", "boundary_time": "1"})
+    return _boundary(fake_redis, OFFICIAL_V2)
+
+
+def test_corrupt_checkpoint_uses_the_shared_key(corrupt_boundary: ObservationBoundary) -> None:
+    # Arrange
+    key = f"polymarket:ingest:{_namespace(OFFICIAL_V1, 'all')}:checkpoint"
+    # Act
+    actual = corrupt_boundary.checkpoint_key
+    # Assert
+    assert actual == key
+
+
+async def test_corrupt_checkpoint_on_the_shared_key_raises_and_is_never_cleared(
+    corrupt_boundary: ObservationBoundary,
+) -> None:
+    # Arrange
+    boundary = corrupt_boundary
+    # Act / Assert
+    with pytest.raises(BoundarySchemaError):
+        await boundary.load()
+
+
+async def test_corrupt_checkpoint_remains_after_failed_load(
+    corrupt_boundary: ObservationBoundary, fake_redis: FakeAsyncRedis
+) -> None:
+    # Arrange
+    with suppress(BoundarySchemaError):
+        await corrupt_boundary.load()
+    # Act
+    exists = await fake_redis.exists(corrupt_boundary.checkpoint_key)
+    # Assert
+    assert exists == 1
