@@ -198,46 +198,63 @@ def _response_cursor(index: int, terminal_at: int | None) -> str | None:
     return f"c{index}"
 
 
-class TestReferenceEquivalence:
-    @given(_page_scripts())
-    def test_walk_matches_the_independent_oracle(
-        self, case: tuple[dict[str | None, ScriptedPage], list[bool]]
-    ) -> None:
-        pages, flags = case
-        feed = FakeCursorFeed(
-            {cursor: page.envelope() for cursor, page in pages.items()}, script=_failures(flags)
-        )
-        harness = build_walk(feed)
+@pytest.mark.parametrize(
+    "check", ["cursors", "stop", "rows", "pages_bound", "rows_bound", "budget"]
+)
+@given(_page_scripts())
+def test_walk_matches_the_independent_oracle(
+    check: str, case: tuple[dict[str | None, ScriptedPage], list[bool]]
+) -> None:
+    # Arrange
+    pages, flags = case
+    feed = FakeCursorFeed(
+        {cursor: page.envelope() for cursor, page in pages.items()}, script=_failures(flags)
+    )
+    harness = build_walk(feed)
 
-        try:
-            expected = reference_walk(pages, flags)
-        except V2TransientError:
-            with pytest.raises(V2TransientError):
-                asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
-            return
-        except V2EnvelopeError:
-            with pytest.raises(V2EnvelopeError):
-                asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
-            return
-
-        result = asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
-
-        assert feed.cursors() == list(expected.cursors)
-        assert result.stop_reason is expected.stop_reason
-        assert result.raw_rows == expected.raw_rows
-        assert result.pages_fetched <= MAX_WALK_PAGES
-        assert result.raw_rows <= MAX_WALK_ROWS
-        assert harness.budget.acquires == len(feed.requests)
-
-
-class TestCursorReuse:
-    @given(st.integers(min_value=1, max_value=15))
-    def test_reusing_a_cursor_always_fails(self, reuse_after: int) -> None:
-        pages: dict[str | None, object] = {None: v2_envelope(v2_rows(1), next_cursor="c0")}
-        for index in range(reuse_after):
-            pages[f"c{index}"] = v2_envelope(v2_rows(1), next_cursor=f"c{index + 1}")
-        pages[f"c{reuse_after}"] = v2_envelope(v2_rows(1), next_cursor="c0")
-        harness = build_walk(FakeCursorFeed(pages))
-
-        with pytest.raises(V2PaginationError):
+    # Act
+    try:
+        expected = reference_walk(pages, flags)
+    except V2TransientError:
+        with pytest.raises(V2TransientError):
             asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
+        return
+    except V2EnvelopeError:
+        with pytest.raises(V2EnvelopeError):
+            asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
+        return
+
+    result = asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
+
+    # Assert
+    actual = {
+        "cursors": feed.cursors(),
+        "stop": result.stop_reason,
+        "rows": result.raw_rows,
+        "pages_bound": result.pages_fetched <= MAX_WALK_PAGES,
+        "rows_bound": result.raw_rows <= MAX_WALK_ROWS,
+        "budget": harness.budget.acquires,
+    }
+    reference = {
+        "cursors": list(expected.cursors),
+        "stop": expected.stop_reason,
+        "rows": expected.raw_rows,
+        "pages_bound": True,
+        "rows_bound": True,
+        "budget": len(feed.requests),
+    }
+    assert actual[check] == reference[check]
+
+
+@given(st.integers(min_value=1, max_value=15))
+def test_reusing_a_cursor_always_fails(reuse_after: int) -> None:
+    # Arrange
+    pages: dict[str | None, object] = {None: v2_envelope(v2_rows(1), next_cursor="c0")}
+    for index in range(reuse_after):
+        pages[f"c{index}"] = v2_envelope(v2_rows(1), next_cursor=f"c{index + 1}")
+    pages[f"c{reuse_after}"] = v2_envelope(v2_rows(1), next_cursor="c0")
+    harness = build_walk(FakeCursorFeed(pages))
+
+    # Act / Assert
+    with pytest.raises(V2PaginationError):
+        asyncio.run(harness.walk.run(taker_only=False, start=START, end=END))
