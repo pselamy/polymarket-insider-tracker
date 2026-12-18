@@ -1,0 +1,124 @@
+"""Output and boundary regressions for the alert formatter."""
+
+from dataclasses import replace
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from polymarket_insider_tracker.alerter.formatter import AlertFormatter, truncate_address
+from tests.alerter.test_formatter_disclaimer import _make_assessment
+
+
+@pytest.mark.parametrize("address", ["abcdefghijkl", "abcdefghijklm"])
+def test_address_at_truncation_boundary(address: str) -> None:
+    # Arrange
+    expected = f"{address[:6]}...{address[-4:]}"
+    # Act
+    result = truncate_address(address)
+    # Assert
+    assert result == expected
+
+
+@given(address=st.text(min_size=12), chars=st.integers(min_value=1, max_value=4))
+def test_truncated_address_retains_both_ends(address: str, chars: int) -> None:
+    # Arrange
+    expected = f"{address[:chars + 2]}...{address[-chars:]}"
+    # Act
+    result = truncate_address(address, chars)
+    # Assert
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("title", "slug", "expected"),
+    [("Title", "slug", "Title"), ("", "slug", "slug"), ("", "", "Unknown Market")],
+)
+@pytest.mark.parametrize("surface", ["discord", "telegram", "plain"])
+def test_market_title_fallbacks(title: str, slug: str, expected: str, surface: str) -> None:
+    # Arrange
+    assessment = _make_assessment(event_title=title, market_slug=slug)
+    # Act
+    alert = AlertFormatter().format(assessment)
+    rendered = {
+        "discord": str(alert.discord_embed),
+        "telegram": alert.telegram_markdown,
+        "plain": alert.plain_text,
+    }[surface]
+    # Assert
+    assert expected in rendered
+
+
+def test_discord_embed_full_shape() -> None:
+    # Arrange
+    assessment = _make_assessment()
+    expected = {
+        "title": "🚨 Suspicious Activity Detected",
+        "color": 16776960,
+        "fields": [
+            {"name": "Wallet", "value": "`0x7a3c...f91d`", "inline": True},
+            {
+                "name": "Risk Score",
+                "value": "0.45 (LOW); alert threshold unavailable",
+                "inline": True,
+            },
+            {
+                "name": "Market",
+                "value": "[Will X happen?](https://polymarket.com/event/will-x-happen)",
+                "inline": False,
+            },
+            {"name": "Trade", "value": "BUY Yes @ $0.650 | $3,250.00", "inline": False},
+            {"name": "Size vs 24h volume", "value": "32.50% of $10,000", "inline": False},
+            {"name": "Signals", "value": "Large Position, Niche Market", "inline": False},
+            {"name": "Confidence", "value": "Size Anomaly: 75%", "inline": False},
+        ],
+        "footer": {
+            "text": "Polymarket Insider Tracker | Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice."
+        },
+        "url": "https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d",
+    }
+    # Act
+    result = AlertFormatter().format(assessment).discord_embed
+    # Assert
+    assert result == expected
+
+
+@pytest.mark.parametrize("surface", ["body", "telegram_markdown", "plain_text"])
+def test_two_signals_are_separated(surface: str) -> None:
+    # Arrange
+    assessment = _make_assessment()
+    # Act
+    result = getattr(AlertFormatter().format(assessment), surface)
+    # Assert
+    assert "Large Position, Niche Market" in result
+
+
+@pytest.mark.parametrize(
+    ("hours", "expected"),
+    [(None, ""), (0.5, " (Age: 30m)"), (1.0, " (Age: 1h)"), (1.5, " (Age: 2h)")],
+)
+def test_wallet_age_boundaries(hours: float | None, expected: str) -> None:
+    # Arrange
+    assessment = _make_assessment(include_fresh=True, age_hours=hours)
+    # Act
+    result = AlertFormatter._format_wallet_age_str(assessment.fresh_wallet_signal)
+    # Assert
+    assert result == expected
+
+
+def test_no_wallet_url_is_added_when_absent() -> None:
+    # Arrange
+    embed: dict[str, object] = {}
+    # Act
+    AlertFormatter._add_discord_wallet_url(embed, {})
+    # Assert
+    assert embed == {}
+
+
+def test_market_field_without_link() -> None:
+    # Arrange
+    trade = replace(_make_assessment().trade_event, event_title="Title")
+    # Act
+    field = AlertFormatter._build_discord_market_field(trade, {})
+    # Assert
+    assert field == {"name": "Market", "value": "Title", "inline": False}
