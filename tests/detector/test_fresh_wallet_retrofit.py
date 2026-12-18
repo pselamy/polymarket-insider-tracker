@@ -114,7 +114,11 @@ def test_constructor_errors_have_exact_message(kwargs: dict[str, int], message: 
 
     # Act
     with pytest.raises(ValueError) as error:
-        FreshWalletDetector(analyzer, **kwargs)
+        FreshWalletDetector(
+            analyzer,
+            max_nonce=kwargs.get("max_nonce"),
+            fresh_transaction_boundary=kwargs.get("fresh_transaction_boundary"),
+        )
 
     # Assert
     assert str(error.value) == message
