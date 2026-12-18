@@ -1,25 +1,28 @@
-# Next featuring-audit soak — watchlist (post-`88bad64`)
+# Next featuring-audit soak — watchlist
 
-**Closed on fix-watch soak** (`17:35:04Z`→`18:20:04Z`, tree `9d03a5d`): share ∈(0,1] **PASS**; hit FE Useful rematerialize **PASS** — see [`fixwatch-soak-20261218.md`](./fixwatch-soak-20261218.md). Remaining rows below are standing Useful/featuring watches for later soaks:
+**Last closed:** fix-watch soak (`17:35:04Z`→`18:20:04Z`, `9d03a5d`) — share ∈(0,1] PASS; FE rematerialize PASS.
 
-| Watch | Expect on new FE rows (`b.v20+`) |
+**Pending code to verify (outcome share + hydrate align):** tree with uncapped `token_id` share + trade hydrate restamp on Useful/FE write.
+
+## Must verify on new FE rows
+
+| Watch | Expect |
 | --- | --- |
-| `insider_knowledge_phase` | Non-null `early`/`mid`/`late` when market open+end present; else `lifecycle_bounds_missing` — **not** `heuristic_uncomputed` |
-| `counterparty_wallets` | Values may persist; `field_status` = `gated_funding_cluster` until exact-funding gate clears (`ok` only when gate ready) |
-| Wash volumes | `volume_24h_ex_wash` / `size_vs_volume_24h_ex_wash` are **numbers**, not JSON strings; status stays `gated_wash` until exclusions complete |
-| Sibling shape | Still `payload.useful` beside `core`; 0 nested |
-| §6 Path A size / cross-market | `similar_size_*` / `exact_size_*` numeric under `ok` (not null+`gated_funding_cluster`); `cross_market_same_event` bool or `event_map_missing`; cluster scores still gated |
-| **`share_of_side_volume`** | **Watch (fix landed):** all FE `ok` values ∈ **(0, 1]**; first print on side → `1.0`; **0** rows `>1` (was 28/99 under prior-only denom) |
-| **FE after `hydrate_upgrade`** | **Watch (fix landed):** when trade/wallet hydrate is `hit`, FE Useful lifetime statuses are `ok` (or honest non-hydrate gates) — **not** stale `gated_hydrate` from a partial-era FE insert; `live_as_of` stays frozen |
+| `share_of_side_volume` | ∈ (0, 1]; **outcome (`token_id`) + same side + uncapped 7d**; first print on that outcome-side → `1.0`; **0** `>1` |
+| Share vs busy markets | Hot markets (&gt;500 priors) still match full 7d SQL sum (no newest-500 bias) |
+| Hydrate honesty | After FE write, `trades.wallet_hydrate_status` matches Useful lifetime gate story (no `partial` trade + `ok` lifetime from a later wallet hit without restamp) |
+| Sibling shape | `payload.useful` beside `core`; 0 nested |
+| Path A size / cross-market | still `ok` numeric / bool; cluster scores gated |
+| Insert queue | pending `insert_time` stays drained (share SQL must not grow the queue) |
 
-Also keep eyes on (non-blocking): monitor-queue drops on restart; FE `wallet_created_at` fill; insert vs `hydrate_upgrade` latency split (replace may add a bit of FE rewrite cost on upgrade).
+## Standing / deferred
 
-## Deferred / decided from fix-watch deep dive
-
-| Item | Decision |
+| Watch | Expect |
 | --- | --- |
-| Share `PRIOR_LIMIT=500` bias | Prefer **no biasing cap** for share (SQL aggregate / uncapped 7d) as long as insert queue does not grow — validate on next soak |
-| Share grain | Prefer **outcome (`token_id`)** over BUY/SELL-side for insider detection (align Data.md + producer) |
-| `size_over_implied_depth` explosions | **Defer** until λ KPI / signed-flow work; keep gated; consider clamp/log then |
-| Skill p ~0 on whales | Analysis stratify; not a producer bug |
-| Trade `partial` vs wallet `hit` vs Useful `ok` | Unify honesty sources so one hydrate story is obvious (restamp trade and/or Useful uses same status as FE write) |
+| `insider_knowledge_phase` | early/mid/late or `lifecycle_bounds_missing` — not `heuristic_uncomputed` |
+| CP / wash / λ | persist under gates until funding / wash exclusions / λ KPI |
+| `size_over_implied_depth` extremes | **Defer** until λ work; stay `gated_lambda` |
+| Skill p ~0 on whales | Analysis stratify; not a soak fail |
+| Upgrade latency | hydrate_upgrade p50 may stay high with FE rewrite; fail only if insert pending climbs |
+
+Also: monitor-queue drops on restart; FE `wallet_created_at` fill.

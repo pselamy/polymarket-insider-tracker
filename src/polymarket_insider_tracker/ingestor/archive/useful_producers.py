@@ -86,6 +86,8 @@ class UsefulBuildInputs:
     co_trading_score: float | None = None
     subject_event_id: str | None = None
     sibling_wallet_fills: Sequence[MarketCountFill] = ()
+    outcome_side_prior: Decimal | None = None
+    outcome_wallet_side_prior: Decimal | None = None
 
 
 def register_useful_producer(spec: ProducerSpec) -> None:
@@ -136,6 +138,8 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             receipt_ok=receipt_ok,
             prior_wallet_fills=inputs.wallet_priors,
             prior_market_fills=inputs.tape_peer_priors,
+            outcome_side_prior=inputs.outcome_side_prior,
+            outcome_wallet_side_prior=inputs.outcome_wallet_side_prior,
         ),
         produce_lifetime_useful(
             wallet_hydrate_status=inputs.wallet_hydrate_status,

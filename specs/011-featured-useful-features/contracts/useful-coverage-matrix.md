@@ -83,7 +83,7 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `bot_cadence_score` | 4 | trade_features | useful_lifetime | `useful.bot_cadence.v1` archive inter-arrival CV | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `secs_since_first_entry` | 5 | trade_features | useful_tape_peers | null when no prior in-market entry | ready | tests/ingestor/test_useful_tape_peers.py |
 | `split_order_pattern` | 5 | trade_features | useful_tape_peers | Partial without enough fills | ready | tests/ingestor/test_useful_tape_peers.py |
-| `share_of_side_volume` | 5 | trade_features | useful_tape_peers | FP-once side window | ready | tests/ingestor/test_useful_tape_peers.py |
+| `share_of_side_volume` | 5 | trade_features | useful_tape_peers | Uncapped 7d outcome (`token_id`)+side; subject included | ready | tests/ingestor/test_useful_tape_peers.py / test_useful_outcome_share.py |
 | `hedged` | 5 | trade_features | useful_tape_peers | Partial without opposite-side evidence | ready | tests/ingestor/test_useful_tape_peers.py |
 | `adding_into_rise` | 5 | trade_features | useful_tape_peers | Partial without prior prints | ready | tests/ingestor/test_useful_tape_peers.py |
 | `co_trading_score` | 6 | trade_features | useful_funding_cluster | tape co-occurrence (`useful.cotrade.v1`); persist under funding gate; never ok+null | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py / test_useful_cotrade_metrics.py |

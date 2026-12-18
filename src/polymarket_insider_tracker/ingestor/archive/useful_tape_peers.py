@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from polymarket_insider_tracker.ingestor.archive.core_bias import FIELD_OK
 from polymarket_insider_tracker.ingestor.archive.core_producers import ProducerResult
+from polymarket_insider_tracker.ingestor.archive.useful_outcome_share import share_from_priors
 
 __all__ = ["produce_tape_peer_useful", "TapePeerFill"]
 
@@ -42,11 +43,20 @@ def produce_tape_peer_useful(
     receipt_ok: bool,
     prior_wallet_fills: Sequence[TapePeerFill],
     prior_market_fills: Sequence[TapePeerFill],
+    outcome_side_prior: Decimal | None = None,
+    outcome_wallet_side_prior: Decimal | None = None,
 ) -> ProducerResult:
     """In-market peers + fills_in_tx honesty."""
     fills_val, fills_status = _fills_in_tx(fills_in_tx, receipt_ok)
     first_entry = _secs_since_first_entry(trade_ts, proxy_wallet, prior_wallet_fills)
-    share, share_status = _share_of_side(side, notional_usdc, proxy_wallet, prior_market_fills)
+    share, share_status = _resolve_share(
+        notional_usdc,
+        side=side,
+        proxy_wallet=proxy_wallet,
+        prior_market_fills=prior_market_fills,
+        outcome_side_prior=outcome_side_prior,
+        outcome_wallet_side_prior=outcome_wallet_side_prior,
+    )
     hedged, hedged_status = _hedged(side, prior_wallet_fills)
     rising, rising_status = _adding_into_rise(side, price, prior_market_fills)
     split, split_status = _split_order(prior_wallet_fills)
@@ -89,32 +99,54 @@ def _secs_since_first_entry(
     return int((trade_ts - first).total_seconds()), FIELD_OK
 
 
-def _share_of_side(
-    side: str,
+def _resolve_share(
     notional: Decimal | None,
-    wallet: str,
-    priors: Sequence[TapePeerFill],
+    *,
+    side: str,
+    proxy_wallet: str,
+    prior_market_fills: Sequence[TapePeerFill],
+    outcome_side_prior: Decimal | None,
+    outcome_wallet_side_prior: Decimal | None,
 ) -> tuple[float | None, str]:
-    """Wallet share of same-side volume so far (subject fill included; ∈ (0, 1])."""
-    if notional is None or notional <= 0:
-        return None, "notional_missing"
-    side_prior, wallet_prior = _side_wallet_notionals(side, wallet, priors)
-    denom = side_prior + notional
-    return float((wallet_prior + notional) / denom), FIELD_OK
+    """Prefer uncapped outcome aggregates; fall back to in-memory priors for unit tests."""
+    if outcome_side_prior is not None and outcome_wallet_side_prior is not None:
+        return share_from_priors(
+            notional,
+            outcome_side_prior=outcome_side_prior,
+            wallet_side_prior=outcome_wallet_side_prior,
+        )
+    side_prior, wallet_prior = _side_wallet_notionals(side, proxy_wallet, prior_market_fills)
+    return share_from_priors(
+        notional, outcome_side_prior=side_prior, wallet_side_prior=wallet_prior
+    )
 
 
 def _side_wallet_notionals(
     side: str, wallet: str, priors: Sequence[TapePeerFill]
 ) -> tuple[Decimal, Decimal]:
-    side_total = Decimal(0)
-    wallet_total = Decimal(0)
+    return _sum_side(side, priors), _sum_wallet_side(side, wallet, priors)
+
+
+def _sum_side(side: str, priors: Sequence[TapePeerFill]) -> Decimal:
+    total = Decimal(0)
     for fill in priors:
-        if fill.side != side or fill.notional_usdc is None:
+        total = _add_if_side(total, side, fill)
+    return total
+
+
+def _sum_wallet_side(side: str, wallet: str, priors: Sequence[TapePeerFill]) -> Decimal:
+    total = Decimal(0)
+    for fill in priors:
+        if fill.proxy_wallet != wallet:
             continue
-        side_total += fill.notional_usdc
-        if fill.proxy_wallet == wallet:
-            wallet_total += fill.notional_usdc
-    return side_total, wallet_total
+        total = _add_if_side(total, side, fill)
+    return total
+
+
+def _add_if_side(total: Decimal, side: str, fill: TapePeerFill) -> Decimal:
+    if fill.side != side or fill.notional_usdc is None:
+        return total
+    return total + fill.notional_usdc
 
 
 def _hedged(side: str, priors: Sequence[TapePeerFill]) -> tuple[bool | None, str]:

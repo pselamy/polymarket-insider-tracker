@@ -372,6 +372,7 @@ async def test_hydrate_upgrade_rewrites_fully_enriched_useful() -> None:
             work_trigger=HYDRATE_UPGRADE_TRIGGER,
         )
         await materialize_fully_enriched_after_arms(context)
+        assert trade.wallet_hydrate_status == "hit"
         rows = (
             (
                 await session.execute(

@@ -20,6 +20,9 @@ from polymarket_insider_tracker.ingestor.archive.useful_cotrade_metrics import (
     co_trading_score_v1,
 )
 from polymarket_insider_tracker.ingestor.archive.useful_market_counts import MarketCountFill
+from polymarket_insider_tracker.ingestor.archive.useful_outcome_share import (
+    load_outcome_side_share_priors,
+)
 from polymarket_insider_tracker.ingestor.archive.useful_producers import (
     UsefulBuildInputs,
     build_useful_producer_result,
@@ -61,8 +64,10 @@ async def build_useful_producer_result_for_trade(session: AsyncSession, trade: T
     funding = await _latest_funding(session, trade.proxy_wallet)
     exact, protocol_only, owner, token = _funding_fields(funding)
     lifetime = await _lifetime_fields(session, trade)
+    _align_trade_hydrate_status(trade, lifetime["hydrate_status"])
     wash, signed = _wash_and_signed(trade, market_priors)
     fills_in_tx = await _fills_in_tx_count(session, trade)
+    side_prior, wallet_prior = await _outcome_share_priors(session, trade)
     inputs = UsefulBuildInputs(
         trade_ts=trade.trade_ts,
         side=str(trade.side or ""),
@@ -108,8 +113,33 @@ async def build_useful_producer_result_for_trade(session: AsyncSession, trade: T
         ),
         subject_event_id=event_id,
         sibling_wallet_fills=sibling_fills,
+        outcome_side_prior=side_prior,
+        outcome_wallet_side_prior=wallet_prior,
     )
     return build_useful_producer_result(inputs)
+
+
+def _align_trade_hydrate_status(trade: TradeModel, hydrate_status: str | None) -> None:
+    """Keep trades.wallet_hydrate_status aligned with the wallet dim Useful used."""
+    if hydrate_status:
+        trade.wallet_hydrate_status = hydrate_status
+
+
+async def _outcome_share_priors(
+    session: AsyncSession, trade: TradeModel
+) -> tuple[Decimal | None, Decimal | None]:
+    token_id = str(trade.token_id or "")
+    side = str(trade.side or "")
+    wallet = str(trade.proxy_wallet or "")
+    if not token_id or not side or not wallet or trade.trade_ts is None:
+        return None, None
+    return await load_outcome_side_share_priors(
+        session,
+        token_id=token_id,
+        side=side,
+        proxy_wallet=wallet,
+        trade_ts=trade.trade_ts,
+    )
 
 
 async def _market_context_ts(
