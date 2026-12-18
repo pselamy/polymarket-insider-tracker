@@ -939,23 +939,15 @@ async def test_gap_at_horizon_remains_open(fake_redis: FakeAsyncRedis) -> None:
         last_request_end=now - 600,
         identities={},
     )
-    poller._provisional = now
-    page = TradesPage(
-        request=TradesRequest(offset=0, taker_only=False, start=0, end=now),
-        rows=(),
-        received_at=clock(),
-        attempts=1,
-        http_status=200,
-        body_sha256="",
-        headers=ResponseHeaders(None, None, None),
-    )
+    server.publish(v2_row(trade_row(timestamp=now)))
 
     # Act
-    await poller._expire_gaps_if_aged(page)
+    await poller.run_cycle()
 
     # Assert
-    assert poller.boundary.checkpoint is not None and poller.boundary.checkpoint.boundary_time == (
-        now - 600
+    assert (poller.state, poller.status.boundary_time) == (
+        IngestionState.POSSIBLE_DATA_LOSS,
+        now - 600,
     )
 
 
