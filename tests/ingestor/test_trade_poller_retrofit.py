@@ -759,13 +759,31 @@ async def test_start_while_running_warns(
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    sleeping = asyncio.Event()
+
+    async def hold_cycle(_delay: float) -> None:
+        sleeping.set()
+        await asyncio.Event().wait()
+
+    poller = TradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=hold_cycle,
     )
-    poller._running = True
+    task = asyncio.create_task(poller.start())
 
     # Act
-    await poller.start()
+    try:
+        async with asyncio.timeout(1):
+            await sleeping.wait()
+        await poller.start()
+    finally:
+        async with asyncio.timeout(1):
+            await poller.stop()
+            await task
 
     # Assert
     assert [record.getMessage() for record in caplog.records] == ["Trade poller already running"]
