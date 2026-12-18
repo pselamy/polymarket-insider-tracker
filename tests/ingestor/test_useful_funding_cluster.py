@@ -17,7 +17,7 @@ def test_no_exact_funder_gates_cluster_but_persists_tape_counterparties() -> Non
     )
     assert result.values["counterparty_wallets"] == ["0xpeer"]
     assert result.values["first_funding_token"] is None
-    assert result.field_status["counterparty_wallets"] == "ok"
+    assert result.field_status["counterparty_wallets"] == "gated_funding_cluster"
     assert result.field_status["first_funding_token"] == "gated_funding_cluster"
     assert result.field_status["same_owner_signer"] == "gated_identity"
 
@@ -31,5 +31,6 @@ def test_exact_funder_and_owner_ready() -> None:
         first_funding_token="USDC.e",
     )
     assert result.values["counterparty_wallets"] == ["0xpeer"]
+    assert result.field_status["counterparty_wallets"] == "ok"
     assert result.values["same_owner_signer"] == "0xowner"
     assert result.field_status["same_owner_signer"] == "ok"

@@ -27,7 +27,9 @@ Define fail-closed analysis-facing readiness for Priority=`Useful` fields. Disti
 | `payload.useful.field_status` | DB JSON | Did we write / defer / error this field? |
 | analysis readiness | derived / exporter / tests | May Priority=Useful analysis use it? |
 
-**Wash / λ rule (FR-007):** Producers MAY write numeric/object fields when partial inputs exist (`field_status=ok` or `deferred` as honest). Analysis readiness MUST remain `gated_wash` / `gated_lambda` until exclusions/inputs are complete. Never promote wash stats into Core in this slice.
+**Wash / λ rule (FR-007):** Producers MAY write numeric/object fields when partial inputs exist (`field_status` may be `gated_wash` / `gated_lambda` while values are non-null). Analysis readiness MUST remain gated until exclusions/inputs are complete. Never promote wash stats into Core in this slice.
+
+**Funding-cluster counterparties:** Tape `counterparty_wallets` MAY persist early as values, but `field_status` MUST follow funding-cluster readiness (`gated_funding_cluster` until exact-funding gate clears)—do not mark `ok` merely because a tape list is non-empty.
 
 ## Fail-closed rules
 

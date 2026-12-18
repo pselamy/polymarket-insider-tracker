@@ -22,11 +22,15 @@ def produce_wash_useful(
     gate = useful_wash_ready(wash_exclusions_complete=wash_exclusions_complete)
     status_code = "ok" if gate.ready else "gated_wash"
     values: dict[str, Any] = {
-        "size_vs_volume_24h_ex_wash": (
-            str(size_vs_volume_24h_ex_wash) if size_vs_volume_24h_ex_wash is not None else None
-        ),
-        "volume_24h_ex_wash": str(volume_24h_ex_wash) if volume_24h_ex_wash is not None else None,
+        "size_vs_volume_24h_ex_wash": _as_float(size_vs_volume_24h_ex_wash),
+        "volume_24h_ex_wash": _as_float(volume_24h_ex_wash),
         "market_wash_share_24h": market_wash_share_24h,
     }
     field_status = dict.fromkeys(values, status_code)
     return ProducerResult(status="gated", values=values, field_status=field_status)
+
+
+def _as_float(value: Decimal | float | None) -> float | None:
+    if value is None:
+        return None
+    return float(value)

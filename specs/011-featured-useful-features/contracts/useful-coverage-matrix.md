@@ -61,7 +61,7 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `size_vs_wallet_median` | 2 | trade_features | useful_lifetime | stratify hydrate; not ready without hit | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `secs_since_market_open` | 2 | trade_features | useful_clocks | null when market open missing | ready | tests/ingestor/test_useful_clocks.py |
 | `hour_et`, `weekday`, `off_hours` | 2 | trade_features | useful_clocks | from trade_ts America/New_York | ready | tests/ingestor/test_useful_clocks.py |
-| `insider_knowledge_phase` | 3 | trade_features | useful_producers | heuristic Partial; not ground truth | ready | tests/ingestor/test_useful_tape_peers.py |
+| `insider_knowledge_phase` | 3 | trade_features | useful_clocks | soft early/mid/late of [open,end]; Partial if bounds missing; not ground truth | ready | tests/ingestor/test_useful_clocks.py |
 | `event_outcome_count` | 3 | markets | native | from markets grain | ready | native cite |
 | `volume_24h_ex_wash` | 3 | trade_features | useful_wash | Partial under featuring; not Core denom | gated_wash | tests/ingestor/test_useful_wash_lambda.py |
 | `market_wash_share_24h` | 3 | trade_features | useful_wash | Partial under featuring | gated_wash | tests/ingestor/test_useful_wash_lambda.py |

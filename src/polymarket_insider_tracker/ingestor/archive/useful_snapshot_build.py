@@ -45,7 +45,7 @@ async def build_useful_producer_result_for_trade(
     session: AsyncSession, trade: TradeModel
 ) -> Any:
     """Async Useful snapshot builder (same pass as Core materialize)."""
-    market_open = await _market_open_ts(session, trade)
+    market_open, market_end = await _market_lifecycle_ts(session, trade)
     market_priors = await _load_market_priors(session, trade)
     wallet_priors = await _load_wallet_priors(session, trade)
     funding = await _latest_funding(session, trade.proxy_wallet)
@@ -60,6 +60,7 @@ async def build_useful_producer_result_for_trade(
         notional_usdc=trade.notional_usdc,
         price=trade.price,
         market_open_ts=market_open,
+        market_end_ts=market_end,
         receipt_status=trade.receipt_status,
         fills_in_tx=fills_in_tx,
         wallet_hydrate_status=lifetime["hydrate_status"],
@@ -86,14 +87,22 @@ async def build_useful_producer_result_for_trade(
     return build_useful_producer_result(inputs)
 
 
-async def _market_open_ts(session: AsyncSession, trade: TradeModel) -> datetime | None:
+async def _market_lifecycle_ts(
+    session: AsyncSession, trade: TradeModel
+) -> tuple[datetime | None, datetime | None]:
     row = await MarketsRepository(session).latest_at_or_before(
         trade.condition_id, trade.trade_ts
     )
     if row is None or not isinstance(row.raw_market_json, dict):
-        return None
+        return None, None
     raw = row.raw_market_json
-    for key in ("createdAt", "created_at", "startDate", "start_date"):
+    open_ts = _first_ts(raw, ("createdAt", "created_at", "startDate", "start_date"))
+    end_ts = _first_ts(raw, ("endDate", "end_date", "closedTime", "closed_time"))
+    return open_ts, end_ts
+
+
+def _first_ts(raw: dict[str, Any], keys: tuple[str, ...]) -> datetime | None:
+    for key in keys:
         parsed = _parse_ts(raw.get(key))
         if parsed is not None:
             return parsed

@@ -39,6 +39,7 @@ def test_build_useful_explains_gated_and_missing() -> None:
     )
     result = build_useful_producer_result(inputs)
     assert result.field_status["secs_since_market_open"] == "market_open_missing"
+    assert result.field_status["insider_knowledge_phase"] == "lifecycle_bounds_missing"
     assert result.field_status["fills_in_tx"] == "receipt_incomplete"
     assert "gated_hydrate" in result.field_status["lifetime_is_first_trade"]
     assert result.field_status["kyle_lambda_1h"] == "gated_lambda"

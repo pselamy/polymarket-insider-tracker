@@ -5,3 +5,14 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 - Use a **scratch** database with an explicit latch (for example `--i-am-using-disposable-db`).
 - Never point spot-checks or rematerialize audits at the burn-in research DB.
 - Append receipts; do not rewrite historical results to imply earlier success.
+
+## Receipts
+
+- [`useful-ops-deep-critical-analysis-20261218.md`](./useful-ops-deep-critical-analysis-20261218.md) — deep critical analysis (011-first) for the ops soak
+- [`useful-ops-deep-census-20261218.json`](./useful-ops-deep-census-20261218.json) — full-wall machine census for that analysis
+- [`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md) — remediations for the three soon-list watches
+- [`useful-ops-proof-20261218.md`](./useful-ops-proof-20261218.md) — featuring-audit live ops proof (`payload["useful"]` beside Core)
+- [`useful-ops-proof-census-20261218.json`](./useful-ops-proof-census-20261218.json) — early (T+4m) census for that soak mark
+- [`converge-phase10-20261217.md`](./converge-phase10-20261217.md) — Phase 10 converge
+- [`useful-spotcheck-20261218T044341Z.md`](./useful-spotcheck-20261218T044341Z.md) — latch-only spot-check script receipt
+- [`fixture-useful-20261217.md`](./fixture-useful-20261217.md) — fixture suite note

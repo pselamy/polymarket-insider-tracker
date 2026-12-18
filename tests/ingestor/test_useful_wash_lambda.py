@@ -20,7 +20,7 @@ def test_wash_persist_early_gated() -> None:
         volume_24h_ex_wash=Decimal("500"),
         market_wash_share_24h=0.1,
     )
-    assert result.values["volume_24h_ex_wash"] == "500"
+    assert result.values["volume_24h_ex_wash"] == 500.0
     assert result.field_status["volume_24h_ex_wash"] == "gated_wash"
 
 
@@ -52,4 +52,4 @@ def test_wash_ex_never_in_core_payload() -> None:
         field_status=wash.field_status,
     )
     assert "size_vs_volume_24h_ex_wash" not in out["core"]["fields"]
-    assert out["useful"]["fields"]["size_vs_volume_24h_ex_wash"] == "2.0"
+    assert out["useful"]["fields"]["size_vs_volume_24h_ex_wash"] == 2.0

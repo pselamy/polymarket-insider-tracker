@@ -60,6 +60,7 @@ class UsefulBuildInputs:
     market_count_priors: Sequence[MarketCountFill]
     tape_peer_priors: Sequence[TapePeerFill]
     wallet_priors: Sequence[TapePeerFill]
+    market_end_ts: datetime | None = None
     lifetime_last_trade_ts: datetime | None = None
     lifetime_volume_usdc: Decimal | None = None
     prior_trade_count: int | None = None
@@ -104,7 +105,9 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
     receipt_ok = inputs.receipt_status in RECEIPT_VALUE_OK
     parts = [
         produce_clock_useful(
-            trade_ts=inputs.trade_ts, market_open_ts=inputs.market_open_ts
+            trade_ts=inputs.trade_ts,
+            market_open_ts=inputs.market_open_ts,
+            market_end_ts=inputs.market_end_ts,
         ),
         produce_market_count_useful(
             trade_ts=inputs.trade_ts,
@@ -183,7 +186,15 @@ def _register_defaults() -> None:
     register_useful_producer(
         ProducerSpec(
             producer_id="useful_clocks",
-            field_ids=frozenset({"hour_et", "weekday", "off_hours", "secs_since_market_open"}),
+            field_ids=frozenset(
+                {
+                    "hour_et",
+                    "weekday",
+                    "off_hours",
+                    "secs_since_market_open",
+                    "insider_knowledge_phase",
+                }
+            ),
             stage="tape_clock",
             run=None,
         )

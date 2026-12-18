@@ -1,0 +1,1630 @@
+{
+  "meta": {
+    "at": "2026-12-18T14:48:38.763660+00:00",
+    "mark": "2026-12-18T05:01:37Z",
+    "end": "2026-12-18T05:46:37Z",
+    "feature_version": "b.v20",
+    "db": "featuring_audit_scratch",
+    "n_rows": 144,
+    "distinct_fully_enriched_oids": 72,
+    "tape_observed_in_wall": 79964,
+    "receipt_status": [
+      {
+        "receipt_status": "not_attempted",
+        "n": 79892
+      },
+      {
+        "receipt_status": "ok",
+        "n": 56
+      },
+      {
+        "receipt_status": "partial",
+        "n": 16
+      }
+    ],
+    "featuring_reason_top": [
+      {
+        "featuring_reason": "regime_no_private_edge",
+        "n": 64539
+      },
+      {
+        "featuring_reason": "below_notional",
+        "n": 12166
+      },
+      {
+        "featuring_reason": "regime_unknown",
+        "n": 3186
+      },
+      {
+        "featuring_reason": "classifier_control",
+        "n": 59
+      },
+      {
+        "featuring_reason": "eligible",
+        "n": 14
+      }
+    ],
+    "fingerprint_versions": {
+      "b.v2": 144
+    },
+    "budget_versions": {
+      "b.v2": 144
+    }
+  },
+  "shape": {
+    "top_level_key_counts": {
+      "core": 144,
+      "useful": 144,
+      "strength": 144
+    },
+    "missing_useful": 0,
+    "missing_core": 0,
+    "useful_nested_in_core": 0,
+    "rollup_status": {
+      "gated": 144
+    },
+    "contracts": {
+      "live_as_of": 72,
+      "fully_enriched": 72
+    },
+    "live_full_pairs": {
+      "both_contracts": 72,
+      "status_mismatch": 0,
+      "field_set_mismatch": 0,
+      "fstatus_mismatch_rows": 19,
+      "value_changed_non_null": {
+        "counterparty_wallets": 46,
+        "lifetime_is_first_trade": 19,
+        "kyle_lambda_1h": 3,
+        "kyle_lambda_24h": 3,
+        "adding_into_rise": 1,
+        "unique_traders_24h": 1,
+        "size_zscore_market": 1,
+        "trades_10m": 1,
+        "trades_1h": 1
+      }
+    },
+    "field_key_count": 48,
+    "matrix_fields_expected": 48,
+    "missing_from_payload": [],
+    "extra_vs_matrix_subset": [],
+    "all_field_status_hist": {
+      "ok": 2043,
+      "gated_hydrate": 1494,
+      "gated_lambda": 720,
+      "gated_funding_cluster": 1440,
+      "hedge_evidence_missing": 50,
+      "heuristic_uncomputed": 144,
+      "missing_lifetime_ts": 144,
+      "missing_lifetime_volume": 144,
+      "gated_wash": 432,
+      "gated_identity": 144,
+      "no_prior_entry": 50,
+      "lifetime_volume_missing": 45,
+      "split_evidence_thin": 62
+    }
+  },
+  "ready_family": {
+    "adding_into_rise": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": null,
+      "bool_true": 69,
+      "bool_false": 75
+    },
+    "fills_in_tx": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "max": 2.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "hedged": {
+      "ok": 94,
+      "non_ok": {
+        "hedge_evidence_missing": 50
+      },
+      "ok_null": 0,
+      "fill_pct": 65.28,
+      "null": 50,
+      "numeric": null,
+      "bool_true": 18,
+      "bool_false": 76
+    },
+    "hour_et": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "insider_knowledge_phase": {
+      "ok": 0,
+      "non_ok": {
+        "heuristic_uncomputed": 144
+      },
+      "ok_null": 0,
+      "fill_pct": 0.0,
+      "null": 144,
+      "numeric": null,
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "off_hours": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": null,
+      "bool_true": 144,
+      "bool_false": 0
+    },
+    "secs_since_first_entry": {
+      "ok": 94,
+      "non_ok": {
+        "no_prior_entry": 50
+      },
+      "ok_null": 0,
+      "fill_pct": 65.28,
+      "null": 50,
+      "numeric": {
+        "n": 94,
+        "min": 1.0,
+        "p50": 139.0,
+        "p90": 378.0,
+        "max": 1641.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "secs_since_market_open": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 80339.0,
+        "p50": 86551.0,
+        "p90": 540712.0,
+        "max": 26975877.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "share_of_side_volume": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 1.6938270253290795e-05,
+        "p50": 0.005341743712594569,
+        "p90": 0.4774559067451019,
+        "max": 417.90494564823507
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "size_zscore_market": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": -2.008741111717323,
+        "p50": 0.34491562686709637,
+        "p90": 3.695195981299469,
+        "max": 5.074970032435131
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "split_order_pattern": {
+      "ok": 82,
+      "non_ok": {
+        "split_evidence_thin": 62
+      },
+      "ok_null": 0,
+      "fill_pct": 56.94,
+      "null": 62,
+      "numeric": null,
+      "bool_true": 82,
+      "bool_false": 0
+    },
+    "trades_10m": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 351.0,
+        "p90": 466.0,
+        "max": 482.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "trades_1h": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 447.0,
+        "p90": 466.0,
+        "max": 482.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "unique_traders_24h": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 2.0,
+        "p50": 120.0,
+        "p90": 213.0,
+        "max": 221.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    },
+    "weekday": {
+      "ok": 144,
+      "non_ok": {},
+      "ok_null": 0,
+      "fill_pct": 100.0,
+      "null": 0,
+      "numeric": {
+        "n": 144,
+        "min": 4.0,
+        "p50": 4.0,
+        "p90": 4.0,
+        "max": 4.0
+      },
+      "bool_true": 0,
+      "bool_false": 0
+    }
+  },
+  "gated_family": {
+    "bot_cadence_score": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "buy_imbalance_1h": {
+      "expected": "gated_lambda",
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "non_null": 140,
+      "null": 4,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": {
+        "n": 140,
+        "min": 0.12833410037121312,
+        "p50": 0.7418059576502635,
+        "p90": 0.9703125569410749,
+        "max": 1.0
+      }
+    },
+    "co_trading_score": {
+      "expected": "gated_funding_cluster",
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "counterparty_wallets": {
+      "expected": "gated_funding_cluster",
+      "status_hist": {
+        "ok": 144
+      },
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "rows_expected_status": 0,
+      "rows_ok": 144,
+      "numeric": null
+    },
+    "first_funding_token": {
+      "expected": "gated_funding_cluster",
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "kyle_lambda_1h": {
+      "expected": "gated_lambda",
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "non_null": 140,
+      "null": 4,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": {
+        "n": 140,
+        "min": -0.008679218590495256,
+        "p50": 4.5037176967939015e-11,
+        "p90": 0.00027942121518355323,
+        "max": 0.006075455721698617
+      }
+    },
+    "kyle_lambda_24h": {
+      "expected": "gated_lambda",
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "non_null": 142,
+      "null": 2,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": {
+        "n": 142,
+        "min": -0.008679218590495256,
+        "p50": 4.5037176967939015e-11,
+        "p90": 0.00027942121518355323,
+        "max": 0.006281934566225866
+      }
+    },
+    "lambda_percentile": {
+      "expected": "gated_lambda",
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_dormancy_days": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_is_first_trade": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 99,
+        "ok": 45
+      },
+      "non_null": 45,
+      "null": 99,
+      "ok_null": 0,
+      "rows_expected_status": 99,
+      "rows_ok": 45,
+      "numeric": null
+    },
+    "lifetime_last_trade_ts": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "missing_lifetime_ts": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 0,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_realized_pnl": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_roi": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_skill_pvalue": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "lifetime_volume_usdc": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "missing_lifetime_volume": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 0,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "market_wash_share_24h": {
+      "expected": "gated_wash",
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      }
+    },
+    "prior_category_win_rate": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "prior_dormancy_after_win": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "same_owner_signer": {
+      "expected": "gated_identity",
+      "status_hist": {
+        "gated_identity": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "share_of_lifetime_volume": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 99,
+        "lifetime_volume_missing": 45
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 99,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "size_over_implied_depth": {
+      "expected": "gated_lambda",
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "size_vs_volume_24h_ex_wash": {
+      "expected": "gated_wash",
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "size_vs_wallet_median": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "volume_24h_ex_wash": {
+      "expected": "gated_wash",
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "wallet_round_trip_share": {
+      "expected": "gated_hydrate",
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    },
+    "wallet_self_cluster_share": {
+      "expected": "gated_funding_cluster",
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "rows_expected_status": 144,
+      "rows_ok": 0,
+      "numeric": null
+    }
+  },
+  "fields": {
+    "adding_into_rise": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "bool": 144
+      },
+      "bool_true": 69,
+      "bool_false": 75,
+      "numeric": null,
+      "matrix_readiness": "ready"
+    },
+    "bot_cadence_score": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "buy_imbalance_1h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 140,
+      "null": 4,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "value_types": {
+        "float": 140
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 140,
+        "min": 0.12833410037121312,
+        "p50": 0.7418059576502635,
+        "p90": 0.9703125569410749,
+        "max": 1.0
+      },
+      "matrix_readiness": "gated_lambda"
+    },
+    "co_trading_score": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "counterparty_wallets": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "list": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "cross_market_same_event": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "exact_size_count_24h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "exact_size_count_5m": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "exact_size_count_72h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "fills_in_tx": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "max": 2.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "first_funding_token": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "hedged": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 94,
+      "null": 50,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 94,
+        "hedge_evidence_missing": 50
+      },
+      "value_types": {
+        "bool": 94
+      },
+      "bool_true": 18,
+      "bool_false": 76,
+      "numeric": null,
+      "matrix_readiness": "ready"
+    },
+    "hour_et": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "insider_knowledge_phase": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "heuristic_uncomputed": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "ready"
+    },
+    "kyle_lambda_1h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 140,
+      "null": 4,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "value_types": {
+        "float": 140
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 140,
+        "min": -0.008679218590495256,
+        "p50": 4.5037176967939015e-11,
+        "p90": 0.00027942121518355323,
+        "max": 0.006075455721698617
+      },
+      "matrix_readiness": "gated_lambda"
+    },
+    "kyle_lambda_24h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 142,
+      "null": 2,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "value_types": {
+        "float": 142
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 142,
+        "min": -0.008679218590495256,
+        "p50": 4.5037176967939015e-11,
+        "p90": 0.00027942121518355323,
+        "max": 0.006281934566225866
+      },
+      "matrix_readiness": "gated_lambda"
+    },
+    "lambda_percentile": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_lambda"
+    },
+    "lifetime_dormancy_days": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_is_first_trade": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 45,
+      "null": 99,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 99,
+        "ok": 45
+      },
+      "value_types": {
+        "bool": 45
+      },
+      "bool_true": 0,
+      "bool_false": 45,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_last_trade_ts": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "missing_lifetime_ts": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_realized_pnl": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_roi": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_skill_pvalue": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "lifetime_volume_usdc": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "missing_lifetime_volume": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "market_wash_share_24h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "value_types": {
+        "float": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      },
+      "matrix_readiness": "gated_wash"
+    },
+    "off_hours": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "bool": 144
+      },
+      "bool_true": 144,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "ready"
+    },
+    "prior_category_win_rate": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "prior_dormancy_after_win": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "same_owner_signer": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_identity": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_identity"
+    },
+    "secs_since_first_entry": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 94,
+      "null": 50,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 94,
+        "no_prior_entry": 50
+      },
+      "value_types": {
+        "int": 94
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 94,
+        "min": 1.0,
+        "p50": 139.0,
+        "p90": 378.0,
+        "max": 1641.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "secs_since_market_open": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 80339.0,
+        "p50": 86551.0,
+        "p90": 540712.0,
+        "max": 26975877.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "share_of_lifetime_volume": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 99,
+        "lifetime_volume_missing": 45
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "share_of_side_volume": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "float": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 1.6938270253290795e-05,
+        "p50": 0.005341743712594569,
+        "p90": 0.4774559067451019,
+        "max": 417.90494564823507
+      },
+      "matrix_readiness": "ready"
+    },
+    "similar_size_count_24h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "similar_size_count_5m": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "similar_size_count_72h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "size_over_implied_depth": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_lambda": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_lambda"
+    },
+    "size_vs_volume_24h_ex_wash": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "value_types": {
+        "str": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_wash"
+    },
+    "size_vs_wallet_median": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "size_zscore_market": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "float": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": -2.008741111717323,
+        "p50": 0.34491562686709637,
+        "p90": 3.695195981299469,
+        "max": 5.074970032435131
+      },
+      "matrix_readiness": "ready"
+    },
+    "split_order_pattern": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 82,
+      "null": 62,
+      "ok_null": 0,
+      "status_hist": {
+        "split_evidence_thin": 62,
+        "ok": 82
+      },
+      "value_types": {
+        "bool": 82
+      },
+      "bool_true": 82,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "ready"
+    },
+    "trades_10m": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 351.0,
+        "p90": 466.0,
+        "max": 482.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "trades_1h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 0.0,
+        "p50": 447.0,
+        "p90": 466.0,
+        "max": 482.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "unique_traders_24h": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 2.0,
+        "p50": 120.0,
+        "p90": 213.0,
+        "max": 221.0
+      },
+      "matrix_readiness": "ready"
+    },
+    "volume_24h_ex_wash": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_wash": 144
+      },
+      "value_types": {
+        "str": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_wash"
+    },
+    "wallet_round_trip_share": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_hydrate": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_hydrate"
+    },
+    "wallet_self_cluster_share": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 0,
+      "null": 144,
+      "ok_null": 0,
+      "status_hist": {
+        "gated_funding_cluster": 144
+      },
+      "value_types": {},
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": null,
+      "matrix_readiness": "gated_funding_cluster"
+    },
+    "weekday": {
+      "n_fields": 144,
+      "n_status": 144,
+      "non_null": 144,
+      "null": 0,
+      "ok_null": 0,
+      "status_hist": {
+        "ok": 144
+      },
+      "value_types": {
+        "int": 144
+      },
+      "bool_true": 0,
+      "bool_false": 0,
+      "numeric": {
+        "n": 144,
+        "min": 4.0,
+        "p50": 4.0,
+        "p90": 4.0,
+        "max": 4.0
+      },
+      "matrix_readiness": "ready"
+    }
+  },
+  "core_side": {
+    "ok_null_by_field": {
+      "last_protocol_funder": 52,
+      "first_protocol_funder": 52
+    },
+    "field_status_hist_top": {
+      "ok": 5031,
+      "funding_lookup_pending": 2088,
+      "funding_lookup_miss": 1168,
+      "wallet_hydrate_pending": 576,
+      "identity_not_produced": 361,
+      "prior_print_absent": 348,
+      "wallet_hydrate_partial": 328,
+      "funding_protocol_only": 200,
+      "funding_route_not_produced": 144,
+      "buy_side_exposure_proxy": 66,
+      "burst_not_formed": 24,
+      "inventory_flat": 12,
+      "archive_priors_absent": 8,
+      "wallet_hydrate_skipped_budget": 8,
+      "volume_window_empty": 4,
+      "category_key_missing": 2
+    },
+    "hydrate_status": {
+      "not_attempted": 72,
+      "partial": 41,
+      "hit": 30,
+      "skipped_budget": 1
+    },
+    "wallet_created_at": {
+      "present": 71,
+      "null": 73,
+      "absent": 0
+    }
+  },
+  "enrichment": {
+    "by_trigger_status": [
+      {
+        "trigger": "classifier_control",
+        "status": "completed",
+        "n": 58
+      },
+      {
+        "trigger": "classifier_control",
+        "status": "pending",
+        "n": 1
+      },
+      {
+        "trigger": "hydrate_upgrade",
+        "status": "completed",
+        "n": 38
+      },
+      {
+        "trigger": "hydrate_upgrade",
+        "status": "pending",
+        "n": 2
+      },
+      {
+        "trigger": "insert_time",
+        "status": "completed",
+        "n": 14
+      }
+    ],
+    "completed_durations": [
+      {
+        "trigger": "classifier_control",
+        "status": "completed",
+        "n": 58,
+        "p50_s": 27.805861999999998,
+        "p90_s": 40.0457939,
+        "max_s": 154.730172,
+        "ge60": 2
+      },
+      {
+        "trigger": "hydrate_upgrade",
+        "status": "completed",
+        "n": 38,
+        "p50_s": 78.49694099999999,
+        "p90_s": 90.10953500000001,
+        "max_s": 99.242176,
+        "ge60": 29
+      },
+      {
+        "trigger": "insert_time",
+        "status": "completed",
+        "n": 14,
+        "p50_s": 0.28696849999999996,
+        "p90_s": 20.3797403,
+        "max_s": 34.234695,
+        "ge60": 0
+      }
+    ]
+  },
+  "log_probes": {
+    "alchemy_rpc_rate_limit": 0,
+    "eth_getLogs_timeout": 0,
+    "invalid_block_range": 0,
+    "funding_trace_incomplete": 0,
+    "monitor_queue_full": 5107,
+    "loss_event": 1,
+    "gamma_422": 45,
+    "unclosed_client_session": 4,
+    "fresh_wallet_signal": 161,
+    "funding_logs_host": "polygon-bor.publicnode.com",
+    "funding_trace_host": "polygon-bor.publicnode.com",
+    "log_bytes": 889205,
+    "log_lines": 5875
+  }
+}

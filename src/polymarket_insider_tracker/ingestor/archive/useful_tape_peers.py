@@ -57,7 +57,6 @@ def produce_tape_peer_useful(
         "hedged": hedged,
         "adding_into_rise": rising,
         "split_order_pattern": split,
-        "insider_knowledge_phase": None,
     }
     field_status = {
         "fills_in_tx": fills_status,
@@ -66,7 +65,6 @@ def produce_tape_peer_useful(
         "hedged": hedged_status,
         "adding_into_rise": rising_status,
         "split_order_pattern": split_status,
-        "insider_knowledge_phase": "heuristic_uncomputed",
     }
     return ProducerResult(status="partial", values=values, field_status=field_status)
 
