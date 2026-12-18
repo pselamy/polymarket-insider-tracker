@@ -9,7 +9,7 @@ import httpx
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from scripts.spec004_evidence import t027_capture, t027_cli, t027_guard, t027_walk
+from scripts.spec004_evidence import t027_budget, t027_capture, t027_cli, t027_guard, t027_walk
 
 
 @given(st.integers(min_value=0, max_value=1_000_000))
@@ -176,6 +176,8 @@ def test_history_attaches_allow_list_before_transport(
         out=tmp_path / "walks",
         raw_dir=None,
     )
+    ledger = t027_budget.RequestBudget(tmp_path, "capture", create=True)
+    asyncio.run(ledger(httpx.Request("GET", "https://example.test")))
     monkeypatch.setattr(t027_walk, "first_params", forbidden_params)
 
     # Act / Assert

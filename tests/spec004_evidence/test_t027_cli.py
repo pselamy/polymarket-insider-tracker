@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from argparse import Namespace
 from pathlib import Path
 
+import httpx
 import pytest
 from scripts.spec004_evidence import t027_cli as cli
 from scripts.spec004_evidence import t027_partb as pb
@@ -69,6 +71,10 @@ def test_sample_plan_walk_and_judge_end_to_end(capture: Path, tmp_path: Path) ->
     assert cli.main(args) == 0
     assert json.loads(plan.read_text()) == {"caps": {WALLET: 2}, "total": 2}
 
+    from scripts.spec004_evidence.t027_budget import RequestBudget
+
+    ledger = RequestBudget(tmp_path, "capture", create=True)
+    asyncio.run(ledger(httpx.Request("GET", "https://example.test")))
     server = FakeV2TradesServer()
     for raw in ROWS:
         if raw["proxyWallet"] == WALLET:
