@@ -25,7 +25,7 @@ from polymarket_insider_tracker.ingestor.source_types import (
 from polymarket_insider_tracker.ingestor.trade_poller import (
     IngestionState,
     TradePoller,
-    _scrub_poller_text,
+    redact_error,
 )
 from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, RowDisposition
 from tests.fakes import (
@@ -47,7 +47,7 @@ def test_wallet_scrub_has_a_stable_marker(address: str) -> None:
     diagnostic = f"wallet 0x{address} failed"
 
     # Act
-    result = _scrub_poller_text(diagnostic)
+    result = redact_error(diagnostic)
 
     # Assert
     assert result == "wallet 0x… failed"
@@ -59,7 +59,7 @@ def test_query_scrub_has_a_stable_marker(query: str) -> None:
     diagnostic = f"request ?{query} failed"
 
     # Act
-    result = _scrub_poller_text(diagnostic)
+    result = redact_error(diagnostic)
 
     # Assert
     assert result == "request ?… failed"
@@ -71,7 +71,7 @@ def test_port_scrub_has_a_stable_marker(label: str) -> None:
     diagnostic = f"{label} 'token'"
 
     # Act
-    result = _scrub_poller_text(diagnostic)
+    result = redact_error(diagnostic)
 
     # Assert
     assert result == "invalid request port: '***'"
@@ -179,7 +179,7 @@ async def test_failed_state_callback_is_logged(
     )
 
     # Act
-    poller._set_state(IngestionState.RUNNING)
+    await poller.run_cycle()
 
     # Assert
     assert any(
@@ -543,20 +543,37 @@ async def test_empty_responses_accumulate_across_cycles(fake_redis: FakeAsyncRed
     assert poller.status.counts["empty_responses"] == 2
 
 
-async def test_empty_cycle_resets_processing_lag(fake_redis: FakeAsyncRedis) -> None:
+@pytest.mark.parametrize(("extra_cycle", "expected"), [(False, 7.0), (True, 0.0)])
+async def test_empty_cycle_resets_processing_lag(
+    fake_redis: FakeAsyncRedis, extra_cycle: bool, expected: float
+) -> None:
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
-    )
-    poller._tallies.processing_lag = 7.0
 
-    # Act
+    async def slow_callback(_trade: TradeEvent) -> None:
+        clock.advance(7.0)
+
+    poller = TradePoller(
+        slow_callback,
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
+    )
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=1)))
+    await poller.run_cycle()
+    clock.advance(1)
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=2)))
     await poller.run_cycle()
 
+    # Act
+    if extra_cycle:
+        await poller.run_cycle()
+
     # Assert
-    assert poller.status.processing_lag_seconds == 0.0
+    assert poller.status.processing_lag_seconds == expected
 
 
 async def test_poll_uses_saved_boundary_for_start_parameter(fake_redis: FakeAsyncRedis) -> None:
