@@ -1,0 +1,89 @@
+{
+  "mark": "2026-12-18T17:35:04Z",
+  "end": "2026-12-18T18:20:04Z",
+  "n_rows": 270,
+  "contracts": {
+    "live_as_of": 135,
+    "fully_enriched": 135
+  },
+  "useful_present": 270,
+  "nested_under_core": 0,
+  "work_since_mark": [
+    [
+      "classifier_control",
+      "completed",
+      2
+    ],
+    [
+      "classifier_control",
+      "pending",
+      57
+    ],
+    [
+      "hydrate_upgrade",
+      "completed",
+      46
+    ],
+    [
+      "hydrate_upgrade",
+      "pending",
+      16
+    ],
+    [
+      "insert_time",
+      "completed",
+      133
+    ],
+    [
+      "insert_time",
+      "pending",
+      3
+    ],
+    [
+      "regime_upgrade",
+      "pending",
+      4
+    ]
+  ],
+  "hydrate_upgrade_finished": [
+    [
+      "abandoned",
+      2
+    ],
+    [
+      "completed",
+      46
+    ]
+  ],
+  "share": {
+    "status": {
+      "ok": 135
+    },
+    "ok_n": 135,
+    "gt1": 0,
+    "min": 0.0012974109583243694,
+    "max": 0.9992703690253035,
+    "eq1": 0,
+    "in_0_1": 135
+  },
+  "hit_lifetime": {
+    "fe_n": 68,
+    "ok_first_trade": 68,
+    "gated_hydrate_stale": 0,
+    "other": {},
+    "dorm_by_hyd": {
+      "hit": {
+        "ok": 68
+      },
+      "partial": {
+        "gated_hydrate": 51,
+        "ok": 15
+      },
+      "skipped_budget": {
+        "ok": 1
+      }
+    },
+    "stale_samples": [],
+    "fe_mat_after_or_at_hit_known_ok": 66
+  }
+}

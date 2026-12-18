@@ -15,6 +15,8 @@ Disposable receipts and spot-check outputs for Phase B.2 Useful live here.
 - [`maxfill-soak-deep-census-20261218.json`](./maxfill-soak-deep-census-20261218.json) — full-wall machine census (all Useful fields)
 - [`maxfill-soak-deep-critical-analysis-20261218.md`](./maxfill-soak-deep-critical-analysis-20261218.md) — deep critical analysis of the max-fill soak
 - [`fixwatch-soak-start-20261218.md`](./fixwatch-soak-start-20261218.md) — share + FE rematerialize verification soak start (`9d03a5d`)
+- [`fixwatch-soak-20261218.md`](./fixwatch-soak-20261218.md) — fix-watch soak final (both watches PASS)
+- [`fixwatch-soak-census-20261218.json`](./fixwatch-soak-census-20261218.json) — machine census for that soak
 - [`useful-ops-deep-critical-analysis-20261218.md`](./useful-ops-deep-critical-analysis-20261218.md) — deep critical analysis (011-first) for the ops soak
 - [`useful-ops-deep-census-20261218.json`](./useful-ops-deep-census-20261218.json) — full-wall machine census for that analysis
 - [`useful-ops-watch-fixes-20261218.md`](./useful-ops-watch-fixes-20261218.md) — remediations for the three soon-list watches

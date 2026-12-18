@@ -1,6 +1,6 @@
 # Next featuring-audit soak — watchlist (post-`88bad64`)
 
-**In progress:** fix-watch soak mark `2026-12-18T17:35:04Z` → `18:20:04Z` on tree `9d03a5d` ([`fixwatch-soak-start-20261218.md`](./fixwatch-soak-start-20261218.md)). Verify these on post-mark FE rows:
+**Closed on fix-watch soak** (`17:35:04Z`→`18:20:04Z`, tree `9d03a5d`): share ∈(0,1] **PASS**; hit FE Useful rematerialize **PASS** — see [`fixwatch-soak-20261218.md`](./fixwatch-soak-20261218.md). Remaining rows below are standing Useful/featuring watches for later soaks:
 
 | Watch | Expect on new FE rows (`b.v20+`) |
 | --- | --- |
