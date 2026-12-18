@@ -6,6 +6,8 @@
 
 ---
 
+**2026-12-18 amendment (PIT-DEC-032, #330):** The deduplication window now requires a positive integer; zero is rejected at configuration load. Historical `ge=0` descriptions below describe the earlier baseline and are superseded by the [configuration contract](contracts/configuration-and-operations.md).
+
 ## Summary
 
 Deliver an unambiguous, truthful, fully verified flat command-line product (`polymarket-insider-tracker`, matching `python -m polymarket_insider_tracker`) that closes all **23 OPEN** functional and non-functional requirement rows in `spec.md` (matching [checklists/requirements.md](checklists/requirements.md)) plus the mandatory co-update to delivered row `FR-049` (and `FR-022` spelling alignment):

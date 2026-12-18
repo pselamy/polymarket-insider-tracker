@@ -326,6 +326,13 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Revisit trigger:** New evidence of an unaccounted security requirement or a future owner decision to restore a retired outcome.
 - **Source:** Owner, in conversation with the supervising session on 2026-12-17; verbatim answer: "yes" to "Should I retire those 33 inventory items, and close #244 and #251 on GitHub?"
 
+## PIT-DEC-032 — Require a positive delivery deduplication window
+
+- **Status:** Confirmed by owner (2026-12-18).
+- **Decision:** Reject `DETECTOR_DEDUP_WINDOW_SECONDS=0` at configuration load with `gt=0` and a clear validation message; do not introduce a deduplication-disabled mode. Operators using zero must choose a positive value.
+- **Reason:** Redis requires a positive expiry, so invalid configuration must fail before delivery.
+- **Source:** Owner decision adopting the supervisor recommendation for [#330](https://github.com/pselamy/polymarket-insider-tracker/issues/330): "You can choose all your recommended options for those."
+
 ## Open decisions
 
 None at present.

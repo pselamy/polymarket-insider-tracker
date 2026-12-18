@@ -215,6 +215,8 @@ def _print_validation_errors(exc: ValidationError) -> None:
     for error in exc.errors():
         field = _format_error_field(error["loc"])
         msg = _sanitized_validation_message(str(error["msg"]))
+        if field == "DETECTOR_DEDUP_WINDOW_SECONDS" and error["type"] == "greater_than":
+            msg = "Input should be greater than 0"
         print(f"  {field}: {msg}", file=sys.stderr)
 
 
