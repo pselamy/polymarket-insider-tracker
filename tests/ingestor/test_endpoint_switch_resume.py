@@ -10,6 +10,7 @@ cursor-envelope ``FakeV2TradesServer``.
 
 from __future__ import annotations
 
+import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
 from polymarket_insider_tracker.config import PolymarketSettings
@@ -82,11 +83,16 @@ async def _zset(redis: FakeAsyncRedis, key: str) -> dict[str, int]:
 
 
 class TestEndpointSwitchResume:
-    async def test_first_v2_cycle_resumes_the_v1_checkpoint_and_window(self) -> None:
+    @pytest.mark.parametrize(
+        "check",
+        ["first_origin", "checkpoint_key", "origin", "time", "delivered", "losses", "window"],
+    )
+    async def test_first_v2_cycle_resumes_the_v1_checkpoint_and_window(self, check: str) -> None:
+        # Arrange
         clock = FakeClock(NOW)
         redis = FakeAsyncRedis(server=FakeServer())
         first = await _run_v1_cycle(clock, redis)
-        assert first.status.boundary_origin is BoundaryOrigin.FIRST_START
+        first_origin = first.status.boundary_origin
         checkpoint_key = first.boundary.checkpoint_key
         identities_key = first.boundary.identities_key
         window_before = await _zset(redis, identities_key)
@@ -96,17 +102,27 @@ class TestEndpointSwitchResume:
         second_callback = RecordingTradeCallback()
         second = _poller(v2_server, clock, redis, _polymarket(OFFICIAL_V2), second_callback)
 
+        # Act
         await second.run_cycle()
-
-        assert second.boundary.checkpoint_key == checkpoint_key
-        assert second.status.boundary_origin is BoundaryOrigin.PROVEN
-        assert second.status.boundary_time == T0 + 1
-        assert second_callback.timestamps() == [T0 + 1]
-        assert second.status.loss_events == ()
         window_after = await _zset(redis, identities_key)
-        assert set(window_before) <= set(window_after)
 
-    async def test_v2_with_a_different_coverage_does_not_resume_the_v1_checkpoint(self) -> None:
+        # Assert
+        checks = {
+            "first_origin": first_origin is BoundaryOrigin.FIRST_START,
+            "checkpoint_key": second.boundary.checkpoint_key == checkpoint_key,
+            "origin": second.status.boundary_origin is BoundaryOrigin.PROVEN,
+            "time": second.status.boundary_time == T0 + 1,
+            "delivered": second_callback.timestamps() == [T0 + 1],
+            "losses": second.status.loss_events == (),
+            "window": set(window_before) <= set(window_after),
+        }
+        assert checks[check]
+
+    @pytest.mark.parametrize("check", ["checkpoint_key", "origin"])
+    async def test_v2_with_a_different_coverage_does_not_resume_the_v1_checkpoint(
+        self, check: str
+    ) -> None:
+        # Arrange
         clock = FakeClock(NOW)
         redis = FakeAsyncRedis(server=FakeServer())
         first = await _run_v1_cycle(clock, redis)
@@ -121,7 +137,12 @@ class TestEndpointSwitchResume:
             RecordingTradeCallback(),
         )
 
+        # Act
         await switched.run_cycle()
 
-        assert switched.boundary.checkpoint_key != first.boundary.checkpoint_key
-        assert switched.status.boundary_origin is BoundaryOrigin.FIRST_START
+        # Assert
+        checks = {
+            "checkpoint_key": switched.boundary.checkpoint_key != first.boundary.checkpoint_key,
+            "origin": switched.status.boundary_origin is BoundaryOrigin.FIRST_START,
+        }
+        assert checks[check]
