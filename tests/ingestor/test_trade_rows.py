@@ -203,6 +203,44 @@ class TestStrictParsing:
 
 
 class TestCompositeIdentity:
+    @pytest.mark.parametrize("field", ["price", "size"])
+    def test_signed_zero_spellings_share_an_identity(self, field: str) -> None:
+        # Arrange
+        positive = trade_row(timestamp=NOW)
+        negative = dict(positive)
+        positive[field], negative[field] = "0", "-0"
+
+        # Act
+        identities = (_observation(positive).identity, _observation(negative).identity)
+
+        # Assert
+        assert identities[0] == identities[1]
+
+    @pytest.mark.parametrize("value", ["-0", "-0E-18", "-0E+14", "0E-18"])
+    def test_zero_canonicalizes_without_sign_or_exponent(self, value: str) -> None:
+        # Arrange
+        number = Decimal(value)
+
+        # Act
+        rendered = canonical_decimal(number)
+
+        # Assert
+        assert rendered == "0"
+
+    @given(st.integers(min_value=0, max_value=10**9), st.integers(min_value=0, max_value=9))
+    def test_equal_bounded_decimals_have_equal_canonical_text(
+        self, coefficient: int, scale: int
+    ) -> None:
+        # Arrange
+        first = Decimal(coefficient).scaleb(-scale)
+        second = Decimal((int(coefficient == 0), first.as_tuple().digits + (0,), -scale - 1))
+
+        # Act
+        rendered = (canonical_decimal(first), canonical_decimal(second))
+
+        # Assert
+        assert rendered[0] == rendered[1]
+
     def test_decimal_canonicalization_unifies_equivalent_spellings(self) -> None:
         assert canonical_decimal(Decimal("0.50")) == "0.5"
         assert canonical_decimal(Decimal("100")) == "100"
