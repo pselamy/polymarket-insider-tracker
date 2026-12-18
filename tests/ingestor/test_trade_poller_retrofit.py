@@ -7,6 +7,7 @@ from fakeredis import FakeAsyncRedis
 from hypothesis import given
 from hypothesis import strategies as st
 
+from polymarket_insider_tracker.config import TradesCoverage
 from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.observation_boundary import (
     BoundaryOrigin,
@@ -698,3 +699,37 @@ async def test_provisional_page_reports_provider_lag(fake_redis: FakeAsyncRedis)
 
     # Assert
     assert poller.status.provider_lag_seconds == 3
+
+
+async def test_taker_only_coverage_reaches_the_provider(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    settings = make_test_settings().polymarket.model_copy(
+        update={"trades_coverage": TradesCoverage.TAKER_ONLY}
+    )
+    poller = build_poller(server, clock, fake_redis, settings, RecordingTradeCallback())
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert server.requests[0].params["taker_only"] == "true"
+
+
+async def test_boundary_write_uses_injected_clock(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    server.publish(v2_row(trade_row(timestamp=int(clock()))))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert poller.boundary.checkpoint is not None and poller.boundary.checkpoint.written_at == int(
+        clock()
+    )
