@@ -4,7 +4,8 @@ import logging
 
 import pytest
 from fakeredis import FakeAsyncRedis
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from polymarket_insider_tracker.ingestor.observation_boundary import LossEvent, LossReason
 from polymarket_insider_tracker.ingestor.trade_poller import (
