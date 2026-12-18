@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from polymarket_insider_tracker.alerter.formatter import AlertFormatter, truncate_address
-from tests.alerter.test_formatter_disclaimer import _make_assessment
+from tests.alerter.test_formatter_disclaimer import make_assessment
 
 
 @pytest.mark.parametrize("address", ["abcdefghijkl", "abcdefghijklm"])
@@ -37,7 +37,7 @@ def test_truncated_address_retains_both_ends(address: str, chars: int) -> None:
 @pytest.mark.parametrize("surface", ["discord", "telegram", "plain"])
 def test_market_title_fallbacks(title: str, slug: str, expected: str, surface: str) -> None:
     # Arrange
-    assessment = _make_assessment(event_title=title, market_slug=slug)
+    assessment = make_assessment(event_title=title, market_slug=slug)
     # Act
     alert = AlertFormatter().format(assessment)
     rendered = {
@@ -51,7 +51,7 @@ def test_market_title_fallbacks(title: str, slug: str, expected: str, surface: s
 
 def test_discord_embed_full_shape() -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     expected = {
         "title": "🚨 Suspicious Activity Detected",
         "color": 16776960,
@@ -86,7 +86,7 @@ def test_discord_embed_full_shape() -> None:
 @pytest.mark.parametrize("surface", ["body", "telegram_markdown", "plain_text"])
 def test_two_signals_are_separated(surface: str) -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     # Act
     result = getattr(AlertFormatter().format(assessment), surface)
     # Assert
@@ -99,35 +99,35 @@ def test_two_signals_are_separated(surface: str) -> None:
 )
 def test_wallet_age_boundaries(hours: float | None, expected: str) -> None:
     # Arrange
-    assessment = _make_assessment(include_fresh=True, age_hours=hours)
+    assessment = make_assessment(include_fresh=True, age_hours=hours)
     # Act
-    result = AlertFormatter._format_wallet_age_str(assessment.fresh_wallet_signal)
+    result = AlertFormatter().format(assessment).plain_text.splitlines()[3]
     # Assert
-    assert result == expected
+    assert result == f"Wallet: 0x7a3c...f91d{expected}"
 
 
 def test_no_wallet_url_is_added_when_absent() -> None:
     # Arrange
-    embed: dict[str, object] = {}
+    assessment = make_assessment(wallet_address="w" * 6001)
     # Act
-    AlertFormatter._add_discord_wallet_url(embed, {})
+    embed = AlertFormatter().format(assessment).discord_embed
     # Assert
-    assert embed == {}
+    assert "url" not in embed
 
 
 def test_market_field_without_link() -> None:
     # Arrange
-    trade = replace(_make_assessment().trade_event, event_title="Title")
+    assessment = make_assessment(event_title="Title", market_slug="")
     # Act
-    field = AlertFormatter._build_discord_market_field(trade, {})
+    embed = AlertFormatter().format(assessment).discord_embed
     # Assert
-    assert field == {"name": "Market", "value": "Title", "inline": False}
+    assert "'name': 'Market', 'value': 'Title', 'inline': False" in str(embed)
 
 
 @pytest.mark.parametrize("surface", ["body", "plain_text", "telegram_markdown"])
 def test_risk_level_is_rendered_in_each_text_surface(surface: str) -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     expected = r"0\.45 \(LOW\)" if surface == "telegram_markdown" else "0.45 (LOW)"
     # Act
     result = getattr(AlertFormatter().format(assessment), surface)
@@ -137,7 +137,7 @@ def test_risk_level_is_rendered_in_each_text_surface(surface: str) -> None:
 
 def test_telegram_header_and_trade_are_exact() -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     # Act
     lines = AlertFormatter().format(assessment).telegram_markdown.splitlines()
     # Assert
@@ -150,7 +150,7 @@ def test_telegram_header_and_trade_are_exact() -> None:
 
 def test_plain_header_is_exact() -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     # Act
     lines = AlertFormatter().format(assessment).plain_text.splitlines()
     # Assert
@@ -160,7 +160,7 @@ def test_plain_header_is_exact() -> None:
 @pytest.mark.parametrize("surface", ["discord", "telegram", "plain"])
 def test_unknown_market_label_is_exact(surface: str) -> None:
     # Arrange
-    assessment = _make_assessment(event_title="", market_slug="", include_size=False)
+    assessment = make_assessment(event_title="", market_slug="", include_size=False)
     # Act
     alert = AlertFormatter().format(assessment)
     rendered = {
@@ -179,7 +179,7 @@ def test_unknown_market_label_is_exact(surface: str) -> None:
 
 def test_telegram_market_link_is_rendered_inline() -> None:
     # Arrange
-    assessment = _make_assessment()
+    assessment = make_assessment()
     # Act
     lines = AlertFormatter().format(assessment).telegram_markdown.splitlines()
     # Assert
@@ -188,11 +188,11 @@ def test_telegram_market_link_is_rendered_inline() -> None:
 
 def test_wallet_age_just_below_one_hour_uses_sixty_minutes() -> None:
     # Arrange
-    assessment = _make_assessment(include_fresh=True, age_hours=0.99)
+    assessment = make_assessment(include_fresh=True, age_hours=0.99)
     # Act
-    age = AlertFormatter._format_wallet_age_str(assessment.fresh_wallet_signal)
+    line = AlertFormatter().format(assessment).plain_text.splitlines()[3]
     # Assert
-    assert age == " (Age: 59m)"
+    assert line == "Wallet: 0x7a3c...f91d (Age: 59m)"
 
 
 @pytest.mark.parametrize("target", [4096, 4097])
@@ -200,7 +200,7 @@ def test_telegram_message_is_bounded_at_exact_limit(target: int) -> None:
     # Arrange
     from polymarket_insider_tracker.alerter._alert_limits import telegram_length
 
-    base = _make_assessment(outcome="", include_size=False)
+    base = make_assessment(outcome="", include_size=False)
     formatter = AlertFormatter()
     base_length = telegram_length(formatter.format(base).telegram_markdown)
     trade = replace(base.trade_event, outcome="x" * (target - base_length))
@@ -216,7 +216,7 @@ def test_overlong_wallet_link_is_omitted(kind: str, limit: int) -> None:
     # Arrange
     prefix = "https://polygonscan.com/address/"
     wallet = "w" * (limit + 1 - len(prefix))
-    assessment = _make_assessment(wallet_address=wallet, include_size=False)
+    assessment = make_assessment(wallet_address=wallet, include_size=False)
     # Act
     alert = AlertFormatter().format(assessment)
     visible = str(alert.discord_embed) if kind == "discord" else alert.telegram_markdown
@@ -228,7 +228,7 @@ def test_overlong_telegram_market_link_is_omitted() -> None:
     # Arrange
     prefix = "https://polymarket.com/event/"
     slug = "s" * (4097 - len(prefix))
-    assessment = _make_assessment(market_slug=slug, include_size=False)
+    assessment = make_assessment(market_slug=slug, include_size=False)
     # Act
     message = AlertFormatter().format(assessment).telegram_markdown
     # Assert
@@ -240,7 +240,7 @@ def test_discord_omits_overlong_market_link_without_shortening_title() -> None:
     prefix = "https://polymarket.com/event/"
     slug = "s" * (1020 - len(prefix))
     title = "A" * 50
-    assessment = _make_assessment(event_title=title, market_slug=slug, include_size=False)
+    assessment = make_assessment(event_title=title, market_slug=slug, include_size=False)
     # Act
     embed = AlertFormatter().format(assessment).discord_embed
     # Assert
