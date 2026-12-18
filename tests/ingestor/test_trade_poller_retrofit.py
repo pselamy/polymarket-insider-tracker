@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import UTC, datetime
 
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -426,7 +427,7 @@ def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
     ]
 
 
-def test_record_analysis_keeps_zero_as_the_latest_seen_timestamp(
+async def test_record_analysis_keeps_zero_as_the_latest_seen_timestamp(
     fake_redis: FakeAsyncRedis,
 ) -> None:
     # Arrange
@@ -435,13 +436,13 @@ def test_record_analysis_keeps_zero_as_the_latest_seen_timestamp(
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
-    analysis = PageAnalysis(cutoff=0, latest_seen=0)
+    server.publish(v2_row(trade_row(timestamp=0)))
 
     # Act
-    poller._record_analysis(analysis)
+    await poller.run_cycle()
 
     # Assert
-    assert poller._tallies.latest_seen_at == 0
+    assert poller.status.latest_seen_at == datetime.fromtimestamp(0, tz=UTC)
 
 
 @pytest.mark.parametrize("duration", [0.25, 2.0])
@@ -478,20 +479,24 @@ async def test_delivery_accumulates_callback_duration(
 
 async def test_delivery_retains_zero_as_latest_trade_timestamp(fake_redis: FakeAsyncRedis) -> None:
     # Arrange
-    clock = FakeClock(1_788_983_720.0)
+    clock = FakeClock(1.0)
     server = FakeV2TradesServer(clock=clock)
     poller = build_poller(
         server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
     )
-    analysis = PageAnalysis(cutoff=int(clock()))
-    analysis.add_rows([trade_row(timestamp=0)], now=int(clock()))
-    (observation,) = analysis.observations.values()
+    await poller.boundary.advance(
+        boundary_time=-1,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=-1,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=0)))
 
     # Act
-    await poller._deliver_one(observation)
+    await poller.run_cycle()
 
     # Assert
-    assert poller._tallies.last_trade_at == 0
+    assert poller.status.last_trade_at == datetime.fromtimestamp(0, tz=UTC)
 
 
 async def test_callback_failure_logs_short_identity_and_error(
@@ -914,11 +919,17 @@ async def test_lost_restart_clears_pending_check(fake_redis: FakeAsyncRedis) -> 
     )
     server.publish(v2_row(trade_row(timestamp=now)))
 
+    await poller.run_cycle()
+    clock.advance(601)
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=1)))
+
     # Act
     await poller.run_cycle()
 
     # Assert
-    assert poller._restart_check_pending is False
+    assert [event.reason for event in poller.status.loss_events].count(
+        LossReason.RESTART_BEYOND_HORIZON
+    ) == 1
 
 
 async def test_gap_at_horizon_remains_open(fake_redis: FakeAsyncRedis) -> None:
