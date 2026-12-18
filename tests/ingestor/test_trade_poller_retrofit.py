@@ -1,9 +1,13 @@
 """Additional evidence for poller failure reporting."""
 
+import logging
+
 import pytest
 from fakeredis import FakeAsyncRedis
 
-from tests.fakes import FakeClock, FakeV2TradesServer, make_test_settings, server_error
+from polymarket_insider_tracker.ingestor.observation_boundary import LossEvent, LossReason
+from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
+from tests.fakes import FakeClock, FakeV2TradesServer, make_test_settings, server_error, terminal
 from tests.ingestor._poller_harness import RecordingTradeCallback, build_poller
 
 
@@ -43,3 +47,78 @@ async def test_failed_cycle_logs_the_sanitized_error(
         record.getMessage().startswith("acquisition cycle failed: transient failure (HTTP 503)")
         for record in caplog.records
     )
+
+
+async def test_terminal_failure_logs_the_sanitized_error(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    server.fail_next(terminal(403))
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert any(
+        record.levelno == logging.ERROR
+        and record.getMessage().startswith("acquisition stopped: ")
+        and "HTTP 403" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+@pytest.mark.parametrize(
+    ("state", "level"),
+    [
+        (IngestionState.RUNNING, logging.INFO),
+        (IngestionState.DEGRADED, logging.WARNING),
+        (IngestionState.POSSIBLE_DATA_LOSS, logging.ERROR),
+        (IngestionState.FAILED, logging.ERROR),
+    ],
+)
+async def test_state_transition_logs_old_and_new_state_at_expected_level(
+    fake_redis: FakeAsyncRedis,
+    caplog: pytest.LogCaptureFixture,
+    state: IngestionState,
+    level: int,
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    caplog.set_level(logging.INFO)
+
+    # Act
+    poller._set_state(state)
+
+    # Assert
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (level, f"ingestion state: stopped -> {state.value}")
+    ]
+
+
+def test_loss_log_contains_the_interval_reason_and_pages(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    event = LossEvent(
+        from_time=10,
+        to_time=20,
+        reason=LossReason.HORIZON_EXPIRED,
+        detected_at=30,
+        recorded_at=31,
+        pages_examined=3,
+    )
+
+    # Act
+    TradePoller._log_loss(event)
+
+    # Assert
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (logging.ERROR, "loss event recorded: [10, 20] horizon-expired after 3 pages")
+    ]
