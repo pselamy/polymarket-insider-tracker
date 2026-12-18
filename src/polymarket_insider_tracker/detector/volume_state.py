@@ -8,9 +8,10 @@ the verdict is evidence recorded beside the signal.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from fractions import Fraction
 
@@ -133,6 +134,12 @@ def _truncated_reason(marker: dict[str, JsonValue], oversize_numeric: bool) -> s
     return OUT_OF_RANGE if oversize_number else NOT_A_NUMBER
 
 
+def _unrepresentable_volume(text: str) -> Decimal | str:
+    # The significand preserves the nonpositive precedence even when the exponent is too large.
+    significand = Decimal(re.split("[eE]", text)[0])
+    return significand if significand <= 0 else OUT_OF_RANGE
+
+
 def _parse_raw(observation: VolumeObservation) -> Decimal | str:
     """The finite value of the raw volume, or the P4 reason it is not usable as a number."""
     raw = observation.raw
@@ -141,13 +148,19 @@ def _parse_raw(observation: VolumeObservation) -> Decimal | str:
     text = _numeric_text(raw)
     if text is None:
         return NOT_A_NUMBER
-    value = Decimal(text)
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return _unrepresentable_volume(text)
     return value if value.is_finite() else NOT_A_NUMBER
 
 
 def in_range(value: Decimal) -> bool:
     """Section 1.1c: 10^-6 <= value < 10^15 and at most 32 characters in plain notation."""
     if not VOLUME_MIN <= value < VOLUME_LIMIT:
+        return False
+    parts = value.as_tuple()
+    if isinstance(parts.exponent, int) and parts.exponent < 2 - VOLUME_MAX_CHARS:
         return False
     return len(_plain(value)) <= VOLUME_MAX_CHARS
 

@@ -209,10 +209,18 @@ class ClobClient:
     ) -> list[Market]:
         markets: list[Market] = []
         for market_data in market_list:
-            market = Market.from_dict(market_data)
-            if not (active_only and market.closed):
+            market = ClobClient._parse_page_market(market_data)
+            if market is not None and not (active_only and market.closed):
                 markets.append(market)
         return markets
+
+    @staticmethod
+    def _parse_page_market(data: dict[str, object]) -> Market | None:
+        try:
+            return Market.from_dict(data)
+        except ValueError as exc:
+            logger.warning("Skipping invalid market: %s", redact_exception_message(exc))
+            return None
 
     @staticmethod
     def _is_cursor_terminal(next_cursor: str | None) -> bool:

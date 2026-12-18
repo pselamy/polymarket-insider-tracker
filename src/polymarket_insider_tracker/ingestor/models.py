@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Literal, Protocol
 
 from polymarket_insider_tracker.ingestor import _model_shapes as shapes
+from polymarket_insider_tracker.ingestor.numeric_bounds import provider_decimal
 from polymarket_insider_tracker.ingestor.volume_observation import VolumeObservation
 
 
@@ -55,7 +56,7 @@ class Token:
         return cls(
             token_id=str(data["token_id"]),
             outcome=str(data["outcome"]),
-            price=Decimal(str(price)) if price is not None else None,
+            price=provider_decimal(price, price=True) if price is not None else None,
         )
 
 
@@ -104,8 +105,8 @@ class OrderbookLevel:
     def from_dict(cls, data: Mapping[str, object]) -> "OrderbookLevel":
         """Create an OrderbookLevel from a dictionary."""
         return cls(
-            price=Decimal(str(data["price"])),
-            size=Decimal(str(data["size"])),
+            price=provider_decimal(data["price"], price=True),
+            size=provider_decimal(data["size"], price=False),
         )
 
 
@@ -124,11 +125,15 @@ class Orderbook:
     def from_clob_orderbook(cls, orderbook: ClobOrderbook) -> "Orderbook":
         """Create an Orderbook from a py-clob-client orderbook object."""
         bids = tuple(
-            OrderbookLevel(Decimal(str(bid.price)), Decimal(str(bid.size)))
+            OrderbookLevel(
+                provider_decimal(bid.price, price=True), provider_decimal(bid.size, price=False)
+            )
             for bid in (orderbook.bids or [])
         )
         asks = tuple(
-            OrderbookLevel(Decimal(str(ask.price)), Decimal(str(ask.size)))
+            OrderbookLevel(
+                provider_decimal(ask.price, price=True), provider_decimal(ask.size, price=False)
+            )
             for ask in (orderbook.asks or [])
         )
 
@@ -137,7 +142,7 @@ class Orderbook:
             asset_id=str(orderbook.asset_id),
             bids=bids,
             asks=asks,
-            tick_size=Decimal(str(orderbook.tick_size)),
+            tick_size=provider_decimal(orderbook.tick_size, price=True),
         )
 
     @property
@@ -226,8 +231,8 @@ class TradeEvent:
             side=side,
             outcome=str(data.get("outcome", "")),
             outcome_index=shapes.int_field(data.get("outcomeIndex", 0)),
-            price=Decimal(str(data.get("price", 0))),
-            size=Decimal(str(data.get("size", 0))),
+            price=provider_decimal(data.get("price", 0), price=True),
+            size=provider_decimal(data.get("size", 0), price=False),
             timestamp=timestamp,
             asset_id=str(data.get("asset", "")),
             market_slug=str(data.get("slug", "")),

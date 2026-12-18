@@ -530,3 +530,47 @@ def test_a_non_finite_explicit_value_is_not_a_number() -> None:
     verdict = classify_volume(None, evaluated_at=EVALUATED_AT, explicit=Decimal("NaN"))
 
     assert (verdict.state, verdict.reason) == (VolumeState.INVALID, "not_a_finite_number")
+
+
+def test_volume_rejects_unrepresentable_exponent() -> None:
+    # Arrange
+    observation = _stored_at("1e999999999999999999999")
+
+    # Act
+    verdict = _classify(observation)
+
+    # Assert
+    assert (verdict.state, verdict.reason) == (VolumeState.INVALID, "out_of_range")
+
+
+def test_volume_rejects_excessive_plain_precision() -> None:
+    # Arrange
+    value = Decimal("1." + "0" * 100000)
+
+    # Act
+    result = in_range(value)
+
+    # Assert
+    assert result is False
+
+
+@pytest.mark.parametrize(
+    "value", ["-1e999999999999999999999", "0e999999999999999999999", "-1E999999999999999999999"]
+)
+def test_unrepresentable_nonpositive_volume_retains_precedence(value: str) -> None:
+    # Arrange
+    observation = _stored_at(value)
+
+    # Act
+    verdict = _classify(observation)
+
+    # Assert
+    assert verdict.state is VolumeState.NONPOSITIVE
+
+
+def test_volume_accepts_maximum_plain_length() -> None:
+    value = Decimal("0." + "0" * 5 + "1" + "0" * 24)
+
+    result = in_range(value)
+
+    assert result is True

@@ -14,12 +14,13 @@ import json
 from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from enum import StrEnum
 from typing import Literal, TypeVar
 
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
-from polymarket_insider_tracker.shapes import object_mapping
+from polymarket_insider_tracker.ingestor.numeric_bounds import provider_decimal
+from polymarket_insider_tracker.shapes import object_list, object_mapping
 
 IDENTITY_FIELDS: tuple[str, ...] = (
     "transactionHash",
@@ -104,8 +105,33 @@ def canonical_decimal(value: Decimal) -> str:
 
 def row_hash(raw: object) -> str:
     """SHA-256 of the canonical JSON rendering of a raw row."""
-    rendered = json.dumps(raw, sort_keys=True, separators=(",", ":"), default=str)
+    try:
+        rendered = json.dumps(raw, sort_keys=True, separators=(",", ":"), default=str)
+    except ValueError:
+        rendered = json.dumps(
+            _safe_large_integers(raw), sort_keys=True, separators=(",", ":"), default=str
+        )
     return hashlib.sha256(rendered.encode()).hexdigest()
+
+
+def _safe_large_integers(value: object) -> object:
+    if isinstance(value, int) and value.bit_length() > 14000:
+        return {"$integer_hex": hex(value)}
+    return _safe_large_integer_container(value)
+
+
+def _safe_large_integer_container(value: object) -> object:
+    items = object_list(value)
+    if items is not None:
+        return [_safe_large_integers(item) for item in items]
+    return _safe_large_integer_mapping(value)
+
+
+def _safe_large_integer_mapping(value: object) -> object:
+    mapping = object_mapping(value)
+    if mapping is not None:
+        return {key: _safe_large_integers(item) for key, item in mapping.items()}
+    return value
 
 
 def _parse_text(value: object) -> str | None:
@@ -125,14 +151,18 @@ def _parse_side(value: object) -> Side | None:
     return None
 
 
-def _parse_decimal(value: object) -> Decimal | None:
-    if isinstance(value, bool) or value is None:
-        return None
+def _parse_price(value: object) -> Decimal | None:
     try:
-        parsed = Decimal(str(value))
-    except InvalidOperation:
+        return provider_decimal(value, price=True)
+    except ValueError:
         return None
-    return parsed if parsed.is_finite() else None
+
+
+def _parse_size(value: object) -> Decimal | None:
+    try:
+        return provider_decimal(value, price=False)
+    except ValueError:
+        return None
 
 
 def _ascii_timestamp(value: str) -> int | None:
@@ -206,8 +236,8 @@ def _parse_identity_fields(raw: Mapping[object, object]) -> _IdentityFields | In
             condition_id=_required(raw, "conditionId", _parse_text),
             asset=_required(raw, "asset", _parse_text),
             side=_required(raw, "side", _parse_side),
-            price=_required(raw, "price", _parse_decimal),
-            size=_required(raw, "size", _parse_decimal),
+            price=_required(raw, "price", _parse_price),
+            size=_required(raw, "size", _parse_size),
             timestamp=_required(raw, "timestamp", _parse_timestamp),
         )
     except _FieldError as error:
@@ -243,7 +273,7 @@ def observation_identity(fields: _IdentityFields) -> str:
         canonical_decimal(fields.size),
         str(fields.timestamp),
     )
-    return hashlib.sha256("|".join(parts).encode()).hexdigest()
+    return hashlib.sha256("|".join(parts).encode(errors="surrogatepass")).hexdigest()
 
 
 def _build_observation(raw: Mapping[object, object], fields: _IdentityFields) -> TradeObservation:
@@ -285,6 +315,8 @@ def parse_trade_row(raw: object, *, now: int) -> TradeObservation | InvalidRow:
     fields = _parse_identity_fields(row)
     if isinstance(fields, InvalidRow):
         return fields
+    if fields.timestamp > 253402300799:
+        return _invalid(row, "timestamp")
     if fields.timestamp > now + CLOCK_SKEW_ALLOWANCE_SECONDS:
         return _invalid(row, "timestamp", RowDisposition.INVALID_FUTURE_TIMESTAMP)
     return _build_observation(row, fields)

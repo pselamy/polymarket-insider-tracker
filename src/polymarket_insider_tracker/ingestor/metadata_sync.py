@@ -344,7 +344,7 @@ class MarketMetadataSync:
             return None
         try:
             return await self._volumes.merge(MarketMetadata.from_dict(json.loads(cached)))
-        except (json.JSONDecodeError, KeyError) as e:
+        except (ValueError, KeyError) as e:
             logger.warning(
                 "Failed to parse cached market %s: %s",
                 condition_id,
@@ -371,7 +371,7 @@ class MarketMetadataSync:
         if cached:
             try:
                 return await self._volumes.merge(MarketMetadata.from_dict(json.loads(cached)))
-            except (json.JSONDecodeError, KeyError) as e:
+            except (ValueError, KeyError) as e:
                 logger.warning(
                     "Failed to parse cached market %s: %s",
                     condition_id,
@@ -402,7 +402,7 @@ class MarketMetadataSync:
             data = json.loads(cached)
             if data.get("category") == category:
                 return await self._volumes.merge(MarketMetadata.from_dict(data))
-        except (json.JSONDecodeError, KeyError):
+        except (ValueError, KeyError):
             pass
         return None
 
