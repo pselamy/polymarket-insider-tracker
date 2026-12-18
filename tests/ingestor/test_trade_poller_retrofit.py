@@ -786,3 +786,21 @@ async def test_interruptible_operation_registers_its_task(fake_redis: FakeAsyncR
 
     # Assert
     assert registered is True
+
+
+async def test_resolved_outcomes_record_progress(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    now = int(clock())
+    analysis = PageAnalysis(cutoff=now)
+    analysis.add_rows([trade_row(timestamp=now)], now=now)
+
+    # Act
+    await poller._resolve_and_count_outcomes(analysis)
+
+    # Assert
+    assert analysis.resolved_outcomes == 1
