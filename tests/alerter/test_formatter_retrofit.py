@@ -233,3 +233,15 @@ def test_overlong_telegram_market_link_is_omitted() -> None:
     message = AlertFormatter().format(assessment).telegram_markdown
     # Assert
     assert prefix + slug not in message
+
+
+def test_discord_omits_overlong_market_link_without_shortening_title() -> None:
+    # Arrange
+    prefix = "https://polymarket.com/event/"
+    slug = "s" * (1020 - len(prefix))
+    title = "A" * 50
+    assessment = _make_assessment(event_title=title, market_slug=slug, include_size=False)
+    # Act
+    embed = AlertFormatter().format(assessment).discord_embed
+    # Assert
+    assert f"'value': '{title}'" in str(embed)
