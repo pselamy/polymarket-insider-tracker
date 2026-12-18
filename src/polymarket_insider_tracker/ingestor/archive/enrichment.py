@@ -30,6 +30,7 @@ __all__ = [
     "ArmRunner",
     "BudgetLedger",
     "EnrichmentAttemptResult",
+    "FULLY_ENRICHED_REPLACE_TRIGGERS",
     "HYDRATE_UPGRADE_TRIGGER",
     "INSERT_TIME_BACKLOG_PRESSURE",
     "enrich_work_item",
@@ -44,6 +45,8 @@ RPC_ARMS = frozenset({"receipt", "funding"})
 INSERT_TIME_BACKLOG_PRESSURE = 3
 # Lower-priority claim trigger for truncated-hydrate completion (after insert_time/retry).
 HYDRATE_UPGRADE_TRIGGER = "hydrate_upgrade"
+# Triggers that may rewrite fully_enriched (Core+Useful same pass); live_as_of stays frozen.
+FULLY_ENRICHED_REPLACE_TRIGGERS = frozenset({HYDRATE_UPGRADE_TRIGGER, "retry"})
 
 ArmRunner = Callable[["ArmContext"], Awaitable[str]]
 

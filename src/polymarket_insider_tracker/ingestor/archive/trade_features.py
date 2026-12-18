@@ -15,6 +15,7 @@ from polymarket_insider_tracker.storage.repos import FeaturingEnrichmentReposito
 __all__ = [
     "materialize_live_as_of",
     "materialize_fully_enriched",
+    "replace_fully_enriched",
     "merge_core_payload",
     "merge_useful_payload",
 ]
@@ -104,6 +105,28 @@ async def materialize_fully_enriched(
 ) -> TradeFeaturesModel | None:
     """Insert fully_enriched row; refuse in-place overwrite if one already exists."""
     return await FeaturingEnrichmentRepository(session).insert_fully_enriched_features(
+        observation_id=observation_id,
+        trade_ts=trade_ts,
+        feature_version=feature_version,
+        enrichment_budget_version=enrichment_budget_version,
+        fingerprint_version=fingerprint_version,
+        payload=payload,
+        materialized_at=datetime.now(UTC),
+    )
+
+
+async def replace_fully_enriched(
+    session: AsyncSession,
+    *,
+    observation_id: str,
+    trade_ts: datetime,
+    feature_version: str,
+    enrichment_budget_version: str,
+    fingerprint_version: str,
+    payload: object,
+) -> TradeFeaturesModel:
+    """Insert or rewrite fully_enriched after enrichment upgrades; live_as_of stays frozen."""
+    return await FeaturingEnrichmentRepository(session).replace_fully_enriched_features(
         observation_id=observation_id,
         trade_ts=trade_ts,
         feature_version=feature_version,

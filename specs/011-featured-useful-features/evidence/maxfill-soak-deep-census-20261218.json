@@ -1,0 +1,1033 @@
+{
+  "mark": "2026-12-18T16:18:15Z",
+  "end": "2026-12-18T17:03:15Z",
+  "tree": "f474303/656ac49",
+  "n_rows": 198,
+  "contracts": {
+    "live_as_of": 99,
+    "fully_enriched": 99
+  },
+  "distinct_obs": 99,
+  "pairs": 99,
+  "top_keys": {
+    "core": 198,
+    "useful": 198,
+    "strength": 198
+  },
+  "has_core": 198,
+  "has_useful": 198,
+  "nested_under_core": 0,
+  "useful_status": {
+    "gated": 198
+  },
+  "feature_version": {
+    "b.v20": 198
+  },
+  "live_full": {
+    "pairs": 99,
+    "status_mismatch": 0,
+    "key_mismatch": 0,
+    "field_status_mismatch": 80,
+    "value_deltas": {
+      "lifetime_last_trade_ts": 91,
+      "lifetime_volume_usdc": 91,
+      "counterparty_wallets": 77,
+      "lifetime_skill_pvalue": 43,
+      "share_of_lifetime_volume": 41,
+      "lifetime_roi": 41,
+      "lifetime_dormancy_days": 41,
+      "lifetime_realized_pnl": 41,
+      "lifetime_is_first_trade": 25,
+      "wallet_round_trip_share": 19,
+      "size_vs_wallet_median": 19,
+      "bot_cadence_score": 16,
+      "kyle_lambda_1h": 1,
+      "kyle_lambda_24h": 1,
+      "size_over_implied_depth": 1,
+      "adding_into_rise": 1,
+      "share_of_side_volume": 1,
+      "unique_traders_24h": 1,
+      "size_zscore_market": 1,
+      "buy_imbalance_1h": 1,
+      "size_vs_volume_24h_ex_wash": 1,
+      "volume_24h_ex_wash": 1
+    }
+  },
+  "ok_null_fields": {},
+  "fields": {
+    "adding_into_rise": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "prior_prints_absent": 4
+      },
+      "types": {
+        "bool": 194
+      },
+      "bool": {
+        "False": 103,
+        "True": 91
+      }
+    },
+    "bot_cadence_score": {
+      "nonnull": 62,
+      "fill_pct": 31.31,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 62,
+        "cadence_inputs_missing": 13
+      },
+      "types": {
+        "float": 62
+      },
+      "numeric": {
+        "n": 62,
+        "min": 0.06167960215231313,
+        "p50": 0.20977629772215645,
+        "p90": 0.3722633339954199,
+        "max": 0.5000515616928427
+      }
+    },
+    "buy_imbalance_1h": {
+      "nonnull": 180,
+      "fill_pct": 90.91,
+      "ok_null": 0,
+      "status": {
+        "gated_lambda": 198
+      },
+      "types": {
+        "float": 180
+      },
+      "numeric": {
+        "n": 180,
+        "min": -0.6392440516761856,
+        "p50": 0.7963455022431116,
+        "p90": 1.0,
+        "max": 1.0
+      }
+    },
+    "co_trading_score": {
+      "nonnull": 192,
+      "fill_pct": 96.97,
+      "ok_null": 0,
+      "status": {
+        "gated_funding_cluster": 198
+      },
+      "types": {
+        "float": 192
+      },
+      "numeric": {
+        "n": 192,
+        "min": 0.0,
+        "p50": 0.34152849247188866,
+        "p90": 1.0,
+        "max": 1.0
+      }
+    },
+    "counterparty_wallets": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "gated_funding_cluster": 198
+      },
+      "types": {
+        "list": 198,
+        "list_len_1": 134,
+        "list_len_8": 5,
+        "list_len_13": 3,
+        "list_len_12": 1,
+        "list_len_9": 2,
+        "list_len_3": 3,
+        "list_len_2": 20,
+        "list_len_10": 6,
+        "list_len_6": 4,
+        "list_len_4": 4,
+        "list_len_5": 4,
+        "list_len_18": 1,
+        "list_len_7": 2,
+        "list_len_16": 5,
+        "list_len_14": 1,
+        "list_len_25": 1,
+        "list_len_15": 1,
+        "list_len_22": 1
+      }
+    },
+    "cross_market_same_event": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "event_map_missing": 4
+      },
+      "types": {
+        "bool": 194
+      },
+      "bool": {
+        "False": 164,
+        "True": 30
+      }
+    },
+    "exact_size_count_24h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 6.0
+      }
+    },
+    "exact_size_count_5m": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 6.0
+      }
+    },
+    "exact_size_count_72h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 6.0
+      }
+    },
+    "fills_in_tx": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "max": 2.0
+      }
+    },
+    "first_funding_token": {
+      "nonnull": 0,
+      "fill_pct": 0.0,
+      "ok_null": 0,
+      "status": {
+        "gated_funding_cluster": 198
+      },
+      "types": {}
+    },
+    "hedged": {
+      "nonnull": 108,
+      "fill_pct": 54.55,
+      "ok_null": 0,
+      "status": {
+        "hedge_evidence_missing": 90,
+        "ok": 108
+      },
+      "types": {
+        "bool": 108
+      },
+      "bool": {
+        "False": 78,
+        "True": 30
+      }
+    },
+    "hour_et": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 11.0,
+        "p50": 11.0,
+        "p90": 11.0,
+        "max": 12.0
+      }
+    },
+    "insider_knowledge_phase": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "lifecycle_bounds_missing": 4
+      },
+      "types": {
+        "str": 194
+      },
+      "str_top": {
+        "late": 174,
+        "early": 14,
+        "mid": 6
+      }
+    },
+    "kyle_lambda_1h": {
+      "nonnull": 174,
+      "fill_pct": 87.88,
+      "ok_null": 0,
+      "status": {
+        "gated_lambda": 198
+      },
+      "types": {
+        "float": 174
+      },
+      "numeric": {
+        "n": 174,
+        "min": -0.037954806587514364,
+        "p50": 5.200686832284579e-14,
+        "p90": 0.0001648431327842464,
+        "max": 0.059278162819071945
+      }
+    },
+    "kyle_lambda_24h": {
+      "nonnull": 192,
+      "fill_pct": 96.97,
+      "ok_null": 0,
+      "status": {
+        "gated_lambda": 198
+      },
+      "types": {
+        "float": 192
+      },
+      "numeric": {
+        "n": 192,
+        "min": -0.0029491599101114513,
+        "p50": 5.067285335802457e-10,
+        "p90": 0.000318259319417031,
+        "max": 0.006172262183598805
+      }
+    },
+    "lambda_percentile": {
+      "nonnull": 106,
+      "fill_pct": 53.54,
+      "ok_null": 0,
+      "status": {
+        "gated_lambda": 198
+      },
+      "types": {
+        "float": 106
+      },
+      "numeric": {
+        "n": 106,
+        "min": 0.0,
+        "p50": 0.8333333333333334,
+        "p90": 1.0,
+        "max": 1.0
+      }
+    },
+    "lifetime_dormancy_days": {
+      "nonnull": 53,
+      "fill_pct": 26.77,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 53,
+        "missing_lifetime_ts": 22
+      },
+      "types": {
+        "float": 53
+      },
+      "numeric": {
+        "n": 53,
+        "min": 2.3148148148148147e-05,
+        "p50": 0.012916666666666667,
+        "p90": 7.444902777777786,
+        "max": 9.908981481481481
+      }
+    },
+    "lifetime_is_first_trade": {
+      "nonnull": 75,
+      "fill_pct": 37.88,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 75
+      },
+      "types": {
+        "bool": 75
+      },
+      "bool": {
+        "False": 75
+      }
+    },
+    "lifetime_last_trade_ts": {
+      "nonnull": 118,
+      "fill_pct": 59.6,
+      "ok_null": 0,
+      "status": {
+        "missing_lifetime_ts": 80,
+        "ok": 53,
+        "gated_hydrate": 65
+      },
+      "types": {
+        "str": 118
+      },
+      "str_top": {
+        "2026-12-18T16:45:22+00:00": 5,
+        "2026-12-08T19:11:50+00:00": 5,
+        "2026-12-18T16:19:15+00:00": 3,
+        "2026-12-18T15:45:25+00:00": 3,
+        "2026-12-18T16:44:57+00:00": 3
+      }
+    },
+    "lifetime_realized_pnl": {
+      "nonnull": 53,
+      "fill_pct": 26.77,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 53,
+        "realized_pnl_missing": 22
+      },
+      "types": {
+        "float": 53
+      },
+      "numeric": {
+        "n": 53,
+        "min": -149442.24139999982,
+        "p50": 42128.90510000002,
+        "p90": 1785470.7165000003,
+        "max": 4932468.275000001
+      }
+    },
+    "lifetime_roi": {
+      "nonnull": 53,
+      "fill_pct": 26.77,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 53,
+        "roi_inputs_missing": 22
+      },
+      "types": {
+        "float": 53
+      },
+      "numeric": {
+        "n": 53,
+        "min": -0.1393775042516227,
+        "p50": 0.10598965465483863,
+        "p90": 0.8538346779181272,
+        "max": 1.4937420065600513
+      }
+    },
+    "lifetime_skill_pvalue": {
+      "nonnull": 74,
+      "fill_pct": 37.37,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 74,
+        "skill_inputs_missing": 1
+      },
+      "types": {
+        "float": 74
+      },
+      "numeric": {
+        "n": 74,
+        "min": 4.821408213740503e-216,
+        "p50": 0.08069052685692421,
+        "p90": 0.9446741283223812,
+        "max": 0.9998749043768478
+      }
+    },
+    "lifetime_volume_usdc": {
+      "nonnull": 118,
+      "fill_pct": 59.6,
+      "ok_null": 0,
+      "status": {
+        "missing_lifetime_volume": 80,
+        "ok": 53,
+        "gated_hydrate": 65
+      },
+      "types": {
+        "str": 118,
+        "numeric_string": 118
+      },
+      "numeric": {
+        "n": 118,
+        "min": 2621.5407330015537,
+        "p50": 4603149.865460649,
+        "p90": 41129104.74043435,
+        "max": 477371180.8646447
+      }
+    },
+    "market_wash_share_24h": {
+      "nonnull": 192,
+      "fill_pct": 96.97,
+      "ok_null": 0,
+      "status": {
+        "gated_wash": 198
+      },
+      "types": {
+        "float": 192
+      },
+      "numeric": {
+        "n": 192,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      }
+    },
+    "off_hours": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "bool": 198
+      },
+      "bool": {
+        "False": 198
+      }
+    },
+    "prior_category_win_rate": {
+      "nonnull": 0,
+      "fill_pct": 0.0,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 198
+      },
+      "types": {}
+    },
+    "prior_dormancy_after_win": {
+      "nonnull": 0,
+      "fill_pct": 0.0,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 198
+      },
+      "types": {}
+    },
+    "same_owner_signer": {
+      "nonnull": 0,
+      "fill_pct": 0.0,
+      "ok_null": 0,
+      "status": {
+        "gated_identity": 198
+      },
+      "types": {}
+    },
+    "secs_since_first_entry": {
+      "nonnull": 108,
+      "fill_pct": 54.55,
+      "ok_null": 0,
+      "status": {
+        "no_prior_entry": 90,
+        "ok": 108
+      },
+      "types": {
+        "int": 108
+      },
+      "numeric": {
+        "n": 108,
+        "min": 3.0,
+        "p50": 409.5,
+        "p90": 63125.0,
+        "max": 409292.0
+      }
+    },
+    "secs_since_market_open": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "market_open_missing": 4
+      },
+      "types": {
+        "int": 194
+      },
+      "numeric": {
+        "n": 194,
+        "min": 1244.0,
+        "p50": 250906.0,
+        "p90": 35242638.0,
+        "max": 46038889.0
+      }
+    },
+    "share_of_lifetime_volume": {
+      "nonnull": 53,
+      "fill_pct": 26.77,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 53,
+        "lifetime_volume_missing": 22
+      },
+      "types": {
+        "float": 53
+      },
+      "numeric": {
+        "n": 53,
+        "min": 1.1120955560626336e-05,
+        "p50": 0.0018893112692651417,
+        "p90": 0.07431213114625815,
+        "max": 0.23245815470936815
+      }
+    },
+    "share_of_side_volume": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "side_volume_empty": 4
+      },
+      "types": {
+        "float": 194
+      },
+      "numeric": {
+        "n": 194,
+        "min": 8.87318072465298e-05,
+        "p50": 0.2540481248454373,
+        "p90": 11.701823902717827,
+        "max": 460.308990273324
+      }
+    },
+    "similar_size_count_24h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 6.0,
+        "max": 51.0
+      }
+    },
+    "similar_size_count_5m": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 5.300000000000011,
+        "max": 51.0
+      }
+    },
+    "similar_size_count_72h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 6.0,
+        "max": 51.0
+      }
+    },
+    "size_over_implied_depth": {
+      "nonnull": 144,
+      "fill_pct": 72.73,
+      "ok_null": 0,
+      "status": {
+        "gated_lambda": 198
+      },
+      "types": {
+        "float": 144
+      },
+      "numeric": {
+        "n": 144,
+        "min": 4.543320016683808e-08,
+        "p50": 2.3332446685432444,
+        "p90": 4630.173055864649,
+        "max": 159180.40528322483
+      }
+    },
+    "size_vs_volume_24h_ex_wash": {
+      "nonnull": 192,
+      "fill_pct": 96.97,
+      "ok_null": 0,
+      "status": {
+        "gated_wash": 198
+      },
+      "types": {
+        "float": 192
+      },
+      "numeric": {
+        "n": 192,
+        "min": 3.4658634650348245e-05,
+        "p50": 0.2500182881495031,
+        "p90": 9.889724947593352,
+        "max": 295.36786976193724
+      }
+    },
+    "size_vs_wallet_median": {
+      "nonnull": 69,
+      "fill_pct": 34.85,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 69,
+        "wallet_median_missing": 6
+      },
+      "types": {
+        "float": 69
+      },
+      "numeric": {
+        "n": 69,
+        "min": 0.09261831990367694,
+        "p50": 27.107564494854287,
+        "p90": 279.43875058258436,
+        "max": 3499.569844667239
+      }
+    },
+    "size_zscore_market": {
+      "nonnull": 194,
+      "fill_pct": 97.98,
+      "ok_null": 0,
+      "status": {
+        "ok": 194,
+        "size_history_thin": 4
+      },
+      "types": {
+        "float": 194
+      },
+      "numeric": {
+        "n": 194,
+        "min": -1.9732322460664746,
+        "p50": 2.550125380314204,
+        "p90": 3.979283718784079,
+        "max": 6.728469277412191
+      }
+    },
+    "split_order_pattern": {
+      "nonnull": 82,
+      "fill_pct": 41.41,
+      "ok_null": 0,
+      "status": {
+        "split_evidence_thin": 116,
+        "ok": 82
+      },
+      "types": {
+        "bool": 82
+      },
+      "bool": {
+        "True": 82
+      }
+    },
+    "trades_10m": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 22.0,
+        "p90": 454.90000000000003,
+        "max": 477.0
+      }
+    },
+    "trades_1h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 34.0,
+        "p90": 458.0,
+        "max": 477.0
+      }
+    },
+    "unique_traders_24h": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 0.0,
+        "p50": 37.0,
+        "p90": 175.0,
+        "max": 214.0
+      }
+    },
+    "volume_24h_ex_wash": {
+      "nonnull": 192,
+      "fill_pct": 96.97,
+      "ok_null": 0,
+      "status": {
+        "gated_wash": 198
+      },
+      "types": {
+        "float": 192
+      },
+      "numeric": {
+        "n": 192,
+        "min": 33.8560859996,
+        "p50": 4583.6067069991495,
+        "p90": 64130.596061756296,
+        "max": 124870.27102
+      }
+    },
+    "wallet_round_trip_share": {
+      "nonnull": 69,
+      "fill_pct": 34.85,
+      "ok_null": 0,
+      "status": {
+        "gated_hydrate": 123,
+        "ok": 69,
+        "round_trip_inputs_missing": 6
+      },
+      "types": {
+        "float": 69
+      },
+      "numeric": {
+        "n": 69,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 0.01874372147599783,
+        "max": 0.1420061537078079
+      }
+    },
+    "wallet_self_cluster_share": {
+      "nonnull": 0,
+      "fill_pct": 0.0,
+      "ok_null": 0,
+      "status": {
+        "gated_funding_cluster": 198
+      },
+      "types": {}
+    },
+    "weekday": {
+      "nonnull": 198,
+      "fill_pct": 100.0,
+      "ok_null": 0,
+      "status": {
+        "ok": 198
+      },
+      "types": {
+        "int": 198
+      },
+      "numeric": {
+        "n": 198,
+        "min": 4.0,
+        "p50": 4.0,
+        "p90": 4.0,
+        "max": 4.0
+      }
+    }
+  },
+  "wallets": [
+    [
+      "partial",
+      true,
+      true,
+      true,
+      true,
+      true,
+      88
+    ],
+    [
+      "hit",
+      true,
+      true,
+      true,
+      true,
+      false,
+      54
+    ]
+  ],
+  "work": [
+    {
+      "status": "completed",
+      "trigger": "insert_time",
+      "n": 70,
+      "p50": 15.071832,
+      "max": "47.681088"
+    },
+    {
+      "status": "completed",
+      "trigger": "hydrate_upgrade",
+      "n": 50,
+      "p50": 74.77745,
+      "max": "120.679011"
+    },
+    {
+      "status": "pending",
+      "trigger": "classifier_control",
+      "n": 47,
+      "p50": null,
+      "max": null
+    },
+    {
+      "status": "completed",
+      "trigger": "classifier_control",
+      "n": 27,
+      "p50": 34.354422,
+      "max": "52.443440"
+    },
+    {
+      "status": "completed",
+      "trigger": "regime_upgrade",
+      "n": 2,
+      "p50": 24.0930525,
+      "max": "24.354636"
+    },
+    {
+      "status": "pending",
+      "trigger": "hydrate_upgrade",
+      "n": 2,
+      "p50": null,
+      "max": null
+    },
+    {
+      "status": "pending",
+      "trigger": "regime_upgrade",
+      "n": 2,
+      "p50": null,
+      "max": null
+    }
+  ],
+  "insert_duration": {
+    "n": 70,
+    "min": 0.211944,
+    "p50": 15.071832,
+    "p90": 30.109052500000004,
+    "max": 47.681088
+  },
+  "hydrate_upgrade_duration": {
+    "n": 50,
+    "min": 0.593394,
+    "p50": 74.77745,
+    "p90": 100.28367209999999,
+    "max": 120.679011
+  },
+  "field_key_count": 48,
+  "field_keys": [
+    "adding_into_rise",
+    "bot_cadence_score",
+    "buy_imbalance_1h",
+    "co_trading_score",
+    "counterparty_wallets",
+    "cross_market_same_event",
+    "exact_size_count_24h",
+    "exact_size_count_5m",
+    "exact_size_count_72h",
+    "fills_in_tx",
+    "first_funding_token",
+    "hedged",
+    "hour_et",
+    "insider_knowledge_phase",
+    "kyle_lambda_1h",
+    "kyle_lambda_24h",
+    "lambda_percentile",
+    "lifetime_dormancy_days",
+    "lifetime_is_first_trade",
+    "lifetime_last_trade_ts",
+    "lifetime_realized_pnl",
+    "lifetime_roi",
+    "lifetime_skill_pvalue",
+    "lifetime_volume_usdc",
+    "market_wash_share_24h",
+    "off_hours",
+    "prior_category_win_rate",
+    "prior_dormancy_after_win",
+    "same_owner_signer",
+    "secs_since_first_entry",
+    "secs_since_market_open",
+    "share_of_lifetime_volume",
+    "share_of_side_volume",
+    "similar_size_count_24h",
+    "similar_size_count_5m",
+    "similar_size_count_72h",
+    "size_over_implied_depth",
+    "size_vs_volume_24h_ex_wash",
+    "size_vs_wallet_median",
+    "size_zscore_market",
+    "split_order_pattern",
+    "trades_10m",
+    "trades_1h",
+    "unique_traders_24h",
+    "volume_24h_ex_wash",
+    "wallet_round_trip_share",
+    "wallet_self_cluster_share",
+    "weekday"
+  ]
+}

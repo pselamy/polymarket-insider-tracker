@@ -46,7 +46,7 @@ def produce_tape_peer_useful(
     """In-market peers + fills_in_tx honesty."""
     fills_val, fills_status = _fills_in_tx(fills_in_tx, receipt_ok)
     first_entry = _secs_since_first_entry(trade_ts, proxy_wallet, prior_wallet_fills)
-    share, share_status = _share_of_side(side, notional_usdc, prior_market_fills)
+    share, share_status = _share_of_side(side, notional_usdc, proxy_wallet, prior_market_fills)
     hedged, hedged_status = _hedged(side, prior_wallet_fills)
     rising, rising_status = _adding_into_rise(side, price, prior_market_fills)
     split, split_status = _split_order(prior_wallet_fills)
@@ -92,22 +92,29 @@ def _secs_since_first_entry(
 def _share_of_side(
     side: str,
     notional: Decimal | None,
+    wallet: str,
     priors: Sequence[TapePeerFill],
 ) -> tuple[float | None, str]:
+    """Wallet share of same-side volume so far (subject fill included; ∈ (0, 1])."""
     if notional is None or notional <= 0:
         return None, "notional_missing"
-    side_total = _side_notional_total(side, priors)
-    if side_total <= 0:
-        return None, "side_volume_empty"
-    return float(notional / side_total), FIELD_OK
+    side_prior, wallet_prior = _side_wallet_notionals(side, wallet, priors)
+    denom = side_prior + notional
+    return float((wallet_prior + notional) / denom), FIELD_OK
 
 
-def _side_notional_total(side: str, priors: Sequence[TapePeerFill]) -> Decimal:
-    total = Decimal(0)
+def _side_wallet_notionals(
+    side: str, wallet: str, priors: Sequence[TapePeerFill]
+) -> tuple[Decimal, Decimal]:
+    side_total = Decimal(0)
+    wallet_total = Decimal(0)
     for fill in priors:
-        if fill.side == side and fill.notional_usdc is not None:
-            total += fill.notional_usdc
-    return total
+        if fill.side != side or fill.notional_usdc is None:
+            continue
+        side_total += fill.notional_usdc
+        if fill.proxy_wallet == wallet:
+            wallet_total += fill.notional_usdc
+    return side_total, wallet_total
 
 
 def _hedged(side: str, priors: Sequence[TapePeerFill]) -> tuple[bool | None, str]:

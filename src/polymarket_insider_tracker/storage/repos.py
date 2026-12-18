@@ -1462,6 +1462,57 @@ class FeaturingEnrichmentRepository:
             materialized_at=materialized_at,
         )
 
+    async def replace_fully_enriched_features(
+        self,
+        *,
+        observation_id: str,
+        trade_ts: datetime,
+        feature_version: str,
+        enrichment_budget_version: str,
+        fingerprint_version: str,
+        payload: object,
+        materialized_at: datetime,
+    ) -> TradeFeaturesModel:
+        """Insert or overwrite ``fully_enriched`` (never touches ``live_as_of``)."""
+        existing = await self._feature_row(
+            observation_id, trade_ts, feature_version, ORDER_AS_OF_FULLY_ENRICHED
+        )
+        if existing is None:
+            created = await self.insert_fully_enriched_features(
+                observation_id=observation_id,
+                trade_ts=trade_ts,
+                feature_version=feature_version,
+                enrichment_budget_version=enrichment_budget_version,
+                fingerprint_version=fingerprint_version,
+                payload=payload,
+                materialized_at=materialized_at,
+            )
+            assert created is not None
+            return created
+        return await self._overwrite_fully_enriched(
+            existing,
+            enrichment_budget_version=enrichment_budget_version,
+            fingerprint_version=fingerprint_version,
+            payload=payload,
+            materialized_at=materialized_at,
+        )
+
+    async def _overwrite_fully_enriched(
+        self,
+        row: TradeFeaturesModel,
+        *,
+        enrichment_budget_version: str,
+        fingerprint_version: str,
+        payload: object,
+        materialized_at: datetime,
+    ) -> TradeFeaturesModel:
+        row.enrichment_budget_version = enrichment_budget_version
+        row.fingerprint_version = fingerprint_version
+        row.payload = payload
+        row.materialized_at = materialized_at
+        await self.session.flush()
+        return row
+
     async def _insert_features(
         self,
         *,

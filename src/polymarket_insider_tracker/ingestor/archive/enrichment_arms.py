@@ -6,7 +6,11 @@ from polymarket_insider_tracker.constants import RECEIPT_VALUE_OK
 from polymarket_insider_tracker.ingestor.archive.core_snapshot_build import (
     build_core_producer_result,
 )
-from polymarket_insider_tracker.ingestor.archive.enrichment import ArmContext, ArmRunner
+from polymarket_insider_tracker.ingestor.archive.enrichment import (
+    FULLY_ENRICHED_REPLACE_TRIGGERS,
+    ArmContext,
+    ArmRunner,
+)
 from polymarket_insider_tracker.ingestor.archive.fingerprint import (
     FingerprintResult,
     compute_fill_fingerprint,
@@ -21,6 +25,7 @@ from polymarket_insider_tracker.ingestor.archive.trade_features import (
     materialize_live_as_of,
     merge_core_payload,
     merge_useful_payload,
+    replace_fully_enriched,
 )
 from polymarket_insider_tracker.ingestor.archive.useful_snapshot_build import (
     build_useful_producer_result_for_trade,
@@ -110,10 +115,11 @@ async def apply_observation_fingerprint(context: ArmContext, *, receipt_status: 
 
 
 async def materialize_fully_enriched_after_arms(context: ArmContext) -> None:
-    """Insert fully_enriched after funding/hydrate so stored Core matches completed arms.
+    """Write fully_enriched after funding/hydrate so stored Core+Useful match completed arms.
 
-    ``live_as_of`` stays the immutable tip freeze from receipt. ``fully_enriched`` is a
-    separate insert (idempotent; never overwrites). Call only after ARM_ORDER finishes.
+    ``live_as_of`` stays the immutable tip freeze from receipt. ``insert_time`` inserts
+    once; ``hydrate_upgrade`` / ``retry`` rewrite fully_enriched in the same Core+Useful
+    pass (FR-003 / FR-003a). Call only after ARM_ORDER finishes.
     """
     if context.trade.receipt_status not in RECEIPT_VALUE_OK:
         return
@@ -121,7 +127,18 @@ async def materialize_fully_enriched_after_arms(context: ArmContext) -> None:
         return
     result = _fingerprint_from_trade(context)
     payload = await _core_snapshot_payload(context, result)
-    await materialize_fully_enriched(
+    await _persist_fully_enriched(context, result, payload)
+
+
+async def _persist_fully_enriched(
+    context: ArmContext, result: FingerprintResult, payload: dict[str, object]
+) -> None:
+    writer = (
+        replace_fully_enriched
+        if context.work_trigger in FULLY_ENRICHED_REPLACE_TRIGGERS
+        else materialize_fully_enriched
+    )
+    await writer(
         context.session,
         observation_id=context.trade.observation_id,
         trade_ts=context.trade.trade_ts,
