@@ -1068,18 +1068,36 @@ async def test_stop_from_loop_task_signals_without_joining(fake_redis: FakeAsync
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    delivered: list[int] = []
+
+    async def stop_after_delivery(trade: TradeEvent) -> None:
+        delivered.append(int(trade.timestamp.timestamp()))
+        await poller.stop()
+
+    poller = TradePoller(
+        stop_after_delivery,
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
     )
-    poller._running = True
-    poller._loop_task = asyncio.current_task()
+    now = int(clock())
+    await poller.boundary.advance(
+        boundary_time=now - 10,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=now - 10,
+        identities={},
+    )
+    server.publish(v2_row(trade_row(timestamp=now - 10)))
+    server.publish(v2_row(trade_row(timestamp=now, transaction=1)))
 
     # Act
     async with asyncio.timeout(1):
-        await poller.stop()
+        await poller.start()
 
     # Assert
-    assert poller._stop_event.is_set()
+    assert delivered == [now - 10]
 
 
 async def test_loop_can_stop_itself_through_start(
