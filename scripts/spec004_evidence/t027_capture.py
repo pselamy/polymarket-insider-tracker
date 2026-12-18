@@ -29,6 +29,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import IO, Protocol
 
+import httpx
 from redis.asyncio import Redis
 
 from polymarket_insider_tracker.config import PolymarketSettings
@@ -37,6 +38,7 @@ from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import TradeCallback, TradePoller
 from polymarket_insider_tracker.ingestor.trade_rows import canonical_decimal
 from polymarket_insider_tracker.pipeline_components import RedisFactory
+from scripts.spec004_evidence import t027_guard as guard
 
 DESCRIPTION = "T027 Part B ground-truth capture (research.md R09a, protocol v2)."
 
@@ -158,7 +160,14 @@ async def record_status_until(
         supervisor.restart_if_stopped(clock())
 
 
-async def capture(out_dir: Path, duration_seconds: float, redis_url: str) -> None:
+async def capture(
+    out_dir: Path,
+    duration_seconds: float,
+    redis_url: str,
+    authorization_reference: str | None = None,
+    request_budget: int | None = None,
+) -> None:
+    guard.require_authorization(authorization_reference, request_budget)
     out_dir.mkdir(parents=True, exist_ok=False)
     redis = redis_client(redis_url)
     await require_empty(redis)
@@ -167,20 +176,34 @@ async def capture(out_dir: Path, duration_seconds: float, redis_url: str) -> Non
     with (out_dir / "trades.jsonl").open("a") as trades, (out_dir / "status.jsonl").open("a") as st:
         recorder = make_recorder(trades, clock)
         append_line(st, {"at": round(clock(), 3), "event": "start", "settings": CAPTURE_SETTINGS})
-        supervisor = Supervisor(lambda: TradePoller(recorder, redis=redis, settings=settings), st)
-        await record_status_until(supervisor, st, clock() + duration_seconds, clock)
-        await supervisor.stop()
-        append_line(st, status_record(supervisor.poller, clock()) | {"event": "stop"})
+        async with httpx.AsyncClient(event_hooks={"request": [guard.allow_request]}) as client:
+            supervisor = Supervisor(
+                lambda: TradePoller(recorder, redis=redis, settings=settings, http_client=client),
+                st,
+            )
+            await record_status_until(supervisor, st, clock() + duration_seconds, clock)
+            await supervisor.stop()
+            append_line(st, status_record(supervisor.poller, clock()) | {"event": "stop"})
     await redis.aclose()
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=DESCRIPTION)
+    parser.add_argument("--authorization-reference", required=True)
+    parser.add_argument("--request-budget", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--hours", type=float, required=True)
     parser.add_argument("--redis", required=True)
     args = parser.parse_args(argv)
-    asyncio.run(capture(args.out, args.hours * 3600.0, args.redis))
+    asyncio.run(
+        capture(
+            args.out,
+            args.hours * 3600.0,
+            args.redis,
+            args.authorization_reference,
+            args.request_budget,
+        )
+    )
     return 0
 
 
