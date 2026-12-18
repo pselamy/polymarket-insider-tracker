@@ -25,13 +25,13 @@ from typing import IO
 import httpx
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL
+from scripts.spec004_evidence import t027_guard as guard
 from scripts.spec004_evidence import t027_partb as pb
 from scripts.spec004_evidence import t027_walk as tw
 from scripts.spec004_evidence.json_shapes import Obj, as_array, as_int, as_object, as_text
 
 ROWS_PER_PAGE = 1000
 MIN_PAGE_CAP = 2
-MAX_PAGE_CAP = 10
 
 
 def json_lines(path: Path) -> Iterator[Obj]:
@@ -72,7 +72,7 @@ def recorded_pages(paths: Iterable[Path]) -> list[pb.PageRecord]:
 def page_cap(truth_count: int) -> int:
     """Read-1 page cap: enough newest-first pages to cover the window's trades, plus one."""
     needed = -(-truth_count // ROWS_PER_PAGE) + 1
-    return min(MAX_PAGE_CAP, max(MIN_PAGE_CAP, needed))
+    return max(MIN_PAGE_CAP, needed)
 
 
 def read1_plan(capture: Path, document: Obj) -> dict[str, int]:
@@ -80,7 +80,9 @@ def read1_plan(capture: Path, document: Obj) -> dict[str, int]:
     window = pb.window_from(statuses(capture))
     sample = [as_text(a) for a in as_array(document["sample"])]
     truth = sampled_truth(capture, window, sample)
-    return {address: page_cap(len(truth[address])) for address in sample}
+    caps = {address: page_cap(len(truth[address])) for address in sample}
+    guard.require_read1_budget(caps)
+    return caps
 
 
 def read1_walks(prior: Sequence[pb.PageRecord]) -> list[pb.Walk]:
@@ -124,9 +126,12 @@ def plan_caps(path: Path) -> dict[str, int]:
 def walk_command(
     args: argparse.Namespace, client_factory: ClientFactory = httpx.AsyncClient
 ) -> int:
+    guard.require_authorization(args.authorization_reference, args.request_budget)
     document = as_object(json.loads(args.sample.read_text()))
     prior = recorded_pages(args.prior)
     caps = plan_caps(args.plan) if args.read == 1 else read2_plan(prior, time.time())
+    if args.read == 1:
+        guard.require_read1_budget(caps)
     budget = tw.Budget(tw.TOTAL_BUDGET - len(prior))
     with args.out.open("x") as out:
         end = as_int(document["walk_end"])
@@ -142,6 +147,7 @@ async def walk_all(
     budget: tw.Budget,
     out: IO[str],
 ) -> None:
+    client.event_hooks["request"].append(guard.allow_request)
     async with client:
         walker = tw.Walker(
             client=client, read=args.read, end=end, budget=budget, out=out, raw_dir=args.raw_dir
@@ -293,7 +299,7 @@ PROTOCOL_PARAMETERS: Obj = {
     "query": {"url": OFFICIAL_V2_TRADES_URL, "taker_only": "false", "start": "1"},
     "request_budget": tw.TOTAL_BUDGET,
     "min_request_interval_seconds": tw.MIN_INTERVAL_SECONDS,
-    "read1_page_cap": f"clamp(ceil(k/{ROWS_PER_PAGE}) + 1, {MIN_PAGE_CAP}, {MAX_PAGE_CAP})",
+    "read1_page_cap": f"max({MIN_PAGE_CAP}, ceil(k/{ROWS_PER_PAGE}) + 1)",
     "read2_page_cap": "read-1 pages + 1, read-1 complete histories only",
 }
 
@@ -387,6 +393,8 @@ def parser() -> argparse.ArgumentParser:
     sample.add_argument("--seed", type=int, required=True)
     sample.add_argument("--out", type=Path, required=True)
     walk = sub.add_parser("walk")
+    walk.add_argument("--authorization-reference", required=True)
+    walk.add_argument("--request-budget", type=int, required=True)
     walk.add_argument("--sample", type=Path, required=True)
     walk.add_argument("--read", type=int, choices=(1, 2), required=True)
     walk.add_argument("--out", type=Path, required=True)
