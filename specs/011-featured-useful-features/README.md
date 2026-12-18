@@ -1,6 +1,6 @@
 # 011 — Featured Useful Features (Phase B.2)
 
-**Status:** Implemented 2026-12-17 (US1–US6 + polish tasks); G-053 remains **Open** until `$speckit-converge` / close bar.
+**Status:** Implemented (US1–US6 + polish + Path A); **G-053 Closed** 2026-12-18 ([`evidence/g053-close-20261218.md`](./evidence/g053-close-20261218.md)).
 
 **Owns:** Remaining Data.md §§1–6 Priority=`Useful` field delivery so the intended catalog eventually lands after Core-first. Gap **G-053**. Optional stays Optional unless separately approved. Phase C owns §§7–8 labels.
 

@@ -31,6 +31,10 @@ def _trunc_payload(*, trade_count: int = 49000) -> dict[str, object]:
         "resolved_bets": 0,
         "wins": 0,
         "expected_wins": None,
+        "last_trade_ts": None,
+        "lifetime_volume_usdc": 0.0,
+        "realized_pnl_sum": 0.0,
+        "cost_basis_sum": 0.0,
         "closed_sort": "timestamp_asc",
         "truncated": True,
     }

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Implemented 2026-12-17 — G-053 Open until converge
+**Status**: Implemented — **G-053 Closed 2026-12-18** ([`evidence/g053-close-20261218.md`](./evidence/g053-close-20261218.md))
 
 **Input**: User description: "Start Phase B.2 Useful field delivery after soak21 closed S-023 capacity: own every Data.md §§1–6 Priority=Useful row with a coverage matrix, honest producers, and staged analysis-readiness under the same feature_version / fingerprint / order-as-of / Partial / dualism rules as Core; do not redefine Core readiness or promote Optional; keep wash-ex and λ overweight gates honest; leave Phase C labels and execution out of scope."
 

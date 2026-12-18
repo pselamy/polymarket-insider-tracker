@@ -29,9 +29,15 @@ def test_lambda_persist_early_gated() -> None:
         signed_flow_kpi_published=False,
         kyle_lambda_1h=0.02,
         buy_imbalance_1h=0.3,
+        lambda_percentile=0.8,
+        size_over_implied_depth=12.5,
     )
     assert result.values["kyle_lambda_1h"] == 0.02
     assert result.field_status["kyle_lambda_1h"] == "gated_lambda"
+    assert result.values["lambda_percentile"] == 0.8
+    assert result.values["size_over_implied_depth"] == 12.5
+    assert result.field_status["lambda_percentile"] == "gated_lambda"
+    assert result.field_status["size_over_implied_depth"] == "gated_lambda"
 
 
 def test_wash_ex_never_in_core_payload() -> None:

@@ -184,24 +184,27 @@ async def test_walk_hit_tracks_trades_and_closed_positions() -> None:
                         "last_event_at": _END - 10,
                         "avg_price": 0.4,
                         "realized_pnl": 1.2,
+                        "size": 10.0,
                     },
                     {
                         "last_event_at": _END - 5,
                         "avg_price": 0.6,
                         "realized_pnl": -0.2,
+                        "size": 5.0,
                     },
                     {
                         "last_event_at": _END + 5,
                         "avg_price": 0.9,
                         "realized_pnl": 3.0,
+                        "size": 1.0,
                     },
                 ],
                 "pagination": {"next_cursor": None, "has_more": False},
             }
         return {
             "data": [
-                {"timestamp": 1764633600, "conditionId": "m2"},
-                {"timestamp": 1764547200, "conditionId": "m1"},
+                {"timestamp": 1764633600, "conditionId": "m2", "size": 4.0, "price": 0.5},
+                {"timestamp": 1764547200, "conditionId": "m1", "size": 2.0, "price": 0.5},
             ],
             "pagination": {"next_cursor": None, "has_more": False},
         }
@@ -217,6 +220,10 @@ async def test_walk_hit_tracks_trades_and_closed_positions() -> None:
     assert result.payload["trade_count"] == 2
     assert result.payload["market_count"] == 2
     assert result.payload["first_trade_ts"] == 1764547200
+    assert result.payload["last_trade_ts"] == 1764633600
+    assert result.payload["lifetime_volume_usdc"] == pytest.approx(3.0)
     assert result.payload["resolved_bets"] == 2
     assert result.payload["wins"] == 1
     assert result.payload["expected_wins"] == pytest.approx(1.0)
+    assert result.payload["realized_pnl_sum"] == pytest.approx(1.0)
+    assert result.payload["cost_basis_sum"] == pytest.approx(7.0)

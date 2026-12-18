@@ -56,9 +56,9 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `size_zscore_market` | 2 | trade_features | useful_market_counts | needs prior-7d history; biased if featured-only | ready | tests/ingestor/test_useful_market_counts.py |
 | `size_vs_volume_24h_ex_wash` | 2 | trade_features | useful_wash | Partial under featuring; not Core denom | gated_wash | tests/ingestor/test_useful_wash_lambda.py |
 | `kyle_lambda_1h`, `kyle_lambda_24h` | 2 | trade_features | useful_signed_flow | persist early; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py |
-| `lambda_percentile` | 2 | trade_features | useful_signed_flow | persist early; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py |
-| `size_over_implied_depth` | 2 | trade_features | useful_signed_flow | inherits λ nulls; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py |
-| `size_vs_wallet_median` | 2 | trade_features | useful_lifetime | stratify hydrate; not ready without hit | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `lambda_percentile` | 2 | trade_features | useful_signed_flow | `useful.lambda_pct.v1`; persist early; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py / test_useful_signed_flow_metrics.py |
+| `size_over_implied_depth` | 2 | trade_features | useful_signed_flow | `useful.depth.v1`; inherits λ nulls; overweight gated | gated_lambda | tests/ingestor/test_useful_wash_lambda.py / test_useful_signed_flow_metrics.py |
+| `size_vs_wallet_median` | 2 | trade_features | useful_lifetime | archive wallet median; stratify hydrate | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `secs_since_market_open` | 2 | trade_features | useful_clocks | null when market open missing | ready | tests/ingestor/test_useful_clocks.py |
 | `hour_et`, `weekday`, `off_hours` | 2 | trade_features | useful_clocks | from trade_ts America/New_York | ready | tests/ingestor/test_useful_clocks.py |
 | `insider_knowledge_phase` | 3 | trade_features | useful_clocks | soft early/mid/late of [open,end]; Partial if bounds missing; not ground truth | ready | tests/ingestor/test_useful_clocks.py |
@@ -73,20 +73,20 @@ G-053 close: every row `readiness` ∈ CLOSE set (no `not_ready`).
 | `lifetime_is_first_trade` | 4 | trade_features | useful_lifetime | true only on hydrate hit empty walk | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `lifetime_volume_usdc` | 4 | trade_features | useful_lifetime | hydrate dualism | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `share_of_lifetime_volume` | 4 | trade_features | useful_lifetime | hydrate hit required for primary | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `lifetime_skill_pvalue` | 4 | trade_features | useful_lifetime | hydrate + archive resolution | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `lifetime_realized_pnl`, `lifetime_roi` | 4 | trade_features | useful_lifetime | hydrate dualism | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `lifetime_dormancy_days` | 4 | trade_features | useful_lifetime | hydrate dualism | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `prior_category_win_rate` | 4 | trade_features | useful_lifetime | Partial without archive resolution | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `prior_dormancy_after_win` | 4 | trade_features | useful_lifetime | Partial without archive resolution | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `wallet_round_trip_share` | 4 | trade_features | useful_lifetime | wash/hydrate Partial | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
-| `wallet_self_cluster_share` | 4 | trade_features | useful_funding_cluster | fail closed without funding/cluster | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
-| `bot_cadence_score` | 4 | trade_features | useful_lifetime | hydrate/archive priors | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `lifetime_skill_pvalue` | 4 | trade_features | useful_lifetime | `useful.skill.v1` from hydrate closed tallies | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `lifetime_realized_pnl`, `lifetime_roi` | 4 | trade_features | useful_lifetime | hydrate closed `realized_pnl_sum` / `cost_basis_sum` | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `lifetime_dormancy_days` | 4 | trade_features | useful_lifetime | days since hydrate `last_trade_ts` | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `prior_category_win_rate` | 4 | trade_features | useful_lifetime | Partial without archive resolution (parked) | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `prior_dormancy_after_win` | 4 | trade_features | useful_lifetime | Partial without archive resolution (parked) | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `wallet_round_trip_share` | 4 | trade_features | useful_lifetime | `useful.round_trip.v1` archive priors | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
+| `wallet_self_cluster_share` | 4 | trade_features | useful_funding_cluster | null stub until cluster formula; readiness stays gated_funding_cluster (never ok+null) | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
+| `bot_cadence_score` | 4 | trade_features | useful_lifetime | `useful.bot_cadence.v1` archive inter-arrival CV | gated_hydrate | tests/ingestor/test_useful_lifetime_gates.py |
 | `secs_since_first_entry` | 5 | trade_features | useful_tape_peers | null when no prior in-market entry | ready | tests/ingestor/test_useful_tape_peers.py |
 | `split_order_pattern` | 5 | trade_features | useful_tape_peers | Partial without enough fills | ready | tests/ingestor/test_useful_tape_peers.py |
 | `share_of_side_volume` | 5 | trade_features | useful_tape_peers | FP-once side window | ready | tests/ingestor/test_useful_tape_peers.py |
 | `hedged` | 5 | trade_features | useful_tape_peers | Partial without opposite-side evidence | ready | tests/ingestor/test_useful_tape_peers.py |
 | `adding_into_rise` | 5 | trade_features | useful_tape_peers | Partial without prior prints | ready | tests/ingestor/test_useful_tape_peers.py |
-| `co_trading_score` | 6 | trade_features | useful_funding_cluster | fail closed without cluster inputs | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py |
+| `co_trading_score` | 6 | trade_features | useful_funding_cluster | tape co-occurrence (`useful.cotrade.v1`); persist under funding gate; never ok+null | gated_funding_cluster | tests/ingestor/test_useful_funding_cluster.py / test_useful_cotrade_metrics.py |
 | `same_owner_signer` | 6 | trade_features | useful_funding_cluster | gated_identity without owner_address | gated_identity | tests/ingestor/test_useful_funding_cluster.py |
 | `similar_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_sync_entry | side-filter → FP-once; ±10% notional band | ready | tests/ingestor/test_useful_sync_entry.py |
 | `exact_size_count_5m`, `_24h`, `_72h` | 6 | trade_features | useful_sync_entry | side-filter → FP-once; quantized notional ($0.01) | ready | tests/ingestor/test_useful_sync_entry.py |

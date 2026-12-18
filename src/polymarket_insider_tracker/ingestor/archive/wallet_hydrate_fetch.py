@@ -201,6 +201,8 @@ class _TradeWalkStats:
     trade_count: int
     market_count: int
     first_trade_ts: int | None
+    last_trade_ts: int | None
+    volume_usdc: float | None
     truncated: bool
     pages: int
 
@@ -210,6 +212,8 @@ class _ClosedWalkStats:
     resolved_bets: int
     wins: int
     expected_wins: float | None
+    realized_pnl_sum: float | None
+    cost_basis_sum: float | None
     truncated: bool
     pages: int
 
@@ -234,9 +238,13 @@ def _completed_walk(
             "trade_count": walk.trade_count,
             "market_count": walk.market_count,
             "first_trade_ts": first_ts,
+            "last_trade_ts": walk.last_trade_ts,
+            "lifetime_volume_usdc": walk.volume_usdc,
             "resolved_bets": closed.resolved_bets,
             "wins": closed.wins,
             "expected_wins": closed.expected_wins,
+            "realized_pnl_sum": closed.realized_pnl_sum,
+            "cost_basis_sum": closed.cost_basis_sum,
             "closed_sort": "timestamp_asc",
             "truncated": truncated,
         },
@@ -254,9 +262,7 @@ async def _walk_trades(
     fetch_json: HydrateJsonFetcher,
 ) -> _TradeWalkStats:
     cursor: str | None = None
-    trade_count = 0
-    markets: set[str] = set()
-    first_ts: int | None = None
+    acc = _TradeWalkAccumulator()
     pages = pages_used
     prior_end = max(1, end_epoch - 1)
     while pages < page_budget:
@@ -270,13 +276,11 @@ async def _walk_trades(
         body = await fetch_json(f"{DATA_API_V2_BASE}/trades", params)
         pages += 1
         page = parse_v2_page(request, body, received_at=time.time())
-        trade_count, markets, first_ts = _accumulate_trade_rows(
-            page.rows, trade_count=trade_count, markets=markets, first_ts=first_ts
-        )
+        acc.add_rows(page.rows)
         if not page.pagination.has_more:
-            return _TradeWalkStats(trade_count, len(markets), first_ts, False, pages)
+            return acc.to_stats(truncated=False, pages=pages)
         cursor = page.pagination.next_cursor
-    return _TradeWalkStats(trade_count, len(markets), first_ts, True, pages)
+    return acc.to_stats(truncated=True, pages=pages)
 
 
 async def _walk_closed_positions(
@@ -288,7 +292,7 @@ async def _walk_closed_positions(
     fetch_json: HydrateJsonFetcher,
 ) -> _ClosedWalkStats:
     if pages_used >= page_budget:
-        return _ClosedWalkStats(0, 0, None, True, pages_used)
+        return _ClosedWalkStats(0, 0, None, None, None, True, pages_used)
     tally = _ClosedTally()
     cursor: str | None = None
     pages = pages_used
@@ -328,6 +332,10 @@ class _ClosedTally:
     wins: int = 0
     expected: float = 0.0
     prices_complete: bool = True
+    pnl_sum: float = 0.0
+    pnl_complete: bool = True
+    cost_sum: float = 0.0
+    cost_complete: bool = True
 
     def add_rows(self, rows: tuple[object, ...], *, end_epoch: int) -> None:
         for row in rows:
@@ -340,6 +348,8 @@ class _ClosedTally:
         self.resolved += 1
         self.wins += int(outcome.won)
         self._add_price(outcome.avg_price)
+        self._add_pnl(outcome.realized_pnl)
+        self._add_cost(outcome.cost_basis)
 
     def _add_price(self, avg_price: float | None) -> None:
         if avg_price is None:
@@ -347,9 +357,74 @@ class _ClosedTally:
             return
         self.expected += avg_price
 
+    def _add_pnl(self, pnl: float | None) -> None:
+        if pnl is None:
+            self.pnl_complete = False
+            return
+        self.pnl_sum += pnl
+
+    def _add_cost(self, cost: float | None) -> None:
+        if cost is None or cost <= 0:
+            self.cost_complete = False
+            return
+        self.cost_sum += cost
+
     def to_stats(self, *, truncated: bool, pages: int) -> _ClosedWalkStats:
         expected = self.expected if self.prices_complete else None
-        return _ClosedWalkStats(self.resolved, self.wins, expected, truncated, pages)
+        pnl = self.pnl_sum if self.pnl_complete else None
+        cost = self.cost_sum if self.cost_complete else None
+        return _ClosedWalkStats(self.resolved, self.wins, expected, pnl, cost, truncated, pages)
+
+
+@dataclass
+class _TradeWalkAccumulator:
+    trade_count: int = 0
+    markets: set[str] | None = None
+    first_ts: int | None = None
+    last_ts: int | None = None
+    volume: float = 0.0
+    volume_complete: bool = True
+
+    def __post_init__(self) -> None:
+        if self.markets is None:
+            self.markets = set()
+
+    def add_rows(self, rows: tuple[object, ...]) -> None:
+        for row in rows:
+            self._add_row(row)
+
+    def _add_row(self, row: object) -> None:
+        self.trade_count += 1
+        if not isinstance(row, Mapping):
+            self.volume_complete = False
+            return
+        market = _row_market_id(row)
+        if market is not None:
+            assert self.markets is not None
+            self.markets.add(market)
+        ts = _row_timestamp(row)
+        self.first_ts = _earlier_ts(self.first_ts, ts)
+        self.last_ts = _later_ts(self.last_ts, ts)
+        self._add_notional(_row_trade_notional(row))
+
+    def _add_notional(self, notional: float | None) -> None:
+        if notional is None or notional <= 0:
+            self.volume_complete = False
+            return
+        self.volume += notional
+
+    def to_stats(self, *, truncated: bool, pages: int) -> _TradeWalkStats:
+        assert self.markets is not None
+        volume = self.volume if self.volume_complete else None
+        return _TradeWalkStats(
+            self.trade_count,
+            len(self.markets),
+            self.first_ts,
+            self.last_ts,
+            volume,
+            truncated,
+            pages,
+        )
 
 
 def _closed_params(proxy_wallet: str, *, end_epoch: int, cursor: str | None) -> dict[str, str]:
@@ -372,6 +447,8 @@ def _closed_params(proxy_wallet: str, *, end_epoch: int, cursor: str | None) -> 
 class _ClosedRowOutcome:
     won: bool
     avg_price: float | None
+    realized_pnl: float | None
+    cost_basis: float | None
 
 
 def _closed_row_outcome(row: object, *, end_epoch: int) -> _ClosedRowOutcome | None:
@@ -380,32 +457,25 @@ def _closed_row_outcome(row: object, *, end_epoch: int) -> _ClosedRowOutcome | N
     closed_at = _row_timestamp_key(row, "last_event_at")
     if closed_at is None or closed_at >= end_epoch:
         return None
-    avg = _row_float(row, "avg_price")
-    pnl = _row_float(row, "realized_pnl")
+    avg = _row_float_keys(row, ("avg_price", "avgPrice"))
+    pnl = _row_float_keys(row, ("realized_pnl", "realizedPnl"))
     won = pnl is not None and pnl > 0
-    return _ClosedRowOutcome(won=won, avg_price=avg)
+    return _ClosedRowOutcome(
+        won=won,
+        avg_price=avg,
+        realized_pnl=pnl,
+        cost_basis=_closed_cost_basis(row, avg_price=avg),
+    )
 
 
-def _accumulate_trade_rows(
-    rows: tuple[object, ...],
-    *,
-    trade_count: int,
-    markets: set[str],
-    first_ts: int | None,
-) -> tuple[int, set[str], int | None]:
-    earliest = first_ts
-    for row in rows:
-        earliest = _fold_trade_row(row, markets=markets, earliest=earliest)
-    return trade_count + len(rows), markets, earliest
-
-
-def _fold_trade_row(row: object, *, markets: set[str], earliest: int | None) -> int | None:
-    if not isinstance(row, Mapping):
-        return earliest
-    market = _row_market_id(row)
-    if market is not None:
-        markets.add(market)
-    return _earlier_ts(earliest, _row_timestamp(row))
+def _closed_cost_basis(row: Mapping[str, Any], *, avg_price: float | None) -> float | None:
+    direct = _row_float_keys(row, ("initial_value", "initialValue", "total_bought", "totalBought"))
+    if direct is not None and direct > 0:
+        return direct
+    size = _row_float_keys(row, ("size", "total_size", "totalSize"))
+    if size is None or avg_price is None or size <= 0 or avg_price <= 0:
+        return None
+    return size * avg_price
 
 
 def _earlier_ts(current: int | None, candidate: int | None) -> int | None:
@@ -414,6 +484,25 @@ def _earlier_ts(current: int | None, candidate: int | None) -> int | None:
     if current is None:
         return candidate
     return min(current, candidate)
+
+
+def _later_ts(current: int | None, candidate: int | None) -> int | None:
+    if candidate is None:
+        return current
+    if current is None:
+        return candidate
+    return max(current, candidate)
+
+
+def _row_trade_notional(row: Mapping[str, Any]) -> float | None:
+    direct = _row_float_keys(row, ("notional_usdc", "notionalUsdc", "usdcSize", "usdc_size"))
+    if direct is not None and direct > 0:
+        return direct
+    size = _row_float_keys(row, ("size",))
+    price = _row_float_keys(row, ("price",))
+    if size is None or price is None or size <= 0 or price <= 0:
+        return None
+    return size * price
 
 
 def _row_market_id(row: Mapping[str, Any]) -> str | None:
@@ -442,7 +531,18 @@ def _row_timestamp_key(row: Mapping[str, Any], key: str) -> int | None:
 
 
 def _row_float(row: Mapping[str, Any], key: str) -> float | None:
-    value = row.get(key)
+    return _row_float_keys(row, (key,))
+
+
+def _row_float_keys(row: Mapping[str, Any], keys: tuple[str, ...]) -> float | None:
+    for key in keys:
+        parsed = _parse_float(row.get(key))
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def _parse_float(value: object) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):

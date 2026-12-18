@@ -16,10 +16,17 @@ from polymarket_insider_tracker.ingestor.archive.funding_cluster_query import (
 from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
     funding_payload_has_protocol_funder,
 )
+from polymarket_insider_tracker.ingestor.archive.useful_cotrade_metrics import (
+    co_trading_score_v1,
+)
 from polymarket_insider_tracker.ingestor.archive.useful_market_counts import MarketCountFill
 from polymarket_insider_tracker.ingestor.archive.useful_producers import (
     UsefulBuildInputs,
     build_useful_producer_result,
+)
+from polymarket_insider_tracker.ingestor.archive.useful_signed_flow_metrics import (
+    lambda_percentile_v1,
+    size_over_implied_depth_v1,
 )
 from polymarket_insider_tracker.ingestor.archive.useful_tape_metrics import (
     admitted_volume,
@@ -44,13 +51,12 @@ _SIBLING_TRADE_LIMIT = 100
 _SIBLING_CONDITION_CAP = 25
 
 
-async def build_useful_producer_result_for_trade(
-    session: AsyncSession, trade: TradeModel
-) -> Any:
+async def build_useful_producer_result_for_trade(session: AsyncSession, trade: TradeModel) -> Any:
     """Async Useful snapshot builder (same pass as Core materialize)."""
     market_open, market_end, event_id = await _market_context_ts(session, trade)
     market_priors = await _load_market_priors(session, trade)
     wallet_priors = await _load_wallet_priors(session, trade)
+    archive_wallet = await _load_archive_wallet_fills(session, trade)
     sibling_fills = await _sibling_wallet_fills(session, trade, event_id)
     funding = await _latest_funding(session, trade.proxy_wallet)
     exact, protocol_only, owner, token = _funding_fields(funding)
@@ -76,9 +82,15 @@ async def build_useful_producer_result_for_trade(
         market_count_priors=market_priors,
         tape_peer_priors=_to_tape_peers(market_priors),
         wallet_priors=_to_tape_peers(wallet_priors),
+        archive_wallet_fills=archive_wallet,
         lifetime_last_trade_ts=lifetime["last_ts"],
         lifetime_volume_usdc=lifetime["volume"],
         prior_trade_count=lifetime["prior_count"],
+        lifetime_wins=lifetime["wins"],
+        lifetime_resolved_bets=lifetime["resolved"],
+        lifetime_expected_wins=lifetime["expected"],
+        lifetime_realized_pnl=lifetime["pnl"],
+        lifetime_cost_basis=lifetime["cost"],
         counterparty_wallets=_counterparty_list(trade),
         first_funding_token=token,
         volume_24h_ex_wash=wash["volume"],
@@ -87,6 +99,13 @@ async def build_useful_producer_result_for_trade(
         kyle_lambda_1h=signed["lambda_1h"],
         kyle_lambda_24h=signed["lambda_24h"],
         buy_imbalance_1h=signed["imbalance"],
+        lambda_percentile=signed["lambda_pct"],
+        size_over_implied_depth=signed["depth"],
+        co_trading_score=co_trading_score_v1(
+            trade_ts=trade.trade_ts,
+            proxy_wallet=str(trade.proxy_wallet or ""),
+            market_priors=market_priors,
+        ),
         subject_event_id=event_id,
         sibling_wallet_fills=sibling_fills,
     )
@@ -96,9 +115,7 @@ async def build_useful_producer_result_for_trade(
 async def _market_context_ts(
     session: AsyncSession, trade: TradeModel
 ) -> tuple[datetime | None, datetime | None, str | None]:
-    row = await MarketsRepository(session).latest_at_or_before(
-        trade.condition_id, trade.trade_ts
-    )
+    row = await MarketsRepository(session).latest_at_or_before(trade.condition_id, trade.trade_ts)
     if row is None or not isinstance(row.raw_market_json, dict):
         return None, None, None
     raw = row.raw_market_json
@@ -178,6 +195,29 @@ async def _load_wallet_priors(session: AsyncSession, trade: TradeModel) -> list[
     return [_row_to_market_fill(row) for row in result.all()]
 
 
+async def _load_archive_wallet_fills(
+    session: AsyncSession, trade: TradeModel
+) -> list[MarketCountFill]:
+    """Cross-market archive priors for wallet median / cadence / round-trip."""
+    if not trade.proxy_wallet:
+        return []
+    result = await session.execute(
+        select(
+            TradeModel.trade_ts,
+            TradeModel.proxy_wallet,
+            TradeModel.notional_usdc,
+            TradeModel.fill_fingerprint,
+            TradeModel.side,
+            TradeModel.price,
+        )
+        .where(TradeModel.proxy_wallet == trade.proxy_wallet)
+        .where(TradeModel.trade_ts < trade.trade_ts)
+        .order_by(TradeModel.trade_ts.desc())
+        .limit(_PRIOR_LIMIT)
+    )
+    return [_row_to_market_fill(row) for row in result.all()]
+
+
 async def _sibling_wallet_fills(
     session: AsyncSession, trade: TradeModel, event_id: str | None
 ) -> list[MarketCountFill]:
@@ -213,9 +253,7 @@ async def _filter_sibling_rows(
     event_by_cid: dict[str, str | None] = {}
     out: list[MarketCountFill] = []
     for row in rows:
-        fill = await _sibling_fill_if_same_event(
-            repo, trade, event_id, event_by_cid, row
-        )
+        fill = await _sibling_fill_if_same_event(repo, trade, event_id, event_by_cid, row)
         if fill is not None:
             out.append(fill)
     return out
@@ -293,9 +331,7 @@ async def _fills_in_tx_count(session: AsyncSession, trade: TradeModel) -> int | 
     return int(count) if count is not None else None
 
 
-async def _latest_funding(
-    session: AsyncSession, proxy_wallet: str
-) -> ProxyFundingModel | None:
+async def _latest_funding(session: AsyncSession, proxy_wallet: str) -> ProxyFundingModel | None:
     stmt = (
         select(ProxyFundingModel)
         .where(ProxyFundingModel.proxy_wallet == proxy_wallet)
@@ -340,12 +376,15 @@ async def _lifetime_fields(session: AsyncSession, trade: TradeModel) -> dict[str
         "last_ts": last_ts,
         "volume": volume,
         "prior_count": prior_count,
+        "wins": _hydrate_int(hydrate, "wins"),
+        "resolved": _hydrate_int(hydrate, "resolved_bets"),
+        "expected": _hydrate_float(hydrate, "expected_wins"),
+        "pnl": _hydrate_float(hydrate, "realized_pnl_sum"),
+        "cost": _hydrate_float(hydrate, "cost_basis_sum"),
     }
 
 
-async def _latest_wallet(
-    session: AsyncSession, proxy_wallet: str
-) -> ArchiveWalletModel | None:
+async def _latest_wallet(session: AsyncSession, proxy_wallet: str) -> ArchiveWalletModel | None:
     result = await session.execute(
         select(ArchiveWalletModel)
         .where(ArchiveWalletModel.proxy_wallet == proxy_wallet)
@@ -393,6 +432,20 @@ def _hydrate_int(hydrate: dict[str, Any] | None, key: str) -> int | None:
         return None
 
 
+def _hydrate_float(hydrate: dict[str, Any] | None, key: str) -> float | None:
+    if hydrate is None:
+        return None
+    value = hydrate.get(key)
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(str(value))
+    except (TypeError, ValueError):
+        return None
+
+
 def _counterparty_list(trade: TradeModel) -> list[str] | None:
     return _normalize_counterparties(trade.counterparty_wallets)
 
@@ -419,17 +472,31 @@ def _wash_and_signed(
     size_vs = None
     if trade.notional_usdc is not None and vol > 0:
         size_vs = trade.notional_usdc / vol
-    wash = {"volume": vol if vol > 0 else None, "share": 0.0 if vol > 0 else None, "size_vs": size_vs}
+    wash = {
+        "volume": vol if vol > 0 else None,
+        "share": 0.0 if vol > 0 else None,
+        "size_vs": size_vs,
+    }
     prior_price = _latest_price(hour) or _latest_price(day)
     flow_1h = signed_flow_usdc(hour)
     flow_24h = signed_flow_usdc(day)
+    lambda_1h = convention_kyle_lambda(
+        trade_price=trade.price, prior_price=prior_price, signed_flow_usdc=flow_1h
+    )
     signed = {
         "imbalance": buy_imbalance(hour),
-        "lambda_1h": convention_kyle_lambda(
-            trade_price=trade.price, prior_price=prior_price, signed_flow_usdc=flow_1h
-        ),
+        "lambda_1h": lambda_1h,
         "lambda_24h": convention_kyle_lambda(
             trade_price=trade.price, prior_price=prior_price, signed_flow_usdc=flow_24h
+        ),
+        "lambda_pct": lambda_percentile_v1(
+            trade_ts=trade.trade_ts,
+            trade_price=trade.price,
+            market_priors=priors,
+            subject_lambda=lambda_1h,
+        ),
+        "depth": size_over_implied_depth_v1(
+            notional_usdc=trade.notional_usdc, kyle_lambda=lambda_1h
         ),
     }
     return wash, signed

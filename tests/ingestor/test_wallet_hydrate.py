@@ -10,6 +10,7 @@ from polymarket_insider_tracker.ingestor.archive.wallet_hydrate import (
     _apply_heavy_ledger_caps,
     _heavy_pages_configured,
     hydrate_dim_blocks_reuse,
+    hydrate_payload_current,
     hydrate_payload_truncated,
     lifetime_is_first_trade_value,
 )
@@ -23,6 +24,25 @@ def test_lifetime_is_first_trade_only_on_complete_empty() -> None:
     assert lifetime_is_first_trade_value(complete=False, empty_walk=True) is None
 
 
+def test_hydrate_payload_current_requires_pnl_and_last_trade_keys() -> None:
+    legacy = {
+        "trade_count": 1,
+        "market_count": 1,
+        "first_trade_ts": 1,
+        "resolved_bets": 0,
+        "closed_sort": "timestamp_asc",
+    }
+    assert hydrate_payload_current(legacy) is False
+    current = {
+        **legacy,
+        "last_trade_ts": 2,
+        "lifetime_volume_usdc": 10.0,
+        "realized_pnl_sum": 1.0,
+        "cost_basis_sum": 5.0,
+    }
+    assert hydrate_payload_current(current) is True
+
+
 def test_hydrate_dim_blocks_reuse_hit_missing_first_trade() -> None:
     row = ArchiveWalletModel(
         proxy_wallet="0x1",
@@ -33,6 +53,10 @@ def test_hydrate_dim_blocks_reuse_hit_missing_first_trade() -> None:
             "market_count": 1,
             "first_trade_ts": 1,
             "resolved_bets": 0,
+            "last_trade_ts": None,
+            "lifetime_volume_usdc": 0.0,
+            "realized_pnl_sum": 0.0,
+            "cost_basis_sum": 0.0,
             "closed_sort": "timestamp_asc",
         },
     )
@@ -50,6 +74,10 @@ def test_hydrate_dim_blocks_reuse_hit_missing_first_trade_clock() -> None:
             "market_count": 0,
             "first_trade_ts": None,
             "resolved_bets": 0,
+            "last_trade_ts": None,
+            "lifetime_volume_usdc": 0.0,
+            "realized_pnl_sum": 0.0,
+            "cost_basis_sum": 0.0,
             "closed_sort": "timestamp_asc",
             "truncated": False,
         },
@@ -69,6 +97,10 @@ def test_hydrate_dim_blocks_reuse_partial_truncated() -> None:
             "market_count": 10,
             "first_trade_ts": 1,
             "resolved_bets": 0,
+            "last_trade_ts": None,
+            "lifetime_volume_usdc": 0.0,
+            "realized_pnl_sum": 0.0,
+            "cost_basis_sum": 0.0,
             "closed_sort": "timestamp_asc",
             "truncated": True,
         },
@@ -102,6 +134,10 @@ def test_heavy_budget_only_when_configured_and_prior_truncated() -> None:
             "market_count": 1,
             "first_trade_ts": 1,
             "resolved_bets": 0,
+            "last_trade_ts": None,
+            "lifetime_volume_usdc": 0.0,
+            "realized_pnl_sum": 0.0,
+            "cost_basis_sum": 0.0,
             "closed_sort": "timestamp_asc",
             "truncated": True,
         },

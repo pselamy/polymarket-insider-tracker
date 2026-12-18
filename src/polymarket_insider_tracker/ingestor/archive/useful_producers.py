@@ -67,6 +67,12 @@ class UsefulBuildInputs:
     lifetime_last_trade_ts: datetime | None = None
     lifetime_volume_usdc: Decimal | None = None
     prior_trade_count: int | None = None
+    lifetime_wins: int | None = None
+    lifetime_resolved_bets: int | None = None
+    lifetime_expected_wins: float | None = None
+    lifetime_realized_pnl: float | None = None
+    lifetime_cost_basis: float | None = None
+    archive_wallet_fills: Sequence[MarketCountFill] = ()
     counterparty_wallets: list[str] | None = None
     first_funding_token: str | None = None
     volume_24h_ex_wash: Decimal | None = None
@@ -77,6 +83,7 @@ class UsefulBuildInputs:
     buy_imbalance_1h: float | None = None
     lambda_percentile: float | None = None
     size_over_implied_depth: float | None = None
+    co_trading_score: float | None = None
     subject_event_id: str | None = None
     sibling_wallet_fills: Sequence[MarketCountFill] = ()
 
@@ -132,10 +139,17 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
         ),
         produce_lifetime_useful(
             wallet_hydrate_status=inputs.wallet_hydrate_status,
+            trade_ts=inputs.trade_ts,
             lifetime_last_trade_ts=inputs.lifetime_last_trade_ts,
             lifetime_volume_usdc=inputs.lifetime_volume_usdc,
             trade_notional=inputs.notional_usdc,
             prior_trade_count=inputs.prior_trade_count,
+            lifetime_wins=inputs.lifetime_wins,
+            lifetime_resolved_bets=inputs.lifetime_resolved_bets,
+            lifetime_expected_wins=inputs.lifetime_expected_wins,
+            lifetime_realized_pnl=inputs.lifetime_realized_pnl,
+            lifetime_cost_basis=inputs.lifetime_cost_basis,
+            archive_wallet_fills=inputs.archive_wallet_fills,
         ),
         produce_wash_useful(
             wash_exclusions_complete=inputs.wash_exclusions_complete,
@@ -157,6 +171,7 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             owner_address=inputs.owner_address,
             counterparty_wallets=inputs.counterparty_wallets,
             first_funding_token=inputs.first_funding_token,
+            co_trading_score=inputs.co_trading_score,
         ),
         produce_sync_entry_useful(
             trade_ts=inputs.trade_ts,

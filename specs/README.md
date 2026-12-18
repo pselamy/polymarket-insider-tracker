@@ -27,7 +27,7 @@ Proposed execution order:
 6. `006-versioned-markets-knowability` (Phase A1 — **implemented/verified** 2026-11-25; G-044–G-046 Closed; activate this path only for A1 follow-ups)
 7. `007-featured-enrichment` (Phase B platform — **locally verified** 2026-11-26; G-047–G-051 Open until ops audit / merge; activate for B platform follow-ups only)
 8. `010-featured-core-features` (Phase B.1 — **US1–US5 + polish** 2026-12-01; G-052 Open with staged `not_ready`; activate for converge/close)
-9. `011-featured-useful-features` (Phase B.2 — **implemented** 2026-12-17; remaining §§1–6 **Useful**; G-053 Open until converge)
+9. `011-featured-useful-features` (Phase B.2 — **implemented**; **G-053 Closed** 2026-12-18)
 10. `008-labels-resolutions` (Phase C — proposed)
 11. `009-archive-retention` (Phase D — proposed)
 

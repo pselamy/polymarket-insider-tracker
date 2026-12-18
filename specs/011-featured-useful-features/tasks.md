@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `specs/011-featured-useful-features/`  
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)  
-**Gaps**: G-053 Open until matrix + staged Useful producers under locked gates; does **not** close G-052 / G-047–G-051; does **not** publish G-050 KPI  
+**Gaps**: **G-053 Closed** 2026-12-18 ([`evidence/g053-close-20261218.md`](./evidence/g053-close-20261218.md)); does **not** close G-052 / G-047–G-051; does **not** publish G-050 KPI  
 **Tests**: Included — Spec FR-014 / SC-009 and constitution III require fixture evidence; disposable spot-check for wash/match-once/live-input Useful aggregates  
 **Human gate**: Reviewer must approve [checklists/b2-useful-features.md](./checklists/b2-useful-features.md) before `$speckit-implement` treats requirements quality as settled
 

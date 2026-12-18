@@ -31,7 +31,17 @@ __all__ = [
 _STUB_SOURCE = "data_api_stub"
 _HIT_STATUSES = frozenset({"hit", "partial", "miss", "failed"})
 _CURRENT_PAYLOAD_KEYS = frozenset(
-    {"trade_count", "market_count", "first_trade_ts", "resolved_bets", "closed_sort"}
+    {
+        "trade_count",
+        "market_count",
+        "first_trade_ts",
+        "last_trade_ts",
+        "lifetime_volume_usdc",
+        "resolved_bets",
+        "realized_pnl_sum",
+        "cost_basis_sum",
+        "closed_sort",
+    }
 )
 
 HydrateWalkRunner = Callable[[ArmContext], Awaitable[HydrateWalkResult]]
