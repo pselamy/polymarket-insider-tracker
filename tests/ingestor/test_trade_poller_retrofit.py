@@ -424,13 +424,18 @@ async def test_restart_within_horizon_clears_pending_check(
         last_request_end=int(clock()) - age,
         identities={},
     )
-    poller._restart_check_pending = True
+    server.publish(v2_row(trade_row(timestamp=int(clock()))))
+    await poller.run_cycle()
+    clock.advance(601)
+    server.publish(v2_row(trade_row(timestamp=int(clock()), transaction=1)))
 
     # Act
-    poller._restart_is_beyond_horizon()
+    await poller.run_cycle()
 
     # Assert
-    assert poller._restart_check_pending is False
+    assert all(
+        event.reason is not LossReason.RESTART_BEYOND_HORIZON for event in poller.status.loss_events
+    )
 
 
 def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
