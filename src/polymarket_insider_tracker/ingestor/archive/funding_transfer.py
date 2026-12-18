@@ -25,11 +25,14 @@ if TYPE_CHECKING:
     from polymarket_insider_tracker.profiler.rpc_handle import Web3Handle
 
 __all__ = [
+    "FUNDING_TOKEN_NATIVE_USDC",
+    "FUNDING_TOKEN_USDC_E",
     "InboundTransfer",
     "POLYMARKET_PROTOCOL_CONTRACTS",
     "WRITER_SCHEMA",
     "build_transfer_funding_runner",
     "funding_payload_has_protocol_funder",
+    "funding_token_label",
     "install_polygon_poa_middleware",
     "lookup_funding_from_transfers",
     "transfers_to_funding_result",
@@ -48,6 +51,8 @@ _BLOCK_TS_CACHE_MAX = 4096
 CAPITAL_KIND_EXTERNAL = "external"
 CAPITAL_KIND_PROTOCOL_ONLY = "protocol_only"
 CAPITAL_KIND_NO_USDC = "no_usdc_in_window"
+FUNDING_TOKEN_USDC_E = "USDC.e"
+FUNDING_TOKEN_NATIVE_USDC = "native USDC"
 
 # Polymarket settlement/exchange contracts whose outbound USDC transfers are
 # bet payouts/redemptions rather than external wallet funding.
@@ -79,6 +84,24 @@ class InboundTransfer:
     amount_usdc: Decimal
     block_number: int
     tx_hash: str
+    token: str
+
+
+def funding_token_label(token: str) -> str | None:
+    """Map a scanned collateral contract to the locked Data.md display label."""
+    key = token.lower()
+    if key == USDC_BRIDGED.lower():
+        return FUNDING_TOKEN_USDC_E
+    if key == USDC_NATIVE.lower():
+        return FUNDING_TOKEN_NATIVE_USDC
+    return None
+
+
+def _first_funding_token_fields(first: InboundTransfer) -> dict[str, str]:
+    label = funding_token_label(first.token)
+    if label is None:
+        return {}
+    return {"first_funding_token": label}
 
 
 @dataclass(frozen=True)
@@ -335,6 +358,7 @@ def transfers_to_funding_result(
             "last_funded_block": last.block_number,
             "last_deposit_usdc": str(last.amount_usdc),
             "observed_at": datetime.now(UTC).isoformat(),
+            **_first_funding_token_fields(first),
         }
     )
     return FundingLookupResult(
@@ -655,7 +679,7 @@ async def _read_one_chunk(
     if outcome.incomplete:
         state.truncated = True
     added, unseen = _consume_chunk(
-        _transfers_in(outcome.logs),
+        _transfers_in(outcome.logs, token),
         newest_first=newest_first,
         remaining=limit - state.external_count,
     )
@@ -667,10 +691,10 @@ async def _read_one_chunk(
     return state.external_count >= limit
 
 
-def _transfers_in(logs: list[dict[str, object]]) -> list[InboundTransfer]:
+def _transfers_in(logs: list[dict[str, object]], token: str) -> list[InboundTransfer]:
     rows: list[InboundTransfer] = []
     for log in logs:
-        row = _inbound_from_log(log)
+        row = _inbound_from_log(log, token)
         if row is not None:
             rows.append(row)
     return rows
@@ -991,7 +1015,7 @@ def _timestamp_seconds(block: object) -> int | None:
         return None
 
 
-def _inbound_from_log(log: object) -> InboundTransfer | None:
+def _inbound_from_log(log: object, token: str) -> InboundTransfer | None:
     if not isinstance(log, dict):
         return None
     try:
@@ -1005,6 +1029,7 @@ def _inbound_from_log(log: object) -> InboundTransfer | None:
         amount_usdc=amount,
         block_number=fields.block_number,
         tx_hash="0x" + fields.tx_hash.hex(),
+        token=token.lower(),
     )
 
 

@@ -28,7 +28,7 @@ Proposed execution order:
 7. `007-featured-enrichment` (Phase B platform — **locally verified** 2026-11-26; G-047–G-051 Open until ops audit / merge; activate for B platform follow-ups only)
 8. `010-featured-core-features` (Phase B.1 — **US1–US5 + polish** 2026-12-01; G-052 Open with staged `not_ready`; activate for converge/close)
 9. `011-featured-useful-features` (Phase B.2 — **implemented**; **G-053 Closed** 2026-12-18)
-10. `012-funding-token-label` (transfer_logs `first_funding_token` population — **tasks drafted** 2026-12-18)
+10. `012-funding-token-label` (transfer_logs `first_funding_token` population — **T018 verified** 2026-12-18; T020 pUSD deferred; merge pending)
 11. `008-labels-resolutions` (Phase C — proposed)
 12. `009-archive-retention` (Phase D — proposed)
 

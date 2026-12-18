@@ -1,0 +1,37 @@
+{
+  "db": "featuring_audit_scratch",
+  "feature_version": "b.v20",
+  "started_at": "2026-12-18T21:51:34.922979+00:00",
+  "primary": {
+    "observation_id": "10045fc34b6b6a1c1d3a9169b6c5fe475f6cf4d2d0a2635c1bb6d5f4b5cb5215",
+    "proxy_wallet": "0x9a3fa403a6666eef75f92f181fcf13f9c051914a",
+    "funding_token": "USDC.e",
+    "useful_token": "USDC.e",
+    "useful_status": "ok"
+  },
+  "stale_cleared": {
+    "observation_id": "777be3161403ade54b3a269818c2571c50dadd0efaae508c671ec1d60143d0b9",
+    "proxy_wallet": "0x6dd5538336ea1c5e9a65317c459a207002819e29",
+    "before_funding": {
+      "status": "hit",
+      "token": null
+    },
+    "funding_arm": "hit",
+    "funding_token": "native USDC",
+    "useful_token": "native USDC",
+    "useful_status": "ok"
+  },
+  "cohort": {
+    "fe_rows": 1722,
+    "ok_null": 0,
+    "ok_labeled": 2,
+    "funding_token_missing": 0
+  },
+  "pass": {
+    "primary_ok_label": true,
+    "ok_null_zero": true,
+    "ok_labeled_ge1": true,
+    "no_pusd": true
+  },
+  "finished_at": "2026-12-18T21:51:47.860826+00:00"
+}

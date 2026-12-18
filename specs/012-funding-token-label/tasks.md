@@ -14,9 +14,9 @@
 
 **Purpose**: Slice hygiene and deferred-follow-on visibility
 
-- [ ] T001 Confirm activation docs in [README.md](./README.md) and [specs/README.md](../README.md); G-055 points at plan/tasks in [specs/audit/gap-register.md](../audit/gap-register.md)
-- [ ] T002 [P] Create [evidence/](./evidence/) with a short README (scratch-only disposable receipts; never burn-in)
-- [ ] T003 [P] Verify pUSD deferred follow-on is visible in G-055 + [README.md](./README.md) and matches Polish T020 (FR-009); do not invent extra backlog text beyond T020
+- [x] T001 Confirm activation docs in [README.md](./README.md) and [specs/README.md](../README.md); G-055 points at plan/tasks in [specs/audit/gap-register.md](../audit/gap-register.md)
+- [x] T002 [P] Create [evidence/](./evidence/) with a short README (scratch-only disposable receipts; never burn-in)
+- [x] T003 [P] Verify pUSD deferred follow-on is visible in G-055 + [README.md](./README.md) and matches Polish T020 (FR-009); do not invent extra backlog text beyond T020
 
 ---
 
@@ -26,10 +26,10 @@
 
 **⚠️ CRITICAL**: No proof/Useful story work until inbound carries `token` and the closed map exists
 
-- [ ] T004 [P] Add failing tests for label map / inbound `token` in `tests/ingestor/test_funding_transfer.py` (bridged→`USDC.e`, native→`native USDC`; unknown→None; never invent `pUSD`)
-- [ ] T004a [P] Add failing assert that a non–transfer_logs / unmappable proof path does not invent a vocabulary label and that funding-ready does not require a logs rescan solely for the token (FR-004 / FR-004a) in `tests/ingestor/test_funding_transfer.py` (or adjacent funding proof unit if clearer)
-- [ ] T005 Implement closed label helpers and constants usage in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` per [contracts/funding-token-label.md](./contracts/funding-token-label.md)
-- [ ] T006 Extend `InboundTransfer` with `token: str` and thread token through `_scan_token` / `_inbound_from_log` / merge paths in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` (FR-003; Complexipy ≤5)
+- [x] T004 [P] Add failing tests for label map / inbound `token` in `tests/ingestor/test_funding_transfer.py` (bridged→`USDC.e`, native→`native USDC`; unknown→None; never invent `pUSD`)
+- [x] T004a [P] Add failing assert that a non–transfer_logs / unmappable proof path does not invent a vocabulary label and that funding-ready does not require a logs rescan solely for the token (FR-004 / FR-004a) in `tests/ingestor/test_funding_transfer.py` (or adjacent funding proof unit if clearer)
+- [x] T005 Implement closed label helpers and constants usage in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` per [contracts/funding-token-label.md](./contracts/funding-token-label.md)
+- [x] T006 Extend `InboundTransfer` with `token: str` and thread token through `_scan_token` / `_inbound_from_log` / merge paths in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` (FR-003; Complexipy ≤5)
 
 **Checkpoint**: Inbounds retain token; map unit tests can fail-then-pass
 
@@ -42,13 +42,13 @@
 
 ### Tests
 
-- [ ] T007 [P] [US1] Extend `tests/ingestor/test_funding_transfer.py` so external-hit proofs assert `first_funding_token` (`USDC.e` / `native USDC`) and miss/protocol-only omit it
-- [ ] T008 [P] [US1] Confirm `tests/ingestor/test_useful_funding_cluster.py` still covers `ok` + label and `funding_token_missing` (add case only if gap)
+- [x] T007 [P] [US1] Extend `tests/ingestor/test_funding_transfer.py` so external-hit proofs assert `first_funding_token` (`USDC.e` / `native USDC`) and miss/protocol-only omit it
+- [x] T008 [P] [US1] Confirm `tests/ingestor/test_useful_funding_cluster.py` still covers `ok` + label and `funding_token_missing` (add case only if gap)
 
 ### Implementation
 
-- [ ] T009 [US1] On external-hit proof assembly in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py`, set `first_funding_token` from earliest external inbound’s mapped token; keep `writer_schema=transfer_logs_v3` (FR-001, FR-010)
-- [ ] T010 [US1] Confirm `src/polymarket_insider_tracker/ingestor/archive/useful_snapshot_build.py` `_funding_fields` still reads `payload["first_funding_token"]` unchanged; only edit if a failing test proves otherwise—do not weaken gates
+- [x] T009 [US1] On external-hit proof assembly in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py`, set `first_funding_token` from earliest external inbound’s mapped token; keep `writer_schema=transfer_logs_v3` (FR-001, FR-010)
+- [x] T010 [US1] Confirm `src/polymarket_insider_tracker/ingestor/archive/useful_snapshot_build.py` `_funding_fields` still reads `payload["first_funding_token"]` unchanged; only edit if a failing test proves otherwise—do not weaken gates
 
 **Checkpoint**: MVP — labeled proofs + Useful honesty path ready for unit green
 
@@ -61,12 +61,12 @@
 
 ### Tests
 
-- [ ] T011 [P] [US2] Assert exact-string equality for emitted labels in `tests/ingestor/test_funding_transfer.py` (no aliases like `USDC` alone for native)
-- [ ] T012 [P] [US2] Assert unmapped token address omits/nulls `first_funding_token` in `tests/ingestor/test_funding_transfer.py`
+- [x] T011 [P] [US2] Assert exact-string equality for emitted labels in `tests/ingestor/test_funding_transfer.py` (no aliases like `USDC` alone for native)
+- [x] T012 [P] [US2] Assert unmapped token address omits/nulls `first_funding_token` in `tests/ingestor/test_funding_transfer.py`
 
 ### Implementation
 
-- [ ] T013 [US2] Document contract→label table in [contracts/funding-token-label.md](./contracts/funding-token-label.md) / [data-model.md](./data-model.md) if implement drifts; keep emit set USDC.e + native only (FR-002, FR-009)
+- [x] T013 [US2] Document contract→label table in [contracts/funding-token-label.md](./contracts/funding-token-label.md) / [data-model.md](./data-model.md) if implement drifts; keep emit set USDC.e + native only (FR-002, FR-009)
 
 **Checkpoint**: Vocabulary locked in tests + docs
 
@@ -79,12 +79,12 @@
 
 ### Tests
 
-- [ ] T014 [P] [US3] Re-run and extend `tests/ingestor/test_funding_transfer.py` / related enrichment tests so `first_funding_exact`, funders, and amounts match pre-012 expectations for hit/miss/protocol/truncated cases
-- [ ] T015 [P] [US3] Re-run `tests/ingestor/test_wallet_funding_core.py` (and `tests/ingestor/test_core_funding_arm_bind.py` if touched) to confirm Core `first_funding_usdc` / funding readiness unchanged when proof gains an additive token key
+- [x] T014 [P] [US3] Re-run and extend `tests/ingestor/test_funding_transfer.py` / related enrichment tests so `first_funding_exact`, funders, and amounts match pre-012 expectations for hit/miss/protocol/truncated cases
+- [x] T015 [P] [US3] Re-run `tests/ingestor/test_wallet_funding_core.py` (and `tests/ingestor/test_core_funding_arm_bind.py` if touched) to confirm Core `first_funding_usdc` / funding readiness unchanged when proof gains an additive token key
 
 ### Implementation
 
-- [ ] T016 [US3] Fix any accidental semantic drift in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` while adding the label (FR-006)
+- [x] T016 [US3] Fix any accidental semantic drift in `src/polymarket_insider_tracker/ingestor/archive/funding_transfer.py` while adding the label (FR-006)
 
 **Checkpoint**: Additive-only change vs funding honesty contracts
 
@@ -94,9 +94,9 @@
 
 **Purpose**: Evidence, gates, deferred follow-on
 
-- [ ] T017 Run [quickstart.md](./quickstart.md) deterministic pytest commands; fix Complexipy/Ruff/Black on touched files
-- [ ] T018 Disposable featuring-audit (or scratch) funding refresh + FE rematerialize; append receipt under [evidence/](./evidence/) proving Useful `ok` + label and **0** `ok`+null (FR-007, SC-001–SC-002)
-- [ ] T019 [P] Update G-055 disposition notes in [specs/audit/gap-register.md](../audit/gap-register.md) when USDC.e/native labeling is verified; keep **pUSD scan expansion** explicitly Open/deferred
+- [x] T017 Run [quickstart.md](./quickstart.md) deterministic pytest commands; fix Complexipy/Ruff/Black on touched files
+- [x] T018 Disposable featuring-audit (or scratch) funding refresh + FE rematerialize; append receipt under [evidence/](./evidence/) proving Useful `ok` + label and **0** `ok`+null (FR-007, SC-001–SC-002)
+- [x] T019 [P] Update G-055 disposition notes in [specs/audit/gap-register.md](../audit/gap-register.md) when USDC.e/native labeling is verified; keep **pUSD scan expansion** explicitly Open/deferred
 - [ ] T020 [P] Deferred follow-on (do **not** implement in 012): lock canonical Polygon pUSD contract → add to `_scan_tokens` → emit `pUSD` — track only in G-055 / README / this checkbox as backlog
 
 ---
@@ -140,14 +140,14 @@
 
 ### MVP First (US1)
 
-1. Phase 1–2 → token on inbound + map  
-2. Phase 3 US1 → proof label  
-3. Stop; unit-validate US1  
-4. US2/US3 tightening → polish + disposable evidence  
+1. Phase 1–2 → token on inbound + map
+2. Phase 3 US1 → proof label
+3. Stop; unit-validate US1
+4. US2/US3 tightening → polish + disposable evidence
 
 ### Notes
 
 - Do not emit `pUSD` in 012  
 - Do not mass-backfill historical `proxy_funding`  
 - Do not bump `writer_schema` off `transfer_logs_v3`  
-- Domain naming only; Complexipy ≤5 on touched helpers  
+- Domain naming only; Complexipy ≤5 on touched helpers

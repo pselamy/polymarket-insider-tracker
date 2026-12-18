@@ -10,6 +10,8 @@ from web3 import AsyncWeb3
 
 from polymarket_insider_tracker.ingestor.archive.enrichment import BudgetLedger
 from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
+    FUNDING_TOKEN_NATIVE_USDC,
+    FUNDING_TOKEN_USDC_E,
     POLYMARKET_PROTOCOL_CONTRACTS,
     WRITER_SCHEMA,
     InboundTransfer,
@@ -18,11 +20,13 @@ from polymarket_insider_tracker.ingestor.archive.funding_transfer import (
     _funding_scan_hosts,
     _scan_token,
     _timestamp_seconds,
+    funding_token_label,
     install_polygon_poa_middleware,
     transfers_to_funding_result,
 )
 from polymarket_insider_tracker.profiler._funding_rpc import (
     USDC_BRIDGED,
+    USDC_NATIVE,
     TransferLogScanner,
 )
 from tests.fakes import FakeEth, TransferLogIndex
@@ -249,8 +253,8 @@ async def test_creation_only_rescan_defers_when_insert_time_backlog_deep() -> No
 
 def test_transfers_hit_lookback_not_exact() -> None:
     rows = [
-        InboundTransfer("0xf1", Decimal("10"), 100, "0xa"),
-        InboundTransfer("0xf2", Decimal("5"), 200, "0xb"),
+        InboundTransfer("0xf1", Decimal("10"), 100, "0xa", USDC_BRIDGED),
+        InboundTransfer("0xf2", Decimal("5"), 200, "0xb", USDC_BRIDGED),
     ]
     result = transfers_to_funding_result(rows, truncated=False)
     assert result.status == "hit"
@@ -260,6 +264,7 @@ def test_transfers_hit_lookback_not_exact() -> None:
     assert result.last_funder == "0xf2"
     assert result.payload["first_funded_tx_hash"] == "0xa"
     assert result.payload["first_funding_usdc"] == "10"
+    assert result.payload["first_funding_token"] == FUNDING_TOKEN_USDC_E
     assert result.payload["writer_schema"] == WRITER_SCHEMA
     assert result.payload["exactness_reason"] == "missing_wallet_created_at"
     assert result.payload["creation_in_window"] is False
@@ -277,7 +282,7 @@ def test_empty_miss_vs_partial() -> None:
 
 
 def test_genesis_backed_complete_walk_is_exact() -> None:
-    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa")]
+    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa", USDC_BRIDGED)]
     result = transfers_to_funding_result(
         rows,
         truncated=False,
@@ -292,10 +297,11 @@ def test_genesis_backed_complete_walk_is_exact() -> None:
     assert result.first_funding_exact is True
     assert result.payload["exactness_reason"] == "genesis_empty_prefix"
     assert result.payload["creation_in_window"] is True
+    assert result.payload["first_funding_token"] == FUNDING_TOKEN_USDC_E
 
 
 def test_creation_outside_lookback_not_exact() -> None:
-    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa")]
+    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa", USDC_BRIDGED)]
     result = transfers_to_funding_result(
         rows,
         truncated=False,
@@ -310,7 +316,7 @@ def test_creation_outside_lookback_not_exact() -> None:
 
 
 def test_pruned_history_not_exact() -> None:
-    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa")]
+    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa", USDC_BRIDGED)]
     result = transfers_to_funding_result(
         rows,
         truncated=False,
@@ -326,7 +332,7 @@ def test_pruned_history_not_exact() -> None:
 
 
 def test_truncated_budget_not_exact() -> None:
-    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa")]
+    rows = [InboundTransfer("0xf1", Decimal("10"), 500, "0xa", USDC_BRIDGED)]
     result = transfers_to_funding_result(
         rows,
         truncated=True,
@@ -460,12 +466,19 @@ def test_young_miss_rescan_respects_cooldown() -> None:
 def test_transfers_to_funding_result_strips_protocol_funders() -> None:
     protocol = next(iter(POLYMARKET_PROTOCOL_CONTRACTS))
     rows = [
-        InboundTransfer(funder=protocol, amount_usdc=Decimal("1"), block_number=1, tx_hash="0xa"),
+        InboundTransfer(
+            funder=protocol,
+            amount_usdc=Decimal("1"),
+            block_number=1,
+            tx_hash="0xa",
+            token=USDC_BRIDGED,
+        ),
         InboundTransfer(
             funder="0x1184d0edb04ad37fa64fd1db0ef33c2819636db6",
             amount_usdc=Decimal("5"),
             block_number=2,
             tx_hash="0xb",
+            token=USDC_NATIVE,
         ),
     ]
     result = transfers_to_funding_result(rows, truncated=False)
@@ -477,12 +490,19 @@ def test_transfers_to_funding_result_strips_protocol_funders() -> None:
     assert result.payload["funding_capital_kind"] == "external"
     assert result.payload["first_protocol_funder"] == protocol
     assert result.payload["has_protocol_inbound"] is True
+    assert result.payload["first_funding_token"] == FUNDING_TOKEN_NATIVE_USDC
 
 
 def test_protocol_only_inbound_is_miss_with_capital_kind() -> None:
     protocol = next(iter(POLYMARKET_PROTOCOL_CONTRACTS))
     rows = [
-        InboundTransfer(funder=protocol, amount_usdc=Decimal("9"), block_number=10, tx_hash="0xp"),
+        InboundTransfer(
+            funder=protocol,
+            amount_usdc=Decimal("9"),
+            block_number=10,
+            tx_hash="0xp",
+            token=USDC_BRIDGED,
+        ),
     ]
     result = transfers_to_funding_result(rows, truncated=False)
     assert result.status == "miss"
@@ -494,6 +514,7 @@ def test_protocol_only_inbound_is_miss_with_capital_kind() -> None:
     assert result.payload["protocol_inbound_count"] == 1
     assert result.payload["first_protocol_funder"] == protocol
     assert "first_funder" not in result.payload
+    assert "first_funding_token" not in result.payload
 
 
 def test_empty_window_capital_kind_no_usdc() -> None:
@@ -504,6 +525,7 @@ def test_empty_window_capital_kind_no_usdc() -> None:
     assert result.payload["protocol_inbound_count"] == 0
     assert result.payload["has_external_inbound"] is False
     assert result.payload["has_protocol_inbound"] is False
+    assert "first_funding_token" not in result.payload
 
 
 def test_is_external_inbound_excludes_protocol_and_post_trade_blocks() -> None:
@@ -519,18 +541,21 @@ def test_is_external_inbound_excludes_protocol_and_post_trade_blocks() -> None:
         amount_usdc=Decimal("500"),
         block_number=100,
         tx_hash="0x1",
+        token=USDC_BRIDGED,
     )
     post_trade_tx = InboundTransfer(
         funder="0x1184d0edb04ad37fa64fd1db0ef33c2819636db6",
         amount_usdc=Decimal("500"),
         block_number=105,
         tx_hash="0x2",
+        token=USDC_BRIDGED,
     )
     external_tx = InboundTransfer(
         funder="0x1184d0edb04ad37fa64fd1db0ef33c2819636db6",
         amount_usdc=Decimal("500"),
         block_number=99,
         tx_hash="0x3",
+        token=USDC_BRIDGED,
     )
     assert _is_external_inbound(protocol_tx, max_block=100) is False
     assert _is_external_inbound(post_trade_tx, max_block=100) is False
@@ -543,3 +568,61 @@ def test_is_external_inbound_excludes_protocol_and_post_trade_blocks() -> None:
         )
         is False
     )
+
+
+def test_funding_token_label_maps_scanned_contracts_only() -> None:
+    assert funding_token_label(USDC_BRIDGED) == FUNDING_TOKEN_USDC_E
+    assert funding_token_label(USDC_BRIDGED.upper()) == FUNDING_TOKEN_USDC_E
+    assert funding_token_label(USDC_NATIVE) == FUNDING_TOKEN_NATIVE_USDC
+    assert funding_token_label("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef") is None
+    assert funding_token_label("pUSD") is None
+
+
+def test_native_external_hit_emits_native_usdc_label() -> None:
+    rows = [InboundTransfer("0xf1", Decimal("3"), 50, "0xn", USDC_NATIVE)]
+    result = transfers_to_funding_result(rows, truncated=False)
+    assert result.status == "hit"
+    assert result.payload["first_funding_token"] == FUNDING_TOKEN_NATIVE_USDC
+    assert result.payload["first_funding_token"] != "USDC"
+    assert result.payload["first_funding_usdc"] == "3"
+
+
+def test_unmapped_token_omits_first_funding_token() -> None:
+    unknown = "0x1111111111111111111111111111111111111111"
+    rows = [InboundTransfer("0xf1", Decimal("7"), 50, "0xu", unknown)]
+    result = transfers_to_funding_result(rows, truncated=False)
+    assert result.status == "hit"
+    assert result.first_funder == "0xf1"
+    assert result.payload["first_funding_usdc"] == "7"
+    assert "first_funding_token" not in result.payload
+    assert funding_token_label(unknown) is None
+
+
+def test_hit_ready_without_token_label_does_not_invent_or_require_rescan() -> None:
+    """FR-004 / FR-004a: unmappable token stays null; hit still funding-ready without rescan."""
+    unknown = "0x2222222222222222222222222222222222222222"
+    result = transfers_to_funding_result(
+        [InboundTransfer("0xf9", Decimal("1"), 9, "0x9", unknown)],
+        truncated=False,
+    )
+    assert result.status == "hit"
+    assert result.first_funder == "0xf9"
+    assert result.funding_source == "transfer_logs"
+    assert result.payload.get("first_funding_token") is None
+    assert "pUSD" not in result.payload.values()
+
+
+async def test_scan_inbound_carries_scanned_token() -> None:
+    logs = TransferLogIndex()
+    logs.add_transfer(
+        USDC_BRIDGED,
+        transfer_to(TEST_WALLET, TEST_SOURCE, block_number=1_009_500, seed=8),
+    )
+    scanner = _log_scanner(logs, block_number=1_018_000)
+
+    chunk = await _scan_token(scanner, TEST_WALLET, USDC_BRIDGED, _ledger(), 1_000_000, 10)
+
+    assert len(chunk.transfers) == 1
+    assert chunk.transfers[0].token == USDC_BRIDGED.lower()
+    labeled = transfers_to_funding_result(chunk.transfers, truncated=chunk.truncated)
+    assert labeled.payload["first_funding_token"] == FUNDING_TOKEN_USDC_E
