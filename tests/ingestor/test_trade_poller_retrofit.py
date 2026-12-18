@@ -518,3 +518,56 @@ async def test_callback_failure_logs_short_identity_and_error(
             f"trade callback failed for {observation.identity[:12]}: delivery unavailable",
         )
     ]
+
+
+async def test_empty_responses_accumulate_across_cycles(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+
+    # Act
+    await poller.run_cycle()
+    await poller.run_cycle()
+
+    # Assert
+    assert poller.status.counts["empty_responses"] == 2
+
+
+async def test_empty_cycle_resets_processing_lag(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._tallies.processing_lag = 7.0
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert poller.status.processing_lag_seconds == 0.0
+
+
+async def test_poll_uses_saved_boundary_for_start_parameter(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    await poller.boundary.advance(
+        boundary_time=int(clock()) - 100,
+        origin=BoundaryOrigin.FIRST_START,
+        last_request_end=int(clock()) - 100,
+        identities={},
+    )
+
+    # Act
+    await poller.run_cycle()
+
+    # Assert
+    assert server.requests[0].params["start"] == str(int(clock()) - 700)
