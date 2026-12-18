@@ -105,7 +105,11 @@ async def test_second_cycle_digest_excludes_previous_response() -> None:
     clock = FakeClock(float(NOW))
     server = FakeV2TradesServer(clock=clock)
     source = V2TradesSource(
-        server.client(), url="https://example.test", coverage="all", clock=clock, sleeper=clock.sleep
+        server.client(),
+        url="https://example.test",
+        coverage="all",
+        clock=clock,
+        sleeper=clock.sleep,
     )
     await source.fetch_primary(boundary_time=None, horizon_seconds=600)
 
