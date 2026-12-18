@@ -2,10 +2,12 @@
 
 import pytest
 
-from polymarket_insider_tracker.ingestor.acquisition import ProofCheck
-
 from polymarket_insider_tracker.ingestor._http_attempt import RequestAttempt
-from polymarket_insider_tracker.ingestor.acquisition import V2TradesSource, make_trades_source
+from polymarket_insider_tracker.ingestor.acquisition import (
+    ProofCheck,
+    V2TradesSource,
+    make_trades_source,
+)
 from tests.fakes import CountingBudget, FakeClock, FakeV2TradesServer, trade_row, v2_row
 
 NOW = 1_788_983_720
