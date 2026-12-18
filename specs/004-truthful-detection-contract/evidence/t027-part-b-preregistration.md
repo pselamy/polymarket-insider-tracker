@@ -39,3 +39,19 @@ A complete history requires successful, valid responses and rows throughout, unc
 The receipt includes UTC times and monotonic elapsed times; authorization reference and exact budget; tool revisions and hashes; full frame, seed, ordered sample, plan and their SHA-256 hashes; input `trades.jsonl` and `status.jsonl` hashes, window bounds and proven/lost intervals; actual request counts including retries, request-start times, endpoint, per-page parameters, status/error, cursor flags and stop reason; SHA-256 of every raw response body and its retained byte-exact location, including non-200 bodies; per-subject ground truth, matching counts, row identities/timestamps, complete/incomplete and Q1–Q5 results; exclusions, deviations, limits and final verdict. A timeout without a body is explicitly recorded as such. Preserve access to the hashed inputs and raw bodies for the reviewer; hashes alone do not enable independent judgment. Capture truth covers only delivered public observations, not hidden fills or proof that the provider omitted none.
 
 PASS requires the coverage and all Q1–Q5 conditions in R09a v2. FAIL means coverage is met and a pass condition fails; INCONCLUSIVE covers insufficient coverage or a protocol deviation. On FAIL or INCONCLUSIVE, the wallet group remains non-scoring (`unqualified_pre_T027`), as required by [PIT-FR-089](../../../docs/requirements/REGISTER.md); on FAIL O2, O6 and G3 are unavailable and D1a stays O1. A PASS alone does not enable scoring: the reviewed O6 implementation, versioned evidence contract and post-gate journey tests are also required. Preserve all receipts and obtain a new owner decision before any further run.
+
+### Offline HTTP receipt index (step 3)
+
+The capture and history clients append one JSON object per attempted request to the run's
+`requests.jsonl`. Bodies are retained as byte-exact HTTP response payloads at `bodies/<sha256>`
+before parsing, including error responses. For encoded responses, this wire-payload hash can
+differ from the existing history page record's decoded-content hash. The index records UTC and
+monotonic start/end times,
+method, endpoint, ordered query pairs, phase, attempt number, outcome, error class, body length,
+and hash. A timeout or refusal has no body. Refused disallowed parameter values and URL userinfo
+are redacted so credentials are never written. A refusal is indexed but is not a physical request
+and therefore is excluded from reconciliation with the request-start ledger. The judge can run
+`verify_index(Path(run_directory))` from `scripts.spec004_evidence.t027_receipts`; an empty list
+means hashes, lengths, and physical request counts agree. Any returned discrepancy or an unreadable
+ledger is inconclusive, and restart refuses an inconsistent index. This infrastructure does not
+authorize a live run or establish that the remaining protocol requirements are implemented.

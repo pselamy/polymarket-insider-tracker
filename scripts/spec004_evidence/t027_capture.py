@@ -40,6 +40,7 @@ from polymarket_insider_tracker.ingestor.trade_rows import canonical_decimal
 from polymarket_insider_tracker.pipeline_components import RedisFactory
 from scripts.spec004_evidence import t027_guard as guard
 from scripts.spec004_evidence.t027_budget import RequestBudget
+from scripts.spec004_evidence.t027_receipts import recording_client
 
 DESCRIPTION = "T027 Part B ground-truth capture (research.md R09a, protocol v2)."
 
@@ -187,9 +188,7 @@ async def capture(
     with (out_dir / "trades.jsonl").open("a") as trades, (out_dir / "status.jsonl").open("a") as st:
         recorder = make_recorder(trades, clock)
         append_line(st, {"at": round(clock(), 3), "event": "start", "settings": CAPTURE_SETTINGS})
-        async with httpx.AsyncClient(
-            event_hooks={"request": [guard.allow_request, budget]}
-        ) as client:
+        async with recording_client(httpx.AsyncClient(trust_env=False), out_dir, budget) as client:
             supervisor = Supervisor(
                 lambda: TradePoller(recorder, redis=redis, settings=settings, http_client=client),
                 st,

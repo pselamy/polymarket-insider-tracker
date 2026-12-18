@@ -75,6 +75,26 @@ def test_sample_plan_walk_and_judge_end_to_end(capture: Path, tmp_path: Path) ->
 
     ledger = RequestBudget(tmp_path, "capture", create=True)
     asyncio.run(ledger(httpx.Request("GET", "https://example.test")))
+    (tmp_path / "requests.jsonl").write_text(
+        json.dumps(
+            {
+                "phase": "capture",
+                "outcome": "ReadTimeout",
+                "body_sha256": None,
+                "body_length": None,
+                "started_utc": "test",
+                "started_monotonic": 0,
+                "ended_utc": "test",
+                "ended_monotonic": 0,
+                "method": "GET",
+                "url": "https://example.test",
+                "query": [],
+                "attempt": 1,
+                "error": "ReadTimeout",
+            }
+        )
+        + "\n"
+    )
     server = FakeV2TradesServer()
     for raw in ROWS:
         if raw["proxyWallet"] == WALLET:
