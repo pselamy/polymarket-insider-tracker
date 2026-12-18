@@ -250,3 +250,24 @@ def test_open_gap_logs_the_unproven_interval(
         == f"possible data loss: interval [10, 20) unproven ({reason}); boundary frozen"
         for record in caplog.records
     )
+
+
+def test_closing_a_gap_logs_continuity_proof(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    clock = FakeClock(1_788_983_720.0)
+    server = FakeV2TradesServer(clock=clock)
+    poller = build_poller(
+        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    )
+    poller._provisional = 10
+    caplog.set_level(logging.INFO)
+
+    # Act
+    poller._close_gaps()
+
+    # Assert
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (logging.INFO, "possible-data-loss resolved: a later page proved the frozen boundary")
+    ]
