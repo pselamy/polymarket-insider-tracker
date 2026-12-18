@@ -22,6 +22,8 @@ class MarketCountFill:
         "notional_usdc",
         "fill_fingerprint",
         "strength",
+        "side",
+        "price",
     )
 
     def __init__(
@@ -32,12 +34,16 @@ class MarketCountFill:
         notional_usdc: Decimal | None,
         fill_fingerprint: str | None,
         strength: str | None = "strong",
+        side: str | None = None,
+        price: Decimal | None = None,
     ) -> None:
         self.trade_ts = trade_ts
         self.proxy_wallet = proxy_wallet
         self.notional_usdc = notional_usdc
         self.fill_fingerprint = fill_fingerprint
         self.strength = strength
+        self.side = side
+        self.price = price
 
 
 def produce_market_count_useful(
@@ -73,14 +79,21 @@ def _fingerprint_once(priors: Sequence[MarketCountFill]) -> list[MarketCountFill
     seen_strong: set[str] = set()
     kept: list[MarketCountFill] = []
     for fill in priors:
-        strength = fill.strength or "strong"
-        fp = fill.fill_fingerprint
-        if strength == "strong" and fp:
-            if fp in seen_strong:
-                continue
-            seen_strong.add(fp)
+        if _skip_strong_duplicate(fill, seen_strong):
+            continue
         kept.append(fill)
     return kept
+
+
+def _skip_strong_duplicate(fill: MarketCountFill, seen_strong: set[str]) -> bool:
+    strength = fill.strength or "strong"
+    fp = fill.fill_fingerprint
+    if strength != "strong" or not fp:
+        return False
+    if fp in seen_strong:
+        return True
+    seen_strong.add(fp)
+    return False
 
 
 def _count_in_window(
@@ -109,18 +122,33 @@ def _size_zscore(
 ) -> tuple[float | None, str]:
     if notional is None or notional <= 0:
         return None, "notional_missing"
-    start = trade_ts - timedelta(days=7)
-    logs = [
-        log(float(fill.notional_usdc))
-        for fill in fills
-        if fill.notional_usdc is not None
-        and fill.notional_usdc > 0
-        and start <= fill.trade_ts < trade_ts
-    ]
+    logs = _log_notionals(fills, trade_ts - timedelta(days=7), trade_ts)
+    return _z_from_logs(float(notional), logs)
+
+
+def _log_notionals(
+    fills: Sequence[MarketCountFill], start: datetime, end: datetime
+) -> list[float]:
+    out: list[float] = []
+    for fill in fills:
+        if not _in_window_positive(fill, start, end):
+            continue
+        assert fill.notional_usdc is not None
+        out.append(log(float(fill.notional_usdc)))
+    return out
+
+
+def _in_window_positive(fill: MarketCountFill, start: datetime, end: datetime) -> bool:
+    if fill.notional_usdc is None or fill.notional_usdc <= 0:
+        return False
+    return start <= fill.trade_ts < end
+
+
+def _z_from_logs(value: float, logs: list[float]) -> tuple[float | None, str]:
     if len(logs) < 2:
         return None, "size_history_thin"
     mean = sum(logs) / len(logs)
     var = sum((x - mean) ** 2 for x in logs) / (len(logs) - 1)
     if var <= 0:
         return None, "size_history_thin"
-    return (log(float(notional)) - mean) / sqrt(var), FIELD_OK
+    return (log(value) - mean) / sqrt(var), FIELD_OK

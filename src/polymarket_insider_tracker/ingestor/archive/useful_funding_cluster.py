@@ -30,8 +30,10 @@ def produce_funding_cluster_useful(
     id_gate = useful_identity_ready(owner_address=owner_address)
     fund_status = FIELD_OK if fund_gate.ready else "gated_funding_cluster"
     id_status = FIELD_OK if id_gate.ready else "gated_identity"
+    cp_status = FIELD_OK if counterparty_wallets else fund_status
     values: dict[str, Any] = {
-        "counterparty_wallets": counterparty_wallets if fund_gate.ready else None,
+        # Persist tape counterparties early; cluster scores stay gated without funding.
+        "counterparty_wallets": counterparty_wallets,
         "first_funding_token": first_funding_token if fund_gate.ready else None,
         "wallet_self_cluster_share": None,
         "co_trading_score": None,
@@ -45,7 +47,7 @@ def produce_funding_cluster_useful(
         "cross_market_same_event": None,
     }
     field_status = {
-        "counterparty_wallets": fund_status,
+        "counterparty_wallets": cp_status,
         "first_funding_token": fund_status,
         "wallet_self_cluster_share": fund_status,
         "co_trading_score": fund_status,

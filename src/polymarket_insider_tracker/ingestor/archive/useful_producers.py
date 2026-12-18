@@ -60,6 +60,19 @@ class UsefulBuildInputs:
     market_count_priors: Sequence[MarketCountFill]
     tape_peer_priors: Sequence[TapePeerFill]
     wallet_priors: Sequence[TapePeerFill]
+    lifetime_last_trade_ts: datetime | None = None
+    lifetime_volume_usdc: Decimal | None = None
+    prior_trade_count: int | None = None
+    counterparty_wallets: list[str] | None = None
+    first_funding_token: str | None = None
+    volume_24h_ex_wash: Decimal | None = None
+    market_wash_share_24h: float | None = None
+    size_vs_volume_24h_ex_wash: Decimal | None = None
+    kyle_lambda_1h: float | None = None
+    kyle_lambda_24h: float | None = None
+    buy_imbalance_1h: float | None = None
+    lambda_percentile: float | None = None
+    size_over_implied_depth: float | None = None
 
 
 def register_useful_producer(spec: ProducerSpec) -> None:
@@ -109,15 +122,33 @@ def build_useful_producer_result(inputs: UsefulBuildInputs) -> ProducerResult:
             prior_wallet_fills=inputs.wallet_priors,
             prior_market_fills=inputs.tape_peer_priors,
         ),
-        produce_lifetime_useful(wallet_hydrate_status=inputs.wallet_hydrate_status),
-        produce_wash_useful(wash_exclusions_complete=inputs.wash_exclusions_complete),
+        produce_lifetime_useful(
+            wallet_hydrate_status=inputs.wallet_hydrate_status,
+            lifetime_last_trade_ts=inputs.lifetime_last_trade_ts,
+            lifetime_volume_usdc=inputs.lifetime_volume_usdc,
+            trade_notional=inputs.notional_usdc,
+            prior_trade_count=inputs.prior_trade_count,
+        ),
+        produce_wash_useful(
+            wash_exclusions_complete=inputs.wash_exclusions_complete,
+            size_vs_volume_24h_ex_wash=inputs.size_vs_volume_24h_ex_wash,
+            volume_24h_ex_wash=inputs.volume_24h_ex_wash,
+            market_wash_share_24h=inputs.market_wash_share_24h,
+        ),
         produce_signed_flow_useful(
-            signed_flow_kpi_published=inputs.signed_flow_kpi_published
+            signed_flow_kpi_published=inputs.signed_flow_kpi_published,
+            kyle_lambda_1h=inputs.kyle_lambda_1h,
+            kyle_lambda_24h=inputs.kyle_lambda_24h,
+            lambda_percentile=inputs.lambda_percentile,
+            size_over_implied_depth=inputs.size_over_implied_depth,
+            buy_imbalance_1h=inputs.buy_imbalance_1h,
         ),
         produce_funding_cluster_useful(
             exact_external_funder=inputs.exact_external_funder,
             protocol_only_inbound=inputs.protocol_only_inbound,
             owner_address=inputs.owner_address,
+            counterparty_wallets=inputs.counterparty_wallets,
+            first_funding_token=inputs.first_funding_token,
         ),
     ]
     return _combine_useful_results(parts)

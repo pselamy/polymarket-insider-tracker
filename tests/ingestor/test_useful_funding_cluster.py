@@ -7,7 +7,7 @@ from polymarket_insider_tracker.ingestor.archive.useful_funding_cluster import (
 )
 
 
-def test_no_exact_funder_nulls_cluster_fields() -> None:
+def test_no_exact_funder_gates_cluster_but_persists_tape_counterparties() -> None:
     result = produce_funding_cluster_useful(
         exact_external_funder=False,
         protocol_only_inbound=True,
@@ -15,9 +15,10 @@ def test_no_exact_funder_nulls_cluster_fields() -> None:
         counterparty_wallets=["0xpeer"],
         first_funding_token="USDC",
     )
-    assert result.values["counterparty_wallets"] is None
+    assert result.values["counterparty_wallets"] == ["0xpeer"]
     assert result.values["first_funding_token"] is None
-    assert result.field_status["counterparty_wallets"] == "gated_funding_cluster"
+    assert result.field_status["counterparty_wallets"] == "ok"
+    assert result.field_status["first_funding_token"] == "gated_funding_cluster"
     assert result.field_status["same_owner_signer"] == "gated_identity"
 
 

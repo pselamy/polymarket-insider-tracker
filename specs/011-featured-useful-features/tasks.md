@@ -212,3 +212,17 @@ Complete Phase 1–3 (Setup + Foundational + US1 matrix). Optionally stop after 
 - Do not redefine Core readiness or nest Useful under `payload["core"]`
 - Staged merges before G-053 close MUST NOT claim Closed
 - Complexipy ≤5 / C901 ≤10: split Useful family modules rather than one mega-producer
+
+---
+
+## Phase 10: Convergence
+
+**Purpose**: Close remaining gaps between 011 artifacts and the live Useful materialize path (converge 2026-12-17). G-053 stays Open until these land and close bar re-checked.
+
+- [x] T049 Wire admitted-tape prior fills into `src/polymarket_insider_tracker/ingestor/archive/useful_snapshot_build.py` (reuse Core market/wallet fill loaders) so `trades_10m`/`trades_1h`/`unique_traders_24h` and tape-peer Useful are non-empty on real enrichment when priors exist per US3 / FR-004 (partial)
+- [x] T050 Load hydrate/archive lifetime inputs into `produce_lifetime_useful` when `wallet_hydrate_status=hit` via `useful_snapshot_build.py` / `useful_lifetime.py` per US4 / FR-005 (partial)
+- [x] T051 Compute wash-ex and λ / imbalance Useful values when inputs exist in `useful_wash.py` / `useful_signed_flow.py` (and snapshot inputs), persisting early while keeping gated readiness per US5 / FR-007 / FR-008 (partial)
+- [x] T052 Resolve `owner_address` and `counterparty_wallets` from identity / tape / receipt when available in `useful_snapshot_build.py` / `useful_funding_cluster.py` per US6 / FR-006 (partial)
+- [x] T053 Add fixture/integration coverage that the enrichment materialize path writes `payload["useful"]` beside `payload["core"]` in `tests/ingestor/test_useful_snapshots.py` (or dedicated path test) per FR-003a / SC-004 (partial)
+- [x] T054 Extend `scripts/useful_fp_wash_spotcheck.py` to query a disposable DB for match-once / wash-sensitive Useful aggregates under `--i-am-using-disposable-db`; append receipt under `specs/011-featured-useful-features/evidence/` per FR-014 (partial)
+- [x] T055 Run `scripts/verify.py --profile static` and the documented complexipy gate over the full source scope; append a pass/fail receipt under `specs/011-featured-useful-features/evidence/` per T047 / Constitution V (partial)

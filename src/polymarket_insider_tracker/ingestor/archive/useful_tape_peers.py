@@ -98,13 +98,18 @@ def _share_of_side(
 ) -> tuple[float | None, str]:
     if notional is None or notional <= 0:
         return None, "notional_missing"
-    side_total = sum(
-        (f.notional_usdc or Decimal(0) for f in priors if f.side == side),
-        Decimal(0),
-    )
+    side_total = _side_notional_total(side, priors)
     if side_total <= 0:
         return None, "side_volume_empty"
     return float(notional / side_total), FIELD_OK
+
+
+def _side_notional_total(side: str, priors: Sequence[TapePeerFill]) -> Decimal:
+    total = Decimal(0)
+    for fill in priors:
+        if fill.side == side and fill.notional_usdc is not None:
+            total += fill.notional_usdc
+    return total
 
 
 def _hedged(side: str, priors: Sequence[TapePeerFill]) -> tuple[bool | None, str]:

@@ -97,6 +97,11 @@ async def test_ok_receipt_live_as_of_immutable() -> None:
         fully = _as_payload_dict(by_contract["fully_enriched"].payload)
         assert fully["strength"] == "strong"
         assert "core" in fully
+        assert "useful" in fully
+        assert "fields" in fully["useful"]
+        assert "hour_et" in fully["useful"]["fields"]
+        live_payload = _as_payload_dict(by_contract["live_as_of"].payload)
+        assert "useful" in live_payload
         assert trade.fill_fingerprint is not None
     await engine.dispose()
 
