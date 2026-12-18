@@ -10,6 +10,8 @@ This document defines the typed boundary entities, configuration deltas, alert p
 
 ---
 
+**2026-12-18 amendment (PIT-DEC-032, #330):** The deduplication window now requires a positive integer; zero is rejected at configuration load. Historical `ge=0` descriptions below describe the earlier baseline and are superseded by the [configuration contract](contracts/configuration-and-operations.md).
+
 ## 1. Command-Line Flag Entities (`src/polymarket_insider_tracker/cli_flags.py`)
 
 ### 1.1 `_FlagBundle` (Private Flag Template)

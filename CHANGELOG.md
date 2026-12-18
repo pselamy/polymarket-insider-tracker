@@ -20,6 +20,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ## [Unreleased]
 
+- **Configuration migration (Principle V, #330):** `DETECTOR_DEDUP_WINDOW_SECONDS` must be a positive integer. Operators who set it to `0` must choose a positive value before startup; zero does not disable deduplication.
+
 ### Changed
 - **Observation identity:** Signed-zero prices and sizes now share the identity of zero. Redis
   may contain identities computed with the old spelling until its retained window expires; during
