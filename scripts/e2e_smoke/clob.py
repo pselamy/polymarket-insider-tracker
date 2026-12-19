@@ -55,19 +55,23 @@ class GuardedClob(ClobClient):
         markets: list[Market] = []
         cursor: str | None = "MA=="
         while True:
-            response = self._get("/simplified-markets", params={"next_cursor": cursor})
-            if not isinstance(response, dict):
-                raise ValueError("invalid CLOB page")
-            page = cast(dict[str, object], response)
-            markets.extend(
-                self._extract_page_markets(cast(list[dict[str, object]], page["data"]), active_only)
-            )
-            next_cursor = page.get("next_cursor")
-            if next_cursor is not None and not isinstance(next_cursor, str):
-                raise ValueError("invalid CLOB cursor")
-            cursor = next_cursor
+            page, cursor = self._page(cursor, active_only)
+            markets.extend(page)
             if self._is_cursor_terminal(cursor):
                 return markets
+
+    def _page(self, cursor: str | None, active_only: bool) -> tuple[list[Market], str | None]:
+        response = self._get("/simplified-markets", params={"next_cursor": cursor})
+        if not isinstance(response, dict):
+            raise ValueError("invalid CLOB page")
+        page = cast(dict[str, object], response)
+        markets = self._extract_page_markets(
+            cast(list[dict[str, object]], page["data"]), active_only
+        )
+        next_cursor = page.get("next_cursor")
+        if next_cursor is not None and not isinstance(next_cursor, str):
+            raise ValueError("invalid CLOB cursor")
+        return markets, next_cursor
 
     def get_market(self, condition_id: str) -> Market:
         response = self._get(f"/markets/{quote(condition_id, safe='')}")
