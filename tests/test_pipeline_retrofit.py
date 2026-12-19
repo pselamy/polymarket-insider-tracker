@@ -585,3 +585,29 @@ async def test_stopping_pipeline_logs_metadata_cancellation(
 
     # Assert
     assert "Metadata sync task cancelled" in caplog.messages
+
+
+async def test_restart_rebuilds_owned_components(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    components = replace(cast(PipelineComponents, source.components), owns_connections=True)
+    builds: list[int] = []
+
+    async def build(_settings: object, **_kwargs: object) -> PipelineComponents:
+        builds.append(1)
+        return components
+
+    monkeypatch.setattr(pipeline_module, "build_components", build)
+    pipeline = NoBackgroundServicesPipeline(settings)
+
+    # Act
+    await pipeline.start()
+    await pipeline.stop()
+    await pipeline.start()
+    await pipeline.stop()
+
+    # Assert
+    assert len(builds) == 2
