@@ -587,6 +587,44 @@ async def test_failed_pending_assessment_does_not_attempt_delivery_update(
     assert pipeline.stats.errors == 1
 
 
+async def test_pending_assessment_records_dry_run_before_dispatch(
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, DispatchResult
+    from polymarket_insider_tracker.alerter.models import FormattedAlert
+
+    original_dispatch = AlertDispatcher.dispatch
+    pending_dry_run: list[bool] = []
+
+    async def observe_pending(
+        dispatcher: AlertDispatcher,
+        alert: FormattedAlert,
+        *,
+        assessment: RiskAssessment | None = None,
+    ) -> DispatchResult:
+        rows = await persisted_assessments(async_engine)
+        pending_dry_run.extend(row.dry_run for row in rows)
+        return await original_dispatch(dispatcher, alert, assessment=assessment)
+
+    monkeypatch.setattr(AlertDispatcher, "dispatch", observe_pending)
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.1, dry_run=True),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+
+    # Assert
+    assert pending_dry_run == [True]
+
+
 def test_database_manager_is_absent_before_installation() -> None:
     # Arrange
     pipeline = pipeline_module.Pipeline(make_test_settings())
@@ -830,7 +868,12 @@ async def test_restart_rebuilds_owned_components(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.parametrize(
-    "message", ["Starting trade poller...", "Trade poller error: poller unavailable"]
+    "message",
+    [
+        "Starting trade poller...",
+        "Starting metadata sync service in the background...",
+        "Trade poller error: poller unavailable",
+    ],
 )
 async def test_trade_poller_failure_logs_diagnostic(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, message: str
