@@ -383,3 +383,37 @@ async def test_release_lost_claim_logs_owner_change(caplog: pytest.LogCaptureFix
         "Delivery claim for alerts expired or changed owner before release;"
         " leaving the current claim untouched"
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("wallet", "market"), [("", "market"), ("wallet", "")])
+async def test_incomplete_identity_skips_outcome_write(
+    wallet: str, market: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._record_channel_outcome("alerts", "delivered", wallet, market, None)
+
+    # Assert
+    assert caplog.messages == []
+
+
+@pytest.mark.asyncio
+async def test_outcome_failure_logs_duplicate_risk(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._record_channel_outcome("alerts", "delivered", "wallet", "market", None)
+
+    # Assert
+    assert caplog.messages == [
+        "Failed to record delivered outcome for alerts (write unavailable);"
+        " a later duplicate delivery is possible"
+    ]
