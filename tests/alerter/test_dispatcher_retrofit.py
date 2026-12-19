@@ -1,11 +1,13 @@
 """Focused dispatcher behavior and mutation regression tests."""
 
-from datetime import UTC, datetime, timedelta
+import logging
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+import polymarket_insider_tracker.alerter.dispatcher as dispatcher_module
 from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, CircuitBreakerState
 from tests.fakes import FakeAlertChannel
 
@@ -113,3 +115,52 @@ def test_open_circuit_requires_recovery_time_and_available_attempt(
 
     # Assert
     assert result is expected
+
+
+def test_circuit_allows_attempt_at_recovery_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(dispatcher_module, "datetime", FixedClock)
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+        5, now - timedelta(seconds=60), True, 0
+    )
+
+    # Act
+    result = dispatcher._should_attempt("alerts")
+
+    # Assert
+    assert result is True
+
+
+def test_half_open_attempt_log_identifies_attempt(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+        5, datetime.now(UTC) - timedelta(seconds=120), True, 1
+    )
+    caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher._should_attempt("alerts")
+
+    # Assert
+    assert "Circuit half-open for alerts, attempt 2" in caplog.messages
+
+
+def test_success_logs_circuit_closure(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher._record_success("alerts")
+
+    # Assert
+    assert "Circuit closed for alerts" in caplog.messages
