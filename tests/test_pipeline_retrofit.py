@@ -470,6 +470,27 @@ async def test_alert_logs_wallet_and_score(
     assert f"{prefix}: wallet={trade.wallet_address[:10]}..., score=0.12" in caplog.messages
 
 
+async def test_successful_alerts_accumulate_across_wallets(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    from tests.fakes import FakeAlertChannel
+
+    trade = make_sample_trade_event()
+    second_trade = replace(trade, trade_id="0x" + "d" * 64, wallet_address="0x" + "e" * 40)
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+        channels=[FakeAlertChannel("discord")],
+    )
+
+    # Act
+    await pipeline.process_trade(trade)
+    await pipeline.process_trade(second_trade)
+
+    # Assert
+    assert pipeline.stats.alerts_sent == 2
+
+
 def test_database_manager_is_absent_before_installation() -> None:
     # Arrange
     pipeline = pipeline_module.Pipeline(make_test_settings())
