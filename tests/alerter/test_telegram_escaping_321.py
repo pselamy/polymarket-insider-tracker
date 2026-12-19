@@ -33,17 +33,26 @@ def _alert(title: str, slug: str, wallet: str, outcome: str = "Yes") -> str:
 
 
 def test_normal_text_backslash_precedes_escaped_underscore() -> None:
+    # Arrange
+    # Act
     result = _alert(r"\_", "", "wallet")
+    # Assert
     assert "\\\\\\_" in result
 
 
 def test_inline_code_escapes_backslash_and_backtick() -> None:
+    # Arrange
+    # Act
     result = _alert("title", "", "\\`")
+    # Assert
     assert "`\\\\\\``" in result
 
 
 def test_link_destination_escapes_backslash_and_closing_parenthesis() -> None:
+    # Arrange
+    # Act
     result = _alert("title", "\\)", "wallet")
+    # Assert
     assert "event/\\\\\\))" in result
 
 
@@ -66,7 +75,10 @@ def valid_markdown(text: str) -> bool:
     "text", ["unescaped.", "dangling\\", "*unclosed", "[text](url\\", "`unclosed"]
 )
 def test_reference_checker_rejects_invalid_markdown(text: str) -> None:
+    # Arrange
+    # Act
     result = valid_markdown(text)
+    # Assert
     assert not result
 
 
@@ -74,7 +86,10 @@ def test_reference_checker_rejects_invalid_markdown(text: str) -> None:
 def test_arbitrary_unicode_produces_valid_markdown(
     title: str, slug: str, outcome: str, wallet: str
 ) -> None:
+    # Arrange
+    # Act
     result = _alert(title, slug, wallet, outcome)
+    # Assert
     assert valid_markdown(result)
 
 
@@ -82,7 +97,10 @@ def test_arbitrary_unicode_produces_valid_markdown(
 def test_arbitrary_unicode_preserves_exact_escaped_disclaimer(
     title: str, slug: str, outcome: str, wallet: str
 ) -> None:
+    # Arrange
+    # Act
     result = _alert(title, slug, wallet, outcome)
+    # Assert
     assert result.endswith(
         "_Heuristic research signals are evidence for investigation, "
         "not proof of illegal activity or financial advice\\._"

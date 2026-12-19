@@ -145,6 +145,7 @@ def test_threshold_survives_long_inputs(channel: str, thousandths: int, char: st
     # Arrange
     expected = _expected_in_channel(channel, _expected_text(thousandths))
 
+    # Arrange: Hypothesis supplies the threshold and long-input character.
     # Act
     alert = _long_alert(thousandths, char)
     output = str(alert.discord_embed) if channel == "discord" else alert.telegram_markdown
@@ -165,6 +166,7 @@ def test_disclaimer_survives_long_inputs(channel: str, thousandths: int, char: s
         RESEARCH_DISCLAIMER if channel == "discord" else RESEARCH_DISCLAIMER.replace(".", "\\.")
     )
 
+    # Arrange: Hypothesis supplies the threshold and long-input character.
     # Act
     alert = _long_alert(thousandths, char)
     output = str(alert.discord_embed) if channel == "discord" else alert.telegram_markdown
@@ -179,6 +181,7 @@ def test_disclaimer_survives_long_inputs(channel: str, thousandths: int, char: s
     char=st.sampled_from(["x", ".", "😀", "["]),
 )
 def test_discord_embed_fits_long_inputs(thousandths: int, char: str) -> None:
+    # Arrange: Hypothesis supplies the threshold and long-input character.
     # Act
     alert = _long_alert(thousandths, char)
 
@@ -192,6 +195,7 @@ def test_discord_embed_fits_long_inputs(thousandths: int, char: str) -> None:
     char=st.sampled_from(["x", ".", "😀", "["]),
 )
 def test_telegram_markdown_valid_with_long_inputs(thousandths: int, char: str) -> None:
+    # Arrange: Hypothesis supplies the threshold and long-input character.
     # Act
     alert = _long_alert(thousandths, char)
 
@@ -205,6 +209,7 @@ def test_telegram_markdown_valid_with_long_inputs(thousandths: int, char: str) -
     char=st.sampled_from(["x", ".", "😀", "["]),
 )
 def test_telegram_parsed_length_fits_long_inputs(thousandths: int, char: str) -> None:
+    # Arrange: Hypothesis supplies the threshold and long-input character.
     # Act
     alert = _long_alert(thousandths, char)
 

@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal, TypeGuard
+from typing import Literal, TypeGuard, cast
 
 import pytest
 
@@ -145,20 +145,29 @@ class TestTruncateAddress:
 
     def test_truncate_standard_address(self) -> None:
         """Test truncating a standard Ethereum address."""
+        # Arrange
         address = "0x1234567890abcdef1234567890abcdef12345678"
+        # Act
         result = truncate_address(address)
+        # Assert
         assert result == "0x1234...5678"
 
     def test_truncate_with_custom_length(self) -> None:
         """Test truncating with custom character count."""
+        # Arrange
         address = "0x1234567890abcdef1234567890abcdef12345678"
+        # Act
         result = truncate_address(address, chars=6)
+        # Assert
         assert result == "0x123456...345678"
 
     def test_short_address_not_truncated(self) -> None:
         """Test that short addresses are not truncated."""
+        # Arrange
         address = "0x1234"
+        # Act
         result = truncate_address(address)
+        # Assert
         assert result == "0x1234"
 
 
@@ -167,55 +176,123 @@ class TestFormatUsdc:
 
     def test_format_whole_dollars(self) -> None:
         """Test formatting whole dollar amounts."""
+        # Arrange
+        # Act
         result = format_usdc(Decimal("15000"))
+        # Assert
         assert result == "$15,000.00"
 
     def test_format_with_cents(self) -> None:
         """Test formatting with decimal places."""
+        # Arrange
+        # Act
         result = format_usdc(Decimal("1234.56"))
+        # Assert
         assert result == "$1,234.56"
 
     def test_format_large_amount(self) -> None:
         """Test formatting large amounts."""
+        # Arrange
+        # Act
         result = format_usdc(Decimal("1000000"))
+        # Assert
         assert result == "$1,000,000.00"
 
 
 class TestGetRiskLevel:
     """Tests for get_risk_level helper."""
 
-    def test_high_risk(self) -> None:
+    def test_high_risk_check_1(self) -> None:
         """Test high risk threshold."""
-        assert get_risk_level(0.85) == "HIGH"
-        assert get_risk_level(0.70) == "HIGH"
+        # Arrange
+        # Act
+        result = get_risk_level(0.85)
+        # Assert
+        assert result == "HIGH"
 
-    def test_medium_risk(self) -> None:
+    def test_high_risk_check_2(self) -> None:
+        """Test high risk threshold."""
+        # Arrange
+        # Act
+        result = get_risk_level(0.70)
+        # Assert
+        assert result == "HIGH"
+
+    def test_medium_risk_check_1(self) -> None:
         """Test medium risk threshold."""
-        assert get_risk_level(0.65) == "MEDIUM"
-        assert get_risk_level(0.50) == "MEDIUM"
+        # Arrange
+        # Act
+        result = get_risk_level(0.65)
+        # Assert
+        assert result == "MEDIUM"
 
-    def test_low_risk(self) -> None:
+    def test_medium_risk_check_2(self) -> None:
+        """Test medium risk threshold."""
+        # Arrange
+        # Act
+        result = get_risk_level(0.50)
+        # Assert
+        assert result == "MEDIUM"
+
+    def test_low_risk_check_1(self) -> None:
         """Test low risk threshold."""
-        assert get_risk_level(0.40) == "LOW"
-        assert get_risk_level(0.10) == "LOW"
+        # Arrange
+        # Act
+        result = get_risk_level(0.40)
+        # Assert
+        assert result == "LOW"
+
+    def test_low_risk_check_2(self) -> None:
+        """Test low risk threshold."""
+        # Arrange
+        # Act
+        result = get_risk_level(0.10)
+        # Assert
+        assert result == "LOW"
 
 
 class TestGetRiskColor:
     """Tests for get_risk_color helper."""
 
-    def test_high_risk_color(self) -> None:
+    def test_high_risk_color_check_1(self) -> None:
         """Test high risk returns red color."""
-        assert get_risk_color(0.85) == COLOR_HIGH_RISK
-        assert get_risk_color(0.70) == COLOR_HIGH_RISK
+        # Arrange
+        # Act
+        result = get_risk_color(0.85)
+        # Assert
+        assert result == COLOR_HIGH_RISK
 
-    def test_medium_risk_color(self) -> None:
+    def test_high_risk_color_check_2(self) -> None:
+        """Test high risk returns red color."""
+        # Arrange
+        # Act
+        result = get_risk_color(0.70)
+        # Assert
+        assert result == COLOR_HIGH_RISK
+
+    def test_medium_risk_color_check_1(self) -> None:
         """Test medium risk returns orange color."""
-        assert get_risk_color(0.65) == COLOR_MEDIUM_RISK
-        assert get_risk_color(0.50) == COLOR_MEDIUM_RISK
+        # Arrange
+        # Act
+        result = get_risk_color(0.65)
+        # Assert
+        assert result == COLOR_MEDIUM_RISK
+
+    def test_medium_risk_color_check_2(self) -> None:
+        """Test medium risk returns orange color."""
+        # Arrange
+        # Act
+        result = get_risk_color(0.50)
+        # Assert
+        assert result == COLOR_MEDIUM_RISK
 
     def test_low_risk_color(self) -> None:
         """Test low risk returns yellow color."""
-        assert get_risk_color(0.40) == COLOR_LOW_RISK
+        # Arrange
+        # Act
+        result = get_risk_color(0.40)
+        # Assert
+        assert result == COLOR_LOW_RISK
 
 
 class TestGetTriggeredSignals:
@@ -223,18 +300,42 @@ class TestGetTriggeredSignals:
 
     def test_no_signals(self, low_risk_assessment: RiskAssessment) -> None:
         """Test assessment with no signals."""
+        # Arrange
+        # Act
         signals = get_triggered_signals(low_risk_assessment)
+        # Assert
         assert signals == []
 
     def test_fresh_wallet_only(self, medium_risk_assessment: RiskAssessment) -> None:
         """G1: a wallet-only assessment lists no triggered signal (the group is non-scoring)."""
-        assert get_triggered_signals(medium_risk_assessment) == []
+        # Arrange
+        # Act
+        result = get_triggered_signals(medium_risk_assessment)
+        # Assert
+        assert result == []
 
-    def test_both_signals(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_both_signals_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test assessment with both signals."""
+        # Arrange
+        # Act
         signals = get_triggered_signals(high_risk_assessment)
+        # Assert
         assert "Fresh Wallet" not in signals
+
+    def test_both_signals_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test assessment with both signals."""
+        # Arrange
+        # Act
+        signals = get_triggered_signals(high_risk_assessment)
+        # Assert
         assert "Large Position" in signals
+
+    def test_both_signals_check_3(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test assessment with both signals."""
+        # Arrange
+        # Act
+        signals = get_triggered_signals(high_risk_assessment)
+        # Assert
         assert "Niche Market" in signals  # From size anomaly with is_niche_market=True
 
 
@@ -248,12 +349,18 @@ class TestAlertFormatterInit:
 
     def test_default_verbosity(self) -> None:
         """Test default verbosity is detailed."""
+        # Arrange
+        # Act
         formatter = AlertFormatter()
+        # Assert
         assert formatter.verbosity == "detailed"
 
     def test_compact_verbosity(self) -> None:
         """Test setting compact verbosity."""
+        # Arrange
+        # Act
         formatter = AlertFormatter(verbosity="compact")
+        # Assert
         assert formatter.verbosity == "compact"
 
 
@@ -262,102 +369,307 @@ class TestAlertFormatterFormat:
 
     def test_format_returns_formatted_alert(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that format returns a FormattedAlert."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert isinstance(result, FormattedAlert)
 
-    def test_format_includes_all_fields(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_format_includes_all_fields_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that all fields are populated."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
 
+        # Assert
         assert result.title != ""
+
+    def test_format_includes_all_fields_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that all fields are populated."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert result.body != ""
+
+    def test_format_includes_all_fields_check_3(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that all fields are populated."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert result.discord_embed != {}
+
+    def test_format_includes_all_fields_check_4(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that all fields are populated."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert result.telegram_markdown != ""
+
+    def test_format_includes_all_fields_check_5(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that all fields are populated."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert result.plain_text != ""
+
+    def test_format_includes_all_fields_check_6(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that all fields are populated."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert result.links != {}
 
     def test_format_title_includes_risk_level(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that title includes risk level."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "HIGH" in result.title
 
-    def test_format_includes_wallet_link(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_format_includes_wallet_link_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
         """Test that wallet explorer link is included."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "wallet" in result.links
+
+    def test_format_includes_wallet_link_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that wallet explorer link is included."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "polygonscan.com" in result.links["wallet"]
 
-    def test_format_includes_market_link(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_format_includes_market_link_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
         """Test that market link is included when slug available."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "market" in result.links
+
+    def test_format_includes_market_link_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that market link is included when slug available."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "polymarket.com" in result.links["market"]
 
 
 class TestDiscordEmbed:
     """Tests for Discord embed format."""
 
-    def test_embed_has_required_fields(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_embed_has_required_fields_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that embed has required Discord fields."""
+        # Arrange
         formatter = AlertFormatter()
         result = formatter.format(high_risk_assessment)
+        # Act
         embed = result.discord_embed
 
+        # Assert
         assert "title" in embed
+
+    def test_embed_has_required_fields_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that embed has required Discord fields."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        embed = result.discord_embed
+
+        # Assert
         assert "color" in embed
+
+    def test_embed_has_required_fields_check_3(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that embed has required Discord fields."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        embed = result.discord_embed
+
+        # Assert
         assert "fields" in embed
+
+    def test_embed_has_required_fields_check_4(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that embed has required Discord fields."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        embed = result.discord_embed
+
+        # Assert
         assert "footer" in embed
 
     def test_embed_color_reflects_risk(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that embed color matches risk level."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert result.discord_embed["color"] == COLOR_HIGH_RISK
 
-    def test_embed_includes_wallet_field(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_embed_includes_wallet_field_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
         """Test that embed includes wallet field."""
+        # Arrange
         formatter = AlertFormatter()
         result = formatter.format(high_risk_assessment)
+        # Act
         wallet_field = _embed_field(result, "Wallet")
+        # Assert
         assert wallet_field is not None
-        assert "0x1234" in wallet_field["value"]
 
-    def test_embed_includes_wallet_age(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_embed_includes_wallet_field_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that embed includes wallet field."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        wallet_field = _embed_field(result, "Wallet")
+        # Assert
+        assert "0x1234" in cast(dict[str, str], wallet_field)["value"]
+
+    def test_embed_includes_wallet_age_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that wallet age is shown when fresh wallet signal present."""
+        # Arrange
         formatter = AlertFormatter()
         result = formatter.format(high_risk_assessment)
+        # Act
         wallet_field = _embed_field(result, "Wallet")
+        # Assert
         assert wallet_field is not None
-        assert "Age:" in wallet_field["value"]
 
-    def test_embed_includes_trade_details(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_embed_includes_wallet_age_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that wallet age is shown when fresh wallet signal present."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        wallet_field = _embed_field(result, "Wallet")
+        # Assert
+        assert "Age:" in cast(dict[str, str], wallet_field)["value"]
+
+    def test_embed_includes_trade_details_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
         """Test that trade details are in embed."""
+        # Arrange
         formatter = AlertFormatter()
         result = formatter.format(high_risk_assessment)
+        # Act
         trade_field = _embed_field(result, "Trade")
+        # Assert
         assert trade_field is not None
-        assert "BUY" in trade_field["value"]
-        assert "Yes" in trade_field["value"]
 
-    def test_embed_includes_signals_field(self, high_risk_assessment: RiskAssessment) -> None:
-        """Test that signals are listed in embed."""
+    def test_embed_includes_trade_details_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that trade details are in embed."""
+        # Arrange
         formatter = AlertFormatter()
         result = formatter.format(high_risk_assessment)
+        # Act
+        trade_field = _embed_field(result, "Trade")
+        # Assert
+        assert "BUY" in cast(dict[str, str], trade_field)["value"]
+
+    def test_embed_includes_trade_details_check_3(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that trade details are in embed."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        trade_field = _embed_field(result, "Trade")
+        # Assert
+        assert "Yes" in cast(dict[str, str], trade_field)["value"]
+
+    def test_embed_includes_signals_field_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that signals are listed in embed."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
         signals_field = _embed_field(result, "Signals")
+        # Assert
         assert signals_field is not None
-        assert "Fresh Wallet" not in signals_field["value"]
-        assert "Large Position" in signals_field["value"]
+
+    def test_embed_includes_signals_field_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that signals are listed in embed."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        signals_field = _embed_field(result, "Signals")
+        # Assert
+        assert "Fresh Wallet" not in cast(dict[str, str], signals_field)["value"]
+
+    def test_embed_includes_signals_field_check_3(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that signals are listed in embed."""
+        # Arrange
+        formatter = AlertFormatter()
+        result = formatter.format(high_risk_assessment)
+        # Act
+        signals_field = _embed_field(result, "Signals")
+        # Assert
+        assert "Large Position" in cast(dict[str, str], signals_field)["value"]
 
     def test_detailed_embed_includes_confidence(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that detailed mode includes confidence breakdown."""
+        # Arrange
         formatter = AlertFormatter(verbosity="detailed")
         result = formatter.format(high_risk_assessment)
+        # Act
         conf_field = _embed_field(result, "Confidence")
+        # Assert
         assert conf_field is not None
 
 
@@ -366,22 +678,44 @@ class TestTelegramMarkdown:
 
     def test_telegram_includes_header(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that Telegram message has header."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "*Suspicious Activity Detected*" in result.telegram_markdown
 
     def test_telegram_includes_wallet(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that Telegram message includes wallet."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "`0x1234...5678`" in result.telegram_markdown
 
-    def test_telegram_includes_risk_score(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_telegram_includes_risk_score_check_1(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
         """Test that Telegram message includes risk score, MarkdownV2-escaped."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
         # MarkdownV2 requires `.` to be escaped, so 0.82 becomes 0\.82.
+        # Assert
         assert "0\\.82" in result.telegram_markdown
+
+    def test_telegram_includes_risk_score_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that Telegram message includes risk score, MarkdownV2-escaped."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # MarkdownV2 requires `.` to be escaped, so 0.82 becomes 0\.82.
+        # Assert
         assert "HIGH" in result.telegram_markdown
 
     @pytest.mark.parametrize("unescaped", ["0.82", "0.075", "15,000.00"])
@@ -412,11 +746,22 @@ class TestTelegramMarkdown:
         # Assert
         assert escaped in md
 
-    def test_telegram_includes_links(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_telegram_includes_links_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that Telegram message includes links."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "[View Wallet]" in result.telegram_markdown
+
+    def test_telegram_includes_links_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test that Telegram message includes links."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "[View Market]" in result.telegram_markdown
 
 
@@ -425,30 +770,74 @@ class TestPlainText:
 
     def test_plain_text_header(self, high_risk_assessment: RiskAssessment) -> None:
         """Test plain text has header."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "SUSPICIOUS ACTIVITY DETECTED" in result.plain_text
 
-    def test_plain_text_wallet(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_plain_text_wallet_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test plain text includes wallet."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "Wallet:" in result.plain_text
+
+    def test_plain_text_wallet_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test plain text includes wallet."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "0x1234...5678" in result.plain_text
 
-    def test_plain_text_trade(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_plain_text_trade_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test plain text includes trade details."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "Trade:" in result.plain_text
+
+    def test_plain_text_trade_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test plain text includes trade details."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "BUY" in result.plain_text
 
-    def test_plain_text_signals(self, high_risk_assessment: RiskAssessment) -> None:
+    def test_plain_text_signals_check_1(self, high_risk_assessment: RiskAssessment) -> None:
         """Test plain text includes signals."""
+        # Arrange
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(high_risk_assessment)
+        # Assert
         assert "Signals:" in result.plain_text
+
+    def test_plain_text_signals_check_2(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test plain text includes signals."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "Fresh Wallet" not in result.plain_text
+
+    def test_plain_text_signals_check_3(self, high_risk_assessment: RiskAssessment) -> None:
+        """Test plain text includes signals."""
+        # Arrange
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(high_risk_assessment)
+        # Assert
         assert "Large Position" in result.plain_text
 
 
@@ -457,31 +846,60 @@ class TestCompactVerbosity:
 
     def test_compact_body_is_shorter(self, high_risk_assessment: RiskAssessment) -> None:
         """Test that compact mode produces shorter body."""
+        # Arrange
         detailed_formatter = AlertFormatter(verbosity="detailed")
         compact_formatter = AlertFormatter(verbosity="compact")
 
         detailed_result = detailed_formatter.format(high_risk_assessment)
+        # Act
         compact_result = compact_formatter.format(high_risk_assessment)
 
+        # Assert
         assert len(compact_result.body) < len(detailed_result.body)
 
-    def test_compact_body_includes_essential_info(
+    def test_compact_body_includes_essential_info_check_1(
         self, high_risk_assessment: RiskAssessment
     ) -> None:
         """Test that compact mode still has essential info."""
+        # Arrange
         formatter = AlertFormatter(verbosity="compact")
+        # Act
         result = formatter.format(high_risk_assessment)
 
+        # Assert
         assert "0x1234...5678" in result.body
+
+    def test_compact_body_includes_essential_info_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that compact mode still has essential info."""
+        # Arrange
+        formatter = AlertFormatter(verbosity="compact")
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert "0.82" in result.body
+
+    def test_compact_body_includes_essential_info_check_3(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        """Test that compact mode still has essential info."""
+        # Arrange
+        formatter = AlertFormatter(verbosity="compact")
+        # Act
+        result = formatter.format(high_risk_assessment)
+
+        # Assert
         assert "HIGH" in result.body
 
 
 class TestEdgeCases:
     """Tests for edge cases and special scenarios."""
 
-    def test_no_market_slug(self, sample_trade: TradeEvent) -> None:
+    def test_no_market_slug_check_1(self, sample_trade: TradeEvent) -> None:
         """Test formatting when market slug is empty."""
+        # Arrange
         trade = replace(sample_trade, market_slug="", event_title="")
         assessment = RiskAssessment(
             trade_event=trade,
@@ -495,11 +913,36 @@ class TestEdgeCases:
         )
 
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(assessment)
 
         # Should not have market link
+        # Assert
         assert "market" not in result.links
         # Should have fallback text
+
+    def test_no_market_slug_check_2(self, sample_trade: TradeEvent) -> None:
+        """Test formatting when market slug is empty."""
+        # Arrange
+        trade = replace(sample_trade, market_slug="", event_title="")
+        assessment = RiskAssessment(
+            trade_event=trade,
+            wallet_address=trade.wallet_address,
+            market_id=trade.market_id,
+            fresh_wallet_signal=None,
+            size_anomaly_signal=None,
+            signals_triggered=0,
+            weighted_score=0.5,
+            should_alert=False,
+        )
+
+        formatter = AlertFormatter()
+        # Act
+        result = formatter.format(assessment)
+
+        # Should not have market link
+        # Should have fallback text
+        # Assert
         assert "Unknown Market" in result.plain_text
 
     def test_very_short_wallet_age(
@@ -508,6 +951,7 @@ class TestEdgeCases:
         sample_wallet_profile: WalletProfile,
     ) -> None:
         """Test formatting with wallet age less than 1 hour."""
+        # Arrange
         profile = WalletProfile(
             address=sample_wallet_profile.address,
             nonce=sample_wallet_profile.nonce,
@@ -536,17 +980,20 @@ class TestEdgeCases:
         )
 
         formatter = AlertFormatter()
+        # Act
         result = formatter.format(assessment)
 
         # Should show age in minutes
+        # Assert
         assert "30m" in result.plain_text or "Age: 30m" in result.plain_text
 
-    def test_size_anomaly_without_niche(
+    def test_size_anomaly_without_niche_check_1(
         self,
         sample_trade: TradeEvent,
         sample_metadata: MarketMetadata,
     ) -> None:
         """Test size anomaly signal without niche market flag."""
+        # Arrange
         signal = SizeAnomalySignal(
             trade_event=sample_trade,
             market_metadata=sample_metadata,
@@ -567,8 +1014,41 @@ class TestEdgeCases:
             should_alert=True,
         )
 
+        # Act
         signals = get_triggered_signals(assessment)
+        # Assert
         assert "Large Position" in signals
+
+    def test_size_anomaly_without_niche_check_2(
+        self,
+        sample_trade: TradeEvent,
+        sample_metadata: MarketMetadata,
+    ) -> None:
+        """Test size anomaly signal without niche market flag."""
+        # Arrange
+        signal = SizeAnomalySignal(
+            trade_event=sample_trade,
+            market_metadata=sample_metadata,
+            volume_impact=0.10,
+            book_impact=0.15,
+            is_niche_market=False,  # Not niche
+            confidence=0.7,
+            factors={},
+        )
+        assessment = RiskAssessment(
+            trade_event=sample_trade,
+            wallet_address=sample_trade.wallet_address,
+            market_id=sample_trade.market_id,
+            fresh_wallet_signal=None,
+            size_anomaly_signal=signal,
+            signals_triggered=1,
+            weighted_score=0.6,
+            should_alert=True,
+        )
+
+        # Act
+        signals = get_triggered_signals(assessment)
+        # Assert
         assert "Niche Market" not in signals
 
 
@@ -576,25 +1056,59 @@ class TestWalletAgeSuffix:
     """The wallet age suffix is shared by every body and escaped only for Telegram."""
 
     def test_plain_text_shows_whole_hours(self, high_risk_assessment: RiskAssessment) -> None:
+        # Arrange
+        # Act
         result = AlertFormatter().format(high_risk_assessment)
+        # Assert
         assert "Wallet: 0x1234...5678 (Age: 2h)" in result.plain_text
 
-    def test_telegram_escapes_the_age_parentheses(
+    def test_telegram_escapes_the_age_parentheses_check_1(
         self, high_risk_assessment: RiskAssessment
     ) -> None:
+        # Arrange
+        # Act
         markdown = AlertFormatter().format(high_risk_assessment).telegram_markdown
+        # Assert
         assert "`0x1234...5678` \\(Age: 2h\\)" in markdown
+
+    def test_telegram_escapes_the_age_parentheses_check_2(
+        self, high_risk_assessment: RiskAssessment
+    ) -> None:
+        # Arrange
+        # Act
+        markdown = AlertFormatter().format(high_risk_assessment).telegram_markdown
+        # Assert
         assert "(Age: 2h)" not in markdown
 
-    def test_no_age_without_a_fresh_wallet_signal(
+    def test_no_age_without_a_fresh_wallet_signal_check_1(
         self, low_risk_assessment: RiskAssessment
     ) -> None:
+        # Arrange
+        # Act
         result = AlertFormatter().format(low_risk_assessment)
+        # Assert
         assert "Age:" not in result.plain_text
+
+    def test_no_age_without_a_fresh_wallet_signal_check_2(
+        self, low_risk_assessment: RiskAssessment
+    ) -> None:
+        # Arrange
+        # Act
+        result = AlertFormatter().format(low_risk_assessment)
+        # Assert
         assert "Age:" not in result.telegram_markdown
+
+    def test_no_age_without_a_fresh_wallet_signal_check_3(
+        self, low_risk_assessment: RiskAssessment
+    ) -> None:
+        # Arrange
+        # Act
+        result = AlertFormatter().format(low_risk_assessment)
+        # Assert
         assert "Age:" not in str(result.discord_embed)
 
-    def test_no_age_when_the_profile_age_is_unknown(self, sample_trade: TradeEvent) -> None:
+    def test_no_age_when_the_profile_age_is_unknown_check_1(self, sample_trade: TradeEvent) -> None:
+        # Arrange
         profile = WalletProfile(
             address=sample_trade.wallet_address,
             nonce=0,
@@ -619,9 +1133,42 @@ class TestWalletAgeSuffix:
             should_alert=True,
         )
 
+        # Act
         result = AlertFormatter().format(assessment)
 
+        # Assert
         assert "Wallet: 0x1234...5678\n" in result.plain_text
+
+    def test_no_age_when_the_profile_age_is_unknown_check_2(self, sample_trade: TradeEvent) -> None:
+        # Arrange
+        profile = WalletProfile(
+            address=sample_trade.wallet_address,
+            nonce=0,
+            first_seen=None,
+            age_hours=None,
+            is_fresh=True,
+            total_tx_count=0,
+            matic_balance=Decimal(0),
+            usdc_balance=Decimal(0),
+        )
+        signal = FreshWalletSignal(
+            trade_event=sample_trade, wallet_profile=profile, confidence=0.5, factors={}
+        )
+        assessment = RiskAssessment(
+            trade_event=sample_trade,
+            wallet_address=sample_trade.wallet_address,
+            market_id=sample_trade.market_id,
+            fresh_wallet_signal=signal,
+            size_anomaly_signal=None,
+            signals_triggered=1,
+            weighted_score=0.5,
+            should_alert=True,
+        )
+
+        # Act
+        result = AlertFormatter().format(assessment)
+
+        # Assert
         assert "`0x1234...5678`\n" in result.telegram_markdown
 
 
@@ -631,7 +1178,10 @@ class TestLinkSection:
     def test_plain_text_links_follow_a_blank_line(
         self, high_risk_assessment: RiskAssessment
     ) -> None:
+        # Arrange
+        # Act
         plain = AlertFormatter().format(high_risk_assessment).plain_text
+        # Assert
         assert plain.endswith(
             "\n\nWallet: https://polygonscan.com/address/"
             "0x1234567890abcdef1234567890abcdef12345678\n"
@@ -640,8 +1190,11 @@ class TestLinkSection:
         )
 
     def test_telegram_links_follow_a_blank_line(self, high_risk_assessment: RiskAssessment) -> None:
+        # Arrange
         markdown = AlertFormatter().format(high_risk_assessment).telegram_markdown
+        # Act
         escaped_disclaimer = RESEARCH_DISCLAIMER.replace(".", "\\.")
+        # Assert
         assert markdown.endswith(
             "\n\n[View Wallet](https://polygonscan.com/address/"
             "0x1234567890abcdef1234567890abcdef12345678)\n"
@@ -649,7 +1202,8 @@ class TestLinkSection:
             f"_{escaped_disclaimer}_"
         )
 
-    def test_market_link_is_omitted_without_a_slug(self, sample_trade: TradeEvent) -> None:
+    def test_market_link_is_omitted_without_a_slug_check_1(self, sample_trade: TradeEvent) -> None:
+        # Arrange
         trade = replace(sample_trade, market_slug="", event_title="Title only")
         assessment = RiskAssessment(
             trade_event=trade,
@@ -662,14 +1216,54 @@ class TestLinkSection:
             should_alert=False,
         )
 
+        # Act
         result = AlertFormatter().format(assessment)
 
+        # Assert
         assert result.plain_text.endswith(
             "\n\nWallet: https://polygonscan.com/address/"
             + trade.wallet_address
             + f"\n\nNote: {RESEARCH_DISCLAIMER}"
         )
+
+    def test_market_link_is_omitted_without_a_slug_check_2(self, sample_trade: TradeEvent) -> None:
+        # Arrange
+        trade = replace(sample_trade, market_slug="", event_title="Title only")
+        assessment = RiskAssessment(
+            trade_event=trade,
+            wallet_address=trade.wallet_address,
+            market_id=trade.market_id,
+            fresh_wallet_signal=None,
+            size_anomaly_signal=None,
+            signals_triggered=0,
+            weighted_score=0.25,
+            should_alert=False,
+        )
+
+        # Act
+        result = AlertFormatter().format(assessment)
+
+        # Assert
         assert "[View Market]" not in result.telegram_markdown
+
+    def test_market_link_is_omitted_without_a_slug_check_3(self, sample_trade: TradeEvent) -> None:
+        # Arrange
+        trade = replace(sample_trade, market_slug="", event_title="Title only")
+        assessment = RiskAssessment(
+            trade_event=trade,
+            wallet_address=trade.wallet_address,
+            market_id=trade.market_id,
+            fresh_wallet_signal=None,
+            size_anomaly_signal=None,
+            signals_triggered=0,
+            weighted_score=0.25,
+            should_alert=False,
+        )
+
+        # Act
+        result = AlertFormatter().format(assessment)
+
+        # Assert
         assert "*Market:* Title only" in result.telegram_markdown
 
 
