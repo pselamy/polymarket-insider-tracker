@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from threading import Lock
+from typing import NoReturn, cast
 from urllib.parse import quote
 
 import httpx
-from threading import Lock
-from typing import NoReturn
-
 from scripts.e2e_smoke.policy import Refused
 
 from polymarket_insider_tracker.ingestor.clob_client import ClobClient
@@ -24,7 +23,7 @@ class GuardedClob(ClobClient):
     """Use the guarded async client from metadata sync worker threads."""
 
     def __init__(self, client: httpx.AsyncClient, loop: asyncio.AbstractEventLoop) -> None:
-        self._client = client
+        self._http_client = client
         self._loop = loop
         self._refusals = 0
         self._lock = Lock()
@@ -42,9 +41,11 @@ class GuardedClob(ClobClient):
                 self.on_refusal()
         raise Refused("CLOB method is not allowed")
 
-    def _get(self, path: str, **kwargs: object) -> object:
+    def _get(self, path: str, params: dict[str, str | None] | None = None) -> object:
         async def request() -> object:
-            response = await self._client.get(f"https://clob.polymarket.com{path}", **kwargs)
+            response = await self._http_client.get(
+                f"https://clob.polymarket.com{path}", params=params
+            )
             response.raise_for_status()
             return response.json()
 
@@ -52,13 +53,19 @@ class GuardedClob(ClobClient):
 
     def get_markets(self, active_only: bool = True) -> list[Market]:
         markets: list[Market] = []
-        cursor = "MA=="
+        cursor: str | None = "MA=="
         while True:
             response = self._get("/simplified-markets", params={"next_cursor": cursor})
             if not isinstance(response, dict):
                 raise ValueError("invalid CLOB page")
-            markets.extend(self._extract_page_markets(response["data"], active_only))
-            cursor = response.get("next_cursor")
+            page = cast(dict[str, object], response)
+            markets.extend(
+                self._extract_page_markets(cast(list[dict[str, object]], page["data"]), active_only)
+            )
+            next_cursor = page.get("next_cursor")
+            if next_cursor is not None and not isinstance(next_cursor, str):
+                raise ValueError("invalid CLOB cursor")
+            cursor = next_cursor
             if self._is_cursor_terminal(cursor):
                 return markets
 
@@ -66,7 +73,7 @@ class GuardedClob(ClobClient):
         response = self._get(f"/markets/{quote(condition_id, safe='')}")
         if not isinstance(response, dict):
             raise ValueError("invalid CLOB market")
-        return Market.from_dict(response)
+        return Market.from_dict(cast(dict[str, object], response))
 
     def get_orderbook(self, token_id: str) -> NoReturn:
         del token_id

@@ -1,8 +1,7 @@
 """Offline checks for smoke client assembly."""
 
-from pathlib import Path
-
 import asyncio
+from pathlib import Path
 
 import pytest
 from scripts.e2e_smoke.clients import guarded_clients
@@ -11,6 +10,7 @@ from scripts.e2e_smoke.policy import Refused
 
 @pytest.mark.asyncio
 async def test_assembled_client_rejects_unlisted_destination(tmp_path: Path) -> None:
+    # Arrange / Act
     clients = guarded_clients(
         tmp_path / "evidence", "https://polygon-rpc.com/", asyncio.get_running_loop()
     )
@@ -23,10 +23,12 @@ async def test_assembled_client_rejects_unlisted_destination(tmp_path: Path) -> 
 
 @pytest.mark.asyncio
 async def test_assembly_injects_each_request_path(tmp_path: Path) -> None:
+    # Arrange / Act
     clients = guarded_clients(
         tmp_path / "evidence", "https://polygon-rpc.com/", asyncio.get_running_loop()
     )
 
+    # Assert
     assert (
         clients.injections.trades is clients.client,
         clients.injections.gamma is clients.client,

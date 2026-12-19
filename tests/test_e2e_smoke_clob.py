@@ -6,7 +6,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 from scripts.e2e_smoke.clob import GuardedClob
 from scripts.e2e_smoke.counters import Counters
 from scripts.e2e_smoke.httpx_guard import Evidence, GuardedTransport
@@ -15,7 +16,7 @@ from scripts.e2e_smoke.receipt import request_summary
 
 from polymarket_insider_tracker.ingestor.models import Market
 
-FIXTURE = {"condition_id": "0xabc", "question": "Question?", "tokens": []}
+FIXTURE: dict[str, object] = {"condition_id": "0xabc", "question": "Question?", "tokens": []}
 
 
 def make_client(directory: Path, handler: httpx.MockTransport) -> httpx.AsyncClient:
