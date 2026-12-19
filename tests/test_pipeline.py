@@ -719,6 +719,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -727,8 +728,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.errors == 2
         _rows = await persisted_assessments(async_engine)
 
@@ -740,6 +743,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -748,8 +752,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.last_error is not None
         _rows = await persisted_assessments(async_engine)
 
@@ -761,6 +767,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -769,8 +776,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert len(rows) == 1
 
@@ -782,6 +791,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -790,8 +800,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert rows[0].delivery_disposition == "detector_failure"
 
@@ -803,6 +815,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -811,8 +824,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert rows[0].should_alert is False
 
@@ -824,6 +839,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -832,8 +848,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert rows[0].signals_triggered == 0
 
@@ -845,6 +863,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -853,8 +872,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert rows[0].fresh_wallet_confidence is None
 
@@ -866,6 +887,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """When every detector fails, the absent evidence is durably explained (US3-3)."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(),
             redis=fake_redis,
@@ -874,8 +896,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         rows = await persisted_assessments(async_engine)
         assert rows[0].size_anomaly_confidence is None
 
@@ -886,6 +910,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """The skip row honors the persist_assessments switch; the count still happens."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(persist_assessments=False),
             redis=fake_redis,
@@ -894,8 +919,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.errors == 2
 
     async def test_detector_failure_skip_not_persisted_when_persistence_disabled_check_2(
@@ -906,6 +933,7 @@ class TestOnTrade:
         sample_trade_event: TradeEvent,
     ) -> None:
         """The skip row honors the persist_assessments switch; the count still happens."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(persist_assessments=False),
             redis=fake_redis,
@@ -914,8 +942,10 @@ class TestOnTrade:
             substitutes=_failing_detectors(),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert await persisted_assessments(async_engine) == []
 
     async def test_on_trade_calls_score_and_alert_when_signals_check_1(
