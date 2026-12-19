@@ -1,7 +1,9 @@
 """Offline proof that Polygon requests traverse the guarded transport."""
 
 import json
+from collections.abc import Awaitable, Callable, MutableMapping
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -13,7 +15,11 @@ from web3 import AsyncWeb3
 
 @pytest.mark.asyncio
 async def test_polygon_web3_request_is_recorded(tmp_path: Path) -> None:
-    async def app(_scope: dict, _receive: object, send: object) -> None:
+    async def app(
+        _scope: MutableMapping[str, Any],
+        _receive: Callable[[], Awaitable[MutableMapping[str, Any]]],
+        send: Callable[[MutableMapping[str, Any]], Awaitable[None]],
+    ) -> None:
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send(
             {"type": "http.response.body", "body": b'{"jsonrpc":"2.0","id":1,"result":"0x2"}'}
