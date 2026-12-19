@@ -220,8 +220,23 @@ async def _run_until(predicate: Callable[[], bool], *, timeout: float = 5.0) -> 
 
 
 class TestFirstStart:
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("trades", []),
+            ("state", IngestionState.RUNNING),
+            ("boundary_time", T0 - 1),
+            ("origin", BoundaryOrigin.FIRST_START),
+            ("anchor_history", 5),
+            ("emitted", 0),
+            ("states", [IngestionState.STARTING, IngestionState.RUNNING]),
+            ("identities", 5),
+        ],
+    )
     async def test_first_page_anchors_the_boundary_without_emission(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -229,50 +244,121 @@ class TestFirstStart:
         callback: RecordingTradeCallback,
         states: RecordingStateCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=5)
         poller = _poller(server, clock, fake_redis, settings, callback, states=states)
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert callback.trades == []
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 - 1
-        assert status.boundary_origin is BoundaryOrigin.FIRST_START
-        assert status.counts[RowDisposition.ANCHOR_HISTORY.value] == 5
-        assert status.counts[RowDisposition.EMITTED.value] == 0
-        assert states.states == [IngestionState.STARTING, IngestionState.RUNNING]
-        assert await fake_redis.zcard(poller.boundary.identities_key) == 5
+        observed = {
+            "trades": callback.trades,
+            "state": status.state,
+            "boundary_time": status.boundary_time,
+            "origin": status.boundary_origin,
+            "anchor_history": status.counts[RowDisposition.ANCHOR_HISTORY.value],
+            "emitted": status.counts[RowDisposition.EMITTED.value],
+            "states": states.states,
+            "identities": await fake_redis.zcard(poller.boundary.identities_key),
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        ("field", "expected"), [("anchor_history", 2), ("padding", 1), ("identities", 2)]
+    )
     async def test_first_start_pads_history_beyond_the_horizon(
         self,
+        field: str,
+        expected: int,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         server.publish(trade_row(timestamp=T0 - 1, transaction=1))
         server.publish(trade_row(timestamp=T0 - 1 - 600, transaction=2))
         server.publish(trade_row(timestamp=T0 - 1 - 601, transaction=3))
         poller = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.run_cycle()
+        observed = {
+            "anchor_history": poller.status.counts[RowDisposition.ANCHOR_HISTORY.value],
+            "padding": poller.status.counts[RowDisposition.PADDING.value],
+            "identities": await fake_redis.zcard(poller.boundary.identities_key),
+        }
 
-        assert poller.status.counts[RowDisposition.ANCHOR_HISTORY.value] == 2
-        assert poller.status.counts[RowDisposition.PADDING.value] == 1
-        assert await fake_redis.zcard(poller.boundary.identities_key) == 2
+        # Assert
+        assert observed[field] == expected
 
 
 class TestHealthyCycles:
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("wallets", [synthetic_wallet(1), synthetic_wallet(2)]),
+            ("trade_ids", {synthetic_transaction(7)}),
+            ("emitted", 2),
+            ("duplicate", 2),
+        ],
+    )
+    async def test_exact_repeats_are_suppressed_while_multi_wallet_rows_are_distinct(
+        self,
+        field: str,
+        expected: object,
+        server: FakeV2TradesServer,
+        anchored: TradePoller,
+        callback: RecordingTradeCallback,
+    ) -> None:
+        # Arrange
+        poller = anchored
+        taker = trade_row(timestamp=T0 + 1, transaction=7, wallet=1, side="BUY")
+        maker = trade_row(timestamp=T0 + 1, transaction=7, wallet=2, side="SELL")
+        server.publish(taker)
+        server.publish(maker)
+        server.publish(dict(taker))
+
+        # Act
+        await poller.run_cycle()
+        observed = {
+            "wallets": sorted(trade.wallet_address for trade in callback.trades),
+            "trade_ids": {trade.trade_id for trade in callback.trades},
+            "emitted": poller.status.counts[RowDisposition.EMITTED.value],
+            "duplicate": poller.status.counts[RowDisposition.DUPLICATE.value],
+        }
+
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "timestamps",
+            "wallets",
+            "second_emitted",
+            "second_duplicate",
+            "second_boundary",
+            "second_origin",
+            "third_emitted",
+            "third_duplicate",
+            "count",
+            "window",
+        ],
+    )
     async def test_new_distinct_observations_are_delivered_oldest_first_exactly_once(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=5)
         poller = _poller(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
@@ -281,133 +367,209 @@ class TestHealthyCycles:
         server.publish(trade_row(timestamp=T0 + 1, transaction=11, wallet=1))
         server.publish(trade_row(timestamp=T0 + 2, transaction=12, wallet=2))
 
+        # Act
         await poller.run_cycle()
         second = poller.status
         clock.advance(5)
         await poller.run_cycle()
         third = poller.status
 
-        assert callback.timestamps() == [T0 + 1, T0 + 2, T0 + 3]
-        assert [trade.wallet_address for trade in callback.trades] == [
-            synthetic_wallet(1),
-            synthetic_wallet(2),
-            synthetic_wallet(3),
-        ]
-        assert second.counts[RowDisposition.EMITTED.value] == 3
-        assert second.counts[RowDisposition.DUPLICATE.value] == 1
-        assert second.boundary_time == T0 + 3
-        assert second.boundary_origin is BoundaryOrigin.PROVEN
-        assert third.counts[RowDisposition.EMITTED.value] == 3
-        assert third.counts[RowDisposition.DUPLICATE.value] == 5
-        assert len(callback.trades) == 3
-        assert dict(poller.boundary.window) == {
-            member.decode(): int(score)
-            for member, score in await scored_members(fake_redis, poller.boundary.identities_key)
+        observed = {
+            "timestamps": callback.timestamps(),
+            "wallets": [trade.wallet_address for trade in callback.trades],
+            "second_emitted": second.counts[RowDisposition.EMITTED.value],
+            "second_duplicate": second.counts[RowDisposition.DUPLICATE.value],
+            "second_boundary": second.boundary_time,
+            "second_origin": second.boundary_origin,
+            "third_emitted": third.counts[RowDisposition.EMITTED.value],
+            "third_duplicate": third.counts[RowDisposition.DUPLICATE.value],
+            "count": len(callback.trades),
+            "window": dict(poller.boundary.window),
+        }
+        expected = {
+            "timestamps": [T0 + 1, T0 + 2, T0 + 3],
+            "wallets": [synthetic_wallet(1), synthetic_wallet(2), synthetic_wallet(3)],
+            "second_emitted": 3,
+            "second_duplicate": 1,
+            "second_boundary": T0 + 3,
+            "second_origin": BoundaryOrigin.PROVEN,
+            "third_emitted": 3,
+            "third_duplicate": 5,
+            "count": 3,
+            "window": {
+                member.decode(): int(score)
+                for member, score in await scored_members(
+                    fake_redis, poller.boundary.identities_key
+                )
+            },
         }
 
-    async def test_exact_repeats_are_suppressed_while_multi_wallet_rows_are_distinct(
-        self,
-        server: FakeV2TradesServer,
-        anchored: TradePoller,
-        callback: RecordingTradeCallback,
-    ) -> None:
-        poller = anchored
-        taker = trade_row(timestamp=T0 + 1, transaction=7, wallet=1, side="BUY")
-        maker = trade_row(timestamp=T0 + 1, transaction=7, wallet=2, side="SELL")
-        server.publish(taker)
-        server.publish(maker)
-        server.publish(dict(taker))
+        # Assert
+        assert observed[field] == expected[field]
 
-        await poller.run_cycle()
-
-        assert sorted(trade.wallet_address for trade in callback.trades) == [
-            synthetic_wallet(1),
-            synthetic_wallet(2),
-        ]
-        assert {trade.trade_id for trade in callback.trades} == {taker["transaction_hash"]}
-        assert poller.status.counts[RowDisposition.EMITTED.value] == 2
-        assert poller.status.counts[RowDisposition.DUPLICATE.value] == 2
-
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("deferred", 1),
+            ("deferred_boundary", T0 + 5),
+            ("latest_seen", datetime.fromtimestamp(T0 + 9, tz=UTC)),
+            ("last_trade", datetime.fromtimestamp(T0 + 5, tz=UTC)),
+            ("timestamps", [T0 + 5, T0 + 9]),
+            ("boundary", T0 + 9),
+        ],
+    )
     async def test_rows_newer_than_the_cutoff_are_deferred_then_reacquired(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = anchored
         server.publish(trade_row(timestamp=T0 + 5, transaction=5))
         server.publish(trade_row(timestamp=T0 + 9, transaction=9))
 
+        # Act
         await poller.run_cycle()
         deferred = poller.status
         clock.advance(5)
         await poller.run_cycle()
 
-        assert deferred.counts[RowDisposition.DEFERRED_FUTURE_CYCLE.value] == 1
-        assert deferred.boundary_time == T0 + 5
-        assert deferred.latest_seen_at == datetime.fromtimestamp(T0 + 9, tz=UTC)
-        assert deferred.last_trade_at == datetime.fromtimestamp(T0 + 5, tz=UTC)
-        assert callback.timestamps() == [T0 + 5, T0 + 9]
-        assert poller.status.boundary_time == T0 + 9
+        observed = {
+            "deferred": deferred.counts[RowDisposition.DEFERRED_FUTURE_CYCLE.value],
+            "deferred_boundary": deferred.boundary_time,
+            "latest_seen": deferred.latest_seen_at,
+            "last_trade": deferred.last_trade_at,
+            "timestamps": callback.timestamps(),
+            "boundary": poller.status.boundary_time,
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("outcomes", [("Yes", 1), ("", 0), ("Yes", 0)]),
+            ("counts", {"provided": 5, "repaired": 1, "unknown": 1}),
+        ],
+    )
     async def test_missing_outcome_is_repaired_from_cached_metadata_or_reported_unknown(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _anchored(server, clock, fake_redis, settings, callback, metadata=_yes_no())
         _publish_missing_outcome(server, timestamp=T0 + 1, transaction=1)
         _publish_missing_outcome(server, timestamp=T0 + 2, transaction=2, market="0xunknown")
         server.publish(trade_row(timestamp=T0 + 3, transaction=3))
 
+        # Act
         await poller.run_cycle()
+        observed = {
+            "outcomes": [(trade.outcome, trade.outcome_index) for trade in callback.trades],
+            "counts": poller.status.outcome_counts,
+        }
 
-        assert [(trade.outcome, trade.outcome_index) for trade in callback.trades] == [
-            ("Yes", 1),
-            ("", 0),
-            ("Yes", 0),
-        ]
-        assert poller.status.outcome_counts == {"provided": 5, "repaired": 1, "unknown": 1}
+        # Assert
+        assert observed[field] == expected
 
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("trades", 2),
+            ("errors", 2),
+            ("state", IngestionState.RUNNING),
+            ("boundary", T0 + 2),
+            ("logged", True),
+        ],
+    )
     async def test_callback_errors_are_counted_and_do_not_stop_the_cycle(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
+        # Arrange
         callback = RecordingTradeCallback(failing=RuntimeError("downstream exploded"))
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
         server.publish(trade_row(timestamp=T0 + 2, transaction=2))
 
+        # Act
         with caplog.at_level(logging.ERROR):
             await poller.run_cycle()
+        observed = {
+            "trades": len(callback.trades),
+            "errors": poller.status.counts["callback_errors"],
+            "state": poller.status.state,
+            "boundary": poller.status.boundary_time,
+            "logged": "downstream exploded" in caplog.text,
+        }
 
-        assert len(callback.trades) == 2
-        assert poller.status.counts["callback_errors"] == 2
-        assert poller.status.state is IngestionState.RUNNING
-        assert poller.status.boundary_time == T0 + 2
-        assert "downstream exploded" in caplog.text
+        # Assert
+        assert observed[field] == expected
 
 
 class TestStatusAndMetrics:
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "type",
+            "initial_state",
+            "initial_boundary",
+            "initial_success",
+            "initial_lag",
+            "state",
+            "coverage",
+            "boundary",
+            "origin",
+            "acquisition",
+            "success",
+            "trade",
+            "seen",
+            "lag_present",
+            "lag_close",
+            "processing_lag",
+            "failures",
+            "error",
+            "count_keys",
+            "polls",
+            "pages",
+            "outcomes",
+            "rows",
+            "span",
+            "losses",
+            "requests",
+        ],
+    )
     async def test_status_snapshot_reports_every_documented_field(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=3, newest=T0 - 10)
         poller = _poller(server, clock, fake_redis, settings, callback)
         initial = poller.status
+        # Act
         await poller.run_cycle()
         clock.advance(5)
         server.publish(trade_row(timestamp=T0 + 4, transaction=4))
@@ -415,65 +577,131 @@ class TestStatusAndMetrics:
 
         status = poller.status
 
-        assert isinstance(status, IngestionStatus)
-        assert initial.state is IngestionState.STOPPED
-        assert initial.boundary_time is None
-        assert initial.last_success_at is None
-        assert initial.provider_lag_seconds is None
-        assert status.state is IngestionState.RUNNING
-        assert status.coverage == "all"
-        assert status.boundary_time == T0 + 4
-        assert status.boundary_origin is BoundaryOrigin.PROVEN
-        assert status.last_acquisition_at == datetime.fromtimestamp(T0 + 5, tz=UTC)
-        assert status.last_success_at == datetime.fromtimestamp(T0 + 5, tz=UTC)
-        assert status.last_trade_at == datetime.fromtimestamp(T0 + 4, tz=UTC)
-        assert status.latest_seen_at == datetime.fromtimestamp(T0 + 4, tz=UTC)
-        assert status.provider_lag_seconds is not None
-        assert math.isclose(status.provider_lag_seconds, 1.0, rel_tol=1e-6)
-        assert status.processing_lag_seconds >= 0.0
-        assert status.consecutive_failures == 0
-        assert status.last_error is None
-        assert set(status.counts) == {disposition.value for disposition in RowDisposition} | {
-            "polls",
-            "recovery_pages",
-            "empty_responses",
-            "retries",
-            "callback_errors",
+        lag = status.provider_lag_seconds
+        observed = {
+            "type": type(status) is IngestionStatus,
+            "initial_state": initial.state,
+            "initial_boundary": initial.boundary_time,
+            "initial_success": initial.last_success_at,
+            "initial_lag": initial.provider_lag_seconds,
+            "state": status.state,
+            "coverage": status.coverage,
+            "boundary": status.boundary_time,
+            "origin": status.boundary_origin,
+            "acquisition": status.last_acquisition_at,
+            "success": status.last_success_at,
+            "trade": status.last_trade_at,
+            "seen": status.latest_seen_at,
+            "lag_present": lag is not None,
+            "lag_close": lag is not None and math.isclose(lag, 1.0, rel_tol=1e-6),
+            "processing_lag": status.processing_lag_seconds >= 0.0,
+            "failures": status.consecutive_failures,
+            "error": status.last_error,
+            "count_keys": set(status.counts),
+            "polls": status.counts["polls"],
+            "pages": status.counts["recovery_pages"],
+            "outcomes": status.outcome_counts,
+            "rows": status.page_rows,
+            "span": status.page_span_seconds,
+            "losses": status.loss_events,
+            "requests": status.requests_last_10s,
         }
-        assert status.counts["polls"] == 2
-        assert status.counts["recovery_pages"] == 0
-        assert status.outcome_counts == {"provided": 7, "repaired": 0, "unknown": 0}
-        assert status.page_rows == 4
-        assert status.page_span_seconds == 4 + 10 + 120
-        assert status.loss_events == ()
-        assert status.requests_last_10s == 2
+        expected = {
+            "type": True,
+            "initial_state": IngestionState.STOPPED,
+            "initial_boundary": None,
+            "initial_success": None,
+            "initial_lag": None,
+            "state": IngestionState.RUNNING,
+            "coverage": "all",
+            "boundary": T0 + 4,
+            "origin": BoundaryOrigin.PROVEN,
+            "acquisition": datetime.fromtimestamp(T0 + 5, tz=UTC),
+            "success": datetime.fromtimestamp(T0 + 5, tz=UTC),
+            "trade": datetime.fromtimestamp(T0 + 4, tz=UTC),
+            "seen": datetime.fromtimestamp(T0 + 4, tz=UTC),
+            "lag_present": True,
+            "lag_close": True,
+            "processing_lag": True,
+            "failures": 0,
+            "error": None,
+            "count_keys": {disposition.value for disposition in RowDisposition}
+            | {"polls", "recovery_pages", "empty_responses", "retries", "callback_errors"},
+            "polls": 2,
+            "pages": 0,
+            "outcomes": {"provided": 7, "repaired": 0, "unknown": 0},
+            "rows": 4,
+            "span": 4 + 10 + 120,
+            "losses": (),
+            "requests": 2,
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("state", 2.0),
+            ("emitted", 1),
+            ("success", 2),
+            ("boundary", float(T0 + 1)),
+            ("provider_lag_close", True),
+            ("page_span", 62.0),
+            ("request_duration_count_sufficient", True),
+        ],
+    )
     async def test_metrics_mirror_state_rows_boundary_and_requests(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         emitted_before = _metric("polymarket_ingest_rows_total", disposition="emitted")
         success_before = _metric("polymarket_ingest_requests_total", outcome="success")
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
+        # Act
         await poller.run_cycle()
+        observed = {
+            "state": _metric("polymarket_ingest_state"),
+            "emitted": _metric("polymarket_ingest_rows_total", disposition="emitted")
+            - emitted_before,
+            "success": _metric("polymarket_ingest_requests_total", outcome="success")
+            - success_before,
+            "boundary": _metric("polymarket_ingest_boundary_timestamp_seconds"),
+            "provider_lag_close": math.isclose(
+                _metric("polymarket_ingest_provider_lag_seconds"), 4.0, rel_tol=1e-6
+            ),
+            "page_span": _metric("polymarket_ingest_page_span_seconds"),
+            "request_duration_count_sufficient": (
+                _metric("polymarket_ingest_request_duration_seconds_count") >= 2
+            ),
+        }
 
-        assert _metric("polymarket_ingest_state") == 2.0
-        assert _metric("polymarket_ingest_rows_total", disposition="emitted") - emitted_before == 1
-        assert _metric("polymarket_ingest_requests_total", outcome="success") - success_before == 2
-        assert _metric("polymarket_ingest_boundary_timestamp_seconds") == float(T0 + 1)
-        assert math.isclose(_metric("polymarket_ingest_provider_lag_seconds"), 4.0, rel_tol=1e-6)
-        assert _metric("polymarket_ingest_page_span_seconds") == 62.0
-        assert _metric("polymarket_ingest_request_duration_seconds_count") >= 2
+        # Assert
+        assert observed[field] == expected
 
 
 class TestLifecycle:
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("requests", [NOW, NOW + 5, NOW + 10]),
+            ("initial_states", [IngestionState.STARTING, IngestionState.RUNNING]),
+            ("last_state", IngestionState.STOPPED),
+            ("state", IngestionState.STOPPED),
+        ],
+    )
     async def test_start_runs_cycles_on_the_poll_cadence_until_stopped(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -481,33 +709,48 @@ class TestLifecycle:
         callback: RecordingTradeCallback,
         states: RecordingStateCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         poller = _poller(server, clock, fake_redis, settings, callback, states=states)
 
+        # Act
         task = asyncio.create_task(poller.start())
         await _run_until(lambda: len(server.requests) >= 3)
         await poller.stop()
         await asyncio.wait_for(task, timeout=1.0)
 
-        assert [request.at for request in server.requests][:3] == [NOW, NOW + 5, NOW + 10]
-        assert states.states[:2] == [IngestionState.STARTING, IngestionState.RUNNING]
-        assert states.states[-1] is IngestionState.STOPPED
-        assert poller.state is IngestionState.STOPPED
+        observed = {
+            "requests": [request.at for request in server.requests][:3],
+            "initial_states": states.states[:2],
+            "last_state": states.states[-1],
+            "state": poller.state,
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        ("field", "expected"), [("state", IngestionState.STOPPED), ("requests", [])]
+    )
     async def test_stop_before_start_is_a_no_op(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.stop()
+        observed = {"state": poller.state, "requests": server.requests}
 
-        assert poller.state is IngestionState.STOPPED
-        assert server.requests == []
+        # Assert
+        assert observed[field] == expected
 
 
 class StoppingCallback(RecordingTradeCallback):
@@ -580,8 +823,26 @@ class TestTransientFailures:
             (timeout(), "timeout"),
         ],
     )
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "state",
+            "failures",
+            "error_present",
+            "fragment",
+            "redacted",
+            "retries",
+            "boundary",
+            "recovered_state",
+            "recovered_failures",
+            "recovered_error",
+            "timestamps",
+            "states",
+        ],
+    )
     async def test_exhausted_retries_degrade_and_the_next_success_recovers(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
@@ -590,45 +851,84 @@ class TestTransientFailures:
         fault: Fault,
         fragment: str,
     ) -> None:
+        # Arrange
         poller = anchored
         server.fail_next(fault, times=5)
 
+        # Act
         await poller.run_cycle()
         degraded = poller.status
         clock.advance(5)
         server.publish(trade_row(timestamp=T0 + 6, transaction=6))
         await poller.run_cycle()
 
-        assert degraded.state is IngestionState.DEGRADED
-        assert degraded.consecutive_failures == 1
-        assert degraded.last_error is not None
-        assert fragment in degraded.last_error
-        assert "?" not in degraded.last_error
-        assert degraded.counts["retries"] == 4
-        assert degraded.boundary_time == T0 - 1
-        assert poller.status.state is IngestionState.RUNNING
-        assert poller.status.consecutive_failures == 0
-        assert poller.status.last_error is None
-        assert callback.timestamps() == [T0 + 6]
-        assert states.states[-2:] == [IngestionState.DEGRADED, IngestionState.RUNNING]
+        error = degraded.last_error
+        observed = {
+            "state": degraded.state,
+            "failures": degraded.consecutive_failures,
+            "error_present": error is not None,
+            "fragment": fragment in (error or ""),
+            "redacted": "?" not in (error or ""),
+            "retries": degraded.counts["retries"],
+            "boundary": degraded.boundary_time,
+            "recovered_state": poller.status.state,
+            "recovered_failures": poller.status.consecutive_failures,
+            "recovered_error": poller.status.last_error,
+            "timestamps": callback.timestamps(),
+            "states": states.states[-2:],
+        }
+        expected = {
+            "state": IngestionState.DEGRADED,
+            "failures": 1,
+            "error_present": True,
+            "fragment": True,
+            "redacted": True,
+            "retries": 4,
+            "boundary": T0 - 1,
+            "recovered_state": IngestionState.RUNNING,
+            "recovered_failures": 0,
+            "recovered_error": None,
+            "timestamps": [T0 + 6],
+            "states": [IngestionState.DEGRADED, IngestionState.RUNNING],
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("state", IngestionState.RUNNING),
+            ("retries", 2),
+            ("timestamps", [T0 + 1]),
+            ("sleeps", [2.0, 2.0]),
+        ],
+    )
     async def test_a_recovered_retry_within_the_budget_never_degrades(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = anchored
         server.fail_next(throttled("2"), times=2)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
 
+        # Act
         await poller.run_cycle()
+        observed = {
+            "state": poller.status.state,
+            "retries": poller.status.counts["retries"],
+            "timestamps": callback.timestamps(),
+            "sleeps": clock.sleeps[-2:],
+        }
 
-        assert poller.status.state is IngestionState.RUNNING
-        assert poller.status.counts["retries"] == 2
-        assert callback.timestamps() == [T0 + 1]
-        assert clock.sleeps[-2:] == [2.0, 2.0]
+        # Assert
+        assert observed[field] == expected
 
 
 class TestTerminalFailures:
@@ -640,8 +940,23 @@ class TestTerminalFailures:
             (non_list_body(), "incompatible-schema"),
         ],
     )
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "state",
+            "error_present",
+            "fragment",
+            "host",
+            "path",
+            "redacted",
+            "requests",
+            "state_callback",
+            "trades",
+        ],
+    )
     async def test_terminal_responses_fail_the_poller_with_a_redacted_error(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
@@ -650,43 +965,77 @@ class TestTerminalFailures:
         fault: Fault,
         fragment: str,
     ) -> None:
+        # Arrange
         poller = anchored
         server.fail_next(fault)
         requests_before = len(server.requests)
 
+        # Act
         await poller.run_cycle()
         clock.advance(5)
         await poller.run_cycle()
 
         status = poller.status
-        assert status.state is IngestionState.FAILED
-        assert status.last_error is not None
-        assert fragment in status.last_error
-        assert "trades.invalid" in status.last_error
-        assert "***path***" in status.last_error
-        assert "?" not in status.last_error
-        assert len(server.requests) == requests_before + 1
-        assert states.states[-1] is IngestionState.FAILED
-        assert callback.trades == []
+        error = status.last_error
+        observed = {
+            "state": status.state,
+            "error_present": error is not None,
+            "fragment": fragment in (error or ""),
+            "host": "trades.invalid" in (error or ""),
+            "path": "***path***" in (error or ""),
+            "redacted": "?" not in (error or ""),
+            "requests": len(server.requests),
+            "state_callback": states.states[-1],
+            "trades": callback.trades,
+        }
+        expected = {
+            "state": IngestionState.FAILED,
+            "error_present": True,
+            "fragment": True,
+            "host": True,
+            "path": True,
+            "redacted": True,
+            "requests": requests_before + 1,
+            "state_callback": IngestionState.FAILED,
+            "trades": list[TradeEvent](),
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize("field", ["state", "error_present", "error_text", "requests"])
     async def test_start_returns_once_the_poller_has_failed(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         server.fail_next(terminal(403))
         poller = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await asyncio.wait_for(poller.start(), timeout=1.0)
+        error = poller.status.last_error
+        observed = {
+            "state": poller.state,
+            "error_present": error is not None,
+            "error_text": "HTTP 403" in (error or ""),
+            "requests": len(server.requests),
+        }
+        expected = {
+            "state": IngestionState.FAILED,
+            "error_present": True,
+            "error_text": True,
+            "requests": 1,
+        }
 
-        assert poller.state is IngestionState.FAILED
-        assert poller.status.last_error is not None
-        assert "HTTP 403" in poller.status.last_error
-        assert len(server.requests) == 1
+        # Assert
+        assert observed[field] == expected[field]
 
 
 async def _setup_recovery_placeholder_walk(
@@ -707,24 +1056,37 @@ async def _setup_recovery_placeholder_walk(
 
 
 class TestRowQuality:
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [("pages", 0), ("outcomes", [("No", 1)]), ("unknown", 1)],
+    )
     async def test_recovery_placeholder_cannot_replace_a_complete_primary_outcome(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller, unknown_before, _ = await _setup_recovery_placeholder_walk(
             server, clock, fake_redis, settings, callback
         )
 
+        # Act
         await poller.run_cycle()
 
-        assert poller.status.counts["recovery_pages"] == 0
         recovered = [t for t in callback.trades if t.trade_id == synthetic_transaction(1)]
-        assert [(t.outcome, t.outcome_index) for t in recovered] == [("No", 1)]
-        assert poller.status.outcome_counts["unknown"] - unknown_before == 1
+        observed = {
+            "pages": poller.status.counts["recovery_pages"],
+            "outcomes": [(t.outcome, t.outcome_index) for t in recovered],
+            "unknown": poller.status.outcome_counts["unknown"] - unknown_before,
+        }
+
+        # Assert
+        assert observed[field] == expected
 
     async def test_recovery_placeholder_walk_fetches_three_cursor_pages(
         self,
@@ -734,12 +1096,15 @@ class TestRowQuality:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller, _, requests_before = await _setup_recovery_placeholder_walk(
             server, clock, fake_redis, settings, callback
         )
 
+        # Act
         await poller.run_cycle()
 
+        # Assert
         assert len(server.requests) == requests_before + 3
 
     async def test_recovery_placeholder_walk_issues_exact_final_cursor(
@@ -750,16 +1115,35 @@ class TestRowQuality:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller, _, _ = await _setup_recovery_placeholder_walk(
             server, clock, fake_redis, settings, callback
         )
 
+        # Act
         await poller.run_cycle()
 
+        # Assert
         assert server.requests[-1].params["cursor"] == "cursor-4"
 
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "wallet",
+            "side",
+            "schema",
+            "emitted",
+            "timestamps",
+            "rows",
+            "state",
+            "logged",
+            "wallet7_hidden",
+            "wallet8_hidden",
+        ],
+    )
     async def test_invalid_rows_are_counted_per_field_while_valid_rows_flow(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -767,6 +1151,7 @@ class TestRowQuality:
         callback: RecordingTradeCallback,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
+        # Arrange
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         missing_wallet = trade_row(timestamp=T0 + 1, transaction=1, wallet=7)
         del missing_wallet["proxy_wallet"]
@@ -777,72 +1162,141 @@ class TestRowQuality:
         server.publish(trade_row(timestamp=T0 + 3, transaction=3))
         server.publish(trade_row(timestamp=T0 + 4, transaction=4))
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await poller.run_cycle()
-
         counts = poller.status.counts
-        assert counts[RowDisposition.INVALID_PROXY_WALLET.value] == 1
-        assert counts[RowDisposition.INVALID_SIDE.value] == 1
-        assert counts[RowDisposition.INVALID_SCHEMA.value] == 1
-        assert counts[RowDisposition.EMITTED.value] == 2
-        assert callback.timestamps() == [T0 + 3, T0 + 4]
-        assert poller.status.page_rows == 7
-        assert poller.status.state is IngestionState.RUNNING
-        assert "invalid trade row" in caplog.text
-        assert synthetic_wallet(7) not in caplog.text
-        assert synthetic_wallet(8) not in caplog.text
+        observed = {
+            "wallet": counts[RowDisposition.INVALID_PROXY_WALLET.value],
+            "side": counts[RowDisposition.INVALID_SIDE.value],
+            "schema": counts[RowDisposition.INVALID_SCHEMA.value],
+            "emitted": counts[RowDisposition.EMITTED.value],
+            "timestamps": callback.timestamps(),
+            "rows": poller.status.page_rows,
+            "state": poller.status.state,
+            "logged": "invalid trade row" in caplog.text,
+            "wallet7_hidden": synthetic_wallet(7) not in caplog.text,
+            "wallet8_hidden": synthetic_wallet(8) not in caplog.text,
+        }
+        expected = {
+            "wallet": 1,
+            "side": 1,
+            "schema": 1,
+            "emitted": 2,
+            "timestamps": [T0 + 3, T0 + 4],
+            "rows": 7,
+            "state": IngestionState.RUNNING,
+            "logged": True,
+            "wallet7_hidden": True,
+            "wallet8_hidden": True,
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("timestamps", [T0 + 1, T0 + 1, T0 + 2, T0 + 2]),
+            ("distinct", 4),
+            ("emitted", 4),
+            ("boundary", T0 + 2),
+        ],
+    )
     async def test_out_of_order_and_equal_second_rows_are_delivered_once_in_order(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = anchored
         server.publish(trade_row(timestamp=T0 + 2, transaction=22, wallet=2))
         server.publish(trade_row(timestamp=T0 + 1, transaction=11, wallet=1))
         server.publish(trade_row(timestamp=T0 + 2, transaction=21, wallet=3))
         server.publish(trade_row(timestamp=T0 + 1, transaction=12, wallet=4))
 
+        # Act
         await poller.run_cycle()
         clock.advance(5)
         await poller.run_cycle()
+        observed = {
+            "timestamps": callback.timestamps(),
+            "distinct": len({trade.trade_id for trade in callback.trades}),
+            "emitted": poller.status.counts[RowDisposition.EMITTED.value],
+            "boundary": poller.status.boundary_time,
+        }
 
-        assert callback.timestamps() == [T0 + 1, T0 + 1, T0 + 2, T0 + 2]
-        assert len({trade.trade_id for trade in callback.trades}) == 4
-        assert poller.status.counts[RowDisposition.EMITTED.value] == 4
-        assert poller.status.boundary_time == T0 + 2
+        # Assert
+        assert observed[field] == expected
 
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("state", IngestionState.RUNNING),
+            ("empty", 1),
+            ("success", datetime.fromtimestamp(T0, tz=UTC)),
+            ("trade", None),
+            ("boundary", None),
+            ("rows", 0),
+            ("trades", []),
+        ],
+    )
     async def test_empty_response_updates_reachability_without_emission(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert status.state is IngestionState.RUNNING
-        assert status.counts["empty_responses"] == 1
-        assert status.last_success_at == datetime.fromtimestamp(T0, tz=UTC)
-        assert status.last_trade_at is None
-        assert status.boundary_time is None
-        assert status.page_rows == 0
-        assert callback.trades == []
+        observed = {
+            "state": status.state,
+            "empty": status.counts["empty_responses"],
+            "success": status.last_success_at,
+            "trade": status.last_trade_at,
+            "boundary": status.boundary_time,
+            "rows": status.page_rows,
+            "trades": callback.trades,
+        }
+
+        # Assert
+        assert observed[field] == expected
 
 
 class TestRestart:
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "connected",
+            "degraded",
+            "initial_loss",
+            "initial_trades",
+            "recovered",
+            "origin",
+            "loss_count",
+            "final_trades",
+        ],
+    )
     async def test_failed_reanchor_is_retried_without_replaying_history(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         redis_server = FakeServer()
         fake_redis = FakeAsyncRedis(server=redis_server)
         original = await _anchored(server, clock, fake_redis, settings, RecordingTradeCallback())
@@ -854,28 +1308,60 @@ class TestRestart:
             RedisDropsOnRequest(server, redis_server), clock, fake_redis, settings, callback
         )
 
+        # Act
         await restarted.run_cycle()
 
-        assert not redis_server.connected
-        assert restarted.status.state is IngestionState.DEGRADED
-        assert restarted.status.loss_events == ()
-        assert callback.trades == []
+        initial = {
+            "connected": redis_server.connected,
+            "degraded": restarted.status.state,
+            "initial_loss": restarted.status.loss_events,
+            "initial_trades": list(callback.trades),
+        }
         redis_server.connected = True
         await restarted.run_cycle()
-
-        assert IngestionState(restarted.status.state) is IngestionState.RUNNING
-        assert restarted.status.boundary_origin is BoundaryOrigin.RE_ANCHORED
-        assert len(restarted.status.loss_events) == 1
-        assert callback.trades == []
+        observed = {
+            **initial,
+            "recovered": IngestionState(restarted.status.state),
+            "origin": restarted.status.boundary_origin,
+            "loss_count": len(restarted.status.loss_events),
+            "final_trades": callback.trades,
+        }
+        expected = {
+            "connected": False,
+            "degraded": IngestionState.DEGRADED,
+            "initial_loss": (),
+            "initial_trades": list[TradeEvent](),
+            "recovered": IngestionState.RUNNING,
+            "origin": BoundaryOrigin.RE_ANCHORED,
+            "loss_count": 1,
+            "final_trades": list[TradeEvent](),
+        }
         await fake_redis.aclose()
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("first", [T0 + 1, T0 + 2]),
+            ("second", [T0 + 100, T0 + 101]),
+            ("duplicates", 3),
+            ("boundary", T0 + 101),
+            ("origin", BoundaryOrigin.PROVEN),
+            ("losses", ()),
+        ],
+    )
     async def test_restart_inside_the_horizon_delivers_only_missed_observations(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         first_run = RecordingTradeCallback()
         poller = await _anchored(server, clock, fake_redis, settings, first_run)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
@@ -888,22 +1374,33 @@ class TestRestart:
         second_run = RecordingTradeCallback()
         restarted = _poller(server, clock, fake_redis, settings, second_run)
 
+        # Act
         await restarted.run_cycle()
+        observed = {
+            "first": first_run.timestamps(),
+            "second": second_run.timestamps(),
+            "duplicates": restarted.status.counts[RowDisposition.DUPLICATE.value],
+            "boundary": restarted.status.boundary_time,
+            "origin": restarted.status.boundary_origin,
+            "losses": restarted.status.loss_events,
+        }
 
-        assert first_run.timestamps() == [T0 + 1, T0 + 2]
-        assert second_run.timestamps() == [T0 + 100, T0 + 101]
-        assert restarted.status.counts[RowDisposition.DUPLICATE.value] == 3
-        assert restarted.status.boundary_time == T0 + 101
-        assert restarted.status.boundary_origin is BoundaryOrigin.PROVEN
-        assert restarted.status.loss_events == ()
+        # Assert
+        assert observed[field] == expected
 
+    @pytest.mark.parametrize(
+        "field",
+        ["trades", "state", "boundary", "origin", "anchor", "padding", "losses", "saved", "metric"],
+    )
     async def test_restart_beyond_the_horizon_records_loss_and_re_anchors_silently(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         loss_before = _metric(
             "polymarket_ingest_loss_events_total", reason="restart-beyond-horizon"
         )
@@ -915,83 +1412,147 @@ class TestRestart:
         callback = RecordingTradeCallback()
         restarted = _poller(server, clock, fake_redis, settings, callback)
 
+        # Act
         await restarted.run_cycle()
 
         status = restarted.status
-        assert callback.trades == []
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 + 654
-        assert status.boundary_origin is BoundaryOrigin.RE_ANCHORED
-        assert status.counts[RowDisposition.ANCHOR_HISTORY.value] == 5
-        assert status.counts[RowDisposition.PADDING.value] == 2
-        assert status.loss_events == (
-            LossEvent(
-                from_time=T0 - 1,
-                to_time=T0 + 654,
-                reason=LossReason.RESTART_BEYOND_HORIZON,
-                detected_at=T0 + 705,
-                recorded_at=T0 + 705,
-                pages_examined=1,
+        observed = {
+            "trades": callback.trades,
+            "state": status.state,
+            "boundary": status.boundary_time,
+            "origin": status.boundary_origin,
+            "anchor": status.counts[RowDisposition.ANCHOR_HISTORY.value],
+            "padding": status.counts[RowDisposition.PADDING.value],
+            "losses": status.loss_events,
+            "saved": await settled(fake_redis.llen(restarted.boundary.loss_events_key)),
+            "metric": _metric(
+                "polymarket_ingest_loss_events_total", reason="restart-beyond-horizon"
+            )
+            - loss_before,
+        }
+        expected = {
+            "trades": list[TradeEvent](),
+            "state": IngestionState.RUNNING,
+            "boundary": T0 + 654,
+            "origin": BoundaryOrigin.RE_ANCHORED,
+            "anchor": 5,
+            "padding": 2,
+            "losses": (
+                LossEvent(
+                    from_time=T0 - 1,
+                    to_time=T0 + 654,
+                    reason=LossReason.RESTART_BEYOND_HORIZON,
+                    detected_at=T0 + 705,
+                    recorded_at=T0 + 705,
+                    pages_examined=1,
+                ),
             ),
-        )
-        assert await settled(fake_redis.llen(restarted.boundary.loss_events_key)) == 1
-        assert (
-            _metric("polymarket_ingest_loss_events_total", reason="restart-beyond-horizon")
-            - loss_before
-            == 1
-        )
+            "saved": 1,
+            "metric": 1,
+        }
+
+        # Assert
+        assert observed[field] == expected[field]
 
 
 class TestSaturation:
+    @pytest.mark.parametrize(("field", "expected"), [("outcome", ("Yes", 1)), ("repaired", 1)])
     async def test_recovery_rows_are_repaired_and_counted(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         server.page_size = 2
         poller = await _anchored(server, clock, fake_redis, settings, callback, metadata=_yes_no())
         _publish_missing_outcome(server, timestamp=T0 + 1, transaction=1)
         server.publish(trade_row(timestamp=T0 + 2, transaction=2))
         server.publish(trade_row(timestamp=T0 + 3, transaction=3))
 
+        # Act
         await poller.run_cycle()
 
         repaired = next(
             trade for trade in callback.trades if int(trade.timestamp.timestamp()) == T0 + 1
         )
-        assert (repaired.outcome, repaired.outcome_index) == ("Yes", 1)
-        assert poller.status.outcome_counts["repaired"] == 1
+        observed = {
+            "outcome": (repaired.outcome, repaired.outcome_index),
+            "repaired": poller.status.outcome_counts["repaired"],
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        "field", ["timestamps", "state", "boundary", "pages", "requests", "cursor", "losses"]
+    )
     async def test_recovery_page_proves_a_saturated_primary_page(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         server.page_size = 2
         poller = await _anchored(server, clock, fake_redis, settings, callback)
         server.publish(trade_row(timestamp=T0 + 1, transaction=1))
         server.publish(trade_row(timestamp=T0 + 2, transaction=2))
         requests_before = len(server.requests)
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert callback.timestamps() == [T0 + 1, T0 + 2]
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 + 2
-        assert status.counts["recovery_pages"] == 0
-        assert len(server.requests) == requests_before + 2
-        assert server.requests[-1].params["cursor"] == "cursor-2"
-        assert status.loss_events == ()
+        observed = {
+            "timestamps": callback.timestamps(),
+            "state": status.state,
+            "boundary": status.boundary_time,
+            "pages": status.counts["recovery_pages"],
+            "requests": len(server.requests),
+            "cursor": server.requests[-1].params["cursor"],
+            "losses": status.loss_events,
+        }
+        expected = {
+            "timestamps": [T0 + 1, T0 + 2],
+            "state": IngestionState.RUNNING,
+            "boundary": T0 + 2,
+            "pages": 0,
+            "requests": requests_before + 2,
+            "cursor": "cursor-2",
+            "losses": (),
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "frozen_state",
+            "frozen_boundary",
+            "frozen_origin",
+            "frozen_pages",
+            "frozen_losses",
+            "first_timestamps",
+            "saved",
+            "state",
+            "boundary",
+            "pages",
+            "timestamps",
+            "last_trade",
+            "states",
+        ],
+    )
     async def test_unproven_pages_freeze_the_boundary_and_keep_flowing_provisionally(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -999,8 +1560,10 @@ class TestSaturation:
         callback: RecordingTradeCallback,
         states: RecordingStateCallback,
     ) -> None:
+        # Arrange
         poller = await _saturated(server, clock, fake_redis, settings, callback, states=states)
 
+        # Act
         await poller.run_cycle()
         frozen = poller.status
         clock.advance(5)
@@ -1008,49 +1571,91 @@ class TestSaturation:
         await poller.run_cycle()
         continued = poller.status
 
-        assert frozen.state is IngestionState.POSSIBLE_DATA_LOSS
-        assert frozen.boundary_time == T0 - 1
-        assert frozen.boundary_origin is BoundaryOrigin.FIRST_START
-        assert frozen.counts["recovery_pages"] == 1
-        assert frozen.loss_events == ()
         expected_first = [T0 + 2, T0 + 3, T0 + 4, *([T0 + 5] * 17)]
-        assert callback.timestamps()[:20] == expected_first
-        assert (
-            await as_bytes(fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time"))
-            == str(T0 - 1).encode()
-        )
-        assert continued.state is IngestionState.POSSIBLE_DATA_LOSS
-        assert continued.boundary_time == T0 - 1
-        assert continued.counts["recovery_pages"] == 2
-        assert callback.timestamps() == [*expected_first, T0 + 6]
-        assert continued.last_trade_at == datetime.fromtimestamp(T0 + 6, tz=UTC)
-        assert states.states[-1] is IngestionState.POSSIBLE_DATA_LOSS
+        observed = {
+            "frozen_state": frozen.state,
+            "frozen_boundary": frozen.boundary_time,
+            "frozen_origin": frozen.boundary_origin,
+            "frozen_pages": frozen.counts["recovery_pages"],
+            "frozen_losses": frozen.loss_events,
+            "first_timestamps": callback.timestamps()[:20],
+            "saved": await as_bytes(
+                fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time")
+            ),
+            "state": continued.state,
+            "boundary": continued.boundary_time,
+            "pages": continued.counts["recovery_pages"],
+            "timestamps": callback.timestamps(),
+            "last_trade": continued.last_trade_at,
+            "states": states.states[-1],
+        }
+        expected = {
+            "frozen_state": IngestionState.POSSIBLE_DATA_LOSS,
+            "frozen_boundary": T0 - 1,
+            "frozen_origin": BoundaryOrigin.FIRST_START,
+            "frozen_pages": 1,
+            "frozen_losses": (),
+            "first_timestamps": expected_first,
+            "saved": str(T0 - 1).encode(),
+            "state": IngestionState.POSSIBLE_DATA_LOSS,
+            "boundary": T0 - 1,
+            "pages": 2,
+            "timestamps": [*expected_first, T0 + 6],
+            "last_trade": datetime.fromtimestamp(T0 + 6, tz=UTC),
+            "states": IngestionState.POSSIBLE_DATA_LOSS,
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        "field", ["initial_state", "state", "boundary", "origin", "losses", "timestamps"]
+    )
     async def test_a_later_page_proving_the_frozen_boundary_closes_the_gap_without_loss(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _saturated(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
-        assert poller.state is IngestionState.POSSIBLE_DATA_LOSS
+        initial_state = poller.state
         clock.advance(5)
         server.page_size = 100
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 + 5
-        assert status.boundary_origin is BoundaryOrigin.PROVEN
-        assert status.loss_events == ()
-        assert callback.timestamps() == [T0 + 2, T0 + 3, T0 + 4, *([T0 + 5] * 17), T0 + 1]
+        observed = {
+            "initial_state": initial_state,
+            "state": status.state,
+            "boundary": status.boundary_time,
+            "origin": status.boundary_origin,
+            "losses": status.loss_events,
+            "timestamps": callback.timestamps(),
+        }
+        expected = {
+            "initial_state": IngestionState.POSSIBLE_DATA_LOSS,
+            "state": IngestionState.RUNNING,
+            "boundary": T0 + 5,
+            "origin": BoundaryOrigin.PROVEN,
+            "losses": (),
+            "timestamps": [T0 + 2, T0 + 3, T0 + 4, *([T0 + 5] * 17), T0 + 1],
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        "field", ["state", "boundary", "origin", "losses", "saved", "metric", "states"]
+    )
     async def test_horizon_expiry_records_the_gap_and_re_anchors(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -1058,6 +1663,7 @@ class TestSaturation:
         callback: RecordingTradeCallback,
         states: RecordingStateCallback,
     ) -> None:
+        # Arrange
         loss_before = _metric("polymarket_ingest_loss_events_total", reason="horizon-expired")
         poller = await _saturated(server, clock, fake_redis, settings, callback, states=states)
         await poller.run_cycle()
@@ -1066,60 +1672,105 @@ class TestSaturation:
         await poller.run_cycle()
         clock.advance(600)
 
+        # Act
         await poller.run_cycle()
 
         status = poller.status
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 + 6
-        assert status.boundary_origin is BoundaryOrigin.RE_ANCHORED
-        assert status.loss_events == (
-            LossEvent(
-                from_time=T0 - 1,
-                to_time=T0 + 2,
-                reason=LossReason.HORIZON_EXPIRED,
-                detected_at=T0 + 5,
-                recorded_at=T0 + 615,
-                pages_examined=6,
+        observed = {
+            "state": status.state,
+            "boundary": status.boundary_time,
+            "origin": status.boundary_origin,
+            "losses": status.loss_events,
+            "saved": await as_bytes(
+                fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time")
             ),
-        )
-        assert (
-            await as_bytes(fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time"))
-            == str(T0 + 6).encode()
-        )
-        assert (
-            _metric("polymarket_ingest_loss_events_total", reason="horizon-expired") - loss_before
-            == 1
-        )
-        assert states.states[-2:] == [IngestionState.POSSIBLE_DATA_LOSS, IngestionState.RUNNING]
+            "metric": _metric("polymarket_ingest_loss_events_total", reason="horizon-expired")
+            - loss_before,
+            "states": states.states[-2:],
+        }
+        expected = {
+            "state": IngestionState.RUNNING,
+            "boundary": T0 + 6,
+            "origin": BoundaryOrigin.RE_ANCHORED,
+            "losses": (
+                LossEvent(
+                    from_time=T0 - 1,
+                    to_time=T0 + 2,
+                    reason=LossReason.HORIZON_EXPIRED,
+                    detected_at=T0 + 5,
+                    recorded_at=T0 + 615,
+                    pages_examined=6,
+                ),
+            ),
+            "saved": str(T0 + 6).encode(),
+            "metric": 1,
+            "states": [IngestionState.POSSIBLE_DATA_LOSS, IngestionState.RUNNING],
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "retracted",
+            "mismatch_state",
+            "mismatch_boundary",
+            "timestamps",
+            "state",
+            "reason",
+            "from",
+            "to",
+        ],
+    )
     async def test_missing_retained_identity_is_a_continuity_mismatch(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         anchored: TradePoller,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = anchored
         retained = trade_row(timestamp=T0 + 1, transaction=31)
         server.publish(retained)
         server.publish(trade_row(timestamp=T0 + 2, transaction=32))
         await poller.run_cycle()
         clock.advance(5)
-        assert server.retract(str(retained["transaction_hash"])) == 1
+        retracted = server.retract(str(retained["transaction_hash"]))
         server.publish(trade_row(timestamp=T0 + 7, transaction=7))
 
+        # Act
         await poller.run_cycle()
         mismatch = poller.status
         clock.advance(600)
         await poller.run_cycle()
 
-        assert mismatch.state is IngestionState.POSSIBLE_DATA_LOSS
-        assert mismatch.boundary_time == T0 + 2
-        assert callback.timestamps() == [T0 + 1, T0 + 2, T0 + 7]
-        assert poller.status.state is IngestionState.RUNNING
-        assert poller.status.loss_events[0].reason is LossReason.CONTINUITY_MISMATCH
-        assert poller.status.loss_events[0].from_time == T0 + 2
-        assert poller.status.loss_events[0].to_time == T0 - 61
+        event = poller.status.loss_events[0]
+        observed = {
+            "retracted": retracted,
+            "mismatch_state": mismatch.state,
+            "mismatch_boundary": mismatch.boundary_time,
+            "timestamps": callback.timestamps(),
+            "state": poller.status.state,
+            "reason": event.reason,
+            "from": event.from_time,
+            "to": event.to_time,
+        }
+        expected = {
+            "retracted": 1,
+            "mismatch_state": IngestionState.POSSIBLE_DATA_LOSS,
+            "mismatch_boundary": T0 + 2,
+            "timestamps": [T0 + 1, T0 + 2, T0 + 7],
+            "state": IngestionState.RUNNING,
+            "reason": LossReason.CONTINUITY_MISMATCH,
+            "from": T0 + 2,
+            "to": T0 - 61,
+        }
+
+        # Assert
+        assert observed[field] == expected[field]
 
 
 async def _setup_pre_start_history_walk(
@@ -1149,6 +1800,7 @@ class TestPreStartHistory:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         server.publish(trade_row(timestamp=T0 - 2, transaction=0))
         server.publish(trade_row(timestamp=T0 - 1, transaction=1))
         poller = _poller(server, clock, fake_redis, settings, callback)
@@ -1158,12 +1810,18 @@ class TestPreStartHistory:
         await poller.run_cycle()
         server.publish(trade_row(timestamp=T0 + 620, transaction=620))
 
+        # Act
         await poller.run_cycle()
 
+        # Assert
         assert callback.timestamps() == [T0 + 650, T0 + 620]
 
+    @pytest.mark.parametrize(
+        "field", ["anchor", "timestamps", "state", "boundary", "pages", "padding", "emitted"]
+    )
     async def test_recovery_page_never_replays_history_older_than_the_anchor(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -1171,25 +1829,41 @@ class TestPreStartHistory:
         callback: RecordingTradeCallback,
     ) -> None:
         """Rows inside the horizon but deeper than the first page are pre-start history."""
+        # Arrange
         server.page_size = 2
         server.publish(trade_row(timestamp=T0 - 121, transaction=121))
         server.publish(trade_row(timestamp=T0 - 61, transaction=61))
         server.publish(trade_row(timestamp=T0 - 1, transaction=1))
         poller = _poller(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
-        assert poller.status.counts[RowDisposition.ANCHOR_HISTORY.value] == 2
+        anchor_count = poller.status.counts[RowDisposition.ANCHOR_HISTORY.value]
         clock.advance(5)
         server.publish(trade_row(timestamp=T0 + 1, transaction=2))
 
+        # Act
         await poller.run_cycle()
-
         status = poller.status
-        assert callback.timestamps() == [T0 + 1]
-        assert status.state is IngestionState.RUNNING
-        assert status.boundary_time == T0 + 1
-        assert status.counts["recovery_pages"] == 0
-        assert status.counts[RowDisposition.PADDING.value] == 2
-        assert status.counts[RowDisposition.EMITTED.value] == 1
+        observed = {
+            "anchor": anchor_count,
+            "timestamps": callback.timestamps(),
+            "state": status.state,
+            "boundary": status.boundary_time,
+            "pages": status.counts["recovery_pages"],
+            "padding": status.counts[RowDisposition.PADDING.value],
+            "emitted": status.counts[RowDisposition.EMITTED.value],
+        }
+        expected = {
+            "anchor": 2,
+            "timestamps": [T0 + 1],
+            "state": IngestionState.RUNNING,
+            "boundary": T0 + 1,
+            "pages": 0,
+            "padding": 2,
+            "emitted": 1,
+        }
+
+        # Assert
+        assert observed[field] == expected[field]
 
     async def test_pre_start_history_walk_fetches_two_pages_after_anchor(
         self,
@@ -1199,10 +1873,13 @@ class TestPreStartHistory:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.run_cycle()
 
+        # Assert
         assert len(server.requests) == 3
 
     async def test_pre_start_history_walk_issues_exact_second_page_cursor(
@@ -1213,69 +1890,110 @@ class TestPreStartHistory:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _setup_pre_start_history_walk(server, clock, fake_redis, settings, callback)
 
+        # Act
         await poller.run_cycle()
 
+        # Assert
         assert server.requests[-1].params["cursor"] == "cursor-2"
 
 
 class TestStopAndCrash:
+    @pytest.mark.parametrize(
+        "field",
+        ["timestamps", "emitted", "boundary", "saved", "state", "resumed", "resumed_boundary"],
+    )
     async def test_graceful_stop_mid_page_leaves_no_partial_checkpoint(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         stopping = StoppingCallback()
         poller = await _anchored(server, clock, fake_redis, settings, stopping)
         stopping.poller = poller
         for offset in range(1, 4):
             server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
 
+        # Act
         await poller.run_cycle()
 
-        assert stopping.timestamps() == [T0 + 1]
-        assert poller.status.counts[RowDisposition.EMITTED.value] == 1
-        assert poller.status.boundary_time == T0 - 1
-        assert (
-            await as_bytes(fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time"))
-            == str(T0 - 1).encode()
-        )
-        assert poller.state is IngestionState.STOPPED
-
+        first = {
+            "timestamps": stopping.timestamps(),
+            "emitted": poller.status.counts[RowDisposition.EMITTED.value],
+            "boundary": poller.status.boundary_time,
+            "saved": await as_bytes(
+                fake_redis.hget(poller.boundary.checkpoint_key, "boundary_time")
+            ),
+            "state": poller.state,
+        }
         resumed = RecordingTradeCallback()
         restarted = _poller(server, clock, fake_redis, settings, resumed)
         await restarted.run_cycle()
+        observed = {
+            **first,
+            "resumed": resumed.timestamps(),
+            "resumed_boundary": restarted.status.boundary_time,
+        }
+        expected = {
+            "timestamps": [T0 + 1],
+            "emitted": 1,
+            "boundary": T0 - 1,
+            "saved": str(T0 - 1).encode(),
+            "state": IngestionState.STOPPED,
+            "resumed": [T0 + 2, T0 + 3],
+            "resumed_boundary": T0 + 3,
+        }
 
-        assert resumed.timestamps() == [T0 + 2, T0 + 3]
-        assert restarted.status.boundary_time == T0 + 3
+        # Assert
+        assert observed[field] == expected[field]
 
+    @pytest.mark.parametrize("field", ["interrupted", "identities", "resumed", "boundary"])
     async def test_a_crash_after_delivery_re_delivers_at_most_that_observation(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         interrupted = InterruptedCallback()
         poller = await _anchored(server, clock, fake_redis, settings, interrupted)
         for offset in range(1, 4):
             server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
 
+        # Act
         with pytest.raises(asyncio.CancelledError):
             await poller.run_cycle()
 
-        assert interrupted.timestamps() == [T0 + 1]
-        assert await fake_redis.zcard(poller.boundary.identities_key) == 2
+        interrupted_timestamps = interrupted.timestamps()
+        identities = await fake_redis.zcard(poller.boundary.identities_key)
 
         resumed = RecordingTradeCallback()
         restarted = _poller(server, clock, fake_redis, settings, resumed)
         await restarted.run_cycle()
 
-        assert resumed.timestamps() == [T0 + 1, T0 + 2, T0 + 3]
-        assert restarted.status.boundary_time == T0 + 3
+        observed = {
+            "interrupted": interrupted_timestamps,
+            "identities": identities,
+            "resumed": resumed.timestamps(),
+            "boundary": restarted.status.boundary_time,
+        }
+        expected = {
+            "interrupted": [T0 + 1],
+            "identities": 2,
+            "resumed": [T0 + 1, T0 + 2, T0 + 3],
+            "boundary": T0 + 3,
+        }
+
+        # Assert
+        assert observed[field] == expected[field]
 
 
 class RaisingStateCallback:
@@ -1308,8 +2026,10 @@ class OwnedClientProbe(httpx.AsyncClient):
 
 
 class TestLifecycleEdges:
+    @pytest.mark.parametrize("field", ["warning", "running", "task_done", "state"])
     async def test_a_second_start_while_running_warns_and_leaves_the_loop_alone(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -1317,48 +2037,80 @@ class TestLifecycleEdges:
         callback: RecordingTradeCallback,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         poller = _poller(server, clock, fake_redis, settings, callback)
         task = asyncio.create_task(poller.start())
         await _run_until(lambda: len(server.requests) >= 1)
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await asyncio.wait_for(poller.start(), timeout=1.0)
 
-        assert "Trade poller already running" in caplog.text
-        assert poller.is_running
-        assert not task.done()
+        warning = "Trade poller already running" in caplog.text
+        running = poller.is_running
+        task_done = task.done()
         await poller.stop()
         await asyncio.wait_for(task, timeout=1.0)
-        assert poller.state is IngestionState.STOPPED
+        observed = {
+            "warning": warning,
+            "running": running,
+            "task_done": task_done,
+            "state": poller.state,
+        }
+        expected = {
+            "warning": True,
+            "running": True,
+            "task_done": False,
+            "state": IngestionState.STOPPED,
+        }
 
+        # Assert
+        assert observed[field] == expected[field]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"), [("running", False), ("state", IngestionState.STOPPED)]
+    )
     async def test_an_external_cancellation_propagates_and_still_stops_the_poller(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         poller = _poller(server, clock, fake_redis, settings, callback)
         task = asyncio.create_task(poller.start())
         await _run_until(lambda: len(server.requests) >= 1)
 
+        # Act
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
 
-        assert not poller.is_running
-        assert poller.state is IngestionState.STOPPED
+        observed = {"running": poller.is_running, "state": poller.state}
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [("timestamps", [T0 + 1]), ("running", False), ("state", IngestionState.STOPPED)],
+    )
     async def test_a_consumer_stopping_the_running_loop_ends_start_after_that_delivery(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         stopping = StoppingCallback()
         _seed_history(server, count=2)
         poller = _poller(server, clock, fake_redis, settings, stopping)
@@ -1368,32 +2120,62 @@ class TestLifecycleEdges:
         for offset in range(1, 4):
             server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
 
+        # Act
         await asyncio.wait_for(task, timeout=2.0)
 
-        assert stopping.timestamps() == [T0 + 1]
-        assert not poller.is_running
-        assert poller.state is IngestionState.STOPPED
+        observed = {
+            "timestamps": stopping.timestamps(),
+            "running": poller.is_running,
+            "state": poller.state,
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [("before_closed", False), ("after_closed", True), ("state", IngestionState.STOPPED)],
+    )
     async def test_stopping_a_never_started_poller_closes_the_client_it_created(
         self,
+        field: str,
+        expected: object,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        # Arrange
         OwnedClientProbe.created = []
         monkeypatch.setattr(httpx, "AsyncClient", OwnedClientProbe)
         poller = TradePoller(callback, redis=fake_redis, settings=settings)
         (owned,) = OwnedClientProbe.created
-        assert not owned.is_closed
+        before_closed = owned.is_closed
 
+        # Act
         await poller.stop()
+        observed = {
+            "before_closed": before_closed,
+            "after_closed": owned.is_closed,
+            "state": poller.state,
+        }
 
-        assert owned.is_closed
-        assert poller.state is IngestionState.STOPPED
+        # Assert
+        assert observed[field] == expected
 
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            ("seen", [IngestionState.STARTING, IngestionState.RUNNING]),
+            ("errors", 2),
+            ("state", IngestionState.RUNNING),
+            ("boundary", T0 - 1),
+        ],
+    )
     async def test_a_failing_state_observer_is_logged_and_never_stops_acquisition(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
@@ -1401,6 +2183,7 @@ class TestLifecycleEdges:
         callback: RecordingTradeCallback,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         observer = RaisingStateCallback()
         poller = TradePoller(
@@ -1414,35 +2197,54 @@ class TestLifecycleEdges:
             random_source=lambda: 0.0,
         )
 
+        # Act
         with caplog.at_level(logging.ERROR):
             await poller.run_cycle()
+        observed = {
+            "seen": observer.seen,
+            "errors": caplog.text.count("ingestion state callback failed: state observer exploded"),
+            "state": poller.state,
+            "boundary": poller.status.boundary_time,
+        }
 
-        assert observer.seen == [IngestionState.STARTING, IngestionState.RUNNING]
-        assert caplog.text.count("ingestion state callback failed: state observer exploded") == 2
-        assert poller.state is IngestionState.RUNNING
-        assert poller.status.boundary_time == T0 - 1
+        # Assert
+        assert observed[field] == expected
 
 
 class TestFrozenBoundaryEdges:
+    @pytest.mark.parametrize("field", ["timestamps", "retained", "lag", "boundary"])
     async def test_a_stop_during_provisional_delivery_leaves_the_frozen_retention_untouched(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
     ) -> None:
+        # Arrange
         stopping = StoppingCallback()
         poller = await _saturated(server, clock, fake_redis, settings, stopping)
         stopping.poller = poller
         retained_before = await fake_redis.zcard(poller.boundary.identities_key)
         lag_before = poller.status.provider_lag_seconds
 
+        # Act
         await poller.run_cycle()
+        observed = {
+            "timestamps": stopping.timestamps(),
+            "retained": await fake_redis.zcard(poller.boundary.identities_key),
+            "lag": poller.status.provider_lag_seconds,
+            "boundary": poller.status.boundary_time,
+        }
+        expected = {
+            "timestamps": [T0 + 2],
+            "retained": retained_before + 1,
+            "lag": lag_before,
+            "boundary": T0 - 1,
+        }
 
-        assert stopping.timestamps() == [T0 + 2]
-        assert await fake_redis.zcard(poller.boundary.identities_key) == retained_before + 1
-        assert poller.status.provider_lag_seconds == lag_before
-        assert poller.status.boundary_time == T0 - 1
+        # Assert
+        assert observed[field] == expected[field]
 
     async def test_consecutive_unconnected_saturated_pages_are_separate_recorded_gaps(
         self,
@@ -1452,6 +2254,7 @@ class TestFrozenBoundaryEdges:
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _saturated(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
         clock.advance(5)
@@ -1462,43 +2265,61 @@ class TestFrozenBoundaryEdges:
         await poller.run_cycle()
         clock.advance(600)
 
+        # Act
         await poller.run_cycle()
 
         gaps = {(event.from_time, event.reason) for event in poller.status.loss_events}
+        # Assert
         assert gaps == {
             (T0 - 1, LossReason.HORIZON_EXPIRED),
             (T0 + 5, LossReason.HORIZON_EXPIRED),
         }
 
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [("empty", 1), ("failures", 0), ("state", IngestionState.POSSIBLE_DATA_LOSS)],
+    )
     async def test_an_empty_page_during_a_gap_keeps_possible_data_loss_visible(
         self,
+        field: str,
+        expected: object,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         poller = await _saturated(server, clock, fake_redis, settings, callback)
         await poller.run_cycle()
         for index in range(0, 22):
             server.retract(synthetic_transaction(index))
         clock.advance(5)
 
+        # Act
         await poller.run_cycle()
 
         status = poller.status
-        assert status.counts["empty_responses"] == 1
-        assert status.consecutive_failures == 0
-        assert status.state is IngestionState.POSSIBLE_DATA_LOSS
+        observed = {
+            "empty": status.counts["empty_responses"],
+            "failures": status.consecutive_failures,
+            "state": status.state,
+        }
 
+        # Assert
+        assert observed[field] == expected
+
+    @pytest.mark.parametrize("field", ["gauge", "state", "history"])
     async def test_an_anchor_without_a_reported_checkpoint_skips_the_boundary_gauge(
         self,
+        field: str,
         server: FakeV2TradesServer,
         clock: FakeClock,
         fake_redis: FakeAsyncRedis,
         settings: PolymarketSettings,
         callback: RecordingTradeCallback,
     ) -> None:
+        # Arrange
         _seed_history(server, count=2)
         poller = _poller(server, clock, fake_redis, settings, callback)
         poller.boundary = UnreportedCheckpointBoundary(
@@ -1510,8 +2331,14 @@ class TestFrozenBoundaryEdges:
         )
         gauge_before = _metric("polymarket_ingest_boundary_timestamp")
 
+        # Act
         await poller.run_cycle()
+        observed = {
+            "gauge": _metric("polymarket_ingest_boundary_timestamp"),
+            "state": poller.state,
+            "history": poller.status.counts[RowDisposition.ANCHOR_HISTORY.value],
+        }
+        expected = {"gauge": gauge_before, "state": IngestionState.RUNNING, "history": 2}
 
-        assert _metric("polymarket_ingest_boundary_timestamp") == gauge_before
-        assert poller.state is IngestionState.RUNNING
-        assert poller.status.counts[RowDisposition.ANCHOR_HISTORY.value] == 2
+        # Assert
+        assert observed[field] == expected[field]
