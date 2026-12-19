@@ -73,6 +73,46 @@ async def test_start_reuses_installed_components(monkeypatch: pytest.MonkeyPatch
     assert state is pipeline_module.PipelineState.RUNNING
 
 
+async def test_start_records_utc_timestamp() -> None:
+    # Arrange
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline = NoBackgroundServicesPipeline(settings)
+    pipeline.install_components(cast(PipelineComponents, source.components))
+
+    # Act
+    await pipeline.start()
+    timestamp = pipeline.stats.started_at
+    await pipeline.stop()
+
+    # Assert
+    assert timestamp is not None and timestamp.tzinfo is UTC
+
+
+async def test_stop_exposes_stopping_state_during_health_shutdown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline.enter_terminal_state()
+    states: list[pipeline_module.PipelineState] = []
+
+    async def record_stop(_monitor: HealthMonitor) -> None:
+        states.append(pipeline.state)
+
+    monkeypatch.setattr(HealthMonitor, "stop", record_stop)
+
+    # Act
+    await pipeline.stop()
+
+    # Assert
+    assert states and all(state is pipeline_module.PipelineState.STOPPING for state in states)
+
+
 async def test_failed_installation_is_rebuilt_on_start(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
     import logging
