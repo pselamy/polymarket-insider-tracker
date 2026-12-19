@@ -19,6 +19,17 @@ from tests.fakes import FailingDetector, FakeEth, Substitutes, make_test_setting
 from tests.integration._journey_harness import make_sample_trade_event, persisted_assessments
 
 
+def test_terminal_transition_sets_error_state() -> None:
+    # Arrange
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    # Act
+    pipeline.enter_terminal_state()
+
+    # Assert
+    assert pipeline.state is pipeline_module.PipelineState.ERROR
+
+
 class EvidenceScorer(RiskScorer):
     """Record the evidence passed through the public pipeline scoring boundary."""
 
