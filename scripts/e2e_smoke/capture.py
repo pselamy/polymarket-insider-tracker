@@ -2,19 +2,30 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from aiohttp import web
 
 
 class AlertCapture:
     """Store webhook bodies in memory for the run's evidence summary."""
 
-    def __init__(self) -> None:
+    def __init__(self, directory: Path | None = None) -> None:
         self.bodies: list[bytes] = []
+        self._directory = directory
         self._runner: web.AppRunner | None = None
         self.url = ""
 
     async def _receive(self, request: web.Request) -> web.Response:
-        self.bodies.append(await request.read())
+        body = await request.read()
+        if self._directory is not None:
+            path = self._directory / f"alert-{len(self.bodies):06d}.json"
+            with path.open("xb") as stream:
+                stream.write(body)
+                stream.flush()
+                os.fsync(stream.fileno())
+        self.bodies.append(body)
         return web.Response(status=204)
 
     async def start(self) -> None:
