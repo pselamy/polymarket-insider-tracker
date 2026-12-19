@@ -34,9 +34,16 @@ class GuardedTransport(httpx.AsyncBaseTransport):
     """Guard attempts made through this transport only."""
 
     def __init__(
-        self, inner: httpx.AsyncBaseTransport, budget: Budget, evidence: Evidence, polygon_url: str
+        self,
+        budget: Budget,
+        evidence: Evidence,
+        polygon_url: str,
+        *,
+        _test_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._inner = inner
+        self._inner = _test_transport or httpx.AsyncHTTPTransport(
+            retries=0, http1=True, http2=False, trust_env=False
+        )
         self._budget = budget
         self._evidence = evidence
         self._polygon_url = polygon_url

@@ -16,7 +16,7 @@ POLYGON = "https://polygon-rpc.com/"
 async def test_guard_records_response_and_hashes(tmp_path: Path) -> None:
     transport = httpx.MockTransport(lambda _request: httpx.Response(200, content=b"result"))
     evidence = Evidence(tmp_path / "evidence")
-    guard = GuardedTransport(transport, Budget(), evidence, POLYGON)
+    guard = GuardedTransport(Budget(), evidence, POLYGON, _test_transport=transport)
     async with httpx.AsyncClient(transport=guard) as client:
         await client.get("https://gamma-api.polymarket.com/markets")
 
@@ -33,7 +33,9 @@ async def test_guard_records_response_and_hashes(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_guard_refuses_unlisted_host_before_transport(tmp_path: Path) -> None:
     transport = httpx.MockTransport(lambda _request: pytest.fail("unexpected send"))
-    guard = GuardedTransport(transport, Budget(), Evidence(tmp_path / "evidence"), POLYGON)
+    guard = GuardedTransport(
+        Budget(), Evidence(tmp_path / "evidence"), POLYGON, _test_transport=transport
+    )
 
     async with httpx.AsyncClient(transport=guard) as client:
         with pytest.raises(Refused):
@@ -46,7 +48,10 @@ async def test_guard_records_transport_failure(tmp_path: Path) -> None:
         raise httpx.ConnectError("offline", request=request)
 
     guard = GuardedTransport(
-        httpx.MockTransport(fail), Budget(), Evidence(tmp_path / "evidence"), POLYGON
+        Budget(),
+        Evidence(tmp_path / "evidence"),
+        POLYGON,
+        _test_transport=httpx.MockTransport(fail),
     )
     async with httpx.AsyncClient(transport=guard) as client:
         with pytest.raises(httpx.ConnectError):
@@ -61,8 +66,16 @@ async def test_guard_refuses_redirect_to_unlisted_host(tmp_path: Path) -> None:
     transport = httpx.MockTransport(
         lambda _request: httpx.Response(302, headers={"Location": "https://example.com/"})
     )
-    guard = GuardedTransport(transport, Budget(), Evidence(tmp_path / "evidence"), POLYGON)
+    guard = GuardedTransport(
+        Budget(), Evidence(tmp_path / "evidence"), POLYGON, _test_transport=transport
+    )
 
     async with httpx.AsyncClient(transport=guard, follow_redirects=True) as client:
         with pytest.raises(Refused):
             await client.get("https://gamma-api.polymarket.com/markets")
+
+
+def test_production_transport_has_no_retries(tmp_path: Path) -> None:
+    guard = GuardedTransport(Budget(), Evidence(tmp_path / "evidence"), POLYGON)
+
+    assert isinstance(guard._inner, httpx.AsyncHTTPTransport) and guard._inner._pool._retries == 0

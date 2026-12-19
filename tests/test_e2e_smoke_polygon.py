@@ -13,12 +13,16 @@ from web3 import AsyncWeb3
 
 @pytest.mark.asyncio
 async def test_polygon_web3_request_is_recorded(tmp_path: Path) -> None:
-    async def app(scope: dict, receive: object, send: object) -> None:
+    async def app(_scope: dict, _receive: object, send: object) -> None:
         await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send({"type": "http.response.body", "body": b'{"jsonrpc":"2.0","id":1,"result":"0x2"}'})
+        await send(
+            {"type": "http.response.body", "body": b'{"jsonrpc":"2.0","id":1,"result":"0x2"}'}
+        )
 
     url = "https://polygon-rpc.com/"
-    guard = GuardedTransport(httpx.ASGITransport(app=app), Budget(), Evidence(tmp_path / "e"), url)
+    guard = GuardedTransport(
+        Budget(), Evidence(tmp_path / "e"), url, _test_transport=httpx.ASGITransport(app=app)
+    )
     async with httpx.AsyncClient(transport=guard, follow_redirects=False) as client:
         web3 = AsyncWeb3(GuardedPolygonProvider(client, url))
         result = await web3.eth.block_number
