@@ -150,10 +150,11 @@ async def test_builder_passes_injected_components() -> None:
     )
     poller = cast(TradePoller, built.trade_poller)
     tracer = cast(FundingTracer, built.funding_tracer)
-    metadata = vars(built.metadata_sync)
-    gamma = vars(vars(metadata["_gamma_refresh"])["_gamma"])
-    rpc = vars(tracer.polygon_client)
-    observed = (
+    metadata: dict[str, object] = vars(built.metadata_sync)
+    refresh: dict[str, object] = vars(metadata["_gamma_refresh"])
+    gamma: dict[str, object] = vars(refresh["_gamma"])
+    rpc: dict[str, object] = vars(tracer.polygon_client)
+    observed: tuple[object, ...] = (
         vars(poller)["_http"],
         gamma["_http_client"],
         rpc["_w3"],
