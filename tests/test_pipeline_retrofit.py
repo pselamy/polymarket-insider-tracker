@@ -110,7 +110,7 @@ async def test_redis_health_reports_ping_latency(monkeypatch: pytest.MonkeyPatch
     from types import SimpleNamespace
 
     pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
-    readings = iter([10.0, 11.23456])
+    readings = iter([10.0, 11.234567])
     monkeypatch.setattr(
         pipeline_module, "time", SimpleNamespace(perf_counter=lambda: next(readings))
     )
@@ -119,7 +119,7 @@ async def test_redis_health_reports_ping_latency(monkeypatch: pytest.MonkeyPatch
     components = await pipeline.health_monitor.evaluate_components()
 
     # Assert
-    assert (components["redis"].status, components["redis"].latency_ms) == ("up", 1234.56)
+    assert (components["redis"].status, components["redis"].latency_ms) == ("up", 1234.57)
 
 
 async def test_redis_health_reports_ping_failure(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -314,3 +314,32 @@ async def test_below_threshold_debug_log_includes_trade_and_score(
 
     # Assert
     assert f"Trade {trade.trade_id} below alert threshold (score=0.12)" in caplog.messages
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+async def test_detector_failure_skip_persists_dry_run(
+    dry_run: bool,
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(dry_run=dry_run),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+        substitutes=Substitutes(
+            fresh_detector=FailingDetector(RuntimeError("unavailable")),
+            size_detector=FailingDetector(ValueError("unavailable")),
+        ),
+    )
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+    rows = await persisted_assessments(async_engine)
+
+    # Assert
+    assert [(row.delivery_disposition, row.dry_run) for row in rows] == [
+        ("detector_failure", dry_run)
+    ]
