@@ -1361,6 +1361,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1375,8 +1376,10 @@ class TestIngestionWiring:
             crawl_gate=gate,
             state_log=log,
         )
+        # Assert: installation exposes the metadata worker.
         assert pipeline.metadata_sync is not None
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -1396,6 +1399,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1411,11 +1415,13 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
+            # Assert
             assert _required(pipeline.metadata_sync).state in {
                 SyncState.STARTING,
                 SyncState.SYNCING,
@@ -1434,6 +1440,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1449,11 +1456,13 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
+            # Assert
             assert pipeline.stats.trades_processed == 1
         finally:
             gate.set()
@@ -1469,6 +1478,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1484,11 +1494,13 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
+            # Assert
             assert pipeline.stats.errors == 0
         finally:
             gate.set()
@@ -1504,6 +1516,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1519,11 +1532,13 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
+            # Assert
             assert "poller:running" in log
         finally:
             gate.set()
@@ -1539,6 +1554,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1554,11 +1570,13 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
+            # Assert
             assert "metadata:idle" not in log
         finally:
             gate.set()
@@ -1574,6 +1592,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1589,6 +1608,7 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -1600,6 +1620,7 @@ class TestIngestionWiring:
 
         poller_stopped = log.index("poller:stopped")
         metadata_stopping = log.index("metadata:stopping")
+        # Assert
         assert poller_stopped < metadata_stopping
 
     async def test_poller_delivers_before_a_blocked_metadata_crawl_completes_check_8(
@@ -1609,6 +1630,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1624,6 +1646,7 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -1635,6 +1658,7 @@ class TestIngestionWiring:
 
         _poller_stopped = log.index("poller:stopped")
         _metadata_stopping = log.index("metadata:stopping")
+        # Assert
         assert pipeline.poller is not None
 
     async def test_poller_delivers_before_a_blocked_metadata_crawl_completes_check_9(
@@ -1644,6 +1668,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         gate = threading.Event()
@@ -1659,6 +1684,7 @@ class TestIngestionWiring:
             state_log=log,
         )
 
+        # Act
         try:
             await asyncio.wait_for(pipeline.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -1670,6 +1696,7 @@ class TestIngestionWiring:
 
         _poller_stopped = log.index("poller:stopped")
         _metadata_stopping = log.index("metadata:stopping")
+        # Assert
         assert _required(pipeline.poller).state is IngestionState.STOPPED
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_1(
