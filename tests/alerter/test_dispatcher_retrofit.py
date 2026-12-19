@@ -12,7 +12,7 @@ import polymarket_insider_tracker.alerter.dispatcher as dispatcher_module
 from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, CircuitBreakerState
 from polymarket_insider_tracker.alerter.history import AlertHistory
 from tests.fakes import FakeAlertChannel
-from tests.fakes.redis_history import DelegatingRedis
+from tests.fakes.redis_history import DelegatingPipeline, DelegatingRedis
 
 
 @pytest.mark.parametrize(
@@ -320,4 +320,66 @@ async def test_claim_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture
     assert caplog.messages == [
         "Delivery claim unavailable for alerts (write unavailable); attempting delivery,"
         " a duplicate is possible"
+    ]
+
+
+class UnavailableTransactionsRedis(DelegatingRedis):
+    """Simulate a Redis transaction outage during a claim release."""
+
+    def pipeline(self, transaction: bool = True) -> DelegatingPipeline:
+        _ = transaction
+        raise ConnectionError("transaction unavailable")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("wallet", "market", "token"),
+    [("", "market", "owner"), ("wallet", "", "owner"), ("wallet", "market", None)],
+)
+async def test_incomplete_claim_identity_skips_release(
+    wallet: str, market: str, token: str | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._release_claim("alerts", wallet, market, token)
+
+    # Assert
+    assert caplog.messages == []
+
+
+@pytest.mark.asyncio
+async def test_release_failure_logs_lease_bound(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._release_claim("alerts", "wallet", "market", "owner")
+
+    # Assert
+    assert caplog.messages == [
+        "Failed to release delivery claim for alerts (transaction unavailable); retry may stay"
+        " suppressed for up to 90s"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_release_lost_claim_logs_owner_change(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._release_claim("alerts", "wallet", "market", "owner")
+
+    # Assert
+    assert caplog.messages == [
+        "Delivery claim for alerts expired or changed owner before release;"
+        " leaving the current claim untouched"
     ]
