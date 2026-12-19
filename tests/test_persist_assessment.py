@@ -6,6 +6,7 @@ regardless of whether it alerts, and a persistence failure never blocks an autho
 
 from __future__ import annotations
 
+import json
 import logging
 
 import pytest
@@ -81,6 +82,30 @@ async def persistence_failure_result(
 
 
 class TestPersistAssessment:
+    async def test_delivered_channel_status_is_persisted(
+        self,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+    ) -> None:
+        # Arrange
+        pipeline = await wire_pipeline(
+            make_test_settings(persist_assessments=True, alert_threshold=0.1),
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=2),
+            market=market_for_trade(sample_trade, "science"),
+            db_manager=db_manager,
+            channels=[FakeAlertChannel("discord")],
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+        rows = await _persisted_rows(async_engine)
+
+        # Assert
+        assert json.loads(rows[0].delivery_channels or "null") == {"discord": "delivered"}
+
     def test_below_threshold_row_count(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
