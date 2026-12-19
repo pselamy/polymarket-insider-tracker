@@ -730,3 +730,27 @@ async def test_live_dispatch_result_is_not_dry_run() -> None:
 
     # Assert
     assert result.dry_run is False
+
+
+@pytest.mark.asyncio
+async def test_abandoned_guard_renews_on_quarter_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([], claim_ttl_seconds=90)
+    task = asyncio.create_task(asyncio.sleep(0, result=True))
+    await asyncio.wait({task})
+    original_wait = asyncio.wait
+    intervals: list[float | None] = []
+
+    async def record_wait(
+        tasks: set[asyncio.Task[bool]], *, timeout: float | None = None
+    ) -> tuple[set[asyncio.Task[bool]], set[asyncio.Task[bool]]]:
+        intervals.append(timeout)
+        return await original_wait(tasks, timeout=timeout)
+
+    monkeypatch.setattr(dispatcher_module.asyncio, "wait", record_wait)
+
+    # Act
+    await dispatcher._guard_abandoned_send("alerts", task, "wallet", "market", None)
+
+    # Assert
+    assert intervals == [22.5]
