@@ -417,3 +417,25 @@ async def test_start_passes_callbacks_and_dry_run_to_component_builder(
         },
         True,
     )
+
+
+async def test_detector_failure_logs_its_diagnostic(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    import logging
+
+    trade = make_sample_trade_event()
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False),
+        redis=FakeAsyncRedis(),
+        eth=FakeEth(),
+        substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("unavailable"))),
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger=pipeline_module.__name__):
+        await pipeline.process_trade(trade)
+
+    # Assert
+    assert (
+        f"fresh wallet detection failed for trade {trade.trade_id}: unavailable" in caplog.messages
+    )
