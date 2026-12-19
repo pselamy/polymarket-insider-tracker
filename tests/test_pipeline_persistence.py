@@ -668,3 +668,64 @@ class TestPipelinePersistence:
 
         # Assert
         assert pipeline.stats.errors == 0
+
+
+async def test_wallet_profile_persists_native_balance(
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+    sample_trade: TradeEvent,
+    mainstream_market: MarketMetadata,
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=_fresh_wallet_eth(),
+        market=mainstream_market,
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(sample_trade)
+    rows = await _wallet_rows(async_engine)
+
+    # Assert
+    assert [row.matic_balance for row in rows] == [Decimal("1000000000000000000")]
+
+
+@pytest.mark.parametrize("expected", [WALLET, "wallet insert unavailable"])
+async def test_wallet_persistence_failure_identifies_address_and_reason(
+    expected: str,
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    sample_trade: TradeEvent,
+    mainstream_market: MarketMetadata,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.storage.repos import WalletRepository
+
+    async def fail_upsert(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("wallet insert unavailable")
+
+    monkeypatch.setattr(WalletRepository, "upsert", fail_upsert)
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=_fresh_wallet_eth(),
+        market=mainstream_market,
+        db_manager=db_manager,
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger="polymarket_insider_tracker.pipeline"):
+        await pipeline.process_trade(sample_trade)
+
+    # Assert
+    assert any(
+        expected in record.getMessage()
+        and "Failed to persist wallet/funding data" in record.message
+        for record in caplog.records
+    )
