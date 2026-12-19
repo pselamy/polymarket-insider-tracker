@@ -247,3 +247,24 @@ async def test_ingestion_health_reports_failed_poller_reason() -> None:
 
     # Assert
     assert components["ingestion"] == ComponentStatus(status="down", last_error="poll failed")
+
+
+async def test_ingestion_health_records_last_success_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
+    from tests.fakes.ingestion import StubPoller
+
+    redis = FakeAsyncRedis()
+    poller = StubPoller(redis, IngestionState.RUNNING)
+    observed_at = datetime(2020, 1, 2, tzinfo=UTC)
+    status = replace(poller.status, last_success_at=observed_at)
+    monkeypatch.setattr(StubPoller, "status", property(lambda _self: status))
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=redis, eth=FakeEth(), substitutes=Substitutes(poller=poller)
+    )
+
+    # Act
+    await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert pipeline.health_monitor.last_acquisition_time == observed_at.timestamp()
