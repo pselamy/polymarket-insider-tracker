@@ -1,5 +1,6 @@
 """Focused dispatcher behavior and mutation regression tests."""
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta, tzinfo
 
@@ -500,3 +501,53 @@ async def test_ambiguous_outcome_uses_configured_ttl() -> None:
 
     # Assert
     assert await backend.ttl(history.get_channel_ambiguous_key("alerts", "wallet", "market")) == 90
+
+
+async def _timed_out_send() -> bool:
+    raise TimeoutError("delivery timed out")
+
+
+async def _failed_send() -> bool:
+    raise ConnectionError("connection lost")
+
+
+@pytest.mark.asyncio
+async def test_timeout_interpretation_is_not_success() -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    task = asyncio.create_task(_timed_out_send())
+    await asyncio.wait({task})
+
+    # Act
+    result = dispatcher._interpret_send_result("alerts", task)
+
+    # Assert
+    assert result == (False, "ambiguous")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [
+        (
+            True,
+            "Delivery to alerts timed out with an ambiguous outcome; suppressing retry for the"
+            " ambiguity window, after which a duplicate delivery is possible",
+        ),
+        (False, "Error sending to alerts: connection lost"),
+    ],
+)
+async def test_send_failure_logs_details(
+    timeout: bool, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    task = asyncio.create_task(_timed_out_send() if timeout else _failed_send())
+    await asyncio.wait({task})
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher._interpret_send_result("alerts", task)
+
+    # Assert
+    assert caplog.messages == [expected]
