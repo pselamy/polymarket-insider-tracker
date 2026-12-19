@@ -103,3 +103,20 @@ def test_record_processing_error_increments_error_count() -> None:
 
     # Assert
     assert pipeline.stats.errors == 1
+
+
+async def test_redis_health_reports_ping_latency(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    from types import SimpleNamespace
+
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+    readings = iter([10.0, 11.23456])
+    monkeypatch.setattr(
+        pipeline_module, "time", SimpleNamespace(perf_counter=lambda: next(readings))
+    )
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert (components["redis"].status, components["redis"].latency_ms) == ("up", 1234.56)
