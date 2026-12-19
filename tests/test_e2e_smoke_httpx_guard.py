@@ -75,10 +75,20 @@ async def test_guard_refuses_redirect_to_unlisted_host(tmp_path: Path) -> None:
             await client.get("https://gamma-api.polymarket.com/markets")
 
 
-def test_production_transport_has_no_retries(tmp_path: Path) -> None:
-    guard = GuardedTransport(Budget(), Evidence(tmp_path / "evidence"), POLYGON)
+def test_production_transport_has_no_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    options: list[dict[str, object]] = []
+    constructor = httpx.AsyncHTTPTransport
 
-    assert isinstance(guard._inner, httpx.AsyncHTTPTransport) and guard._inner._pool._retries == 0
+    def record_transport(**kwargs: object) -> httpx.AsyncBaseTransport:
+        options.append(kwargs)
+        return constructor()
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", record_transport)
+    GuardedTransport(Budget(), Evidence(tmp_path / "evidence"), POLYGON)
+
+    assert options == [{"retries": 0, "http1": True, "http2": False, "trust_env": False}]
 
 
 def test_journal_exports_unfinished_attempt_after_restart(tmp_path: Path) -> None:
