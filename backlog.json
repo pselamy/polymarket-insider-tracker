@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 33,
+    "revision": 34,
     "created_at": "2026-12-14",
-    "updated_at": "2026-12-18",
-    "command": "backlog-catchup-dec18c",
+    "updated_at": "2026-12-19",
+    "command": "backlog-catchup-dec19",
     "changed": [
       "meta",
       "stories",
@@ -6019,7 +6019,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner authorized 23,000 requests on 2026-12-18 (https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7853361277). The run and verdict remain outstanding."
+      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner authorized 23,000 requests on 2026-12-18 (https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7853361277). The run and verdict remain outstanding. Capture is running; no verdict has been recorded."
     },
     {
       "id": "S3.13",
@@ -6508,7 +6508,7 @@
       "parent": "E5",
       "existing_id": "#413",
       "title": "Retrofit ingestor/acquisition.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6523,14 +6523,14 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #413 remains open."
+      "status_reason": "Issue #413 closed by PR #415 (d073614b1455b39e5cc84bcf273011176b446654)."
     },
     {
       "id": "S5.17",
       "parent": "E5",
       "existing_id": "#414",
       "title": "Retrofit alerter/formatter.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6545,14 +6545,14 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #414 remains open."
+      "status_reason": "Issue #414 closed by PR #416 (140588812532193b0e5f8a1899862bfab706fab2)."
     },
     {
       "id": "S5.18",
       "parent": "E5",
       "existing_id": "#417",
       "title": "Retrofit ingestor/trade_poller.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6567,14 +6567,14 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #417 remains open."
+      "status_reason": "Issue #417 closed by PR #419 (fe58e7b75b770ab16c32d208743d748989a1b0db)."
     },
     {
       "id": "S5.19",
       "parent": "E5",
       "existing_id": "#418",
       "title": "Retrofit detector/fresh_wallet.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the module retrofit under epic #240.",
       "size": "M",
@@ -6589,7 +6589,7 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #418 remains open."
+      "status_reason": "Issue #418 closed by PR #420 (a28aa4c94b1947a36707d17f0c3cbd229eba5291)."
     },
     {
       "id": "S3.21",
@@ -6632,6 +6632,90 @@
         "C32"
       ],
       "status_reason": "Issue #409 closed by PR #410 (abb15455d302e99548029ba4fa77cf8eab1ec23a)."
+    },
+    {
+      "id": "S5.20",
+      "parent": "E5",
+      "existing_id": "#423",
+      "title": "Retrofit alerter/dispatcher.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub records no parent.",
+      "size": "M",
+      "benefit": "Deliver the outcome and acceptance criteria tracked by the issue.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #423."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #423 closed by PR #424 (11ab9ab4c9ae5adb8a6a6599255bfe63e539d228); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "S3.23",
+      "parent": "E3",
+      "existing_id": "#425",
+      "title": "Live end-to-end smoke run: ingest, score and alert on public data (after T027)",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub records no parent.",
+      "size": "M",
+      "benefit": "Deliver the outcome and acceptance criteria tracked by the issue.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #425."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #425 remains open; the live run awaits completion of T027 and written owner budget authorization. GitHub records no parent; E3 is associated by scope."
+    },
+    {
+      "id": "S3.24",
+      "parent": "E3",
+      "existing_id": "#426",
+      "title": "Make Gamma, Polygon and CLOB client transports injectable (for exact request accounting)",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub records no parent.",
+      "size": "M",
+      "benefit": "Deliver the outcome and acceptance criteria tracked by the issue.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #426."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #426 closed by PR #427 (17e25d951da00f1ad87bb74a0847a0511c0d3fff); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "S3.25",
+      "parent": "E3",
+      "existing_id": "#429",
+      "title": "e2e smoke: guarded CLOB substitute (get_markets/get_market) so metadata sync works under the request guard",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track the issue under the relevant backlog epic; GitHub records no parent.",
+      "size": "S",
+      "benefit": "Deliver the outcome and acceptance criteria tracked by the issue.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Satisfy the acceptance criteria in GitHub issue #429."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #429 closed by PR #430 (ee11faedc107169009bf68f0ced163f6a8dcc0cd); GitHub records no parent, so the epic is associated by scope."
     }
   ],
   "tasks": [
@@ -8794,7 +8878,7 @@
       "id": "T4.6.3",
       "parent": "S4.6",
       "title": "Complete the qualification run and record its verdict",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "The run and verdict require owner authorization and the enforcing harness.",
       "size": "M",
@@ -8806,7 +8890,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open; the run and verdict are outstanding."
+      "status_reason": "Issue #325 remains open; capture is running and the verdict remains outstanding."
     },
     {
       "id": "T5.12.1",
@@ -8884,7 +8968,7 @@
       "id": "T5.16.1",
       "parent": "S5.16",
       "title": "Retrofit ingestor/acquisition.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8896,13 +8980,13 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #413 remains open."
+      "status_reason": "Issue #413 closed by PR #415 (d073614b1455b39e5cc84bcf273011176b446654)."
     },
     {
       "id": "T5.17.1",
       "parent": "S5.17",
       "title": "Retrofit alerter/formatter.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8914,13 +8998,13 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #414 remains open."
+      "status_reason": "Issue #414 closed by PR #416 (140588812532193b0e5f8a1899862bfab706fab2)."
     },
     {
       "id": "T5.18.1",
       "parent": "S5.18",
       "title": "Retrofit ingestor/trade_poller.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8932,13 +9016,13 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #417 remains open."
+      "status_reason": "Issue #417 closed by PR #419 (fe58e7b75b770ab16c32d208743d748989a1b0db)."
     },
     {
       "id": "T5.19.1",
       "parent": "S5.19",
       "title": "Retrofit detector/fresh_wallet.py tests to the #240 standard with mutation evidence",
-      "status": "open",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "Track the issue outcome.",
       "size": "M",
@@ -8950,7 +9034,7 @@
         "C19",
         "C32"
       ],
-      "status_reason": "Issue #418 remains open."
+      "status_reason": "Issue #418 closed by PR #420 (a28aa4c94b1947a36707d17f0c3cbd229eba5291)."
     },
     {
       "id": "T3.21.1",
@@ -8985,6 +9069,108 @@
         "C32"
       ],
       "status_reason": "Issue #409 closed by PR #410 (abb15455d302e99548029ba4fa77cf8eab1ec23a)."
+    },
+    {
+      "id": "T5.20.1",
+      "parent": "S5.20",
+      "title": "Retrofit alerter/dispatcher.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #423.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #423 closed by PR #424 (11ab9ab4c9ae5adb8a6a6599255bfe63e539d228); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "T3.23.1",
+      "parent": "S3.23",
+      "title": "Merge the guarded end-to-end smoke harness",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track a required step of issue #425.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue #425 acceptance criteria and receipt.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #428 merged as 8052c6ca68a3543010cb17308306ca08446e1508."
+    },
+    {
+      "id": "T3.23.2",
+      "parent": "S3.23",
+      "title": "Merge the guarded CLOB substitute",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track a required step of issue #425.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue #425 acceptance criteria and receipt.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #429 closed by PR #430 (ee11faedc107169009bf68f0ced163f6a8dcc0cd)."
+    },
+    {
+      "id": "T3.23.3",
+      "parent": "S3.23",
+      "title": "Complete the live run and record its receipt",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Track a required step of issue #425.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue #425 acceptance criteria and receipt.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Await T027 completion and written owner authorization of the revised request budget before the live run."
+    },
+    {
+      "id": "T3.24.1",
+      "parent": "S3.24",
+      "title": "Make Gamma, Polygon and CLOB client transports injectable (for exact request accounting)",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "M",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #426.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #426 closed by PR #427 (17e25d951da00f1ad87bb74a0847a0511c0d3fff); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "T3.25.1",
+      "parent": "S3.25",
+      "title": "e2e smoke: guarded CLOB substitute (get_markets/get_market) so metadata sync works under the request guard",
+      "status": "done",
+      "priority": "P1",
+      "priority_rationale": "Track delivery of the issue outcome.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the outcome and acceptance criteria of issue #429.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #429 closed by PR #430 (ee11faedc107169009bf68f0ced163f6a8dcc0cd); GitHub records no parent, so the epic is associated by scope."
     }
   ],
   "decisions": [
