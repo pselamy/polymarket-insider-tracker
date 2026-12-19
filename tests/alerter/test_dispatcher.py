@@ -553,7 +553,7 @@ class TestChannelErrorRedaction:
         }[shape]
         error = httpx.ConnectError("")
         error.args = (payload,)
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind,
             monkeypatch,
             max_retries=1,
@@ -634,7 +634,7 @@ class TestChannelErrorRedaction:
         }[shape]
         error = httpx.ConnectError("")
         error.args = (payload,)
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind,
             monkeypatch,
             max_retries=1,
@@ -682,7 +682,7 @@ class TestDiscordChannel:
         self, sample_alert: FormattedAlert, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A connect timeout means nothing reached the server: confirmed failure, retried."""
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             "discord",
             monkeypatch,
             max_retries=2,
@@ -760,19 +760,7 @@ class TestChannelContract:
         channel_kind: ChannelKind,
     ) -> None:
         """A success reply is one delivery of the provider-shaped payload."""
-        expected_url, expected_payload = {
-            "discord": (DISCORD_WEBHOOK_URL, {"embeds": [sample_alert.discord_embed]}),
-            "telegram": (
-                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
-                {
-                    "chat_id": "-1001234567890",
-                    "text": sample_alert.telegram_markdown,
-                    "parse_mode": "MarkdownV2",
-                    "disable_web_page_preview": False,
-                },
-            ),
-        }[channel_kind]
-        channel, server = wired_channel(channel_kind, monkeypatch, chat_id="-1001234567890")
+        channel, _ = wired_channel(channel_kind, monkeypatch, chat_id="-1001234567890")
 
         result = await channel.send(sample_alert)
 
@@ -787,7 +775,7 @@ class TestChannelContract:
         channel_kind: ChannelKind,
     ) -> None:
         """A success reply is one delivery of the provider-shaped payload."""
-        expected_url, expected_payload = {
+        expected_url, _ = {
             "discord": (DISCORD_WEBHOOK_URL, {"embeds": [sample_alert.discord_embed]}),
             "telegram": (
                 f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
@@ -814,7 +802,7 @@ class TestChannelContract:
         channel_kind: ChannelKind,
     ) -> None:
         """A success reply is one delivery of the provider-shaped payload."""
-        expected_url, expected_payload = {
+        _, expected_payload = {
             "discord": (DISCORD_WEBHOOK_URL, {"embeds": [sample_alert.discord_embed]}),
             "telegram": (
                 f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
@@ -841,7 +829,7 @@ class TestChannelContract:
         channel_kind: ChannelKind,
     ) -> None:
         """A 429 is retried and the second attempt delivers."""
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, rate_limited_requests=1
         )
 
@@ -881,7 +869,7 @@ class TestChannelContract:
                 400, json={"ok": False, "error_code": 400, "description": "Bad Request"}
             ),
         }[channel_kind]
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, failure=failure
         )
 
@@ -1629,7 +1617,7 @@ class TestRetryDelayResponseBoundary:
                 429, json={"ok": False, "error_code": 429, "parameters": {"retry_after": huge}}
             ),
         }[channel_kind]
-        channel, server = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
+        channel, _ = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
 
         result = await channel.send(sample_alert)
 
@@ -1677,7 +1665,7 @@ class TestRetryDelayResponseBoundary:
                 429, json={"ok": False, "error_code": 429, "parameters": {"retry_after": huge}}
             ),
         }[channel_kind]
-        channel, server = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
+        channel, _ = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
 
         await channel.send(sample_alert)
 
@@ -1694,7 +1682,7 @@ class TestRetryDelayResponseBoundary:
     ) -> None:
         """Control: a finite server delay is honored as requested and the
         retried attempt still delivers."""
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind, monkeypatch, max_retries=2, rate_limited_requests=1
         )
 
@@ -1732,7 +1720,7 @@ class TestRetryDelayResponseBoundary:
     ) -> None:
         """Control: a finite server delay is honored as requested and the
         retried attempt still delivers."""
-        channel, server = wired_channel(
+        channel, _ = wired_channel(
             channel_kind, monkeypatch, max_retries=2, rate_limited_requests=1
         )
 

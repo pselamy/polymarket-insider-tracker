@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta, tzinfo
+from typing import Self
 
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -17,13 +18,44 @@ from tests.fakes import FakeAlertChannel
 from tests.fakes.redis_history import DelegatingPipeline, DelegatingRedis
 
 
+class InspectableDispatcher(AlertDispatcher):
+    """Expose protected dispatcher operations for focused behavioral tests."""
+
+    abandon_send = AlertDispatcher._abandon_send
+    check_channel_suppression = AlertDispatcher._check_channel_suppression
+    claim_channel = AlertDispatcher._claim_channel
+    create_dry_run_result = AlertDispatcher._create_dry_run_result
+    execute_channel_send = AlertDispatcher._execute_channel_send
+    guard_abandoned_send = AlertDispatcher._guard_abandoned_send
+    interpret_send_result = AlertDispatcher._interpret_send_result
+    record_channel_outcome = AlertDispatcher._record_channel_outcome
+    record_failure = AlertDispatcher._record_failure
+    record_success = AlertDispatcher._record_success
+    release_claim = AlertDispatcher._release_claim
+    renew_claim = AlertDispatcher._renew_claim
+    should_attempt = AlertDispatcher._should_attempt
+    suppression_before_send = AlertDispatcher._suppression_before_send
+    compute_disposition = staticmethod(AlertDispatcher._compute_disposition)
+    extract_wallet_market = staticmethod(AlertDispatcher._extract_wallet_market)
+    consume_send_result = staticmethod(AlertDispatcher._consume_send_result)
+    aggregate_results = staticmethod(AlertDispatcher._aggregate_results)
+
+    @property
+    def circuit_state(self) -> dict[str, CircuitBreakerState]:
+        return self._circuit_state
+
+    @property
+    def abandoned_guards(self) -> set[asyncio.Task[None]]:
+        return self._abandoned_guards
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [("failure_threshold", 5), ("recovery_timeout_seconds", 60), ("half_open_max_attempts", 3)],
 )
 def test_circuit_defaults(name: str, expected: int) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([])
+    dispatcher = InspectableDispatcher([])
 
     # Act
     actual = getattr(dispatcher, name)
@@ -38,7 +70,7 @@ def test_send_deadline_rejection_explains_claim_lifetime() -> None:
 
     # Act
     with pytest.raises(ValueError) as error:
-        AlertDispatcher([], send_deadline_seconds=deadline, claim_ttl_seconds=deadline)
+        InspectableDispatcher([], send_deadline_seconds=deadline, claim_ttl_seconds=deadline)
 
     # Assert
     assert str(error.value) == (
@@ -53,10 +85,10 @@ def test_disposition_is_invariant_under_channel_order(statuses: list[str]) -> No
     reversed_statuses = list(reversed(statuses))
 
     # Act
-    disposition = AlertDispatcher._compute_disposition(statuses)
+    disposition = InspectableDispatcher.compute_disposition(statuses)
 
     # Assert
-    assert disposition == AlertDispatcher._compute_disposition(reversed_statuses)
+    assert disposition == InspectableDispatcher.compute_disposition(reversed_statuses)
 
 
 @pytest.mark.parametrize(
@@ -72,10 +104,10 @@ def test_disposition_is_invariant_under_channel_order(statuses: list[str]) -> No
 )
 def test_dry_run_result_fields(field: str, expected: object) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("first"), FakeAlertChannel("second")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("first"), FakeAlertChannel("second")])
 
     # Act
-    result = dispatcher._create_dry_run_result()
+    result = dispatcher.create_dry_run_result()
 
     # Assert
     assert getattr(result, field) == expected
@@ -92,14 +124,14 @@ def test_dry_run_result_fields(field: str, expected: object) -> None:
 )
 def test_success_resets_each_circuit_field(field: str, expected: object) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(4, datetime.now(UTC), True, 2)
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(4, datetime.now(UTC), True, 2)
 
     # Act
-    dispatcher._record_success("alerts")
+    dispatcher.record_success("alerts")
 
     # Assert
-    assert getattr(dispatcher._circuit_state["alerts"], field) == expected
+    assert getattr(dispatcher.circuit_state["alerts"], field) == expected
 
 
 @pytest.mark.parametrize(
@@ -110,13 +142,13 @@ def test_open_circuit_requires_recovery_time_and_available_attempt(
     elapsed: int, attempts: int, expected: bool
 ) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(
         5, datetime.now(UTC) - timedelta(seconds=elapsed), True, attempts
     )
 
     # Act
-    result = dispatcher._should_attempt("alerts")
+    result = dispatcher.should_attempt("alerts")
 
     # Assert
     assert result is expected
@@ -128,17 +160,17 @@ def test_circuit_allows_attempt_at_recovery_boundary(monkeypatch: pytest.MonkeyP
 
     class FixedClock(datetime):
         @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:
-            return now.astimezone(tz)
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return cls.fromtimestamp(now.timestamp(), tz)
 
     monkeypatch.setattr(dispatcher_module, "datetime", FixedClock)
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(
         5, now - timedelta(seconds=60), True, 0
     )
 
     # Act
-    result = dispatcher._should_attempt("alerts")
+    result = dispatcher.should_attempt("alerts")
 
     # Assert
     assert result is True
@@ -146,14 +178,14 @@ def test_circuit_allows_attempt_at_recovery_boundary(monkeypatch: pytest.MonkeyP
 
 def test_half_open_attempt_log_identifies_attempt(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(
         5, datetime.now(UTC) - timedelta(seconds=120), True, 1
     )
     caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
 
     # Act
-    dispatcher._should_attempt("alerts")
+    dispatcher.should_attempt("alerts")
 
     # Assert
     assert "Circuit half-open for alerts, attempt 2" in caplog.messages
@@ -161,11 +193,11 @@ def test_half_open_attempt_log_identifies_attempt(caplog: pytest.LogCaptureFixtu
 
 def test_success_logs_circuit_closure(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
 
     # Act
-    dispatcher._record_success("alerts")
+    dispatcher.record_success("alerts")
 
     # Assert
     assert "Circuit closed for alerts" in caplog.messages
@@ -177,7 +209,7 @@ def test_missing_assessment_uses_explicit_identity(wallet: str | None, market: s
     expected = (wallet or "", market or "")
 
     # Act
-    identity = AlertDispatcher._extract_wallet_market(wallet, market, None)
+    identity = InspectableDispatcher.extract_wallet_market(wallet, market, None)
 
     # Assert
     assert identity == expected
@@ -185,24 +217,24 @@ def test_missing_assessment_uses_explicit_identity(wallet: str | None, market: s
 
 def test_half_open_failure_increments_attempt_count() -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(5, datetime.now(UTC), True, 1)
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(5, datetime.now(UTC), True, 1)
 
     # Act
-    dispatcher._record_failure("alerts")
+    dispatcher.record_failure("alerts")
 
     # Assert
-    assert dispatcher._circuit_state["alerts"].half_open_attempts == 2
+    assert dispatcher.circuit_state["alerts"].half_open_attempts == 2
 
 
 def test_threshold_failure_logs_circuit_open(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")], failure_threshold=2)
-    dispatcher._circuit_state["alerts"] = CircuitBreakerState(failure_count=1)
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")], failure_threshold=2)
+    dispatcher.circuit_state["alerts"] = CircuitBreakerState(failure_count=1)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    dispatcher._record_failure("alerts")
+    dispatcher.record_failure("alerts")
 
     # Assert
     assert "Circuit opened for alerts after 2 failures" in caplog.messages
@@ -213,10 +245,10 @@ def test_threshold_failure_logs_circuit_open(caplog: pytest.LogCaptureFixture) -
 async def test_missing_identity_does_not_claim(wallet: str, market: str) -> None:
     # Arrange
     history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
 
     # Act
-    result = await dispatcher._claim_channel("alerts", wallet, market)
+    result = await dispatcher.claim_channel("alerts", wallet, market)
 
     # Assert
     assert result == ("unverified", None)
@@ -227,10 +259,10 @@ async def test_claim_uses_configured_ttl() -> None:
     # Arrange
     backend = FakeAsyncRedis()
     history = AlertHistory(DelegatingRedis(backend))
-    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+    dispatcher = InspectableDispatcher([], history=history, claim_ttl_seconds=90)
 
     # Act
-    await dispatcher._claim_channel("alerts", "wallet", "market")
+    await dispatcher.claim_channel("alerts", "wallet", "market")
 
     # Assert
     assert await backend.ttl(history.get_channel_ambiguous_key("alerts", "wallet", "market")) == 90
@@ -247,10 +279,10 @@ async def test_suppression_uses_the_delivery_identity(
     # Arrange
     history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
     await history.record_channel_delivery("alerts", "wallet", "market")
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
 
     # Act
-    result = await dispatcher._check_channel_suppression("alerts", wallet, market)
+    result = await dispatcher.check_channel_suppression("alerts", wallet, market)
 
     # Assert
     assert result == expected
@@ -271,11 +303,11 @@ async def test_missing_identity_skips_suppression_read(
 ) -> None:
     # Arrange
     history = AlertHistory(UnavailableReadsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._check_channel_suppression("alerts", wallet, market)
+    await dispatcher.check_channel_suppression("alerts", wallet, market)
 
     # Assert
     assert caplog.messages == []
@@ -285,11 +317,11 @@ async def test_missing_identity_skips_suppression_read(
 async def test_suppression_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableReadsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._check_channel_suppression("alerts", "wallet", "market")
+    await dispatcher.check_channel_suppression("alerts", "wallet", "market")
 
     # Assert
     assert caplog.messages == [
@@ -312,11 +344,11 @@ class UnavailableClaimsRedis(DelegatingRedis):
 async def test_claim_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._claim_channel("alerts", "wallet", "market")
+    await dispatcher.claim_channel("alerts", "wallet", "market")
 
     # Assert
     assert caplog.messages == [
@@ -343,11 +375,11 @@ async def test_incomplete_claim_identity_skips_release(
 ) -> None:
     # Arrange
     history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._release_claim("alerts", wallet, market, token)
+    await dispatcher.release_claim("alerts", wallet, market, token)
 
     # Assert
     assert caplog.messages == []
@@ -357,11 +389,11 @@ async def test_incomplete_claim_identity_skips_release(
 async def test_release_failure_logs_lease_bound(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+    dispatcher = InspectableDispatcher([], history=history, claim_ttl_seconds=90)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._release_claim("alerts", "wallet", "market", "owner")
+    await dispatcher.release_claim("alerts", "wallet", "market", "owner")
 
     # Assert
     assert caplog.messages == [
@@ -374,11 +406,11 @@ async def test_release_failure_logs_lease_bound(caplog: pytest.LogCaptureFixture
 async def test_release_lost_claim_logs_owner_change(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._release_claim("alerts", "wallet", "market", "owner")
+    await dispatcher.release_claim("alerts", "wallet", "market", "owner")
 
     # Assert
     assert caplog.messages == [
@@ -394,11 +426,11 @@ async def test_incomplete_identity_skips_outcome_write(
 ) -> None:
     # Arrange
     history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._record_channel_outcome("alerts", "delivered", wallet, market, None)
+    await dispatcher.record_channel_outcome("alerts", "delivered", wallet, market, None)
 
     # Assert
     assert caplog.messages == []
@@ -408,11 +440,11 @@ async def test_incomplete_identity_skips_outcome_write(
 async def test_outcome_failure_logs_duplicate_risk(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._record_channel_outcome("alerts", "delivered", "wallet", "market", None)
+    await dispatcher.record_channel_outcome("alerts", "delivered", "wallet", "market", None)
 
     # Assert
     assert caplog.messages == [
@@ -431,11 +463,11 @@ async def test_incomplete_claim_identity_skips_renewal(
 ) -> None:
     # Arrange
     history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._renew_claim("alerts", wallet, market, token)
+    await dispatcher.renew_claim("alerts", wallet, market, token)
 
     # Assert
     assert caplog.messages == []
@@ -445,11 +477,11 @@ async def test_incomplete_claim_identity_skips_renewal(
 async def test_renewal_failure_logs_reason(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+    await dispatcher.renew_claim("alerts", "wallet", "market", "owner")
 
     # Assert
     assert caplog.messages == [
@@ -461,11 +493,11 @@ async def test_renewal_failure_logs_reason(caplog: pytest.LogCaptureFixture) -> 
 async def test_renewal_lost_claim_logs_duplicate_risk(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+    await dispatcher.renew_claim("alerts", "wallet", "market", "owner")
 
     # Assert
     assert caplog.messages == [
@@ -481,10 +513,10 @@ async def test_renewal_uses_configured_ttl() -> None:
     history = AlertHistory(DelegatingRedis(backend))
     key = history.get_channel_ambiguous_key("alerts", "wallet", "market")
     await backend.set(key, "owner", ex=20)
-    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+    dispatcher = InspectableDispatcher([], history=history, claim_ttl_seconds=90)
 
     # Act
-    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+    await dispatcher.renew_claim("alerts", "wallet", "market", "owner")
 
     # Assert
     assert await backend.ttl(key) == 90
@@ -495,10 +527,10 @@ async def test_ambiguous_outcome_uses_configured_ttl() -> None:
     # Arrange
     backend = FakeAsyncRedis()
     history = AlertHistory(DelegatingRedis(backend))
-    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+    dispatcher = InspectableDispatcher([], history=history, claim_ttl_seconds=90)
 
     # Act
-    await dispatcher._record_channel_outcome("alerts", "ambiguous", "wallet", "market", None)
+    await dispatcher.record_channel_outcome("alerts", "ambiguous", "wallet", "market", None)
 
     # Assert
     assert await backend.ttl(history.get_channel_ambiguous_key("alerts", "wallet", "market")) == 90
@@ -515,12 +547,12 @@ async def _failed_send() -> bool:
 @pytest.mark.asyncio
 async def test_timeout_interpretation_is_not_success() -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     task = asyncio.create_task(_timed_out_send())
     await asyncio.wait({task})
 
     # Act
-    result = dispatcher._interpret_send_result("alerts", task)
+    result = dispatcher.interpret_send_result("alerts", task)
 
     # Assert
     assert result == (False, "ambiguous")
@@ -542,13 +574,13 @@ async def test_send_failure_logs_details(
     timeout: bool, expected: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     task = asyncio.create_task(_timed_out_send() if timeout else _failed_send())
     await asyncio.wait({task})
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    dispatcher._interpret_send_result("alerts", task)
+    dispatcher.interpret_send_result("alerts", task)
 
     # Assert
     assert caplog.messages == [expected]
@@ -557,8 +589,8 @@ async def test_send_failure_logs_details(
 def test_circuit_status_reports_last_failure_time() -> None:
     # Arrange
     failure_time = datetime(2026, 1, 1, tzinfo=UTC)
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
-    dispatcher._circuit_state["alerts"].last_failure_time = failure_time
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
+    dispatcher.circuit_state["alerts"].last_failure_time = failure_time
 
     # Act
     status = dispatcher.get_circuit_status()
@@ -569,7 +601,7 @@ def test_circuit_status_reports_last_failure_time() -> None:
 
 def test_reset_circuit_logs_channel(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
 
     # Act
@@ -589,7 +621,7 @@ async def test_batch_delivers_each_original_alert() -> None:
         for title in ("first", "second")
     ]
     channel = FakeAlertChannel("alerts")
-    dispatcher = AlertDispatcher([channel])
+    dispatcher = InspectableDispatcher([channel])
 
     # Act
     await dispatcher.dispatch_batch(alerts)
@@ -601,10 +633,14 @@ async def test_batch_delivers_each_original_alert() -> None:
 @pytest.mark.asyncio
 async def test_join_consumes_guard_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([])
-    guard = asyncio.create_task(_failed_send())
-    dispatcher._abandoned_guards.add(guard)
-    guard.add_done_callback(dispatcher._abandoned_guards.discard)
+    dispatcher = InspectableDispatcher([])
+
+    async def failed_guard() -> None:
+        await _failed_send()
+
+    guard = asyncio.create_task(failed_guard())
+    dispatcher.abandoned_guards.add(guard)
+    guard.add_done_callback(dispatcher.abandoned_guards.discard)
     original_gather = asyncio.gather
 
     def gather_guards(*tasks: asyncio.Task[None], return_exceptions: bool) -> object:
@@ -612,7 +648,7 @@ async def test_join_consumes_guard_failure(monkeypatch: pytest.MonkeyPatch) -> N
             raise RuntimeError("join did not wait for its guards")
         return original_gather(*tasks, return_exceptions=return_exceptions)
 
-    monkeypatch.setattr(dispatcher_module.asyncio, "gather", gather_guards)
+    monkeypatch.setattr(asyncio, "gather", gather_guards)
 
     # Act
     await dispatcher.join_abandoned_sends()
@@ -624,12 +660,12 @@ async def test_join_consumes_guard_failure(monkeypatch: pytest.MonkeyPatch) -> N
 @pytest.mark.asyncio
 async def test_finished_abandoned_guard_is_removed() -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     task = asyncio.create_task(asyncio.sleep(100, result=True))
 
     # Act
-    dispatcher._abandon_send("alerts", task, "wallet", "market", None)
-    await asyncio.gather(*dispatcher._abandoned_guards)
+    dispatcher.abandon_send("alerts", task, "wallet", "market", None)
+    await asyncio.gather(*dispatcher.abandoned_guards)
     await asyncio.sleep(0)
 
     # Assert
@@ -639,12 +675,12 @@ async def test_finished_abandoned_guard_is_removed() -> None:
 @pytest.mark.asyncio
 async def test_abandoned_send_logs_deadline(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")], send_deadline_seconds=2)
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")], send_deadline_seconds=2)
     task = asyncio.create_task(asyncio.sleep(100, result=True))
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
-    dispatcher._abandon_send("alerts", task, "wallet", "market", None)
+    dispatcher.abandon_send("alerts", task, "wallet", "market", None)
     await dispatcher.join_abandoned_sends()
 
     # Assert
@@ -665,12 +701,12 @@ def _formatted_alert() -> FormattedAlert:
 async def test_open_circuit_skips_send(observe_log: bool, caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     channel = FakeAlertChannel("alerts")
-    dispatcher = AlertDispatcher([channel])
-    dispatcher._circuit_state["alerts"].is_open = True
+    dispatcher = InspectableDispatcher([channel])
+    dispatcher.circuit_state["alerts"].is_open = True
     caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
 
     # Act
-    result = await dispatcher._execute_channel_send(channel, _formatted_alert(), "", "", None)
+    result = await dispatcher.execute_channel_send(channel, _formatted_alert(), "", "", None)
 
     # Assert
     assert (caplog.messages if observe_log else result) == (
@@ -686,7 +722,7 @@ async def test_abandoned_failure_log_names_exception(caplog: pytest.LogCaptureFi
     caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
 
     # Act
-    AlertDispatcher._consume_send_result("alerts", task)
+    InspectableDispatcher.consume_send_result("alerts", task)
 
     # Assert
     assert caplog.messages == ["Abandoned send to alerts terminated with ConnectionError"]
@@ -697,10 +733,10 @@ async def test_suppression_before_send_uses_channel() -> None:
     # Arrange
     history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
     await history.record_channel_delivery("alerts", "wallet", "market")
-    dispatcher = AlertDispatcher([], history=history)
+    dispatcher = InspectableDispatcher([], history=history)
 
     # Act
-    result = await dispatcher._suppression_before_send("alerts", "wallet", "market")
+    result = await dispatcher.suppression_before_send("alerts", "wallet", "market")
 
     # Assert
     assert result == ("duplicate", None)
@@ -711,7 +747,7 @@ def test_aggregate_counts_each_failed_channel() -> None:
     results = [("first", False, "failed"), ("second", False, "ambiguous")]
 
     # Act
-    _, _, _, failure_count = AlertDispatcher._aggregate_results(results)
+    _, _, _, failure_count = InspectableDispatcher.aggregate_results(results)
 
     # Assert
     assert failure_count == 2
@@ -720,7 +756,7 @@ def test_aggregate_counts_each_failed_channel() -> None:
 @pytest.mark.asyncio
 async def test_no_channels_logs_dispatch_warning(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([])
+    dispatcher = InspectableDispatcher([])
     caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
 
     # Act
@@ -733,7 +769,7 @@ async def test_no_channels_logs_dispatch_warning(caplog: pytest.LogCaptureFixtur
 @pytest.mark.asyncio
 async def test_dispatch_logs_disposition_and_counts(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
     caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
 
     # Act
@@ -746,7 +782,7 @@ async def test_dispatch_logs_disposition_and_counts(caplog: pytest.LogCaptureFix
 @pytest.mark.asyncio
 async def test_live_dispatch_result_is_not_dry_run() -> None:
     # Arrange
-    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher = InspectableDispatcher([FakeAlertChannel("alerts")])
 
     # Act
     result = await dispatcher.dispatch(_formatted_alert())
@@ -758,7 +794,7 @@ async def test_live_dispatch_result_is_not_dry_run() -> None:
 @pytest.mark.asyncio
 async def test_abandoned_guard_renews_on_quarter_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
-    dispatcher = AlertDispatcher([], claim_ttl_seconds=90)
+    dispatcher = InspectableDispatcher([], claim_ttl_seconds=90)
     task = asyncio.create_task(asyncio.sleep(0, result=True))
     await asyncio.wait({task})
     original_wait = asyncio.wait
@@ -772,10 +808,10 @@ async def test_abandoned_guard_renews_on_quarter_ttl(monkeypatch: pytest.MonkeyP
         intervals.append(timeout)
         return await original_wait(tasks, timeout=timeout)
 
-    monkeypatch.setattr(dispatcher_module.asyncio, "wait", record_wait)
+    monkeypatch.setattr(asyncio, "wait", record_wait)
 
     # Act
-    await dispatcher._guard_abandoned_send("alerts", task, "wallet", "market", None)
+    await dispatcher.guard_abandoned_send("alerts", task, "wallet", "market", None)
 
     # Assert
     assert intervals == [22.5]

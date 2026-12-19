@@ -33,6 +33,12 @@ from tests.fakes.redis_await import key_count
 from tests.fakes.redis_history import DelegatingRedis
 
 
+def _required_token(token: str | None) -> str:
+    if token is None:
+        raise ValueError("expected a channel claim")
+    return token
+
+
 class FakeChannel:
     """Working fake channel for testing delivery outcomes without unittest.mock."""
 
@@ -1019,7 +1025,7 @@ class TestConcurrentDispatchAtomicity:
         assessment = _make_sample_assessment()
         alert = _make_sample_alert()
 
-        first, second = await asyncio.gather(
+        await asyncio.gather(
             dispatcher.dispatch(alert, assessment=assessment),
             dispatcher.dispatch(alert, assessment=assessment),
         )
@@ -1153,7 +1159,9 @@ class TestClaimOwnershipAndLease:
     async def test_stale_owner_cannot_release_a_newer_claim_check_3_released_is_false(
         self, alert_history: AlertHistory
     ) -> None:
-        stale_token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        stale_token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        )
         await asyncio.sleep(1.1)
 
         await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=60)
@@ -1166,10 +1174,14 @@ class TestClaimOwnershipAndLease:
     async def test_stale_owner_cannot_release_a_newer_claim_check_4_await_fake_redis_get_key_new_token_encode(
         self, fake_redis: FakeAsyncRedis, alert_history: AlertHistory
     ) -> None:
-        stale_token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        stale_token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        )
         await asyncio.sleep(1.1)
 
-        new_token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=60)
+        new_token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=60)
+        )
 
         await alert_history.release_channel_claim("discord", "0xW", "0xM", stale_token)
 
@@ -1187,14 +1199,14 @@ class TestClaimOwnershipAndLease:
     async def test_owner_release_deletes_only_its_own_claim_check_2_await_alert_history_release_channel_claim_discord_0xw_0xm_token_i(
         self, alert_history: AlertHistory
     ) -> None:
-        token = await alert_history.claim_channel_send("discord", "0xW", "0xM")
+        token = _required_token(await alert_history.claim_channel_send("discord", "0xW", "0xM"))
         assert await alert_history.release_channel_claim("discord", "0xW", "0xM", token) is True
 
     @pytest.mark.asyncio
     async def test_owner_release_deletes_only_its_own_claim_check_3_await_key_count_fake_redis_0(
         self, fake_redis: FakeAsyncRedis, alert_history: AlertHistory
     ) -> None:
-        token = await alert_history.claim_channel_send("discord", "0xW", "0xM")
+        token = _required_token(await alert_history.claim_channel_send("discord", "0xW", "0xM"))
         await alert_history.release_channel_claim("discord", "0xW", "0xM", token)
 
         assert await key_count(fake_redis) == 0
@@ -1315,7 +1327,7 @@ class TestClaimOwnershipAndLease:
         first_task = asyncio.create_task(dispatcher.dispatch(alert, assessment=assessment))
         await asyncio.sleep(0.2)
         second_task = asyncio.create_task(dispatcher.dispatch(alert, assessment=assessment))
-        first, second = await asyncio.gather(first_task, second_task)
+        await asyncio.gather(first_task, second_task)
 
         try:
             assert channel.completed_sends == 0
@@ -1610,10 +1622,7 @@ class TestCancellationResistantSendClaimGuard:
         )
         assessment = _make_sample_assessment()
 
-        loop = asyncio.get_running_loop()
-        started = loop.time()
         result = await dispatcher.dispatch(_make_sample_alert(), assessment=assessment)
-        loop.time() - started
 
         try:
             assert result.channel_statuses["discord"] == "ambiguous"
@@ -1633,10 +1642,7 @@ class TestCancellationResistantSendClaimGuard:
         )
         assessment = _make_sample_assessment()
 
-        loop = asyncio.get_running_loop()
-        started = loop.time()
         result = await dispatcher.dispatch(_make_sample_alert(), assessment=assessment)
-        loop.time() - started
 
         try:
             assert result.all_succeeded is False
@@ -1679,10 +1685,7 @@ class TestCancellationResistantSendClaimGuard:
         )
         assessment = _make_sample_assessment()
 
-        loop = asyncio.get_running_loop()
-        started = loop.time()
         await dispatcher.dispatch(_make_sample_alert(), assessment=assessment)
-        loop.time() - started
 
         await asyncio.wait_for(dispatcher.join_abandoned_sends(), timeout=2.0)
         assert channel.completed_sends == 1
@@ -1702,7 +1705,9 @@ class TestClaimRenewal:
     async def test_extend_renews_only_the_owned_claim_check_2_renewed_is_true(
         self, alert_history: AlertHistory
     ) -> None:
-        token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=2)
+        token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=2)
+        )
 
         renewed = await alert_history.extend_channel_claim("discord", "0xW", "0xM", token, ttl=60)
 
@@ -1712,7 +1717,9 @@ class TestClaimRenewal:
     async def test_extend_renews_only_the_owned_claim_check_3_await_fake_redis_ttl_key_2(
         self, fake_redis: FakeAsyncRedis, alert_history: AlertHistory
     ) -> None:
-        token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=2)
+        token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=2)
+        )
 
         await alert_history.extend_channel_claim("discord", "0xW", "0xM", token, ttl=60)
 
@@ -1760,7 +1767,9 @@ class TestClaimRenewal:
     async def test_extend_refuses_an_expired_claim_check_2_await_alert_history_extend_channel_claim_discord_0xw_0xm_token_is(
         self, alert_history: AlertHistory
     ) -> None:
-        token = await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        token = _required_token(
+            await alert_history.claim_channel_send("discord", "0xW", "0xM", ttl=1)
+        )
         await asyncio.sleep(1.1)
 
         assert await alert_history.extend_channel_claim("discord", "0xW", "0xM", token) is False

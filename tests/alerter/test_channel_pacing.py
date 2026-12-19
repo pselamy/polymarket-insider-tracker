@@ -130,7 +130,7 @@ class TestRateLimitWindow:
         pacing_clock: _PacingClock,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
@@ -152,7 +152,7 @@ class TestRateLimitWindow:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
@@ -198,7 +198,7 @@ class TestRateLimitWindow:
         pacing_clock: _PacingClock,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
@@ -220,7 +220,7 @@ class TestRateLimitWindow:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
@@ -319,7 +319,7 @@ class TestRetryBackoff:
         pacing_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=3,
@@ -340,7 +340,7 @@ class TestRetryBackoff:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=3,
@@ -382,7 +382,7 @@ class TestRetryBackoff:
         pacing_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=1,
@@ -403,7 +403,7 @@ class TestRetryBackoff:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        channel, server = ChannelHarness(kind).prepared(
+        channel, _ = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=1,
