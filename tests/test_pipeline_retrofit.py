@@ -611,3 +611,75 @@ async def test_restart_rebuilds_owned_components(monkeypatch: pytest.MonkeyPatch
 
     # Assert
     assert len(builds) == 2
+
+
+async def test_trade_poller_failure_logs_diagnostic(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import asyncio
+    import logging
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+    from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
+    from tests.fakes import FakeV2TradesServer
+
+    failed = asyncio.Event()
+
+    async def fail_poller(_poller: TradePoller) -> None:
+        failed.set()
+        raise ValueError("poller unavailable")
+
+    async def skip_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(TradePoller, "start", fail_poller)
+    monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), trades=FakeV2TradesServer()
+    )
+
+    # Act
+    with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await asyncio.wait_for(failed.wait(), timeout=1)
+        await pipeline.stop()
+
+    # Assert
+    assert "Trade poller error: poller unavailable" in caplog.messages
+
+
+async def test_stopping_pipeline_logs_trade_poller_cancellation(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import asyncio
+    import logging
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+    from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
+    from tests.fakes import FakeV2TradesServer
+
+    started = asyncio.Event()
+
+    async def wait_for_cancellation(_poller: TradePoller) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    async def skip_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(TradePoller, "start", wait_for_cancellation)
+    monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), trades=FakeV2TradesServer()
+    )
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await asyncio.wait_for(started.wait(), timeout=1)
+        await pipeline.stop()
+
+    # Assert
+    assert "Trade poller task cancelled" in caplog.messages
