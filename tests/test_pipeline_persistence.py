@@ -119,7 +119,6 @@ class TestPipelinePersistence:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
         db_manager: DatabaseManager,
-        async_engine: AsyncEngine,
         sample_trade: TradeEvent,
         mainstream_market: MarketMetadata,
     ) -> None:
@@ -136,7 +135,6 @@ class TestPipelinePersistence:
         # Act
         await pipeline.process_trade(sample_trade)
 
-        await _wallet_rows(async_engine)
         # Assert
         assert pipeline.stats.signals_generated == 1
 
@@ -145,7 +143,6 @@ class TestPipelinePersistence:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
         db_manager: DatabaseManager,
-        async_engine: AsyncEngine,
         sample_trade: TradeEvent,
         mainstream_market: MarketMetadata,
         funded_chain: TransferLogIndex,
@@ -168,7 +165,6 @@ class TestPipelinePersistence:
 
         # Assert
         assert "Failed to persist wallet/funding data" not in caplog.text
-        await _wallet_rows(async_engine)
 
     async def test_persists_wallet_without_a_funding_tracer_check_2(
         self,
@@ -226,7 +222,6 @@ class TestPipelinePersistence:
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade)
 
-        await _wallet_rows(async_engine)
         # Assert
         assert await _funding_rows(async_engine) == []
 
