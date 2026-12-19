@@ -28,3 +28,25 @@ concurrently before sending. The available injection surfaces do not by themselv
 establish a complete process-wide egress boundary. The enforcement design and an
 end-to-end offline proof remain to be implemented and reviewed; no live run has been
 performed or authorized.
+
+## Additional transport findings
+
+The locked Web3 provider uses `aiohttp` through `HTTPSessionManager`. Its
+`_make_request` can retry `async_make_post_request`, while batch requests also
+call that session manager directly. The manager calls `session.post` without
+disabling redirects; aiohttp follows redirects by default. A counter around
+`PolygonClient` or Web3's public `make_request` therefore cannot establish a
+physical-request count or prevent a redirected request. Any replacement must
+cover batch requests as well as ordinary requests, prevent or separately check
+redirects, and reserve a budget slot for each actual send.
+
+The locked `py_clob_client` creates a module-level synchronous `httpx.Client`.
+Guarding only newly constructed asynchronous HTTPX clients would leave that
+client outside the boundary. The harness must explicitly prevent CLOB sends and
+prove this in an offline test, including calls made in worker threads.
+
+The product's component-installation surface makes substitutions possible, but
+does not itself confine process egress. A complete design still needs a
+fail-closed boundary for every network-capable collaborator, an offline proof of
+retry and redirect handling, and a hard stop that also handles worker threads.
+These observations do not establish that a product change is unavoidable.
