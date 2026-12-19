@@ -3605,3 +3605,24 @@ class TestProcessingErrorVisibility:
             await monitor.stop_http_server()
 
         assert body["last_error"] == "scoring failed for trade t-42"
+
+
+async def test_repeated_trade_is_delivered_once(
+    fake_redis: FakeAsyncRedis, sample_trade_event: TradeEvent, niche_market: MarketMetadata
+) -> None:
+    # Arrange
+    channel = FakeAlertChannel("discord")
+    pipeline = await wire_pipeline(
+        make_test_settings(alert_threshold=0.4, persist_assessments=False),
+        redis=fake_redis,
+        eth=FakeEth(transaction_count=0),
+        market=niche_market,
+        channels=[channel],
+    )
+
+    # Act
+    await pipeline.process_trade(sample_trade_event)
+    await pipeline.process_trade(sample_trade_event)
+
+    # Assert
+    assert len(channel.deliveries) == 1
