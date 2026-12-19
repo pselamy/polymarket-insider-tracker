@@ -25,10 +25,13 @@ def test_default_is_the_official_v2_endpoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With the variable unset, the supported source is the official v2 endpoint."""
+    # Arrange
     monkeypatch.delenv("POLYMARKET_TRADES_URL", raising=False)
 
+    # Act
     settings = PolymarketSettings()
 
+    # Assert
     assert settings.trades_url == OFFICIAL_V2_TRADES_URL
 
 
@@ -36,28 +39,35 @@ def test_the_environment_variable_name_is_unchanged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The same variable still feeds the same field; only the default changed."""
+    # Arrange
     url = "https://proxy.example.com/v2/trades"
     monkeypatch.setenv("POLYMARKET_TRADES_URL", url)
 
+    # Act
     settings = PolymarketSettings()
 
+    # Assert
     assert settings.trades_url == url
 
 
+@pytest.mark.parametrize(
+    "expected", [OFFICIAL_V2_TRADES_URL, "2026-10-24", "checkpoint", "migration"]
+)
 def test_explicit_official_v1_url_is_rejected_with_the_migration_message(
     monkeypatch: pytest.MonkeyPatch,
+    expected: str,
 ) -> None:
     """Configuring the official v1 endpoint fails with the v2 replacement and migration step."""
+    # Arrange
     monkeypatch.setenv("POLYMARKET_TRADES_URL", OFFICIAL_V1_TRADES_URL)
 
+    # Act
     with pytest.raises(ValidationError) as exc_info:
         PolymarketSettings()
 
     message = str(exc_info.value)
-    assert OFFICIAL_V2_TRADES_URL in message
-    assert "2026-10-24" in message
-    assert "checkpoint" in message
-    assert "migration" in message.lower()
+    # Assert
+    assert expected in (message.lower() if expected == "migration" else message)
 
 
 @pytest.mark.parametrize(
@@ -81,19 +91,26 @@ def test_explicit_official_v1_url_is_rejected_with_the_migration_message(
         "upper-case-host",
     ],
 )
+@pytest.mark.parametrize("check", ["secret", "configured", "replacement"])
 def test_v1_route_variants_are_rejected_without_echoing_the_value(
-    monkeypatch: pytest.MonkeyPatch, configured: str
+    monkeypatch: pytest.MonkeyPatch, configured: str, check: str
 ) -> None:
     """Every shape that targets the official v1 route is rejected, and nothing is echoed."""
+    # Arrange
     monkeypatch.setenv("POLYMARKET_TRADES_URL", configured)
 
+    # Act
     with pytest.raises(ValidationError) as exc_info:
         PolymarketSettings()
 
     message = str(exc_info.value)
-    assert SECRET not in message
-    assert configured not in message
-    assert OFFICIAL_V2_TRADES_URL in message
+    checks = {
+        "secret": SECRET not in message,
+        "configured": configured not in message,
+        "replacement": OFFICIAL_V2_TRADES_URL in message,
+    }
+    # Assert
+    assert checks[check]
 
 
 @pytest.mark.parametrize(
@@ -111,10 +128,13 @@ def test_custom_proxy_urls_remain_accepted_unchanged(
     monkeypatch: pytest.MonkeyPatch, custom: str
 ) -> None:
     """Only the official v1 route is rejected; every other HTTP(S) URL validates as before."""
+    # Arrange
     monkeypatch.setenv("POLYMARKET_TRADES_URL", custom)
 
+    # Act
     settings = PolymarketSettings()
 
+    # Assert
     assert settings.trades_url == custom
 
 
@@ -126,8 +146,10 @@ def test_custom_proxy_urls_remain_accepted_unchanged(
     ],
     ids=["port-shaped-credential", "bracket-malformed"],
 )
+@pytest.mark.parametrize("check", ["predicate", "unchanged"])
 def test_unparseable_official_host_shapes_are_not_the_v1_failure_class(
     unparseable: str,
+    check: str,
 ) -> None:
     """A URL whose port/host cannot be parsed raises nothing and echoes nothing.
 
@@ -139,5 +161,10 @@ def test_unparseable_official_host_shapes_are_not_the_v1_failure_class(
         reject_v1_trades_url,
     )
 
-    assert is_official_v1_trades_url(unparseable) is False
-    assert reject_v1_trades_url(unparseable) == unparseable
+    # Act
+    checks = {
+        "predicate": is_official_v1_trades_url(unparseable) is False,
+        "unchanged": reject_v1_trades_url(unparseable) == unparseable,
+    }
+    # Assert
+    assert checks[check]

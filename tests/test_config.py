@@ -87,26 +87,49 @@ def clear_cache() -> Iterator[Callable[[], None]]:
 class TestSharedDotenvContract:
     """Every settings group must read the one documented `.env` file the same way."""
 
-    @pytest.mark.parametrize(("settings_class", "env_prefix"), SETTINGS_GROUPS)
+    @pytest.mark.parametrize("settings_class", [group for group, _ in SETTINGS_GROUPS])
+    @pytest.mark.parametrize(
+        ("key", "expected"),
+        [("env_file", ".env"), ("env_file_encoding", "utf-8"), ("extra", "ignore")],
+    )
     def test_group_loads_the_shared_dotenv_and_ignores_unrelated_keys(
-        self, settings_class: type[BaseSettings], env_prefix: str
+        self, settings_class: type[BaseSettings], key: str, expected: str
     ) -> None:
         """Pydantic consumes `model_config` by name; pin the loading policy it reads."""
+        # Arrange
         loading_policy = settings_class.model_config
 
-        assert loading_policy.get("env_file") == ".env"
-        assert loading_policy.get("env_file_encoding") == "utf-8"
-        assert loading_policy.get("extra") == "ignore"
-        assert loading_policy.get("env_prefix") == env_prefix
+        # Act
+        actual = loading_policy.get(key)
+
+        # Assert
+        assert actual == expected
+
+    @pytest.mark.parametrize(("settings_class", "env_prefix"), SETTINGS_GROUPS)
+    def test_group_uses_its_documented_environment_prefix(
+        self, settings_class: type[BaseSettings], env_prefix: str
+    ) -> None:
+        # Arrange
+        loading_policy = settings_class.model_config
+
+        # Act
+        actual = loading_policy.get("env_prefix")
+
+        # Assert
+        assert actual == env_prefix
 
     def test_database_settings_hide_credential_bearing_input_in_errors(self) -> None:
         """A rejected DATABASE_URL must not be echoed back with its credential."""
+        # Assert
+        # Arrange
+        # Act
         assert DatabaseSettings.model_config.get("hide_input_in_errors") is True
 
     def test_one_dotenv_serves_every_group(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Keys owned by other groups in the shared `.env` must be ignored, not rejected."""
+        # Arrange
         monkeypatch.chdir(tmp_path)
         (tmp_path / ".env").write_text(
             "DATABASE_URL=postgresql+psycopg://tracker:secret@localhost:5432/research\n"
@@ -127,9 +150,11 @@ class TestSharedDotenvContract:
                 ("POLYGON_", "POLYMARKET_", "DISCORD_", "TELEGRAM_", "DETECTOR_")
             )
         }
+        # Act
         with env_context(scrubbed_environment, clear=True):
             loaded = [settings_class() for settings_class, _ in SETTINGS_GROUPS]
 
+        # Assert
         assert len(loaded) == len(SETTINGS_GROUPS)
 
 
@@ -138,45 +163,69 @@ class TestDatabaseSettings:
 
     def test_valid_postgresql_url(self) -> None:
         """Test valid PostgreSQL URL."""
+        # Arrange
         with (
             env_context({"DATABASE_URL": "postgresql://user:pass@localhost/db"}),
             pytest.warns(DatabaseUrlMigrationWarning, match="postgresql.*psycopg"),
         ):
+            # Act
             settings = _load_from_environment(DatabaseSettings)
+        # Assert
         assert settings.url == "postgresql+psycopg://user:pass@localhost/db"
 
     def test_valid_asyncpg_url(self) -> None:
         """Test valid asyncpg URL."""
+        # Arrange
         with (
             env_context({"DATABASE_URL": "postgresql+asyncpg://user:pass@localhost/db"}),
             pytest.warns(DatabaseUrlMigrationWarning, match="asyncpg.*psycopg"),
         ):
+            # Act
             settings = _load_from_environment(DatabaseSettings)
+        # Assert
         assert settings.url == "postgresql+psycopg://user:pass@localhost/db"
 
     def test_canonical_url_does_not_warn(self) -> None:
         """Test that the canonical URL is accepted without a migration warning."""
+        # Arrange
         with (
             env_context({"DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db"}),
-            warnings.catch_warnings(record=True) as caught,
+            warnings.catch_warnings(record=True),
         ):
             warnings.simplefilter("always")
+            # Act
             settings = _load_from_environment(DatabaseSettings)
 
+        # Assert
         assert settings.url == "postgresql+psycopg://user:pass@localhost/db"
+
+    def test_canonical_url_emits_no_migration_warning(self) -> None:
+        # Arrange
+        url = "postgresql+psycopg://user:pass@localhost/db"
+
+        # Act
+        with env_context({"DATABASE_URL": url}), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            _load_from_environment(DatabaseSettings)
+
+        # Assert
         assert caught == []
 
     def test_invalid_url_raises(self) -> None:
         """Test that invalid database URL raises validation error."""
+        # Arrange
         with (
             env_context({"DATABASE_URL": "mysql://user:pass@localhost/db"}),
             pytest.raises(ValidationError, match="DATABASE_URL"),
         ):
+            # Act / Assert: the context checks the raised error.
             _load_from_environment(DatabaseSettings)
 
     def test_incompatible_legacy_query_is_redacted(self) -> None:
         """Test that driver migration failures never echo credentials."""
+        # Arrange
         secret = "never-print-this-password"
+        # Act
         with (
             env_context(
                 {
@@ -191,8 +240,20 @@ class TestDatabaseSettings:
             _load_from_environment(DatabaseSettings)
 
         message = str(exc_info.value)
+        # Assert
         assert "prepared_statement_cache_size" in message
-        assert secret not in message
+
+    def test_incompatible_legacy_query_hides_password(self) -> None:
+        # Arrange
+        secret = "never-print-this-password"
+        url = f"postgresql+asyncpg://user:{secret}@localhost/db?prepared_statement_cache_size=0"
+
+        # Act
+        with env_context({"DATABASE_URL": url}), pytest.raises(ValidationError) as exc_info:
+            _load_from_environment(DatabaseSettings)
+
+        # Assert
+        assert secret not in str(exc_info.value)
 
 
 class TestRedisSettings:
@@ -200,53 +261,80 @@ class TestRedisSettings:
 
     def test_default_url(self) -> None:
         """Test default Redis URL."""
+        # Arrange
         with env_context({}, clear=True):
+            # Act
             settings = RedisSettings()
+            # Assert
             assert settings.url == "redis://localhost:6379"
 
     def test_custom_url(self) -> None:
         """Test custom Redis URL."""
+        # Arrange
         with env_context({"REDIS_URL": "redis://redis:6380"}):
+            # Act
             settings = RedisSettings()
+            # Assert
             assert settings.url == "redis://redis:6380"
 
     def test_invalid_url_raises(self) -> None:
         """Test that invalid Redis URL raises validation error."""
+        # Arrange
         with (
             env_context({"REDIS_URL": "http://localhost:6379"}),
             pytest.raises(ValidationError, match="redis://"),
         ):
+            # Act / Assert: the context checks the raised error.
             RedisSettings()
 
 
 class TestPolygonSettings:
     """Tests for PolygonSettings."""
 
-    def test_default_rpc_url(self) -> None:
-        """Test default Polygon RPC URL."""
-        with env_context({}, clear=True):
-            settings = PolygonSettings()
-            assert settings.rpc_url == "https://polygon-rpc.com"
-            assert settings.fallback_rpc_url is None
+    @pytest.mark.parametrize(
+        ("attribute", "expected"),
+        [("rpc_url", "https://polygon-rpc.com"), ("fallback_rpc_url", None)],
+    )
+    def test_default_rpc_url(self, attribute: str, expected: str | None) -> None:
+        # Arrange
+        environment: dict[str, str] = {}
 
-    def test_custom_urls(self) -> None:
-        """Test custom Polygon RPC URLs."""
-        with env_context(
-            {
-                "POLYGON_RPC_URL": "https://alchemy.io/polygon",
-                "POLYGON_FALLBACK_RPC_URL": "https://backup.polygon.io",
-            },
-        ):
+        # Act
+        with env_context(environment, clear=True):
             settings = PolygonSettings()
-            assert settings.rpc_url == "https://alchemy.io/polygon"
-            assert settings.fallback_rpc_url == "https://backup.polygon.io"
+
+        # Assert
+        assert getattr(settings, attribute) == expected
+
+    @pytest.mark.parametrize(
+        ("attribute", "expected"),
+        [
+            ("rpc_url", "https://alchemy.io/polygon"),
+            ("fallback_rpc_url", "https://backup.polygon.io"),
+        ],
+    )
+    def test_custom_urls(self, attribute: str, expected: str) -> None:
+        # Arrange
+        environment = {
+            "POLYGON_RPC_URL": "https://alchemy.io/polygon",
+            "POLYGON_FALLBACK_RPC_URL": "https://backup.polygon.io",
+        }
+
+        # Act
+        with env_context(environment):
+            settings = PolygonSettings()
+
+        # Assert
+        assert getattr(settings, attribute) == expected
 
     def test_invalid_url_raises(self) -> None:
         """Test that invalid RPC URL raises validation error."""
+        # Arrange
         with (
             env_context({"POLYGON_RPC_URL": "ws://polygon.io"}),
             pytest.raises(ValidationError, match="HTTP"),
         ):
+            # Act / Assert: the context checks the raised error.
             PolygonSettings()
 
     @pytest.mark.parametrize(
@@ -261,50 +349,66 @@ class TestPolygonSettings:
     )
     def test_malformed_http_url_diagnostics(self, bad_url: str) -> None:
         """Malformed or multi-protocol URLs must be rejected with actionable diagnostics."""
+        # Arrange
         with (
             env_context({"POLYGON_RPC_URL": bad_url}),
             pytest.raises(ValidationError),
         ):
+            # Act / Assert: the context checks the raised error.
             PolygonSettings()
 
     @pytest.mark.parametrize(
         "validator_name",
         ["_validate_http_url", "_validate_websocket_url"],
     )
+    @pytest.mark.parametrize("check", ["secret", "url", "reason"])
     def test_nested_scheme_error_never_echoes_the_credential_bearing_url(
-        self, validator_name: str
+        self, validator_name: str, check: str
     ) -> None:
         """The rejection message must not include the supplied URL or its secret."""
+        # Arrange
         import polymarket_insider_tracker.config as config_module
 
         validator = getattr(config_module, validator_name)
         scheme = "https" if validator_name == "_validate_http_url" else "wss"
         secret_url = f"{scheme}://{scheme}://user:TOPSECRET@example.com/hook"
 
+        # Act
         with pytest.raises(ValueError) as exc_info:
             validator(secret_url)
 
         message = str(exc_info.value)
-        assert "TOPSECRET" not in message
-        assert secret_url not in message
-        assert "nested scheme" in message
+        checks = {
+            "secret": "TOPSECRET" not in message,
+            "url": secret_url not in message,
+            "reason": "nested scheme" in message,
+        }
+        # Assert
+        assert checks[check]
 
     def test_validation_error_for_nested_scheme_hides_the_input(self) -> None:
         """The pydantic rendering of the failure must not include the raw input either."""
+        # Arrange
         with (
             env_context({"POLYGON_RPC_URL": "https://https://user:TOPSECRET@example.com"}),
             pytest.raises(ValidationError) as exc_info,
         ):
+            # Act
             PolygonSettings()
 
+        # Assert
         assert "TOPSECRET" not in str(exc_info.value)
 
     @pytest.mark.parametrize(
         "validator_name",
         ["_validate_http_url", "_validate_redis_url"],
     )
-    def test_invalid_port_rejected_without_echoing_the_token(self, validator_name: str) -> None:
+    @pytest.mark.parametrize("check", ["secret", "url", "reason"])
+    def test_invalid_port_rejected_without_echoing_the_token(
+        self, validator_name: str, check: str
+    ) -> None:
         """A ``host:token`` typo is an invalid port, not a diagnosable endpoint."""
+        # Arrange
         import polymarket_insider_tracker.config as config_module
 
         validator = getattr(config_module, validator_name)
@@ -314,13 +418,18 @@ class TestPolygonSettings:
             else "redis://host:PORTSHAPEDTOKEN_R16/0"
         )
 
+        # Act
         with pytest.raises(ValueError) as exc_info:
             validator(secret_url)
 
         message = str(exc_info.value)
-        assert "PORTSHAPEDTOKEN_R16" not in message
-        assert secret_url not in message
-        assert "port" in message.lower()
+        checks = {
+            "secret": "PORTSHAPEDTOKEN_R16" not in message,
+            "url": secret_url not in message,
+            "reason": "port" in message.lower(),
+        }
+        # Assert
+        assert checks[check]
 
     @pytest.mark.parametrize(
         "bad_url",
@@ -329,16 +438,21 @@ class TestPolygonSettings:
             "https://host:99999/v2/x",
         ],
     )
-    def test_settings_reject_invalid_port_without_echo(self, bad_url: str) -> None:
+    @pytest.mark.parametrize("secret", ["PORTSHAPEDTOKEN_R16", "99999"])
+    def test_settings_reject_invalid_port_without_echo(self, bad_url: str, secret: str) -> None:
         """The pydantic rendering of an invalid-port failure hides the raw token."""
+        # Arrange
+        environment = {"POLYGON_RPC_URL": bad_url}
+
+        # Act
         with (
-            env_context({"POLYGON_RPC_URL": bad_url}),
+            env_context(environment),
             pytest.raises(ValidationError) as exc_info,
         ):
             PolygonSettings()
 
-        assert "PORTSHAPEDTOKEN_R16" not in str(exc_info.value)
-        assert "99999" not in str(exc_info.value)
+        # Assert
+        assert secret not in str(exc_info.value)
 
     @pytest.mark.parametrize(
         ("validator_name", "secret_url"),
@@ -350,8 +464,9 @@ class TestPolygonSettings:
             ("_validate_redis_url", "redis://:pw@[::1]:PORT_EXEMPT_SECRET_R18/0"),
         ],
     )
+    @pytest.mark.parametrize("check", ["secret", "url", "reason"])
     def test_userinfo_and_bracket_shapes_are_not_exempt_from_the_port_check(
-        self, validator_name: str, secret_url: str
+        self, validator_name: str, secret_url: str, check: str
     ) -> None:
         """Round-18: the round-16 userinfo/bracket port exemption accepted these shapes.
 
@@ -359,28 +474,42 @@ class TestPolygonSettings:
         verbatim through the redaction netloc mask, so validation must reject
         every such shape with the value-free failure class.
         """
+        # Arrange
         import polymarket_insider_tracker.config as config_module
 
         validator = getattr(config_module, validator_name)
 
+        # Act
         with pytest.raises(ValueError) as exc_info:
             validator(secret_url)
 
         message = str(exc_info.value)
-        assert "PORT_EXEMPT_SECRET_R18" not in message
-        assert secret_url not in message
-        assert "port" in message.lower()
+        checks = {
+            "secret": "PORT_EXEMPT_SECRET_R18" not in message,
+            "url": secret_url not in message,
+            "reason": "port" in message.lower(),
+        }
+        # Assert
+        assert checks[check]
 
-    def test_settings_reject_userinfo_port_shaped_credential_without_echo(self) -> None:
+    @pytest.mark.parametrize("check", ["secret", "reason"])
+    def test_settings_reject_userinfo_port_shaped_credential_without_echo(self, check: str) -> None:
         """The pydantic rendering of the round-18 shape hides the raw token too."""
+        # Arrange
         with (
             env_context({"POLYGON_RPC_URL": "https://user:pw@host:PORT_EXEMPT_SECRET_R18/v2/x"}),
             pytest.raises(ValidationError) as exc_info,
         ):
+            # Act
             PolygonSettings()
 
-        assert "PORT_EXEMPT_SECRET_R18" not in str(exc_info.value)
-        assert "port" in str(exc_info.value).lower()
+        message = str(exc_info.value)
+        checks = {
+            "secret": "PORT_EXEMPT_SECRET_R18" not in message,
+            "reason": "port" in message.lower(),
+        }
+        # Assert
+        assert checks[check]
 
 
 class TestScannableUrlValidation:
@@ -421,30 +550,36 @@ class TestScannableUrlValidation:
             ),
         ],
     )
+    @pytest.mark.parametrize("sensitive_value", ["secret", "url"])
     def test_every_url_field_rejects_scan_boundary_characters_without_echo(
         self,
         separator: str,
         field: str,
         url_template: str,
         settings_factory: Callable[[], BaseSettings],
+        sensitive_value: str,
     ) -> None:
+        # Arrange
         url = url_template.format(sep=separator, secret=self.SECRET)
 
+        # Act
         with env_context({field: url}), pytest.raises(ValidationError) as exc_info:
             settings_factory()
 
-        message = str(exc_info.value)
-        assert self.SECRET not in message
-        assert url not in message
+        # Assert
+        assert {"secret": self.SECRET, "url": url}[sensitive_value] not in str(exc_info.value)
 
     @pytest.mark.parametrize("char", ["\x00", "\x1b", "\x7f"])
     def test_control_characters_are_rejected_by_the_shared_check(self, char: str) -> None:
         """Control bytes cannot be set through the environment but must still fail closed."""
+        # Arrange
         with pytest.raises(ValueError) as exc_info:
+            # Act
             PolygonSettings.model_validate(
                 {"POLYGON_RPC_URL": f"https://rpc.invalid/v2/k{char}{self.SECRET}"}
             )
 
+        # Assert
         assert self.SECRET not in str(exc_info.value)
 
     @pytest.mark.parametrize(
@@ -453,11 +588,14 @@ class TestScannableUrlValidation:
     )
     def test_uri_valid_spellings_stay_accepted(self, tail: str) -> None:
         """The single quote is valid raw URI text; encoded forms stay accepted too."""
+        # Arrange
         url = f"https://rpc.invalid/v2/{tail}"
 
+        # Act
         with env_context({"POLYMARKET_TRADES_URL": url}):
             settings = PolymarketSettings()
 
+        # Assert
         assert settings.trades_url == url
 
 
@@ -472,21 +610,60 @@ TRADES_REPLACEMENT_VARIABLES = (
 class TestPolymarketSettings:
     """Tests for PolymarketSettings."""
 
-    def test_defaults_need_no_websocket_host(self) -> None:
+    @pytest.mark.parametrize(
+        ("attribute", "expected"),
+        [
+            ("trades_url", "https://data-api.polymarket.com/v2/trades"),
+            ("trades_coverage", TradesCoverage.ALL),
+            ("trades_poll_interval_seconds", 5),
+            ("trades_recovery_horizon_seconds", 600),
+            ("ws_url", None),
+            ("api_key", None),
+        ],
+    )
+    def test_defaults_need_no_websocket_host(self, attribute: str, expected: object) -> None:
         """The supported source is the documented trades query; nothing WebSocket is required."""
-        with env_context({}, clear=True), warnings.catch_warnings(record=True) as caught:
+        # Arrange
+        with env_context({}, clear=True), warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
+            # Act
             settings = PolymarketSettings()
 
-        assert settings.trades_url == "https://data-api.polymarket.com/v2/trades"
-        assert settings.trades_coverage is TradesCoverage.ALL
-        assert settings.trades_poll_interval_seconds == 5
-        assert settings.trades_recovery_horizon_seconds == 600
-        assert settings.ws_url is None
-        assert settings.api_key is None
+        actual = getattr(settings, attribute)
+        checks = {
+            "trades_url": actual == expected,
+            "trades_coverage": actual is expected,
+            "trades_poll_interval_seconds": actual == expected,
+            "trades_recovery_horizon_seconds": actual == expected,
+            "ws_url": actual is expected,
+            "api_key": actual is expected,
+        }
+        # Assert
+        assert checks[attribute]
+
+    def test_defaults_emit_no_warning(self) -> None:
+        # Arrange
+        environment: dict[str, str] = {}
+        # Act
+        with env_context(environment, clear=True), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            PolymarketSettings()
+        # Assert
         assert caught == []
 
-    def test_trades_settings_load_from_the_environment(self) -> None:
+    @pytest.mark.parametrize(
+        ("attribute", "expected"),
+        [
+            ("trades_url", "https://trades.invalid/trades"),
+            ("trades_coverage", TradesCoverage.TAKER_ONLY),
+            ("trades_poll_interval_seconds", 1),
+            ("trades_recovery_horizon_seconds", 3600),
+        ],
+    )
+    def test_trades_settings_load_from_the_environment(
+        self, attribute: str, expected: object
+    ) -> None:
+        # Arrange
         with env_context(
             {
                 "POLYMARKET_TRADES_URL": "https://trades.invalid/trades",
@@ -496,12 +673,18 @@ class TestPolymarketSettings:
             },
             clear=True,
         ):
+            # Act
             settings = PolymarketSettings()
 
-        assert settings.trades_url == "https://trades.invalid/trades"
-        assert settings.trades_coverage is TradesCoverage.TAKER_ONLY
-        assert settings.trades_poll_interval_seconds == 1
-        assert settings.trades_recovery_horizon_seconds == 3600
+        actual = getattr(settings, attribute)
+        checks = {
+            "trades_url": actual == expected,
+            "trades_coverage": actual is expected,
+            "trades_poll_interval_seconds": actual == expected,
+            "trades_recovery_horizon_seconds": actual == expected,
+        }
+        # Assert
+        assert checks[attribute]
 
     @pytest.mark.parametrize(
         ("variable", "value"),
@@ -511,9 +694,12 @@ class TestPolymarketSettings:
         ],
     )
     def test_trades_range_bounds_are_inclusive(self, variable: str, value: str) -> None:
+        # Arrange
         with env_context({variable: value}, clear=True):
+            # Act
             settings = PolymarketSettings()
 
+        # Assert
         assert value in {
             str(settings.trades_poll_interval_seconds),
             str(settings.trades_recovery_horizon_seconds),
@@ -533,45 +719,70 @@ class TestPolymarketSettings:
     def test_invalid_trades_settings_are_rejected_actionably(
         self, variable: str, value: str, match: str
     ) -> None:
+        # Arrange
         with (
             env_context({variable: value}, clear=True),
             pytest.raises(ValidationError, match=match),
         ):
+            # Act / Assert: the context checks the raised error.
             PolymarketSettings()
 
-    def test_legacy_websocket_url_warns_once_and_is_never_reinterpreted(self) -> None:
+    @pytest.mark.parametrize(
+        "check",
+        ["ws", "trades", "count", "message", "variable", "unused", "replacements", "host", "type"],
+    )
+    def test_legacy_websocket_url_warns_once_and_is_never_reinterpreted(self, check: str) -> None:
+        # Arrange
         with (
             env_context({"POLYMARKET_WS_URL": "wss://legacy.invalid/ws"}, clear=True),
             warnings.catch_warnings(record=True) as caught,
         ):
             warnings.simplefilter("always")
+            # Act
             settings = PolymarketSettings()
 
-        assert settings.ws_url == "wss://legacy.invalid/ws"
-        assert settings.trades_url == "https://data-api.polymarket.com/v2/trades"
         deprecations = [w for w in caught if w.category is WebSocketSettingDeprecationWarning]
-        assert len(deprecations) == 1
-        message = str(deprecations[0].message)
-        assert message == websocket_deprecation_message()
-        assert "POLYMARKET_WS_URL" in message
-        assert "not used" in message
-        assert all(variable in message for variable in TRADES_REPLACEMENT_VARIABLES)
-        assert "legacy.invalid" not in message
-        assert issubclass(WebSocketSettingDeprecationWarning, UserWarning)
+        message = str(deprecations[0].message) if deprecations else ""
+        checks = {
+            "ws": settings.ws_url == "wss://legacy.invalid/ws",
+            "trades": settings.trades_url == "https://data-api.polymarket.com/v2/trades",
+            "count": len(deprecations) == 1,
+            "message": message == websocket_deprecation_message(),
+            "variable": "POLYMARKET_WS_URL" in message,
+            "unused": "not used" in message,
+            "replacements": all(variable in message for variable in TRADES_REPLACEMENT_VARIABLES),
+            "host": "legacy.invalid" not in message,
+            "type": (
+                issubclass(type(deprecations[0].message), UserWarning) if deprecations else False
+            ),
+        }
+        # Assert
+        assert checks[check]
 
-    def test_custom_api_key(self) -> None:
+    @pytest.mark.parametrize("check", ["present", "value"])
+    def test_custom_api_key(self, check: str) -> None:
         """Test custom API key (secret)."""
+        # Arrange
         with env_context({"POLYMARKET_API_KEY": "secret-key-123"}):
+            # Act
             settings = PolymarketSettings()
-            assert settings.api_key is not None
-            assert settings.api_key.get_secret_value() == "secret-key-123"
+            api_key = settings.api_key
+
+        checks = {
+            "present": api_key is not None,
+            "value": api_key is not None and api_key.get_secret_value() == "secret-key-123",
+        }
+        # Assert
+        assert checks[check]
 
     def test_invalid_ws_url_raises(self) -> None:
         """Test that invalid WebSocket URL raises validation error."""
+        # Arrange
         with (
             env_context({"POLYMARKET_WS_URL": "http://polymarket.com"}),
             pytest.raises(ValidationError, match="ws://"),
         ):
+            # Act / Assert: the context checks the raised error.
             PolymarketSettings()
 
     @pytest.mark.parametrize(
@@ -585,29 +796,39 @@ class TestPolymarketSettings:
     )
     def test_malformed_ws_url_raises(self, bad_ws_url: str) -> None:
         """Test that malformed WebSocket URL raises validation error."""
+        # Arrange
         with (
             env_context({"POLYMARKET_WS_URL": bad_ws_url}),
             pytest.raises(ValidationError),
         ):
+            # Act / Assert: the context checks the raised error.
             PolymarketSettings()
 
 
 class TestDiscordSettings:
     """Tests for DiscordSettings."""
 
-    def test_disabled_by_default(self) -> None:
+    @pytest.mark.parametrize("check", ["enabled", "webhook"])
+    def test_disabled_by_default(self, check: str) -> None:
         """Test Discord is disabled when no webhook URL."""
+        # Arrange
         with env_context({}, clear=True):
+            # Act
             settings = DiscordSettings()
-            assert not settings.enabled
-            assert settings.webhook_url is None
+            checks = {"enabled": not settings.enabled, "webhook": settings.webhook_url is None}
+        # Assert
+        assert checks[check]
 
-    def test_enabled_with_webhook(self) -> None:
+    @pytest.mark.parametrize("check", ["enabled", "webhook"])
+    def test_enabled_with_webhook(self, check: str) -> None:
         """Test Discord is enabled with webhook URL."""
+        # Arrange
         with env_context({"DISCORD_WEBHOOK_URL": "https://discord.com/webhook/123"}):
+            # Act
             settings = DiscordSettings()
-            assert settings.enabled
-            assert settings.webhook_url is not None
+            checks = {"enabled": settings.enabled, "webhook": settings.webhook_url is not None}
+        # Assert
+        assert checks[check]
 
 
 class TestTelegramSettings:
@@ -615,29 +836,40 @@ class TestTelegramSettings:
 
     def test_disabled_by_default(self) -> None:
         """Test Telegram is disabled when no credentials."""
+        # Arrange
         with env_context({}, clear=True):
+            # Act
             settings = TelegramSettings()
+            # Assert
             assert not settings.enabled
 
-    def test_disabled_with_partial_config(self) -> None:
-        """Test Telegram is disabled with only token or chat_id."""
-        with env_context({"TELEGRAM_BOT_TOKEN": "token123"}):
-            settings = TelegramSettings()
-            assert not settings.enabled
+    @pytest.mark.parametrize(
+        ("variable", "value"), [("TELEGRAM_BOT_TOKEN", "token123"), ("TELEGRAM_CHAT_ID", "12345")]
+    )
+    def test_disabled_with_partial_config(self, variable: str, value: str) -> None:
+        """Telegram is disabled with only a token or chat ID."""
+        # Arrange
+        environment = {variable: value}
 
-        with env_context({"TELEGRAM_CHAT_ID": "12345"}):
+        # Act
+        with env_context(environment):
             settings = TelegramSettings()
-            assert not settings.enabled
+
+        # Assert
+        assert not settings.enabled
 
     def test_enabled_with_full_config(self) -> None:
         """Test Telegram is enabled with both token and chat_id."""
+        # Arrange
         with env_context(
             {
                 "TELEGRAM_BOT_TOKEN": "token123",
                 "TELEGRAM_CHAT_ID": "12345",
             },
         ):
+            # Act
             settings = TelegramSettings()
+            # Assert
             assert settings.enabled
 
 
@@ -691,14 +923,19 @@ class TestDetectorSettings:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Ratio > 1.0 like 1.5 is allowed per R03."""
+        # Arrange
         monkeypatch.setenv("DETECTOR_SIZE_VOLUME_THRESHOLD", "1.5")
+        # Act
         settings = DetectorSettings()
+        # Assert
         assert settings.size_volume_threshold == 1.5
 
     @pytest.mark.parametrize("value", [0, -1, 2**53, True, False])
     def test_detector_settings_invalid_fresh_transaction_boundary(self, value: object) -> None:
         """Test rejection of non-positive, overflowing, or boolean values."""
+        # Arrange
         with pytest.raises(ValidationError):
+            # Act / Assert: the context checks the raised error.
             DetectorSettings.model_validate({"DETECTOR_FRESH_TRANSACTION_BOUNDARY": value})
 
     @pytest.mark.parametrize(
@@ -706,46 +943,62 @@ class TestDetectorSettings:
     )
     def test_detector_settings_invalid_size_volume_threshold(self, value: object) -> None:
         """Test rejection of non-positive, non-finite, or boolean values."""
+        # Arrange
         with pytest.raises(ValidationError):
+            # Act / Assert: the context checks the raised error.
             DetectorSettings.model_validate({"DETECTOR_SIZE_VOLUME_THRESHOLD": value})
 
 
 class TestSettings:
     """Tests for main Settings class."""
 
-    def test_loads_with_required_vars(self) -> None:
+    @pytest.mark.parametrize("check", ["database", "redis"])
+    def test_loads_with_required_vars(self, check: str) -> None:
         """Test settings load with required environment variables."""
+        # Arrange
         with env_context(
             {
                 "DATABASE_URL": "postgresql://user:pass@localhost/db",
                 "REDIS_URL": "redis://localhost:6379",
             },
         ):
+            # Act
             settings = Settings()
-            assert settings.database.url == "postgresql+psycopg://user:pass@localhost/db"
-            assert settings.redis.url == "redis://localhost:6379"
+            checks = {
+                "database": settings.database.url == "postgresql+psycopg://user:pass@localhost/db",
+                "redis": settings.redis.url == "redis://localhost:6379",
+            }
+        # Assert
+        assert checks[check]
 
     def test_default_log_level(self) -> None:
         """Test default log level is INFO."""
+        # Arrange
         with env_context(
             {"DATABASE_URL": "postgresql://user:pass@localhost/db"},
         ):
+            # Act
             settings = Settings()
+            # Assert
             assert settings.log_level == "INFO"
 
     def test_custom_log_level(self) -> None:
         """Test custom log level."""
+        # Arrange
         with env_context(
             {
                 "DATABASE_URL": "postgresql://user:pass@localhost/db",
                 "LOG_LEVEL": "DEBUG",
             },
         ):
+            # Act
             settings = Settings()
+            # Assert
             assert settings.log_level == "DEBUG"
 
     def test_invalid_log_level_raises(self) -> None:
         """Test invalid log level raises validation error."""
+        # Arrange
         with (
             env_context(
                 {
@@ -755,10 +1008,12 @@ class TestSettings:
             ),
             pytest.raises(ValidationError),
         ):
+            # Act / Assert: the context checks the raised error.
             Settings()
 
     def test_health_port_validation(self) -> None:
         """Test health port must be valid port number."""
+        # Arrange
         with (
             env_context(
                 {
@@ -768,12 +1023,15 @@ class TestSettings:
             ),
             pytest.raises(ValidationError, match="65535"),
         ):
+            # Act / Assert: the context checks the raised error.
             Settings()
 
     def test_get_logging_level(self) -> None:
         """Test get_logging_level returns numeric level."""
+        # Arrange
         import logging
 
+        # Act
         with env_context(
             {
                 "DATABASE_URL": "postgresql://user:pass@localhost/db",
@@ -781,33 +1039,44 @@ class TestSettings:
             },
         ):
             settings = Settings()
+            # Assert
             assert settings.get_logging_level() == logging.WARNING
 
-    def test_redacted_summary(self) -> None:
+    @pytest.mark.parametrize("check", ["type", "secret", "mask", "user"])
+    def test_redacted_summary(self, check: str) -> None:
         """Test redacted_summary masks sensitive data."""
+        # Arrange
         with env_context(
             {
                 "DATABASE_URL": "postgresql://user:secretpass@localhost/db",
                 "REDIS_URL": "redis://localhost:6379",
             },
         ):
+            # Act
             settings = Settings()
             summary = settings.redacted_summary()
 
             # Database password should be redacted
             db_url = summary["database_url"]
-            assert isinstance(db_url, str)
-            assert "secretpass" not in db_url
-            assert "***" in db_url
-            assert "user" in db_url
+            checks = {
+                "type": isinstance(db_url, str),
+                "secret": isinstance(db_url, str) and "secretpass" not in db_url,
+                "mask": isinstance(db_url, str) and "***" in db_url,
+                "user": isinstance(db_url, str) and "user" in db_url,
+            }
+            # Assert
+            assert checks[check]
 
     def test_redacted_summary_describes_the_trades_source(self) -> None:
         """The polymarket block names the supported source and the legacy disposition."""
+        # Arrange
         with env_context(
             {"DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db"}, clear=True
         ):
+            # Act
             summary = Settings().redacted_summary()["polymarket"]
 
+        # Assert
         assert summary == {
             # Fail-closed path redaction masks even this benign path segment;
             # the host still identifies the supported trades source.
@@ -819,7 +1088,9 @@ class TestSettings:
             "api_key": "(not set)",
         }
 
-    def test_redacted_summary_marks_a_set_legacy_url_without_its_value(self) -> None:
+    @pytest.mark.parametrize("check", ["type", "ws", "key", "host", "secret"])
+    def test_redacted_summary_marks_a_set_legacy_url_without_its_value(self, check: str) -> None:
+        # Arrange
         with (
             env_context(
                 {
@@ -831,15 +1102,34 @@ class TestSettings:
             ),
             pytest.warns(WebSocketSettingDeprecationWarning),
         ):
+            # Act
             summary = Settings().redacted_summary()["polymarket"]
 
-        assert isinstance(summary, dict)
-        assert summary["ws_url"] == "(deprecated, set)"
-        assert summary["api_key"] == "(set)"
-        assert "legacy.invalid" not in str(summary)
-        assert "secret" not in str(summary)
+        checks = {
+            "type": isinstance(summary, dict),
+            "ws": isinstance(summary, dict) and summary["ws_url"] == "(deprecated, set)",
+            "key": isinstance(summary, dict) and summary["api_key"] == "(set)",
+            "host": "legacy.invalid" not in str(summary),
+            "secret": "secret" not in str(summary),
+        }
+        # Assert
+        assert checks[check]
 
-    def test_redacted_summary_masks_rpc_and_trades_credentials(self) -> None:
+    @pytest.mark.parametrize(
+        "check",
+        [
+            "rpc_secret",
+            "trades_user",
+            "trades_query",
+            "rpc_host",
+            "trades_host",
+            "rpc_path",
+            "fallback_path",
+            "primary_host",
+            "fallback_host",
+        ],
+    )
+    def test_redacted_summary_masks_rpc_and_trades_credentials(self, check: str) -> None:
         """Round-4 finding 6: RPC and trades URLs were returned verbatim, leaking
         userinfo and query-string credentials through the "redacted" summary.
 
@@ -847,11 +1137,13 @@ class TestSettings:
         segments: a dedicated-provider path credential must not survive the
         primary or fallback RPC summary either.
         """
+        # Arrange
         rpc_secret = "rpc-userinfo-secret"
         trades_user_secret = "trades-userinfo-secret"
         trades_query_secret = "trades-query-secret"
         rpc_path_secret = "rpc-path-segment-secret-r10"
         fallback_path_secret = "fallback-path-segment-secret-r10"
+        # Act
         with env_context(
             {
                 "DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db",
@@ -867,12 +1159,6 @@ class TestSettings:
             summary = Settings().redacted_summary()
 
         flattened = str(summary)
-        assert rpc_secret not in flattened
-        assert trades_user_secret not in flattened
-        assert trades_query_secret not in flattened
-        # The routable shape stays diagnosable.
-        assert "rpc.example.com" in flattened
-        assert "data.example.com" in flattened
 
         with env_context(
             {
@@ -885,10 +1171,19 @@ class TestSettings:
             path_summary = Settings().redacted_summary()
 
         flattened_paths = str(path_summary)
-        assert rpc_path_secret not in flattened_paths
-        assert fallback_path_secret not in flattened_paths
-        assert "primary.example" in flattened_paths
-        assert "fallback.example" in flattened_paths
+        checks = {
+            "rpc_secret": rpc_secret not in flattened,
+            "trades_user": trades_user_secret not in flattened,
+            "trades_query": trades_query_secret not in flattened,
+            "rpc_host": "rpc.example.com" in flattened,
+            "trades_host": "data.example.com" in flattened,
+            "rpc_path": rpc_path_secret not in flattened_paths,
+            "fallback_path": fallback_path_secret not in flattened_paths,
+            "primary_host": "primary.example" in flattened_paths,
+            "fallback_host": "fallback.example" in flattened_paths,
+        }
+        # Assert
+        assert checks[check]
 
 
 class TestGetSettings:
@@ -896,23 +1191,28 @@ class TestGetSettings:
 
     def test_returns_same_instance(self) -> None:
         """Test get_settings returns cached instance."""
+        # Arrange
         with env_context(
             {"DATABASE_URL": "postgresql://user:pass@localhost/db"},
         ):
+            # Act
             settings1 = get_settings()
             settings2 = get_settings()
+            # Assert
             assert settings1 is settings2
 
-    def test_clear_cache_allows_reload(self, clear_cache: Callable[[], None]) -> None:
+    @pytest.mark.parametrize("check", ["before", "after", "identity"])
+    def test_clear_cache_allows_reload(self, clear_cache: Callable[[], None], check: str) -> None:
         """Test clear_settings_cache allows reloading settings."""
+        # Arrange
         with env_context(
             {
                 "DATABASE_URL": "postgresql://user:pass@localhost/db",
                 "LOG_LEVEL": "INFO",
             },
         ):
+            # Act
             settings1 = get_settings()
-            assert settings1.log_level == "INFO"
 
         clear_cache()
 
@@ -923,5 +1223,10 @@ class TestGetSettings:
             },
         ):
             settings2 = get_settings()
-            assert settings2.log_level == "DEBUG"
-            assert settings1 is not settings2
+            checks = {
+                "before": settings1.log_level == "INFO",
+                "after": settings2.log_level == "DEBUG",
+                "identity": settings1 is not settings2,
+            }
+            # Assert
+            assert checks[check]
