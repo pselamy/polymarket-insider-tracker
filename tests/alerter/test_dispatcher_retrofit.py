@@ -705,3 +705,28 @@ async def test_no_channels_logs_dispatch_warning(caplog: pytest.LogCaptureFixtur
 
     # Assert
     assert caplog.messages == ["No channels configured for dispatch"]
+
+
+@pytest.mark.asyncio
+async def test_dispatch_logs_disposition_and_counts(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher.dispatch(_formatted_alert())
+
+    # Assert
+    assert caplog.messages == ["Dispatch complete: delivered (1/1 succeeded)"]
+
+
+@pytest.mark.asyncio
+async def test_live_dispatch_result_is_not_dry_run() -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+
+    # Act
+    result = await dispatcher.dispatch(_formatted_alert())
+
+    # Assert
+    assert result.dry_run is False
