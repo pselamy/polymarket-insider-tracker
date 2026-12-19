@@ -71,6 +71,29 @@ async def test_start_reuses_installed_components(monkeypatch: pytest.MonkeyPatch
     assert state is pipeline_module.PipelineState.RUNNING
 
 
+@pytest.mark.parametrize("message", ["Pipeline started successfully", "Stopping pipeline..."])
+async def test_lifecycle_reports_start_and_stop(
+    caplog: pytest.LogCaptureFixture, message: str
+) -> None:
+    # Arrange
+    import logging
+
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline = NoBackgroundServicesPipeline(settings)
+    pipeline.install_components(cast(PipelineComponents, source.components))
+
+    # Act
+    with caplog.at_level(logging.INFO, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await pipeline.stop()
+
+    # Assert
+    assert message in caplog.messages
+
+
 class EvidenceScorer(RiskScorer):
     """Record the evidence passed through the public pipeline scoring boundary."""
 
