@@ -44,6 +44,7 @@ async def below_threshold_result(
     async_engine: AsyncEngine,
     sample_trade: TradeEvent,
 ) -> tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]:
+    # Arrange
     channel = FakeAlertChannel("discord")
     pipeline = await wire_pipeline(
         test_settings,
@@ -53,6 +54,7 @@ async def below_threshold_result(
         db_manager=db_manager,
         channels=[channel],
     )
+    # Act
     await pipeline.process_trade(sample_trade)
     return await _persisted_rows(async_engine), channel, pipeline
 
@@ -63,6 +65,7 @@ async def persistence_failure_result(
     sample_trade: TradeEvent,
     caplog: pytest.LogCaptureFixture,
 ) -> tuple[FakeAlertChannel, Pipeline]:
+    # Arrange
     unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
     channel = FakeAlertChannel("discord")
     pipeline = await wire_pipeline(
@@ -73,6 +76,7 @@ async def persistence_failure_result(
         db_manager=unreachable_db,
         channels=[channel],
     )
+    # Act
     try:
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade)
@@ -109,7 +113,10 @@ class TestPersistAssessment:
     def test_below_threshold_row_count(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert len(rows) == 1
 
     def test_below_threshold_trade_id(
@@ -117,7 +124,10 @@ class TestPersistAssessment:
         below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline],
         sample_trade: TradeEvent,
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert rows[0].trade_id == sample_trade.trade_id
 
     def test_below_threshold_wallet_address(
@@ -125,54 +135,81 @@ class TestPersistAssessment:
         below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline],
         sample_trade: TradeEvent,
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert rows[0].wallet_address == sample_trade.wallet_address.lower()
 
     def test_below_threshold_should_not_alert(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert rows[0].should_alert is False
 
     def test_below_threshold_weighted_score(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
         # G1: wallet confidence is recorded but does not score.
+        # Assert
         assert float(rows[0].weighted_score) == 0.0
 
     def test_below_threshold_wallet_confidence_is_recorded(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert rows[0].fresh_wallet_confidence is not None
 
     def test_below_threshold_wallet_confidence_value(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert abs(float(str(rows[0].fresh_wallet_confidence)) - 0.5) < 1e-3
 
     def test_below_threshold_recorded_threshold(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         rows, _, _ = below_threshold_result
+        # Assert
         assert abs(float(rows[0].threshold_at_eval) - 0.8) < 1e-3
 
     def test_below_threshold_no_deliveries(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         _, channel, _ = below_threshold_result
+        # Assert
         assert channel.deliveries == []
 
     def test_below_threshold_no_alerts_sent(
         self, below_threshold_result: tuple[list[RiskAssessmentModel], FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         _, _, pipeline = below_threshold_result
+        # Assert
         assert pipeline.stats.alerts_sent == 0
 
     @pytest.mark.usefixtures("persistence_failure_result")
     def test_persistence_failure_is_logged(self, caplog: pytest.LogCaptureFixture) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
+        # Assert
         assert any(
             "Failed to persist risk assessment" in record.getMessage()
             for record in caplog.get_records("setup")
@@ -183,7 +220,10 @@ class TestPersistAssessment:
         persistence_failure_result: tuple[FakeAlertChannel, Pipeline],
         sample_trade: TradeEvent,
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         channel, _ = persistence_failure_result
+        # Assert
         assert [alert.links["wallet"] for alert in channel.deliveries] == [
             f"https://polygonscan.com/address/{sample_trade.wallet_address}"
         ]
@@ -191,12 +231,18 @@ class TestPersistAssessment:
     def test_persistence_failure_delivery_score(
         self, persistence_failure_result: tuple[FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         channel, _ = persistence_failure_result
         # Size-only 0.2 x (0.35 + 0.25).
+        # Assert
         assert "Risk Score: 0.12" in channel.deliveries[0].body
 
     def test_persistence_failure_counts_alert(
         self, persistence_failure_result: tuple[FakeAlertChannel, Pipeline]
     ) -> None:
+        # Arrange: the fixture supplies the pipeline and its dependencies.
+        # Act: the fixture processes the trade before this test runs.
         _, pipeline = persistence_failure_result
+        # Assert
         assert pipeline.stats.alerts_sent == 1
