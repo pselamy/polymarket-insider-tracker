@@ -369,3 +369,14 @@ async def test_alert_logs_wallet_and_score(
 
     # Assert
     assert f"{prefix}: wallet={trade.wallet_address[:10]}..., score=0.12" in caplog.messages
+
+
+def test_database_manager_is_absent_before_installation() -> None:
+    # Arrange
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    # Act
+    manager = pipeline.db_manager
+
+    # Assert
+    assert manager is None
