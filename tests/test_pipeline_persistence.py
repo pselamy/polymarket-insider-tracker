@@ -85,6 +85,37 @@ async def _funding_rows(engine: AsyncEngine) -> list[FundingTransferModel]:
         return list((await session.execute(select(FundingTransferModel))).scalars().all())
 
 
+@pytest.mark.parametrize("trace_funding", [False, True])
+async def test_empty_funding_reports_zero_transfers(
+    trace_funding: bool,
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    sample_trade: TradeEvent,
+    mainstream_market: MarketMetadata,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=_fresh_wallet_eth(),
+        market=mainstream_market,
+        db_manager=db_manager,
+        trace_funding=trace_funding,
+    )
+    caplog.set_level(logging.DEBUG, logger="polymarket_insider_tracker.pipeline")
+
+    # Act
+    await pipeline.process_trade(sample_trade)
+
+    # Assert
+    assert any(
+        record.getMessage()
+        == f"Persisted wallet profile and 0 funding transfers for {WALLET[:10]}..."
+        for record in caplog.records
+    )
+
+
 class TestPipelinePersistence:
     """Tests that the pipeline persists wallet and funding data to the database."""
 
