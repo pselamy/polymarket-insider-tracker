@@ -30,6 +30,24 @@ def test_terminal_transition_sets_error_state() -> None:
     assert pipeline.state is pipeline_module.PipelineState.ERROR
 
 
+@pytest.mark.parametrize("message", ["Resources cleaned up", "Pipeline stopped"])
+async def test_stop_reports_lifecycle_progress(
+    caplog: pytest.LogCaptureFixture, message: str
+) -> None:
+    # Arrange
+    import logging
+
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline.enter_terminal_state()
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger=pipeline_module.__name__):
+        await pipeline.stop()
+
+    # Assert
+    assert message in caplog.messages
+
+
 class EvidenceScorer(RiskScorer):
     """Record the evidence passed through the public pipeline scoring boundary."""
 
