@@ -88,7 +88,7 @@ async def _funding_rows(engine: AsyncEngine) -> list[FundingTransferModel]:
 class TestPipelinePersistence:
     """Tests that the pipeline persists wallet and funding data to the database."""
 
-    async def test_on_trade_persists_wallet_profile(
+    async def test_on_trade_persists_wallet_profile_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -98,6 +98,7 @@ class TestPipelinePersistence:
         mainstream_market: MarketMetadata,
     ) -> None:
         """When a fresh wallet signal fires, the wallet profile is written to wallet_profiles."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -106,13 +107,40 @@ class TestPipelinePersistence:
             db_manager=db_manager,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade)
 
         rows = await _wallet_rows(async_engine)
+        # Assert
         assert [(row.address, row.nonce, row.is_fresh) for row in rows] == [(WALLET, 2, True)]
+
+    async def test_on_trade_persists_wallet_profile_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+    ) -> None:
+        """When a fresh wallet signal fires, the wallet profile is written to wallet_profiles."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        await _wallet_rows(async_engine)
+        # Assert
         assert pipeline.stats.signals_generated == 1
 
-    async def test_persists_wallet_without_a_funding_tracer(
+    async def test_persists_wallet_without_a_funding_tracer_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -124,6 +152,7 @@ class TestPipelinePersistence:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Guard the explicitly initialized transfer count when no tracer is configured."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -133,15 +162,75 @@ class TestPipelinePersistence:
             trace_funding=False,
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade)
 
+        # Assert
         assert "Failed to persist wallet/funding data" not in caplog.text
+        await _wallet_rows(async_engine)
+
+    async def test_persists_wallet_without_a_funding_tracer_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Guard the explicitly initialized transfer count when no tracer is configured."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+            trace_funding=False,
+        )
+
+        # Act
+        with caplog.at_level(logging.WARNING):
+            await pipeline.process_trade(sample_trade)
+
         rows = await _wallet_rows(async_engine)
+        # Assert
         assert [row.address for row in rows] == [WALLET]
+
+    async def test_persists_wallet_without_a_funding_tracer_check_3(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Guard the explicitly initialized transfer count when no tracer is configured."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+            trace_funding=False,
+        )
+
+        # Act
+        with caplog.at_level(logging.WARNING):
+            await pipeline.process_trade(sample_trade)
+
+        await _wallet_rows(async_engine)
+        # Assert
         assert await _funding_rows(async_engine) == []
 
-    async def test_on_trade_persists_funding_transfers(
+    async def test_on_trade_persists_funding_transfers_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -152,6 +241,7 @@ class TestPipelinePersistence:
         funded_chain: TransferLogIndex,
     ) -> None:
         """When a fresh wallet signal fires, traced funding transfers are written."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -160,17 +250,73 @@ class TestPipelinePersistence:
             db_manager=db_manager,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade)
 
         rows = await _funding_rows(async_engine)
         # The tracer stores ``transactionHash.hex()``, which is bare hex without a ``0x`` prefix.
+        # Assert
         assert [(row.from_address, row.to_address, row.token, row.tx_hash) for row in rows] == [
             (FUNDER, WALLET, "USDC", FUNDING_TX_HASH.removeprefix("0x"))
         ]
+
+    async def test_on_trade_persists_funding_transfers_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """When a fresh wallet signal fires, traced funding transfers are written."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        rows = await _funding_rows(async_engine)
+        # The tracer stores ``transactionHash.hex()``, which is bare hex without a ``0x`` prefix.
+        # Assert
         assert rows[0].block_number == 12_345_678
+
+    async def test_on_trade_persists_funding_transfers_check_3(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """When a fresh wallet signal fires, traced funding transfers are written."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        rows = await _funding_rows(async_engine)
+        # The tracer stores ``transactionHash.hex()``, which is bare hex without a ``0x`` prefix.
+        # Assert
         assert rows[0].amount == Decimal("5000000000")
 
-    async def test_no_persistence_without_fresh_signal(
+    async def test_no_persistence_without_fresh_signal_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -181,6 +327,7 @@ class TestPipelinePersistence:
         funded_chain: TransferLogIndex,
     ) -> None:
         """No rows are written when the wallet is not fresh."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -189,13 +336,64 @@ class TestPipelinePersistence:
             db_manager=db_manager,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade)
 
+        # Assert
         assert await _wallet_rows(async_engine) == []
+
+    async def test_no_persistence_without_fresh_signal_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """No rows are written when the wallet is not fresh."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=100, block_number=CHAIN_HEAD, logs=funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        # Assert
         assert await _funding_rows(async_engine) == []
+
+    async def test_no_persistence_without_fresh_signal_check_3(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """No rows are written when the wallet is not fresh."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=100, block_number=CHAIN_HEAD, logs=funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        # Assert
         assert pipeline.stats.signals_generated == 0
 
-    async def test_persistence_failure_does_not_break_pipeline(
+    async def test_persistence_failure_does_not_break_pipeline_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -209,6 +407,7 @@ class TestPipelinePersistence:
         is additionally counted and surfaced as last_error (pipeline-lifecycle §5,
         FR-013) while processing continues.
         """
+        # Arrange
         unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
         pipeline = await wire_pipeline(
             test_settings,
@@ -218,19 +417,153 @@ class TestPipelinePersistence:
             db_manager=unreachable_db,
         )
 
+        # Act
         try:
             with caplog.at_level(logging.WARNING):
                 await pipeline.process_trade(sample_trade)
         finally:
             await unreachable_db.dispose_async()
 
+        # Assert
         assert "Failed to persist wallet/funding data" in caplog.text
+
+    async def test_persistence_failure_does_not_break_pipeline_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unreachable database is observable and never crashes trade processing.
+
+        The wallet/funding write failure is logged; the risk-assessment write failure
+        is additionally counted and surfaced as last_error (pipeline-lifecycle §5,
+        FR-013) while processing continues.
+        """
+        # Arrange
+        unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(),
+            market=mainstream_market,
+            db_manager=unreachable_db,
+        )
+
+        # Act
+        try:
+            with caplog.at_level(logging.WARNING):
+                await pipeline.process_trade(sample_trade)
+        finally:
+            await unreachable_db.dispose_async()
+
+        # Assert
         assert "Failed to persist risk assessment" in caplog.text
+
+    async def test_persistence_failure_does_not_break_pipeline_check_3(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unreachable database is observable and never crashes trade processing.
+
+        The wallet/funding write failure is logged; the risk-assessment write failure
+        is additionally counted and surfaced as last_error (pipeline-lifecycle §5,
+        FR-013) while processing continues.
+        """
+        # Arrange
+        unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(),
+            market=mainstream_market,
+            db_manager=unreachable_db,
+        )
+
+        # Act
+        try:
+            with caplog.at_level(logging.WARNING):
+                await pipeline.process_trade(sample_trade)
+        finally:
+            await unreachable_db.dispose_async()
+
+        # Assert
         assert pipeline.stats.trades_processed == 1
+
+    async def test_persistence_failure_does_not_break_pipeline_check_4(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unreachable database is observable and never crashes trade processing.
+
+        The wallet/funding write failure is logged; the risk-assessment write failure
+        is additionally counted and surfaced as last_error (pipeline-lifecycle §5,
+        FR-013) while processing continues.
+        """
+        # Arrange
+        unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(),
+            market=mainstream_market,
+            db_manager=unreachable_db,
+        )
+
+        # Act
+        try:
+            with caplog.at_level(logging.WARNING):
+                await pipeline.process_trade(sample_trade)
+        finally:
+            await unreachable_db.dispose_async()
+
+        # Assert
         assert pipeline.stats.errors == 1
+
+    async def test_persistence_failure_does_not_break_pipeline_check_5(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unreachable database is observable and never crashes trade processing.
+
+        The wallet/funding write failure is logged; the risk-assessment write failure
+        is additionally counted and surfaced as last_error (pipeline-lifecycle §5,
+        FR-013) while processing continues.
+        """
+        # Arrange
+        unreachable_db = DatabaseManager(UNREACHABLE_DATABASE_URL, async_mode=True)
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(),
+            market=mainstream_market,
+            db_manager=unreachable_db,
+        )
+
+        # Act
+        try:
+            with caplog.at_level(logging.WARNING):
+                await pipeline.process_trade(sample_trade)
+        finally:
+            await unreachable_db.dispose_async()
+
+        # Assert
         assert "Failed to persist risk assessment" in (pipeline.stats.last_error or "")
 
-    async def test_duplicate_funding_transfers_are_skipped(
+    async def test_duplicate_funding_transfers_are_skipped_check_1(
         self,
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
@@ -241,6 +574,7 @@ class TestPipelinePersistence:
         funded_chain: TransferLogIndex,
     ) -> None:
         """Processing the same trade twice should not duplicate funding transfer rows."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -249,9 +583,62 @@ class TestPipelinePersistence:
             db_manager=db_manager,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade)
         await pipeline.process_trade(sample_trade)
 
+        # Assert
         assert len(await _funding_rows(async_engine)) == 1
+
+    async def test_duplicate_funding_transfers_are_skipped_check_2(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        async_engine: AsyncEngine,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """Processing the same trade twice should not duplicate funding transfer rows."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+        await pipeline.process_trade(sample_trade)
+
+        # Assert
         assert len(await _wallet_rows(async_engine)) == 1
+
+    async def test_duplicate_funding_transfers_are_skipped_check_3(
+        self,
+        test_settings: Settings,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        sample_trade: TradeEvent,
+        mainstream_market: MarketMetadata,
+        funded_chain: TransferLogIndex,
+    ) -> None:
+        """Processing the same trade twice should not duplicate funding transfer rows."""
+        # Arrange
+        pipeline = await wire_pipeline(
+            test_settings,
+            redis=fake_redis,
+            eth=_fresh_wallet_eth(funded_chain),
+            market=mainstream_market,
+            db_manager=db_manager,
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+        await pipeline.process_trade(sample_trade)
+
+        # Assert
         assert pipeline.stats.errors == 0
