@@ -751,3 +751,50 @@ async def test_wallet_profile_persists_usdc_balance(
 
     # Assert
     assert [row.usdc_balance for row in rows] == [Decimal("5000000")]
+
+
+async def test_wallet_profile_persists_first_seen_timestamp(
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+    sample_trade: TradeEvent,
+    mainstream_market: MarketMetadata,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    from datetime import UTC, datetime
+
+    from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
+    from polymarket_insider_tracker.profiler.models import WalletProfile
+
+    first_seen = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    profile = WalletProfile(
+        address=WALLET,
+        nonce=2,
+        first_seen=first_seen,
+        age_hours=1.5,
+        is_fresh=True,
+        total_tx_count=2,
+        matic_balance=Decimal("1"),
+        usdc_balance=Decimal("5"),
+        fresh_threshold=5,
+    )
+
+    async def fixed_profile(*_args: object, **_kwargs: object) -> WalletProfile:
+        return profile
+
+    monkeypatch.setattr(WalletAnalyzer, "analyze", fixed_profile)
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=_fresh_wallet_eth(),
+        market=mainstream_market,
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(sample_trade)
+    rows = await _wallet_rows(async_engine)
+
+    # Assert
+    assert [row.first_seen_at for row in rows] == [first_seen.replace(tzinfo=None)]
