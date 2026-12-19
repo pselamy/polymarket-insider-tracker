@@ -14,10 +14,8 @@ enforcing wrapper or permission to run the pipeline against external services.
   optional fallback URL unless RPC handles are supplied. Both the client and the
   provider may retry, so counting only calls to `PolygonClient` is insufficient.
 - The production metadata sync also uses `ClobClient` for initial and cache-miss
-  market retrieval. That client defaults to `clob.polymarket.com`, a destination
-  outside the requested allow-list, and uses synchronous work in a thread. Refusing
-  that traffic can degrade metadata sync and needs explicit offline coverage. It
-  must never silently bypass the guard.
+  market retrieval. That client defaults to `clob.polymarket.com` and uses
+  synchronous work in a thread. Its requests must never bypass the guard.
 - The production dispatcher constructs enabled Discord and Telegram channels from
   settings. A guard must prevent real-channel configuration from reaching the
   dispatcher and route captured alerts exclusively to its own loopback listener.
@@ -42,8 +40,8 @@ redirects, and reserve a budget slot for each actual send.
 
 The locked `py_clob_client` creates a module-level synchronous `httpx.Client`.
 Guarding only newly constructed asynchronous HTTPX clients would leave that
-client outside the boundary. The harness must explicitly prevent CLOB sends and
-prove this in an offline test, including calls made in worker threads.
+client outside the boundary. The harness substitutes guarded metadata reads and
+refuses other CLOB methods, including calls made in worker threads.
 
 The product's component-installation surface makes substitutions possible, but
 does not itself confine process egress. A complete design still needs a
