@@ -596,3 +596,36 @@ async def test_batch_delivers_each_original_alert() -> None:
 
     # Assert
     assert channel.deliveries == alerts
+
+
+@pytest.mark.asyncio
+async def test_join_consumes_guard_failure() -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([])
+    guard = asyncio.create_task(_failed_send())
+    dispatcher._abandoned_guards.add(guard)
+    guard.add_done_callback(dispatcher._abandoned_guards.discard)
+
+    # Act
+    await dispatcher.join_abandoned_sends()
+
+    # Assert
+    assert guard.done()
+
+
+@pytest.mark.asyncio
+async def test_abandoned_send_logs_deadline(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")], send_deadline_seconds=2)
+    task = asyncio.create_task(asyncio.sleep(100, result=True))
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher._abandon_send("alerts", task, "wallet", "market", None)
+    await dispatcher.join_abandoned_sends()
+
+    # Assert
+    assert caplog.messages == [
+        "Send to alerts exceeded the 2.0s deadline and resists cancellation; classifying it"
+        " ambiguous and guarding its delivery claim until it terminates"
+    ]
