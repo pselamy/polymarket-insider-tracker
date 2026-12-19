@@ -3016,6 +3016,7 @@ class TestIngestionComponentTruthfulness:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """A quiet market's empty page proves reachability; the source is up."""
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -3026,8 +3027,10 @@ class TestIngestionComponentTruthfulness:
             poll_clock=clock,
         )
         poller = _required(pipeline.poller)
+        # Assert the installed poller before exercising its lifecycle.
         assert poller is not None
 
+        # Act
         await pipeline.start()
         try:
             await run_until(lambda: poller.seconds_since_last_success is not None)
@@ -3039,6 +3042,7 @@ class TestIngestionComponentTruthfulness:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """A quiet market's empty page proves reachability; the source is up."""
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -3050,6 +3054,7 @@ class TestIngestionComponentTruthfulness:
         )
         poller = _required(pipeline.poller)
 
+        # Act
         await pipeline.start()
         try:
             await run_until(lambda: poller.seconds_since_last_success is not None)
@@ -3057,6 +3062,7 @@ class TestIngestionComponentTruthfulness:
         finally:
             await pipeline.stop()
 
+        # Assert
         assert component.status == "up"
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_1(
@@ -3066,14 +3072,17 @@ class TestIngestionComponentTruthfulness:
         not from the request-start timestamp of a failed attempt."""
         from tests.fakes import server_error
 
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
         pipeline = await wire_pipeline(
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
+        # Assert the installed poller before exercising its cycle.
         assert pipeline.poller is not None
 
+        # Act
         await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
@@ -3084,6 +3093,7 @@ class TestIngestionComponentTruthfulness:
         not from the request-start timestamp of a failed attempt."""
         from tests.fakes import server_error
 
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
@@ -3091,9 +3101,11 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
+        # Act
         await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
+        # Assert
         assert _required(pipeline.poller).state is IngestionState.DEGRADED
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_3(
@@ -3103,6 +3115,7 @@ class TestIngestionComponentTruthfulness:
         not from the request-start timestamp of a failed attempt."""
         from tests.fakes import server_error
 
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
@@ -3110,9 +3123,11 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
+        # Act
         await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
+        # Assert
         assert _required(pipeline.poller).status.last_acquisition_at is not None
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_4(
@@ -3122,6 +3137,7 @@ class TestIngestionComponentTruthfulness:
         not from the request-start timestamp of a failed attempt."""
         from tests.fakes import server_error
 
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
@@ -3129,9 +3145,11 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
+        # Act
         await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
+        # Assert
         assert pipeline.health_monitor.last_acquisition_time is None
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_5(
@@ -3141,6 +3159,7 @@ class TestIngestionComponentTruthfulness:
         not from the request-start timestamp of a failed attempt."""
         from tests.fakes import server_error
 
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         server.fail_next(server_error(), times=8)
@@ -3148,9 +3167,11 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
+        # Act
         await _required(pipeline.poller).run_cycle()
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "down"
 
 
