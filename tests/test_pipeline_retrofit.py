@@ -537,6 +537,7 @@ async def test_metadata_failure_is_recorded_and_logged(
     monkeypatch.setattr(MarketMetadataSync, "start", fail_sync)
     monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
     pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline.record_processing_error("earlier error")
 
     # Act
     with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__):
@@ -547,7 +548,40 @@ async def test_metadata_failure_is_recorded_and_logged(
     # Assert
     errors = [record.getMessage() for record in caplog.records if record.levelno == logging.ERROR]
     assert (pipeline.stats.errors, pipeline.stats.last_error, errors) == (
-        1,
+        2,
         "metadata unavailable",
         ["Metadata sync error: metadata unavailable"],
     )
+
+
+async def test_stopping_pipeline_logs_metadata_cancellation(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import asyncio
+    import logging
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+    from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync
+
+    started = asyncio.Event()
+
+    async def wait_for_cancellation(_sync: MarketMetadataSync) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    async def skip_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(MarketMetadataSync, "start", wait_for_cancellation)
+    monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await asyncio.wait_for(started.wait(), timeout=1)
+        await pipeline.stop()
+
+    # Assert
+    assert "Metadata sync task cancelled" in caplog.messages
