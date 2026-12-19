@@ -1,42 +1,94 @@
 """Focused regression coverage for pipeline evaluation evidence."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
+from typing import cast
 
-from hypothesis import given
+import pytest
+from fakeredis import FakeAsyncRedis
+from hypothesis import given, settings
 from hypothesis import strategies as st
+from sqlalchemy.ext.asyncio import AsyncEngine
 
-from polymarket_insider_tracker.detector.detector_config import default_detector_config
-from polymarket_insider_tracker.detector.evaluation import DetectorError, TradeEvidence
-from polymarket_insider_tracker.pipeline import _run_detector, _signal_bundle
-from tests.integration._journey_harness import make_sample_trade_event
-
-
-@given(st.datetimes(timezones=st.just(UTC)))
-def test_signal_bundle_retains_evidence(evaluated_at: datetime) -> None:
-    # Arrange
-    evidence = TradeEvidence(evaluated_at, default_detector_config())
-    trade = make_sample_trade_event()
-
-    # Act
-    bundle = _signal_bundle(trade, evidence)
-
-    # Assert
-    assert bundle.evidence is evidence
+import polymarket_insider_tracker.pipeline as pipeline_module
+from polymarket_insider_tracker.detector.models import RiskAssessment
+from polymarket_insider_tracker.detector.scorer import RiskScorer, SignalBundle
+from polymarket_insider_tracker.pipeline_components import PipelineComponents
+from polymarket_insider_tracker.storage.database import DatabaseManager
+from tests.fakes import FailingDetector, FakeEth, Substitutes, make_test_settings, wire_pipeline
+from tests.integration._journey_harness import make_sample_trade_event, persisted_assessments
 
 
-async def test_detector_failure_records_exception_class() -> None:
-    # Arrange
-    trade = make_sample_trade_event()
+class EvidenceScorer(RiskScorer):
+    """Record the evidence passed through the public pipeline scoring boundary."""
 
-    async def fail() -> int:
-        raise ValueError("unavailable")
+    def __init__(self) -> None:
+        super().__init__()
+        self.bundle: SignalBundle | None = None
 
-    # Act
-    _, error = await _run_detector("size_anomaly", trade, fail())
+    async def assess(self, bundle: SignalBundle) -> RiskAssessment:
+        self.bundle = bundle
+        return await super().assess(bundle)
 
-    # Assert
-    assert error == DetectorError(
-        "size_anomaly",
-        "ValueError",
-        f"size anomaly detection failed for trade {trade.trade_id}: unavailable",
+
+@given(
+    st.datetimes(
+        min_value=datetime(2020, 1, 1), max_value=datetime(2030, 1, 1), timezones=st.just(UTC)
     )
+)
+@settings(max_examples=20, deadline=None)
+async def test_signal_bundle_retains_evidence(evaluated_at: datetime) -> None:
+    # Arrange
+    scorer = EvidenceScorer()
+    trade = make_sample_trade_event()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pipeline_module, "system_clock", lambda: evaluated_at)
+        pipeline = await wire_pipeline(
+            make_test_settings(persist_assessments=False),
+            redis=FakeAsyncRedis(),
+            eth=FakeEth(transaction_count=0),
+        )
+        pipeline.install_components(
+            replace(cast(PipelineComponents, pipeline.components), risk_scorer=scorer)
+        )
+
+        # Act
+        await pipeline.process_trade(trade)
+
+    # Assert
+    assert (
+        scorer.bundle is not None
+        and scorer.bundle.evidence is not None
+        and scorer.bundle.evidence.evaluated_at == evaluated_at
+    )
+
+
+async def test_detector_failure_records_exception_class(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    import json
+
+    trade = make_sample_trade_event()
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+        substitutes=Substitutes(
+            fresh_detector=FailingDetector(RuntimeError("unavailable")),
+            size_detector=FailingDetector(ValueError("unavailable")),
+        ),
+    )
+
+    # Act
+    await pipeline.process_trade(trade)
+    rows = await persisted_assessments(async_engine)
+    document = json.loads(rows[0].scoring_config or "{}")
+
+    # Assert
+    assert document["detector_failures"][1] == {
+        "detector": "size_anomaly",
+        "error_class": "ValueError",
+        "message": f"size anomaly detection failed for trade {trade.trade_id}: unavailable",
+    }
