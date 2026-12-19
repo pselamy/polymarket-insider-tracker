@@ -1,10 +1,13 @@
 """Focused dispatcher behavior and mutation regression tests."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher
+from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, CircuitBreakerState
+from tests.fakes import FakeAlertChannel
 
 
 @pytest.mark.parametrize(
@@ -47,3 +50,66 @@ def test_disposition_is_invariant_under_channel_order(statuses: list[str]) -> No
 
     # Assert
     assert disposition == AlertDispatcher._compute_disposition(reversed_statuses)
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        ("success_count", 0),
+        ("failure_count", 0),
+        ("channel_results", {"first": False, "second": False}),
+        ("channel_statuses", {"first": "dry_run", "second": "dry_run"}),
+        ("disposition", "dry_run"),
+        ("dry_run", True),
+    ],
+)
+def test_dry_run_result_fields(field: str, expected: object) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("first"), FakeAlertChannel("second")])
+
+    # Act
+    result = dispatcher._create_dry_run_result()
+
+    # Assert
+    assert getattr(result, field) == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        ("failure_count", 0),
+        ("is_open", False),
+        ("half_open_attempts", 0),
+        ("last_failure_time", None),
+    ],
+)
+def test_success_resets_each_circuit_field(field: str, expected: object) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(4, datetime.now(UTC), True, 2)
+
+    # Act
+    dispatcher._record_success("alerts")
+
+    # Assert
+    assert getattr(dispatcher._circuit_state["alerts"], field) == expected
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "attempts", "expected"),
+    [(30, 0, False), (120, 2, True), (120, 3, False)],
+)
+def test_open_circuit_requires_recovery_time_and_available_attempt(
+    elapsed: int, attempts: int, expected: bool
+) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(
+        5, datetime.now(UTC) - timedelta(seconds=elapsed), True, attempts
+    )
+
+    # Act
+    result = dispatcher._should_attempt("alerts")
+
+    # Assert
+    assert result is expected
