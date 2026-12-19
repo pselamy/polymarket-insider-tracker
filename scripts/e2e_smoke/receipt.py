@@ -9,6 +9,14 @@ from scripts.e2e_smoke.journal import Journal
 from scripts.e2e_smoke.policy import CAPS
 
 
+def _outcome(record: dict[str, object]) -> str:
+    if record.get("error") == "interrupted":
+        return "interrupted reservations"
+    if "error" in record:
+        return "failed attempts"
+    return "completed responses"
+
+
 def request_summary(directory: Path) -> dict[str, dict[str, int]]:
     """Export and classify reservations, including interrupted requests."""
     Journal.export(directory)
@@ -25,10 +33,5 @@ def request_summary(directory: Path) -> dict[str, dict[str, int]]:
         record = json.loads(line)
         counts = totals[record["destination"]]
         counts["reservations"] += 1
-        if record.get("error") == "interrupted":
-            counts["interrupted reservations"] += 1
-        elif "error" in record:
-            counts["failed attempts"] += 1
-        else:
-            counts["completed responses"] += 1
+        counts[_outcome(record)] += 1
     return totals

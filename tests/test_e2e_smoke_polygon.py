@@ -35,3 +35,15 @@ async def test_polygon_web3_request_is_recorded(tmp_path: Path) -> None:
 
     records = (tmp_path / "e" / "attempts.jsonl").read_text().splitlines()
     assert (result, [json.loads(row)["destination"] for row in records]) == (2, ["polygon"])
+
+
+def test_polygon_disables_ccip() -> None:
+    assert GuardedPolygonProvider.global_ccip_read_enabled is False
+
+
+@pytest.mark.asyncio
+async def test_polygon_refuses_batches() -> None:
+    async with httpx.AsyncClient() as client:
+        provider = GuardedPolygonProvider(client, "https://polygon-rpc.com/")
+        with pytest.raises(NotImplementedError):
+            await provider.make_batch_request([])
