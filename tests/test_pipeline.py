@@ -1898,16 +1898,19 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
             test_settings, redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
+        # Assert: installation exposes the poller.
         assert pipeline.poller is not None
         from tests.fakes import terminal
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_2(
@@ -1915,6 +1918,7 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -1924,8 +1928,10 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
+        # Assert
         assert _required(pipeline.poller).state is IngestionState.FAILED
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_3(
@@ -1933,6 +1939,7 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -1942,8 +1949,10 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
+        # Assert
         assert pipeline.stats.errors == 1
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_4(
@@ -1951,6 +1960,7 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -1960,8 +1970,10 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
+        # Assert
         assert pipeline.stats.last_error is not None
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_5(
@@ -1969,6 +1981,7 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -1978,8 +1991,10 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
+        # Assert
         assert "401" in _required(pipeline.stats.last_error)
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_6(
@@ -1987,6 +2002,7 @@ class TestIngestionWiring:
         test_settings: Settings,
         fake_redis: FakeAsyncRedis,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = FakeV2TradesServer(clock=clock)
         pipeline = await wire_pipeline(
@@ -1996,8 +2012,10 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
+        # Act
         await _required(pipeline.poller).run_cycle()
 
+        # Assert
         assert pipeline.state is PipelineState.STOPPED
 
 
