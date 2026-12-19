@@ -529,6 +529,7 @@ class TestOnTrade:
         self, test_settings: Settings, fake_redis: FakeAsyncRedis, sample_trade_event: TradeEvent
     ) -> None:
         """Both detectors must be in flight at once; sequential execution would deadlock."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -536,14 +537,17 @@ class TestOnTrade:
             substitutes=Substitutes(detectors_together=True),
         )
 
+        # Act
         await asyncio.wait_for(pipeline.process_trade(sample_trade_event), timeout=1.0)
 
+        # Assert
         assert pipeline.stats.trades_processed == 1
 
     async def test_on_trade_runs_detectors_in_parallel_check_2(
         self, test_settings: Settings, fake_redis: FakeAsyncRedis, sample_trade_event: TradeEvent
     ) -> None:
         """Both detectors must be in flight at once; sequential execution would deadlock."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -551,8 +555,10 @@ class TestOnTrade:
             substitutes=Substitutes(detectors_together=True),
         )
 
+        # Act
         await asyncio.wait_for(pipeline.process_trade(sample_trade_event), timeout=1.0)
 
+        # Assert
         assert pipeline.stats.errors == 0
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_1(
@@ -564,6 +570,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -572,9 +579,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert "fresh wallet detection failed" in caplog.text
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_2(
@@ -586,6 +595,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -594,9 +604,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.trades_processed == 1
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_3(
@@ -608,6 +620,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -616,9 +629,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.errors == 1
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_4(
@@ -630,6 +645,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -638,9 +654,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.last_error is not None
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_5(
@@ -652,6 +670,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -660,9 +679,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert "Detector error" in _required(pipeline.stats.last_error)
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_6(
@@ -674,6 +695,7 @@ class TestOnTrade:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failing detector is counted and exposed while the other signal still scores."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -682,9 +704,11 @@ class TestOnTrade:
             substitutes=Substitutes(fresh_detector=FailingDetector(RuntimeError("Detector error"))),
         )
 
+        # Act
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.signals_generated == 1
 
     async def test_all_detector_failures_persist_skip_disposition_check_1(
