@@ -268,3 +268,49 @@ async def test_ingestion_health_records_last_success_time(monkeypatch: pytest.Mo
 
     # Assert
     assert pipeline.health_monitor.last_acquisition_time == observed_at.timestamp()
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+async def test_below_threshold_persists_disposition_and_dry_run(
+    dry_run: bool,
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.8, dry_run=dry_run),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+    rows = await persisted_assessments(async_engine)
+
+    # Assert
+    assert [(row.delivery_disposition, row.dry_run) for row in rows] == [
+        ("below_threshold", dry_run)
+    ]
+
+
+async def test_below_threshold_debug_log_includes_trade_and_score(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+
+    trade = make_sample_trade_event()
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False, alert_threshold=0.8),
+        redis=fake_redis,
+        eth=FakeEth(),
+    )
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger=pipeline_module.__name__):
+        await pipeline.process_trade(trade)
+
+    # Assert
+    assert f"Trade {trade.trade_id} below alert threshold (score=0.12)" in caplog.messages
