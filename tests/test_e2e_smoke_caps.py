@@ -41,9 +41,13 @@ async def test_attempt_cap_includes_failed_responses_and_stays_closed(
     )
     async with httpx.AsyncClient(transport=guard) as client:
         for _ in range(CAPS[name]):
-            await client.request(method, url)
+            await client.request(
+                method, url, json={"jsonrpc": "2.0", "method": "test", "params": []}
+            )
         for _ in range(2):
             with pytest.raises(Refused):
-                await client.request(method, url)
+                await client.request(
+                    method, url, json={"jsonrpc": "2.0", "method": "test", "params": []}
+                )
 
     assert len(seen) == CAPS[name]

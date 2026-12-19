@@ -3,13 +3,30 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
+from typing import cast
 
 import httpx
 from scripts.e2e_smoke.journal import Journal
-from scripts.e2e_smoke.policy import Budget, destination
+from scripts.e2e_smoke.policy import Budget, Refused, destination
+
+
+def require_json_rpc(body: bytes) -> None:
+    """Refuse Polygon POST bodies that are not individual JSON-RPC calls."""
+    try:
+        value = json.loads(body)
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise Refused("invalid JSON-RPC body") from exc
+    if not isinstance(value, dict):
+        raise Refused("invalid JSON-RPC body")
+    value = cast(dict[str, object], value)
+    if value.get("jsonrpc") != "2.0" or not isinstance(value.get("method"), str):
+        raise Refused("invalid JSON-RPC body")
+    if not isinstance(value.get("params"), (list, dict)):
+        raise Refused("invalid JSON-RPC body")
 
 
 class Evidence:
@@ -53,6 +70,8 @@ class GuardedTransport(httpx.AsyncBaseTransport):
         """Reserve before invoking the inner transport and record its result."""
         name = destination(request.method, str(request.url), self._polygon_url)
         body = await request.aread()
+        if name == "polygon":
+            require_json_rpc(body)
         self._budget.reserve(name)
         record: dict[str, object] = {
             "time": datetime.now(UTC).isoformat(),

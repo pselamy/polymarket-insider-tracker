@@ -43,6 +43,18 @@ async def test_guard_refuses_unlisted_host_before_transport(tmp_path: Path) -> N
 
 
 @pytest.mark.asyncio
+async def test_guard_refuses_non_json_rpc_polygon_post(tmp_path: Path) -> None:
+    transport = httpx.MockTransport(lambda _request: pytest.fail("unexpected send"))
+    guard = GuardedTransport(
+        Budget(), Evidence(tmp_path / "evidence"), POLYGON, _test_transport=transport
+    )
+
+    async with httpx.AsyncClient(transport=guard) as client:
+        with pytest.raises(Refused, match="JSON-RPC"):
+            await client.post(POLYGON, content=b"not json")
+
+
+@pytest.mark.asyncio
 async def test_guard_records_transport_failure(tmp_path: Path) -> None:
     def fail(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("offline", request=request)
