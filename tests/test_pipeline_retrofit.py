@@ -359,6 +359,31 @@ async def test_ingestion_health_reports_missing_poller() -> None:
     )
 
 
+async def test_ingestion_health_reads_durable_terminal_reason(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.storage.models import PipelineTerminalErrorModel
+    from tests.fakes import FakeV2TradesServer
+
+    async with db_manager.get_async_session() as session:
+        session.add(PipelineTerminalErrorModel(reason="durable failure", worker="trade_poller"))
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+        trades=FakeV2TradesServer(),
+    )
+    pipeline.enter_terminal_state()
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["ingestion"].last_error == "durable failure"
+
+
 async def test_ingestion_health_reports_stopped_poller() -> None:
     # Arrange
     from polymarket_insider_tracker.ingestor.health import ComponentStatus
@@ -588,6 +613,31 @@ async def test_no_channel_dispatch_persists_absent_channel_statuses(
 
     # Assert
     assert [row.delivery_channels for row in rows] == [None]
+
+
+async def test_assessment_without_evidence_persists_detector_configuration(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    class EvidenceFreeScorer(RiskScorer):
+        async def assess(self, bundle: SignalBundle) -> RiskAssessment:
+            return replace(await super().assess(bundle), evidence=None)
+
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+    )
+    components = cast(PipelineComponents, pipeline.components)
+    pipeline.install_components(replace(components, risk_scorer=EvidenceFreeScorer()))
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+    rows = await persisted_assessments(async_engine)
+
+    # Assert
+    assert len(rows) == 1 and rows[0].scoring_config is not None
 
 
 async def test_failed_pending_assessment_does_not_attempt_delivery_update(
@@ -954,6 +1004,7 @@ async def test_restart_rebuilds_owned_components(monkeypatch: pytest.MonkeyPatch
     [
         "Starting trade poller...",
         "Starting metadata sync service in the background...",
+        "Stopping trade poller...",
         "Trade poller error: poller unavailable",
     ],
 )
