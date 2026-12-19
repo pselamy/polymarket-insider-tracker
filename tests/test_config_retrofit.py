@@ -98,19 +98,24 @@ def test_blank_health_host_error_is_actionable() -> None:
         _nonblank_health_host("   ")
 
 
-def test_websocket_warning_points_to_its_caller() -> None:
+def test_websocket_warning_points_to_its_caller(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
     import warnings
 
     from polymarket_insider_tracker.config import _warn_about_deprecated_websocket_url
 
+    levels: list[int] = []
+
+    def capture_warning(_message: object, _category: type[Warning], *, stacklevel: int = 1) -> None:
+        levels.append(stacklevel)
+
+    monkeypatch.setattr(warnings, "warn", capture_warning)
+
     # Act
-    with warnings.catch_warnings(record=True) as recorded:
-        warnings.simplefilter("always")
-        _warn_about_deprecated_websocket_url("wss://example.test")
+    _warn_about_deprecated_websocket_url("wss://example.test")
 
     # Assert
-    assert recorded[0].filename == __file__
+    assert levels == [2]
 
 
 def test_default_summary_contains_every_public_field(monkeypatch: pytest.MonkeyPatch) -> None:
