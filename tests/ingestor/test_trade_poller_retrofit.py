@@ -847,6 +847,7 @@ async def test_start_while_running_warns(
     fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
+    caplog.set_level(logging.WARNING)
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
     sleeping = asyncio.Event()
