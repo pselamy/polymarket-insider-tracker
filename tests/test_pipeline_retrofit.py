@@ -513,3 +513,41 @@ async def test_health_bind_failure_logs_configured_address(
     assert (
         "Failed to bind health server on port 12345, host 127.0.0.2: bind failed" in caplog.messages
     )
+
+
+async def test_metadata_failure_is_recorded_and_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import asyncio
+    import logging
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+    from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync
+
+    failed = asyncio.Event()
+
+    async def fail_sync(_sync: MarketMetadataSync) -> None:
+        failed.set()
+        raise ValueError("metadata unavailable")
+
+    async def skip_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(MarketMetadataSync, "start", fail_sync)
+    monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+
+    # Act
+    with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await asyncio.wait_for(failed.wait(), timeout=1)
+        await pipeline.stop()
+
+    # Assert
+    errors = [record.getMessage() for record in caplog.records if record.levelno == logging.ERROR]
+    assert (pipeline.stats.errors, pipeline.stats.last_error, errors) == (
+        1,
+        "metadata unavailable",
+        ["Metadata sync error: metadata unavailable"],
+    )
