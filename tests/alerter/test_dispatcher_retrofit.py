@@ -599,18 +599,41 @@ async def test_batch_delivers_each_original_alert() -> None:
 
 
 @pytest.mark.asyncio
-async def test_join_consumes_guard_failure() -> None:
+async def test_join_consumes_guard_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
     dispatcher = AlertDispatcher([])
     guard = asyncio.create_task(_failed_send())
     dispatcher._abandoned_guards.add(guard)
     guard.add_done_callback(dispatcher._abandoned_guards.discard)
+    original_gather = asyncio.gather
+
+    def gather_guards(*tasks: asyncio.Task[None], return_exceptions: bool) -> object:
+        if not tasks:
+            raise RuntimeError("join did not wait for its guards")
+        return original_gather(*tasks, return_exceptions=return_exceptions)
+
+    monkeypatch.setattr(dispatcher_module.asyncio, "gather", gather_guards)
 
     # Act
     await dispatcher.join_abandoned_sends()
 
     # Assert
     assert guard.done()
+
+
+@pytest.mark.asyncio
+async def test_finished_abandoned_guard_is_removed() -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    task = asyncio.create_task(asyncio.sleep(100, result=True))
+
+    # Act
+    dispatcher._abandon_send("alerts", task, "wallet", "market", None)
+    await asyncio.gather(*dispatcher._abandoned_guards)
+    await asyncio.sleep(0)
+
+    # Assert
+    assert dispatcher.abandoned_send_count == 0
 
 
 @pytest.mark.asyncio
