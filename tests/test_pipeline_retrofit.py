@@ -139,3 +139,59 @@ async def test_redis_health_reports_ping_failure(monkeypatch: pytest.MonkeyPatch
     assert components["redis"] == ComponentStatus(
         status="down", last_error="simulated ping failure"
     )
+
+
+async def test_database_health_reports_missing_manager() -> None:
+    # Arrange
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["database"].last_error == "Database manager not initialized"
+
+
+async def test_database_health_reports_query_latency(
+    monkeypatch: pytest.MonkeyPatch, db_manager: DatabaseManager
+) -> None:
+    # Arrange
+    from itertools import cycle
+    from types import SimpleNamespace
+
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), db_manager=db_manager
+    )
+    readings = cycle([10.0, 11.23456])
+    monkeypatch.setattr(
+        pipeline_module, "time", SimpleNamespace(perf_counter=lambda: next(readings))
+    )
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert (components["database"].status, components["database"].latency_ms) == ("up", 1234.56)
+
+
+async def test_database_health_reports_query_failure(
+    monkeypatch: pytest.MonkeyPatch, db_manager: DatabaseManager
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+
+    def fail_session(_manager: DatabaseManager) -> None:
+        raise ValueError("simulated database failure")
+
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), db_manager=db_manager
+    )
+    monkeypatch.setattr(DatabaseManager, "get_async_session", fail_session)
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["database"] == ComponentStatus(
+        status="down", last_error="simulated database failure"
+    )
