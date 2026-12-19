@@ -18,6 +18,7 @@ from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.pipeline import Pipeline
 from polymarket_insider_tracker.storage.database import DatabaseManager
 from polymarket_insider_tracker.storage.models import RiskAssessmentModel
+from polymarket_insider_tracker.storage.repos import RiskAssessmentRepository
 from tests.fakes import FakeAlertChannel, FakeEth, make_test_settings, wire_pipeline
 from tests.integration._journey_harness import make_sample_trade_event, market_for_trade
 from tests.integration._journey_harness import persisted_assessments as _persisted_rows
@@ -86,6 +87,42 @@ async def persistence_failure_result(
 
 
 class TestPersistAssessment:
+    async def test_delivery_update_failure_reports_reason(
+        self,
+        fake_redis: FakeAsyncRedis,
+        db_manager: DatabaseManager,
+        sample_trade: TradeEvent,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # Arrange
+        async def fail_update(
+            self: RiskAssessmentRepository,
+            assessment_id: str,
+            *,
+            delivery_disposition: str,
+            delivery_channels: str | None,
+            dry_run: bool,
+        ) -> bool:
+            _ = self, assessment_id, delivery_disposition, delivery_channels, dry_run
+            raise RuntimeError("delivery update unavailable")
+
+        monkeypatch.setattr(RiskAssessmentRepository, "update_delivery", fail_update)
+        pipeline = await wire_pipeline(
+            make_test_settings(persist_assessments=True, alert_threshold=0.1),
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=2),
+            market=market_for_trade(sample_trade, "science"),
+            db_manager=db_manager,
+            channels=[FakeAlertChannel("discord")],
+        )
+
+        # Act
+        await pipeline.process_trade(sample_trade)
+
+        # Assert
+        assert "delivery update unavailable" in caplog.text
+
     async def test_delivered_channel_status_is_persisted(
         self,
         fake_redis: FakeAsyncRedis,
