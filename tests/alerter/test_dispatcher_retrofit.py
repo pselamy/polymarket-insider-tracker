@@ -744,6 +744,8 @@ async def test_abandoned_guard_renews_on_quarter_ttl(monkeypatch: pytest.MonkeyP
     async def record_wait(
         tasks: set[asyncio.Task[bool]], *, timeout: float | None = None
     ) -> tuple[set[asyncio.Task[bool]], set[asyncio.Task[bool]]]:
+        if intervals:
+            raise RuntimeError("completed send was waited on again")
         intervals.append(timeout)
         return await original_wait(tasks, timeout=timeout)
 
