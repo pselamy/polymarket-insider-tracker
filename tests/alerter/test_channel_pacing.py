@@ -118,9 +118,33 @@ def pacing_alert() -> FormattedAlert:
 class TestRateLimitWindow:
     """The local sliding window paces each channel's sends before any request."""
 
+    @pytest.mark.usefixtures("recorded_sleeps")
     @pytest.mark.asyncio
     @pytest.mark.parametrize("kind", ["discord", "telegram"])
-    async def test_full_window_waits_until_the_oldest_request_expires(
+    @pytest.mark.parametrize("send_index", [0, 1, 2])
+    async def test_full_window_send_succeeds(
+        self,
+        kind: str,
+        send_index: int,
+        pacing_alert: FormattedAlert,
+        pacing_clock: _PacingClock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
+        )
+
+        results = [await channel.send(pacing_alert)]
+        pacing_clock.advance(50.0)
+        results.append(await channel.send(pacing_alert))
+        pacing_clock.advance(5.0)
+        results.append(await channel.send(pacing_alert))
+
+        assert results[send_index] is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_full_window_sleep(
         self,
         kind: str,
         pacing_alert: FormattedAlert,
@@ -128,25 +152,67 @@ class TestRateLimitWindow:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A full window delays the next send by exactly the oldest windowed
-        request's remaining seconds, and the delayed send is still delivered."""
-        harness = ChannelHarness(kind)
-        channel, server = harness.prepared(
+        channel, server = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
-        assert await channel.send(pacing_alert) is True
+        results = [await channel.send(pacing_alert)]
         pacing_clock.advance(50.0)
-        assert await channel.send(pacing_alert) is True
+        results.append(await channel.send(pacing_alert))
         pacing_clock.advance(5.0)
-        assert await channel.send(pacing_alert) is True
+        results.append(await channel.send(pacing_alert))
 
         assert recorded_sleeps == [5.0]
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_full_window_request_count(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        pacing_clock: _PacingClock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
+        )
+
+        results = [await channel.send(pacing_alert)]
+        pacing_clock.advance(50.0)
+        results.append(await channel.send(pacing_alert))
+        pacing_clock.advance(5.0)
+        results.append(await channel.send(pacing_alert))
+
         assert len(server.requests) == 3
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    @pytest.mark.parametrize("send_index", [0, 1, 2])
+    async def test_expired_window_send_succeeds(
+        self,
+        kind: str,
+        send_index: int,
+        pacing_alert: FormattedAlert,
+        pacing_clock: _PacingClock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
+        )
+
+        results = [await channel.send(pacing_alert)]
+        pacing_clock.advance(30.0)
+        results.append(await channel.send(pacing_alert))
+        pacing_clock.advance(31.0)
+        results.append(await channel.send(pacing_alert))
+
+        assert results[send_index] is True
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("kind", ["discord", "telegram"])
-    async def test_expired_window_slots_do_not_delay_the_next_send(
+    async def test_expired_window_sleep(
         self,
         kind: str,
         pacing_alert: FormattedAlert,
@@ -154,20 +220,38 @@ class TestRateLimitWindow:
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A window that is full by count but whose requests have all expired
-        no longer delays a send: no sleep is recorded and delivery proceeds."""
-        harness = ChannelHarness(kind)
-        channel, server = harness.prepared(
+        channel, server = ChannelHarness(kind).prepared(
             monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
         )
 
-        assert await channel.send(pacing_alert) is True
+        results = [await channel.send(pacing_alert)]
         pacing_clock.advance(30.0)
-        assert await channel.send(pacing_alert) is True
+        results.append(await channel.send(pacing_alert))
         pacing_clock.advance(31.0)
-        assert await channel.send(pacing_alert) is True
+        results.append(await channel.send(pacing_alert))
 
         assert recorded_sleeps == []
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_expired_window_request_count(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        pacing_clock: _PacingClock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch, rate_limit_per_minute=2, max_retries=1, retry_delay=0.0
+        )
+
+        results = [await channel.send(pacing_alert)]
+        pacing_clock.advance(30.0)
+        results.append(await channel.send(pacing_alert))
+        pacing_clock.advance(31.0)
+        results.append(await channel.send(pacing_alert))
+
         assert len(server.requests) == 3
 
     @pytest.mark.asyncio
@@ -187,8 +271,25 @@ class TestRateLimitWindow:
 
         assert recorded_sleeps == []
 
+    @pytest.mark.usefixtures("recorded_sleeps")
     @pytest.mark.asyncio
     async def test_rate_limit_log_names_the_channel_and_the_wait(
+        self,
+        pacing_clock: _PacingClock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The debug line carries the channel label and the two-decimal wait."""
+        window = RateLimitWindow(limit_per_minute=1, label="probe")
+        caplog.set_level(logging.DEBUG, logger="polymarket_insider_tracker.alerter.channels.pacing")
+
+        await window.wait_for_slot()
+        pacing_clock.advance(10.0)
+        await window.wait_for_slot()
+
+        assert [r.getMessage() for r in caplog.records] == ["probe rate limit hit, waiting 50.00s"]
+
+    @pytest.mark.asyncio
+    async def test_rate_limit_log_scenario_waits_fifty_seconds(
         self,
         pacing_clock: _PacingClock,
         recorded_sleeps: list[float],
@@ -202,7 +303,6 @@ class TestRateLimitWindow:
         pacing_clock.advance(10.0)
         await window.wait_for_slot()
 
-        assert [r.getMessage() for r in caplog.records] == ["probe rate limit hit, waiting 50.00s"]
         assert recorded_sleeps == [50.0]
 
 
@@ -210,19 +310,16 @@ class TestRetryBackoff:
     """The backoff between attempts doubles the base delay and never sleeps
     after the final permitted attempt."""
 
+    @pytest.mark.usefixtures("recorded_sleeps")
     @pytest.mark.asyncio
     @pytest.mark.parametrize("kind", ["discord", "telegram"])
-    async def test_backoff_doubles_between_attempts_and_skips_after_the_last(
+    async def test_backoff_fails(
         self,
         kind: str,
         pacing_alert: FormattedAlert,
-        recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Three permitted attempts with a base delay of 0.5 sleep 0.5 then 1.0
-        across three failed attempts, and the final attempt sleeps never."""
-        harness = ChannelHarness(kind)
-        channel, server = harness.prepared(
+        channel, server = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=3,
@@ -233,22 +330,59 @@ class TestRetryBackoff:
         result = await channel.send(pacing_alert)
 
         assert result is False
-        assert recorded_sleeps == [0.5, 1.0]
-        assert len(server.requests) == 3
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("kind", ["discord", "telegram"])
-    async def test_single_attempt_never_backs_off(
+    async def test_backoff_sleeps(
         self,
         kind: str,
         pacing_alert: FormattedAlert,
         recorded_sleeps: list[float],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """With one permitted attempt there is no retry to space out: no sleep,
-        exactly one request, confirmed failure."""
-        harness = ChannelHarness(kind)
-        channel, server = harness.prepared(
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch,
+            rate_limit_per_minute=30,
+            max_retries=3,
+            retry_delay=0.5,
+            network_error=httpx.ConnectError("connect failed"),
+        )
+
+        await channel.send(pacing_alert)
+
+        assert recorded_sleeps == [0.5, 1.0]
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_backoff_request_count(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch,
+            rate_limit_per_minute=30,
+            max_retries=3,
+            retry_delay=0.5,
+            network_error=httpx.ConnectError("connect failed"),
+        )
+
+        await channel.send(pacing_alert)
+
+        assert len(server.requests) == 3
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_single_attempt_fails(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
             monkeypatch,
             rate_limit_per_minute=30,
             max_retries=1,
@@ -259,5 +393,45 @@ class TestRetryBackoff:
         result = await channel.send(pacing_alert)
 
         assert result is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_single_attempt_sleeps(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        recorded_sleeps: list[float],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch,
+            rate_limit_per_minute=30,
+            max_retries=1,
+            retry_delay=0.5,
+            network_error=httpx.ConnectError("connect failed"),
+        )
+
+        await channel.send(pacing_alert)
+
         assert recorded_sleeps == []
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind", ["discord", "telegram"])
+    async def test_single_attempt_request_count(
+        self,
+        kind: str,
+        pacing_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, server = ChannelHarness(kind).prepared(
+            monkeypatch,
+            rate_limit_per_minute=30,
+            max_retries=1,
+            retry_delay=0.5,
+            network_error=httpx.ConnectError("connect failed"),
+        )
+
+        await channel.send(pacing_alert)
+
         assert len(server.requests) == 1
