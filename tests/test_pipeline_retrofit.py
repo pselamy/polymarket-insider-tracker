@@ -472,7 +472,10 @@ async def test_alert_logs_wallet_and_score(
     assert f"{prefix}: wallet={trade.wallet_address[:10]}..., score=0.12" in caplog.messages
 
 
-async def test_successful_alerts_accumulate_across_wallets(fake_redis: FakeAsyncRedis) -> None:
+@pytest.mark.parametrize("field", ["alerts_sent", "signals_generated"])
+async def test_successful_alerts_accumulate_across_wallets(
+    fake_redis: FakeAsyncRedis, field: str
+) -> None:
     # Arrange
     from tests.fakes import FakeAlertChannel
 
@@ -490,7 +493,20 @@ async def test_successful_alerts_accumulate_across_wallets(fake_redis: FakeAsync
     await pipeline.process_trade(second_trade)
 
     # Assert
-    assert pipeline.stats.alerts_sent == 2
+    assert getattr(pipeline.stats, field) == 2
+
+
+async def test_processed_trade_timestamp_is_utc() -> None:
+    # Arrange
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+    trade = make_sample_trade_event()
+
+    # Act
+    await pipeline.process_trade(trade)
+    timestamp = pipeline.stats.last_trade_time
+
+    # Assert
+    assert timestamp is not None and timestamp.tzinfo is UTC
 
 
 def test_database_manager_is_absent_before_installation() -> None:
@@ -735,8 +751,11 @@ async def test_restart_rebuilds_owned_components(monkeypatch: pytest.MonkeyPatch
     assert len(builds) == 2
 
 
+@pytest.mark.parametrize(
+    "message", ["Starting trade poller...", "Trade poller error: poller unavailable"]
+)
 async def test_trade_poller_failure_logs_diagnostic(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, message: str
 ) -> None:
     # Arrange
     import asyncio
@@ -762,13 +781,13 @@ async def test_trade_poller_failure_logs_diagnostic(
     )
 
     # Act
-    with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__):
+    with caplog.at_level(logging.DEBUG, logger=pipeline_module.__name__):
         await pipeline.start()
         await asyncio.wait_for(failed.wait(), timeout=1)
         await pipeline.stop()
 
     # Assert
-    assert "Trade poller error: poller unavailable" in caplog.messages
+    assert message in caplog.messages
 
 
 async def test_crashed_trade_poller_persists_worker_identity(
