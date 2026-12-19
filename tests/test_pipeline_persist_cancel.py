@@ -11,6 +11,7 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from polymarket_insider_tracker.storage.database import DatabaseManager
+from polymarket_insider_tracker.storage.models import RiskAssessmentModel
 from tests.fakes import FakeAlertChannel, FakeEth, make_test_settings, wire_pipeline
 from tests.integration._journey_harness import (
     make_sample_trade_event,
@@ -50,9 +51,9 @@ class _GatedWriteDatabaseManager(DatabaseManager):
                 await self.release.wait()
 
 
-async def test_cancelled_trade_still_persists_the_scored_assessment(
+async def _cancel_during_persistence(
     fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
-) -> None:
+) -> tuple[list[RiskAssessmentModel], FakeAlertChannel]:
     trade = make_sample_trade_event()
     database = _GatedWriteDatabaseManager(async_engine, PENDING_ASSESSMENT_SESSION)
     channel = FakeAlertChannel("discord")
@@ -76,7 +77,43 @@ async def test_cancelled_trade_still_persists_the_scored_assessment(
         await processing
 
     rows = await persisted_assessments(async_engine)
+    return list(rows), channel
+
+
+async def test_cancelled_trade_persists_unrecorded_disposition(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    rows, _ = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert [row.delivery_disposition for row in rows] == ["unrecorded"]
+
+
+async def test_cancelled_trade_persists_alert_decision(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    rows, _ = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert rows[0].should_alert is True
-    # The cancelled task stops before any delivery work.
+
+
+async def test_cancelled_trade_does_not_deliver(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    _, channel = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert channel.deliveries == []
