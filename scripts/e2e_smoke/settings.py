@@ -1,0 +1,20 @@
+"""Validate settings before starting the guarded pipeline."""
+
+from __future__ import annotations
+
+from urllib.parse import urlsplit
+
+from polymarket_insider_tracker.config import Settings
+
+
+def require_loopback(url: str, name: str) -> None:
+    if urlsplit(url).hostname not in {"127.0.0.1", "::1"}:
+        raise ValueError(f"{name} must use a numeric loopback address")
+
+
+def validate_settings(settings: Settings) -> None:
+    """Reject configurations that could escape the guarded request paths."""
+    if settings.polygon.fallback_rpc_url is not None:
+        raise ValueError("POLYGON_FALLBACK_RPC_URL must be unset")
+    require_loopback(settings.redis.url, "Redis")
+    require_loopback(settings.database.url, "database")
