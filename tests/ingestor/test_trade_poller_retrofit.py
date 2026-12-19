@@ -485,6 +485,7 @@ async def test_invalid_row_diagnostics_are_bounded_and_identify_fields(
     fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
+    caplog.set_level(logging.WARNING)
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
     poller = build_poller(
