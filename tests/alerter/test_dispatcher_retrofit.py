@@ -263,6 +263,23 @@ class UnavailableReadsRedis(DelegatingRedis):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("wallet", "market"), [("", "market"), ("wallet", "")])
+async def test_missing_identity_skips_suppression_read(
+    wallet: str, market: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableReadsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._check_channel_suppression("alerts", wallet, market)
+
+    # Assert
+    assert caplog.messages == []
+
+
+@pytest.mark.asyncio
 async def test_suppression_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture) -> None:
     # Arrange
     history = AlertHistory(UnavailableReadsRedis(FakeAsyncRedis()))
@@ -275,5 +292,32 @@ async def test_suppression_failure_logs_delivery_risk(caplog: pytest.LogCaptureF
     # Assert
     assert caplog.messages == [
         "Deduplication check unavailable for alerts (read unavailable); attempting delivery,"
+        " a duplicate is possible"
+    ]
+
+
+class UnavailableClaimsRedis(DelegatingRedis):
+    """Simulate a Redis write outage at the claim boundary."""
+
+    async def set(
+        self, name: str, value: str, *, ex: int | None = None, nx: bool = False
+    ) -> object:
+        _ = name, value, ex, nx
+        raise ConnectionError("write unavailable")
+
+
+@pytest.mark.asyncio
+async def test_claim_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableClaimsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._claim_channel("alerts", "wallet", "market")
+
+    # Assert
+    assert caplog.messages == [
+        "Delivery claim unavailable for alerts (write unavailable); attempting delivery,"
         " a duplicate is possible"
     ]
