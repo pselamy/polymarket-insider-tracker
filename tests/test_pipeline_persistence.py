@@ -694,9 +694,7 @@ async def test_wallet_profile_persists_native_balance(
     assert [row.matic_balance for row in rows] == [Decimal("1000000000000000000")]
 
 
-@pytest.mark.parametrize("expected", [WALLET, "wallet insert unavailable"])
 async def test_wallet_persistence_failure_identifies_address_and_reason(
-    expected: str,
     fake_redis: FakeAsyncRedis,
     db_manager: DatabaseManager,
     sample_trade: TradeEvent,
@@ -725,7 +723,31 @@ async def test_wallet_persistence_failure_identifies_address_and_reason(
 
     # Assert
     assert any(
-        expected in record.getMessage()
-        and "Failed to persist wallet/funding data" in record.message
+        record.getMessage()
+        == f"Failed to persist wallet/funding data for {WALLET}: wallet insert unavailable"
         for record in caplog.records
     )
+
+
+async def test_wallet_profile_persists_usdc_balance(
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    async_engine: AsyncEngine,
+    sample_trade: TradeEvent,
+    mainstream_market: MarketMetadata,
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=fake_redis,
+        eth=_fresh_wallet_eth(),
+        market=mainstream_market,
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(sample_trade)
+    rows = await _wallet_rows(async_engine)
+
+    # Assert
+    assert [row.usdc_balance for row in rows] == [Decimal("5000000")]
