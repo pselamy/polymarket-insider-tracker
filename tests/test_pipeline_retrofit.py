@@ -548,6 +548,45 @@ async def test_no_channel_dispatch_persists_absent_channel_statuses(
     assert [row.delivery_channels for row in rows] == [None]
 
 
+async def test_failed_pending_assessment_does_not_attempt_delivery_update(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.storage.repos import RiskAssessmentDTO, RiskAssessmentRepository
+
+    original_insert = RiskAssessmentRepository.insert
+    first_attempt = True
+
+    async def fail_first_insert(
+        repository: RiskAssessmentRepository, dto: RiskAssessmentDTO
+    ) -> RiskAssessmentDTO:
+        nonlocal first_attempt
+        if first_attempt:
+            first_attempt = False
+            raise RuntimeError("initial write failed")
+        return await original_insert(repository, dto)
+
+    async def fail_update(
+        _repository: RiskAssessmentRepository, *_args: object, **_kwargs: object
+    ) -> bool:
+        raise RuntimeError("unexpected delivery update")
+
+    monkeypatch.setattr(RiskAssessmentRepository, "insert", fail_first_insert)
+    monkeypatch.setattr(RiskAssessmentRepository, "update_delivery", fail_update)
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+
+    # Assert
+    assert pipeline.stats.errors == 1
+
+
 def test_database_manager_is_absent_before_installation() -> None:
     # Arrange
     pipeline = pipeline_module.Pipeline(make_test_settings())
