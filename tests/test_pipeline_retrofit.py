@@ -683,3 +683,30 @@ async def test_stopping_pipeline_logs_trade_poller_cancellation(
 
     # Assert
     assert "Trade poller task cancelled" in caplog.messages
+
+
+async def test_stop_reports_failed_terminal_write() -> None:
+    # Arrange
+    import asyncio
+
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline = NoBackgroundServicesPipeline(settings)
+    pipeline.install_components(cast(PipelineComponents, source.components))
+
+    async def fail_write() -> None:
+        raise RuntimeError("write unavailable")
+
+    await pipeline.start()
+    pipeline.terminal_writes.add(asyncio.create_task(fail_write()))
+
+    # Act
+    await pipeline.stop()
+
+    # Assert
+    assert (pipeline.stats.errors, pipeline.stats.last_error) == (
+        1,
+        "Failed to persist terminal error: write unavailable",
+    )
