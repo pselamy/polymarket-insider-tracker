@@ -53,6 +53,7 @@ async def run_worker(settings: Settings, directory: Path) -> None:
     settings = isolated_settings(settings)
     clients = guarded_clients(directory, settings.polygon.rpc_url)
     counters = Counters(directory)
+    clients.clob.on_refusal = lambda: counters.record("clob refusals")
     capture = AlertCapture(directory)
     await capture.start()
     pipeline = Pipeline(settings, dry_run=False)

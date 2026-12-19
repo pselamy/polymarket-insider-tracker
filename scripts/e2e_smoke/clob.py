@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from threading import Lock
 from typing import NoReturn
 
@@ -16,6 +17,7 @@ class RefusedClob(ClobClient):
     def __init__(self) -> None:
         self._refusals = 0
         self._lock = Lock()
+        self.on_refusal: Callable[[], None] | None = None
 
     @property
     def refusals(self) -> int:
@@ -25,6 +27,8 @@ class RefusedClob(ClobClient):
     def _refuse(self) -> NoReturn:
         with self._lock:
             self._refusals += 1
+            if self.on_refusal is not None:
+                self.on_refusal()
         raise Refused("CLOB destination has zero budget")
 
     def get_markets(self, active_only: bool = True) -> NoReturn:

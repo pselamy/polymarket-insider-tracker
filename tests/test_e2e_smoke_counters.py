@@ -12,4 +12,4 @@ def test_counts_survive_a_new_reader(tmp_path: Path) -> None:
 
     result = Counters.summary(tmp_path)
 
-    assert result == {"trades ingested": 1, "assessments scored": 1}
+    assert result == {"trades ingested": 1, "assessments scored": 1, "clob refusals": 0}
