@@ -8,71 +8,66 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import SecretStr
 
-from polymarket_insider_tracker.config import (
-    _reject_bool_float,
-    _reject_bool_int,
-    _validate_http_url,
-    _validate_redis_url,
-    _validate_webhook_url_secret,
-    _validate_websocket_url,
-    websocket_deprecation_message,
-)
+import polymarket_insider_tracker.config as config_module
+from polymarket_insider_tracker.config import websocket_deprecation_message
 
 
 @pytest.mark.parametrize(
     ("validator", "value", "message"),
     [
         (
-            _validate_http_url,
+            "_validate_http_url",
             "http://host/ bad",
             "RPC URL contains raw whitespace, control, or quote/angle characters",
         ),
-        (_validate_http_url, "ftp://host", "RPC URL must be an HTTP(S) endpoint"),
-        (_validate_http_url, "http:///path", "RPC URL must include a valid hostname"),
-        (_validate_http_url, "http://host:no", "RPC URL has an invalid port"),
+        ("_validate_http_url", "ftp://host", "RPC URL must be an HTTP(S) endpoint"),
+        ("_validate_http_url", "http:///path", "RPC URL must include a valid hostname"),
+        ("_validate_http_url", "http://host:no", "RPC URL has an invalid port"),
         (
-            _validate_http_url,
+            "_validate_http_url",
             "http://ws:secret@host",
             "RPC URL contains a malformed nested scheme in its host component",
         ),
         (
-            _validate_redis_url,
+            "_validate_redis_url",
             "redis://host/ bad",
             "REDIS_URL contains raw whitespace, control, or quote/angle characters",
         ),
-        (_validate_redis_url, "http://host", "REDIS_URL must start with redis://"),
-        (_validate_redis_url, "redis:///path", "REDIS_URL must include a valid hostname"),
-        (_validate_redis_url, "redis://host:no", "REDIS_URL has an invalid port"),
-        (_validate_websocket_url, "http://host", "WebSocket URL must start with ws:// or wss://"),
-        (_validate_websocket_url, "ws://host/#part", "WebSocket URL must not contain a fragment"),
+        ("_validate_redis_url", "http://host", "REDIS_URL must start with redis://"),
+        ("_validate_redis_url", "redis:///path", "REDIS_URL must include a valid hostname"),
+        ("_validate_redis_url", "redis://host:no", "REDIS_URL has an invalid port"),
+        ("_validate_websocket_url", "http://host", "WebSocket URL must start with ws:// or wss://"),
+        ("_validate_websocket_url", "ws://host/#part", "WebSocket URL must not contain a fragment"),
         (
-            _validate_websocket_url,
+            "_validate_websocket_url",
             "ws://host/path/http://other",
             "WebSocket URL contains a malformed nested scheme in its host component",
         ),
         (
-            _validate_webhook_url_secret,
+            "_validate_webhook_url_secret",
             SecretStr("https://host/ bad"),
             "DISCORD_WEBHOOK_URL contains raw whitespace, control, or quote/angle characters",
         ),
-        (_reject_bool_int, True, "value must be an integer, not boolean"),
-        (_reject_bool_float, True, "value must be a float, not boolean"),
+        ("_reject_bool_int", True, "value must be an integer, not boolean"),
+        ("_reject_bool_float", True, "value must be a float, not boolean"),
     ],
 )
 def test_validation_errors_identify_the_failure(
-    validator: Callable[[object], object], value: object, message: str
+    validator: str, value: object, message: str
 ) -> None:
     # Arrange
     expected = f"^{re.escape(message)}$"
+    validate: Callable[[object], object] = getattr(config_module, validator)
     # Act / Assert
     with pytest.raises(ValueError, match=expected):
-        validator(value)
+        validate(value)
 
 
-@given(st.integers())
-def test_integer_validator_preserves_non_boolean_integers(value: int) -> None:
+@pytest.mark.parametrize("validator_name", ["_reject_bool_int"])
+@given(value=st.integers())
+def test_integer_validator_preserves_non_boolean_integers(value: int, validator_name: str) -> None:
     # Arrange / Act
-    result = _reject_bool_int(value)
+    result = getattr(config_module, validator_name)(value)
     # Assert
     assert result == value
 
@@ -89,20 +84,24 @@ def test_websocket_deprecation_message_lists_replacements() -> None:
     )
 
 
-def test_blank_health_host_error_is_actionable() -> None:
+@pytest.mark.parametrize("validator_name", ["_nonblank_health_host"])
+def test_blank_health_host_error_is_actionable(validator_name: str) -> None:
     # Arrange
-    from polymarket_insider_tracker.config import _nonblank_health_host
+    validator = getattr(config_module, validator_name)
 
     # Act / Assert
     with pytest.raises(ValueError, match="^HEALTH_HOST must not be blank$"):
-        _nonblank_health_host("   ")
+        validator("   ")
 
 
-def test_websocket_warning_points_to_its_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("warning_name", ["_warn_about_deprecated_websocket_url"])
+def test_websocket_warning_points_to_its_caller(
+    monkeypatch: pytest.MonkeyPatch, warning_name: str
+) -> None:
     # Arrange
     import warnings
 
-    from polymarket_insider_tracker.config import _warn_about_deprecated_websocket_url
+    warn = getattr(config_module, warning_name)
 
     levels: list[int] = []
 
@@ -112,7 +111,7 @@ def test_websocket_warning_points_to_its_caller(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(warnings, "warn", capture_warning)
 
     # Act
-    _warn_about_deprecated_websocket_url("wss://example.test")
+    warn("wss://example.test")
 
     # Assert
     assert levels == [2]
