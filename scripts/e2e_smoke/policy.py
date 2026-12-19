@@ -9,7 +9,8 @@ from __future__ import annotations
 from threading import Lock
 from urllib.parse import urlsplit
 
-CAPS = {"trades": 1000, "gamma": 200, "polygon": 2000}
+CLOB_CAP = 300
+CAPS = {"trades": 1000, "gamma": 200, "polygon": 2000, "clob": CLOB_CAP}
 
 
 class Refused(ValueError):
@@ -48,6 +49,12 @@ def destination(method: str, url: str, polygon_url: str) -> str:
         return "trades"
     if parsed.netloc == "gamma-api.polymarket.com" and method == "GET":
         return "gamma"
+    if parsed.netloc == "clob.polymarket.com" and method == "GET":
+        parts = parsed.path.split("/")
+        if parsed.path == "/simplified-markets" or (
+            len(parts) == 3 and parts[1] == "markets" and bool(parts[2])
+        ):
+            return "clob"
     if _polygon_destination(method, url, polygon_url):
         return "polygon"
     raise Refused("destination is not allowed")

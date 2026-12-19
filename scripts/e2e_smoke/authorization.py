@@ -20,7 +20,7 @@ class Authorization:
     def __post_init__(self) -> None:
         if not self.reference.strip():
             raise ValueError("authorization reference is required")
-        if self.request_budget != 3200:
-            raise ValueError("request budget must be 3200")
+        if self.request_budget != 3500:
+            raise ValueError("request budget must be 3500")
         if not math.isfinite(self.minutes) or self.minutes <= 0:
             raise ValueError("minutes must be finite and positive")

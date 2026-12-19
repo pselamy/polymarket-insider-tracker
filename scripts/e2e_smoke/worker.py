@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 from collections.abc import Callable
 from pathlib import Path
@@ -54,7 +55,7 @@ async def run_worker(
 ) -> None:
     """Run the actual pipeline over injected clients and a local-only alert channel."""
     settings = isolated_settings(settings)
-    clients = guarded_clients(directory, settings.polygon.rpc_url)
+    clients = guarded_clients(directory, settings.polygon.rpc_url, asyncio.get_running_loop())
     counters = Counters(directory, on_counter_failure)
     clients.clob.on_refusal = lambda: counters.record("clob refusals")
     capture = AlertCapture(directory)

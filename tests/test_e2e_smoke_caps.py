@@ -16,6 +16,7 @@ from scripts.e2e_smoke.policy import CAPS, Budget, Refused
     [
         ("trades", "GET", "https://data-api.polymarket.com/v2/trades"),
         ("gamma", "GET", "https://gamma-api.polymarket.com/markets"),
+        ("clob", "GET", "https://clob.polymarket.com/simplified-markets"),
         ("polygon", "POST", "https://polygon-rpc.com/"),
     ],
 )

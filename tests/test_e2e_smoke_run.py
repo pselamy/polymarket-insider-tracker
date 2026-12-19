@@ -36,17 +36,19 @@ def test_summary_reads_persisted_counts(tmp_path: Path) -> None:
     assert (summary["trades ingested"], summary["alerts captured"]) == (1, 1)
 
 
-def test_summary_discloses_metadata_limitation(tmp_path: Path) -> None:
+def test_summary_does_not_claim_clob_is_refused(tmp_path: Path) -> None:
+    # Arrange / Act
     summary = build_summary(tmp_path, 0)
 
-    assert "initial metadata sync fails" in str(summary["limitations"])
+    # Assert
+    assert "initial metadata sync fails" not in str(summary)
 
 
 def test_runner_refuses_wrong_budget_before_creating_output(tmp_path: Path) -> None:
     import pytest
 
     directory = tmp_path / "output"
-    with pytest.raises(ValueError, match="3200"):
+    with pytest.raises(ValueError, match="3500"):
         main(
             [
                 "--output-dir",
@@ -70,6 +72,6 @@ def test_runner_refuses_existing_output_directory(tmp_path: Path) -> None:
                 "--authorization-reference",
                 "test",
                 "--request-budget",
-                "3200",
+                "3500",
             ]
         )
