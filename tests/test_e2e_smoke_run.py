@@ -51,3 +51,19 @@ def test_runner_refuses_wrong_budget_before_creating_output(tmp_path: Path) -> N
                 "1",
             ]
         )
+
+
+def test_runner_refuses_existing_output_directory(tmp_path: Path) -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="output directory"):
+        main(
+            [
+                "--output-dir",
+                str(tmp_path),
+                "--authorization-reference",
+                "test",
+                "--request-budget",
+                "3200",
+            ]
+        )

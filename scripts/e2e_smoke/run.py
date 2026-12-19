@@ -59,6 +59,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args, remainder = parser.parse_known_args(argv)
     authorization = parse_authorization(remainder)
     directory: Path = args.output_dir
+    if directory.exists():
+        raise ValueError("output directory must not already exist")
     seconds = authorization.minutes * 60
     process = multiprocessing.get_context("spawn").Process(
         target=_worker, args=(directory, seconds)
