@@ -28,30 +28,62 @@ async def _running_run(redis: FakeAsyncRedis, port: int) -> tuple[Pipeline, asyn
 async def test_run_returns_once_the_pipeline_is_stopped(
     fake_redis: FakeAsyncRedis, unused_tcp_port: int
 ) -> None:
+    # Arrange
     pipeline, runner = await _running_run(fake_redis, unused_tcp_port)
 
+    # Act
     await pipeline.stop()
     await asyncio.wait_for(runner, timeout=2.0)
 
+    # Assert
     assert pipeline.state is PipelineState.STOPPED
 
 
-async def test_cancelled_run_stops_the_pipeline_and_returns(
+async def test_cancelled_run_returns_without_cancellation(
     fake_redis: FakeAsyncRedis, unused_tcp_port: int
 ) -> None:
-    pipeline, runner = await _running_run(fake_redis, unused_tcp_port)
+    # Arrange
+    _, runner = await _running_run(fake_redis, unused_tcp_port)
 
+    # Act
     runner.cancel()
     await asyncio.wait_for(runner, timeout=2.0)
 
+    # Assert
     assert runner.cancelled() is False
+
+
+async def test_cancelled_run_stops_the_pipeline(
+    fake_redis: FakeAsyncRedis, unused_tcp_port: int
+) -> None:
+    # Arrange
+    pipeline, runner = await _running_run(fake_redis, unused_tcp_port)
+
+    # Act
+    runner.cancel()
+    await asyncio.wait_for(runner, timeout=2.0)
+
+    # Assert
     assert pipeline.state is PipelineState.STOPPED
 
 
-async def test_run_without_an_armed_stop_signal_stops_at_once() -> None:
+async def test_run_without_an_armed_stop_signal_leaves_no_stop_event() -> None:
+    # Arrange
     pipeline = NothingStartedPipeline(make_test_settings())
 
+    # Act
     await asyncio.wait_for(pipeline.run(), timeout=2.0)
 
+    # Assert
     assert pipeline.stop_event is None
+
+
+async def test_run_without_an_armed_stop_signal_stops_at_once() -> None:
+    # Arrange
+    pipeline = NothingStartedPipeline(make_test_settings())
+
+    # Act
+    await asyncio.wait_for(pipeline.run(), timeout=2.0)
+
+    # Assert
     assert pipeline.state is PipelineState.STOPPED
