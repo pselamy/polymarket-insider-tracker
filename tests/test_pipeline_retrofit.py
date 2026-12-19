@@ -625,6 +625,46 @@ async def test_pending_assessment_records_dry_run_before_dispatch(
     assert pending_dry_run == [True]
 
 
+async def test_database_installed_during_delivery_does_not_update_missing_pending_row(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, DispatchResult
+    from polymarket_insider_tracker.alerter.models import FormattedAlert
+    from polymarket_insider_tracker.storage.repos import RiskAssessmentRepository
+
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+    )
+    components = cast(PipelineComponents, pipeline.components)
+    original_dispatch = AlertDispatcher.dispatch
+
+    async def install_database(
+        dispatcher: AlertDispatcher,
+        alert: FormattedAlert,
+        *,
+        assessment: RiskAssessment | None = None,
+    ) -> DispatchResult:
+        pipeline.install_components(replace(components, db_manager=db_manager))
+        return await original_dispatch(dispatcher, alert, assessment=assessment)
+
+    async def fail_update(
+        _repository: RiskAssessmentRepository, *_args: object, **_kwargs: object
+    ) -> bool:
+        raise RuntimeError("unexpected delivery update")
+
+    monkeypatch.setattr(AlertDispatcher, "dispatch", install_database)
+    monkeypatch.setattr(RiskAssessmentRepository, "update_delivery", fail_update)
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+
+    # Assert
+    assert pipeline.stats.errors == 0
+
+
 def test_database_manager_is_absent_before_installation() -> None:
     # Arrange
     pipeline = pipeline_module.Pipeline(make_test_settings())
