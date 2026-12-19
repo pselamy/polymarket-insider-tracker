@@ -3082,25 +3082,32 @@ class TestReadinessRequiresSuccessfulAcquisition:
     async def test_starting_poller_that_never_connected_is_down_check_1(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.STARTING, age=None)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "down"
 
     async def test_starting_poller_that_never_connected_is_down_check_2(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.STARTING, age=None)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert "successful acquisition" in (component.last_error or "")
 
     async def test_degraded_poller_whose_first_request_failed_is_down_check_1(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """The round-4 reproduction: a first-request connection failure stayed ready."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis,
             IngestionState.DEGRADED,
@@ -3109,15 +3116,18 @@ class TestReadinessRequiresSuccessfulAcquisition:
             db_manager,
         )
 
+        # Act
         component = await ingestion_component(pipeline)
         _ready_status, _reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert component.status == "down"
 
     async def test_degraded_poller_whose_first_request_failed_is_down_check_2(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """The round-4 reproduction: a first-request connection failure stayed ready."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis,
             IngestionState.DEGRADED,
@@ -3126,15 +3136,18 @@ class TestReadinessRequiresSuccessfulAcquisition:
             db_manager,
         )
 
+        # Act
         component = await ingestion_component(pipeline)
         _ready_status, _reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert "connection refused" in (component.last_error or "")
 
     async def test_degraded_poller_whose_first_request_failed_is_down_check_3(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """The round-4 reproduction: a first-request connection failure stayed ready."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis,
             IngestionState.DEGRADED,
@@ -3143,15 +3156,18 @@ class TestReadinessRequiresSuccessfulAcquisition:
             db_manager,
         )
 
+        # Act
         _component = await ingestion_component(pipeline)
         ready_status, _reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert ready_status is False
 
     async def test_degraded_poller_whose_first_request_failed_is_down_check_4(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """The round-4 reproduction: a first-request connection failure stayed ready."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis,
             IngestionState.DEGRADED,
@@ -3160,15 +3176,18 @@ class TestReadinessRequiresSuccessfulAcquisition:
             db_manager,
         )
 
+        # Act
         _component = await ingestion_component(pipeline)
         _ready_status, reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert reason == "ingestion_worker_failed"
 
     async def test_degraded_poller_whose_first_request_failed_is_down_check_5(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """The round-4 reproduction: a first-request connection failure stayed ready."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis,
             IngestionState.DEGRADED,
@@ -3177,27 +3196,35 @@ class TestReadinessRequiresSuccessfulAcquisition:
             db_manager,
         )
 
+        # Act
         _component = await ingestion_component(pipeline)
         _ready_status, _reason, components = await pipeline.check_readiness()
 
+        # Assert
         assert components["ingestion"] == "down"
 
     async def test_stale_success_is_down_even_while_state_says_running_check_1(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.RUNNING, age=120.0)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "down"
 
     async def test_stale_success_is_down_even_while_state_says_running_check_2(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.RUNNING, age=120.0)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert "last successful acquisition" in (component.last_error or "")
 
     async def test_stale_success_degraded_source_is_down_not_degraded_check_1(
@@ -3205,12 +3232,15 @@ class TestReadinessRequiresSuccessfulAcquisition:
     ) -> None:
         """An unreachable DEGRADED source (stale success) is distinct from a
         progressing POSSIBLE_DATA_LOSS source (fresh success, covered above)."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis, IngestionState.DEGRADED, "acquisition cycle failed: 503", 600.0
         )
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "down"
 
     async def test_stale_success_degraded_source_is_down_not_degraded_check_2(
@@ -3218,12 +3248,15 @@ class TestReadinessRequiresSuccessfulAcquisition:
     ) -> None:
         """An unreachable DEGRADED source (stale success) is distinct from a
         progressing POSSIBLE_DATA_LOSS source (fresh success, covered above)."""
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis, IngestionState.DEGRADED, "acquisition cycle failed: 503", 600.0
         )
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert "acquisition cycle failed: 503" in (component.last_error or "")
 
 
