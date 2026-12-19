@@ -30,7 +30,9 @@ def test_terminal_transition_sets_error_state() -> None:
     assert pipeline.state is pipeline_module.PipelineState.ERROR
 
 
-@pytest.mark.parametrize("message", ["Resources cleaned up", "Pipeline stopped"])
+@pytest.mark.parametrize(
+    "message", ["Stopping metadata sync...", "Resources cleaned up", "Pipeline stopped"]
+)
 async def test_stop_reports_lifecycle_progress(
     caplog: pytest.LogCaptureFixture, message: str
 ) -> None:
