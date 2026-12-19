@@ -48,6 +48,29 @@ async def test_stop_reports_lifecycle_progress(
     assert message in caplog.messages
 
 
+async def test_start_reuses_installed_components(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    pipeline = NoBackgroundServicesPipeline(settings)
+    pipeline.install_components(cast(PipelineComponents, source.components))
+
+    async def unexpected_build(_settings: object, **_kwargs: object) -> PipelineComponents:
+        raise RuntimeError("installed components must be reused")
+
+    monkeypatch.setattr(pipeline_module, "build_components", unexpected_build)
+
+    # Act
+    await pipeline.start()
+    state = pipeline.state
+    await pipeline.stop()
+
+    # Assert
+    assert state is pipeline_module.PipelineState.RUNNING
+
+
 class EvidenceScorer(RiskScorer):
     """Record the evidence passed through the public pipeline scoring boundary."""
 
