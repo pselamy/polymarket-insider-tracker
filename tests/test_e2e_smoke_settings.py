@@ -1,5 +1,7 @@
 """Offline checks for smoke runner service settings."""
 
+from urllib.parse import urlsplit
+
 import pytest
 from scripts.e2e_smoke.settings import require_loopback
 
@@ -18,4 +20,8 @@ def test_non_numeric_loopback_is_refused(url: str) -> None:
 
 
 def test_numeric_loopback_is_accepted() -> None:
-    assert require_loopback("redis://127.0.0.1:6379", "Redis") is None
+    url = "redis://127.0.0.1:6379"
+
+    require_loopback(url, "Redis")
+
+    assert urlsplit(url).hostname == "127.0.0.1"
