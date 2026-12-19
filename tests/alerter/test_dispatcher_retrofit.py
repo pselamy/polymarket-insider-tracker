@@ -417,3 +417,86 @@ async def test_outcome_failure_logs_duplicate_risk(caplog: pytest.LogCaptureFixt
         "Failed to record delivered outcome for alerts (write unavailable);"
         " a later duplicate delivery is possible"
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("wallet", "market", "token"),
+    [("", "market", "owner"), ("wallet", "", "owner"), ("wallet", "market", None)],
+)
+async def test_incomplete_claim_identity_skips_renewal(
+    wallet: str, market: str, token: str | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._renew_claim("alerts", wallet, market, token)
+
+    # Assert
+    assert caplog.messages == []
+
+
+@pytest.mark.asyncio
+async def test_renewal_failure_logs_reason(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableTransactionsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+
+    # Assert
+    assert caplog.messages == [
+        "Failed to renew delivery claim for alerts (transaction unavailable)"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_renewal_lost_claim_logs_duplicate_risk(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+
+    # Assert
+    assert caplog.messages == [
+        "Delivery claim for alerts changed owner while its send was still running;"
+        " a duplicate delivery is possible"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_renewal_uses_configured_ttl() -> None:
+    # Arrange
+    backend = FakeAsyncRedis()
+    history = AlertHistory(DelegatingRedis(backend))
+    key = history.get_channel_ambiguous_key("alerts", "wallet", "market")
+    await backend.set(key, "owner", ex=20)
+    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+
+    # Act
+    await dispatcher._renew_claim("alerts", "wallet", "market", "owner")
+
+    # Assert
+    assert await backend.ttl(key) == 90
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_outcome_uses_configured_ttl() -> None:
+    # Arrange
+    backend = FakeAsyncRedis()
+    history = AlertHistory(DelegatingRedis(backend))
+    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+
+    # Act
+    await dispatcher._record_channel_outcome("alerts", "ambiguous", "wallet", "market", None)
+
+    # Assert
+    assert await backend.ttl(history.get_channel_ambiguous_key("alerts", "wallet", "market")) == 90
