@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import TypeVar
 
 import aiohttp
 import pytest
@@ -61,6 +62,14 @@ from tests.integration._journey_harness import (
 )
 
 POLL_START = 1_788_983_720.0
+
+T = TypeVar("T")
+
+
+def _required(value: T | None) -> T:
+    if value is None:
+        raise ValueError("Expected configured pipeline component")
+    return value
 
 
 @pytest.fixture
@@ -602,7 +611,7 @@ class TestOnTrade:
         with caplog.at_level(logging.WARNING):
             await pipeline.process_trade(sample_trade_event)
 
-        assert "Detector error" in pipeline.stats.last_error
+        assert "Detector error" in _required(pipeline.stats.last_error)
 
     async def test_on_trade_counts_detector_error_and_still_scores_other_signal_check_6(
         self,
@@ -1252,7 +1261,10 @@ class TestIngestionWiring:
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: pipeline.stats.trades_processed >= 1)
 
-            assert pipeline.metadata_sync.state in {SyncState.STARTING, SyncState.SYNCING}
+            assert _required(pipeline.metadata_sync).state in {
+                SyncState.STARTING,
+                SyncState.SYNCING,
+            }
         finally:
             gate.set()
             await asyncio.wait_for(pipeline.stop(), timeout=2.0)
@@ -1503,7 +1515,7 @@ class TestIngestionWiring:
 
         _poller_stopped = log.index("poller:stopped")
         _metadata_stopping = log.index("metadata:stopping")
-        assert pipeline.poller.state is IngestionState.STOPPED
+        assert _required(pipeline.poller).state is IngestionState.STOPPED
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_1(
         self,
@@ -1696,7 +1708,7 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_2(
         self,
@@ -1712,9 +1724,9 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
-        assert pipeline.poller.state is IngestionState.FAILED
+        assert _required(pipeline.poller).state is IngestionState.FAILED
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_3(
         self,
@@ -1730,7 +1742,7 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
         assert pipeline.stats.errors == 1
 
@@ -1748,7 +1760,7 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
         assert pipeline.stats.last_error is not None
 
@@ -1766,9 +1778,9 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
-        assert "401" in pipeline.stats.last_error
+        assert "401" in _required(pipeline.stats.last_error)
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_6(
         self,
@@ -1784,7 +1796,7 @@ class TestIngestionWiring:
 
         server.fail_next(terminal(401))
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
 
         assert pipeline.state is PipelineState.STOPPED
 
@@ -1821,7 +1833,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         assert first.poller is not None
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -1851,7 +1863,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
 
     async def test_restart_delivers_every_missed_trade_once_and_replays_nothing_check_2(
@@ -1882,7 +1894,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -1913,7 +1925,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         assert second.poller is not None
-        _status = second.poller.status
+        _status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
 
     async def test_restart_delivers_every_missed_trade_once_and_replays_nothing_check_3(
@@ -1944,7 +1956,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        boundary_at_stop = first.poller.status.boundary_time
+        boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -1974,7 +1986,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         assert boundary_at_stop is not None
         _rows = await persisted_assessments(async_engine)
 
@@ -2006,7 +2018,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        boundary_at_stop = first.poller.status.boundary_time
+        boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2036,8 +2048,10 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        status = second.poller.status
-        assert status.boundary_time is not None and status.boundary_time > boundary_at_stop
+        status = _required(second.poller).status
+        assert status.boundary_time is not None and status.boundary_time > _required(
+            boundary_at_stop
+        )
         _rows = await persisted_assessments(async_engine)
 
     async def test_restart_delivers_every_missed_trade_once_and_replays_nothing_check_5(
@@ -2068,7 +2082,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2098,7 +2112,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        status = second.poller.status
+        status = _required(second.poller).status
         assert status.loss_events == ()
         _rows = await persisted_assessments(async_engine)
 
@@ -2130,7 +2144,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2160,7 +2174,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         assert second.stats.trades_processed == 3
         _rows = await persisted_assessments(async_engine)
 
@@ -2192,7 +2206,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2222,7 +2236,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         assert first.stats.trades_processed == 1
         _rows = await persisted_assessments(async_engine)
 
@@ -2254,7 +2268,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2284,7 +2298,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         rows = await persisted_assessments(async_engine)
         assert sorted(row.trade_id for row in rows) == sorted(
             [trade_row(timestamp=0, transaction=9)["transactionHash"]]
@@ -2319,7 +2333,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2349,7 +2363,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        _status = second.poller.status
+        _status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
         assert len(first_channel.deliveries) == 1
 
@@ -2381,7 +2395,7 @@ class TestIngestionRestart:
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
-        _boundary_at_stop = first.poller.status.boundary_time
+        _boundary_at_stop = _required(first.poller).status.boundary_time
 
         clock.advance(120)
         missed = [
@@ -2411,7 +2425,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
-        status = second.poller.status
+        status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
         assert status.counts["emitted"] == 3
 
@@ -2445,7 +2459,7 @@ class TestWorkerSupervision:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
             assert pipeline.state is PipelineState.ERROR
 
-            ready_status, _, components = await pipeline.check_readiness()
+            _ready_status, _, _components = await pipeline.check_readiness()
         finally:
             await pipeline.stop()
 
@@ -2475,7 +2489,7 @@ class TestWorkerSupervision:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
             assert pipeline.stats.errors >= 1
 
-            ready_status, _, components = await pipeline.check_readiness()
+            _ready_status, _, _components = await pipeline.check_readiness()
         finally:
             await pipeline.stop()
 
@@ -2505,7 +2519,7 @@ class TestWorkerSupervision:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
             assert pipeline.health_monitor is not None
 
-            ready_status, _, components = await pipeline.check_readiness()
+            _ready_status, _, _components = await pipeline.check_readiness()
         finally:
             await pipeline.stop()
 
@@ -2534,7 +2548,7 @@ class TestWorkerSupervision:
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
 
-            ready_status, _, components = await pipeline.check_readiness()
+            ready_status, _, _components = await pipeline.check_readiness()
             assert ready_status is False
         finally:
             await pipeline.stop()
@@ -2564,7 +2578,7 @@ class TestWorkerSupervision:
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
 
-            ready_status, _, components = await pipeline.check_readiness()
+            _ready_status, _, components = await pipeline.check_readiness()
             assert components.get("ingestion") == "down"
         finally:
             await pipeline.stop()
@@ -2691,7 +2705,7 @@ class TestIngestionComponentTruthfulness:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
-        ready_status, reason, components = await pipeline.check_readiness()
+        ready_status, _reason, _components = await pipeline.check_readiness()
 
         assert ready_status is True
 
@@ -2701,7 +2715,7 @@ class TestIngestionComponentTruthfulness:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, reason, _components = await pipeline.check_readiness()
 
         assert reason is None
 
@@ -2711,7 +2725,7 @@ class TestIngestionComponentTruthfulness:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, _reason, components = await pipeline.check_readiness()
 
         assert components["ingestion"] == "degraded"
 
@@ -2766,7 +2780,7 @@ class TestIngestionComponentTruthfulness:
             trades=server,
             poll_clock=clock,
         )
-        poller = pipeline.poller
+        poller = _required(pipeline.poller)
         assert poller is not None
 
         await pipeline.start()
@@ -2789,7 +2803,7 @@ class TestIngestionComponentTruthfulness:
             trades=server,
             poll_clock=clock,
         )
-        poller = pipeline.poller
+        poller = _required(pipeline.poller)
 
         await pipeline.start()
         try:
@@ -2815,7 +2829,7 @@ class TestIngestionComponentTruthfulness:
         )
         assert pipeline.poller is not None
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_2(
@@ -2832,10 +2846,10 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
-        assert pipeline.poller.state is IngestionState.DEGRADED
+        assert _required(pipeline.poller).state is IngestionState.DEGRADED
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_3(
         self, fake_redis: FakeAsyncRedis
@@ -2851,10 +2865,10 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
-        assert pipeline.poller.status.last_acquisition_at is not None
+        assert _required(pipeline.poller).status.last_acquisition_at is not None
 
     async def test_failed_acquisition_never_reports_acquisition_freshness_check_4(
         self, fake_redis: FakeAsyncRedis
@@ -2870,7 +2884,7 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
         _component = await ingestion_component(pipeline)
 
         assert pipeline.health_monitor.last_acquisition_time is None
@@ -2889,7 +2903,7 @@ class TestIngestionComponentTruthfulness:
             make_test_settings(), redis=fake_redis, eth=FakeEth(), trades=server, poll_clock=clock
         )
 
-        await pipeline.poller.run_cycle()
+        await _required(pipeline.poller).run_cycle()
         component = await ingestion_component(pipeline)
 
         assert component.status == "down"
@@ -2930,7 +2944,7 @@ class TestReadinessRequiresSuccessfulAcquisition:
         )
 
         component = await ingestion_component(pipeline)
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, _reason, _components = await pipeline.check_readiness()
 
         assert component.status == "down"
 
@@ -2947,7 +2961,7 @@ class TestReadinessRequiresSuccessfulAcquisition:
         )
 
         component = await ingestion_component(pipeline)
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, _reason, _components = await pipeline.check_readiness()
 
         assert "connection refused" in (component.last_error or "")
 
@@ -2964,7 +2978,7 @@ class TestReadinessRequiresSuccessfulAcquisition:
         )
 
         _component = await ingestion_component(pipeline)
-        ready_status, reason, components = await pipeline.check_readiness()
+        ready_status, _reason, _components = await pipeline.check_readiness()
 
         assert ready_status is False
 
@@ -2981,7 +2995,7 @@ class TestReadinessRequiresSuccessfulAcquisition:
         )
 
         _component = await ingestion_component(pipeline)
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, reason, _components = await pipeline.check_readiness()
 
         assert reason == "ingestion_worker_failed"
 
@@ -2998,7 +3012,7 @@ class TestReadinessRequiresSuccessfulAcquisition:
         )
 
         _component = await ingestion_component(pipeline)
-        ready_status, reason, components = await pipeline.check_readiness()
+        _ready_status, _reason, components = await pipeline.check_readiness()
 
         assert components["ingestion"] == "down"
 

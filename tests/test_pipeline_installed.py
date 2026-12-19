@@ -163,12 +163,16 @@ async def test_metadata_sync_installed_before_the_crawl_runs_is_the_one_crawled_
         settings, redis=fake_redis, eth=FakeEth(), state_log=second_log
     )
     components_present = pipeline.components is not None and replacement.metadata_sync is not None
+    metadata_sync = replacement.metadata_sync
+    if metadata_sync is None:
+        raise ValueError("Expected configured metadata sync")
 
     # Act
     await pipeline.start()
     pipeline.install_components(
         dataclasses.replace(
-            cast(PipelineComponents, pipeline.components), metadata_sync=replacement.metadata_sync
+            cast(PipelineComponents, pipeline.components),
+            metadata_sync=metadata_sync,
         )
     )
     try:
