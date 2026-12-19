@@ -1247,11 +1247,13 @@ class TestPipelineLifecycle:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """Should raise error when starting non-stopped pipeline."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port), redis=fake_redis, eth=FakeEth()
         )
         await pipeline.start()
 
+        # Act and assert
         try:
             with pytest.raises(RuntimeError, match="Cannot start pipeline"):
                 await pipeline.start()
@@ -1260,15 +1262,20 @@ class TestPipelineLifecycle:
 
     async def test_stop_when_already_stopped_check_1(self, test_settings: Settings) -> None:
         """Stop should be no-op when already stopped."""
+        # Arrange: test_settings is supplied by the fixture.
+        # Act
         pipeline = Pipeline(test_settings)
+        # Assert
         assert pipeline.state == PipelineState.STOPPED
 
     async def test_stop_when_already_stopped_check_2(self, test_settings: Settings) -> None:
         """Stop should be no-op when already stopped."""
+        # Arrange
         pipeline = Pipeline(test_settings)
 
-        # Should not raise
+        # Act
         await pipeline.stop()
+        # Assert
         assert pipeline.state == PipelineState.STOPPED
 
 
@@ -1279,6 +1286,7 @@ class TestPipelineContextManager:
         self, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Entering the context starts the pipeline and leaving it stops the pipeline."""
+        # Arrange
         pipeline = Pipeline(test_settings)
         transitions: list[str] = []
 
@@ -1291,13 +1299,16 @@ class TestPipelineContextManager:
         monkeypatch.setattr(pipeline, "start", start)
         monkeypatch.setattr(pipeline, "stop", stop)
 
+        # Act
         async with pipeline as entered:
+            # Assert
             assert entered is pipeline
 
     async def test_context_manager_calls_start_and_stop_check_2(
         self, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Entering the context starts the pipeline and leaving it stops the pipeline."""
+        # Arrange
         pipeline = Pipeline(test_settings)
         transitions: list[str] = []
 
@@ -1310,13 +1321,16 @@ class TestPipelineContextManager:
         monkeypatch.setattr(pipeline, "start", start)
         monkeypatch.setattr(pipeline, "stop", stop)
 
+        # Act
         async with pipeline as _entered:
+            # Assert
             assert transitions == ["start"]
 
     async def test_context_manager_calls_start_and_stop_check_3(
         self, test_settings: Settings, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Entering the context starts the pipeline and leaving it stops the pipeline."""
+        # Arrange
         pipeline = Pipeline(test_settings)
         transitions: list[str] = []
 
@@ -1329,9 +1343,11 @@ class TestPipelineContextManager:
         monkeypatch.setattr(pipeline, "start", start)
         monkeypatch.setattr(pipeline, "stop", stop)
 
+        # Act
         async with pipeline as _entered:
             pass
 
+        # Assert
         assert transitions == ["start", "stop"]
 
 
