@@ -143,13 +143,17 @@ async def test_redis_health_reports_ping_failure(monkeypatch: pytest.MonkeyPatch
 
 async def test_database_health_reports_missing_manager() -> None:
     # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+
     pipeline = pipeline_module.Pipeline(make_test_settings())
 
     # Act
     components = await pipeline.health_monitor.evaluate_components()
 
     # Assert
-    assert components["database"].last_error == "Database manager not initialized"
+    assert components["database"] == ComponentStatus(
+        status="down", last_error="Database manager not initialized"
+    )
 
 
 async def test_database_health_reports_query_latency(
@@ -162,7 +166,7 @@ async def test_database_health_reports_query_latency(
     pipeline = await wire_pipeline(
         make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), db_manager=db_manager
     )
-    readings = cycle([10.0, 11.23456])
+    readings = cycle([10.0, 11.234567])
     monkeypatch.setattr(
         pipeline_module, "time", SimpleNamespace(perf_counter=lambda: next(readings))
     )
@@ -171,7 +175,7 @@ async def test_database_health_reports_query_latency(
     components = await pipeline.health_monitor.evaluate_components()
 
     # Assert
-    assert (components["database"].status, components["database"].latency_ms) == ("up", 1234.56)
+    assert (components["database"].status, components["database"].latency_ms) == ("up", 1234.57)
 
 
 async def test_database_health_reports_query_failure(
