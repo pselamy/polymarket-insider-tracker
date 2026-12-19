@@ -9,7 +9,8 @@ from __future__ import annotations
 from threading import Lock
 from urllib.parse import urlsplit
 
-CAPS = {"trades": 1000, "gamma": 200, "polygon": 2000}
+CLOB_CAP = 300
+CAPS = {"trades": 1000, "gamma": 200, "polygon": 2000, "clob": CLOB_CAP}
 
 
 class Refused(ValueError):
@@ -36,18 +37,29 @@ def _validate_url(url: str) -> None:
         raise Refused("invalid destination")
 
 
+def _clob_destination(method: str, host: str, path: str) -> bool:
+    if host != "clob.polymarket.com" or method != "GET":
+        return False
+    parts = path.split("/")
+    return path == "/simplified-markets" or (
+        len(parts) == 3 and parts[1] == "markets" and bool(parts[2])
+    )
+
+
+def _trades_destination(method: str, host: str, path: str) -> bool:
+    return host == "data-api.polymarket.com" and method == "GET" and path == "/v2/trades"
+
+
 def destination(method: str, url: str, polygon_url: str) -> str:
     """Classify an exact HTTPS destination or refuse it before sending."""
     parsed = urlsplit(url)
     _validate_url(url)
-    if (
-        parsed.netloc == "data-api.polymarket.com"
-        and method == "GET"
-        and parsed.path == "/v2/trades"
-    ):
+    if _trades_destination(method, parsed.netloc, parsed.path):
         return "trades"
     if parsed.netloc == "gamma-api.polymarket.com" and method == "GET":
         return "gamma"
+    if _clob_destination(method, parsed.netloc, parsed.path):
+        return "clob"
     if _polygon_destination(method, url, polygon_url):
         return "polygon"
     raise Refused("destination is not allowed")

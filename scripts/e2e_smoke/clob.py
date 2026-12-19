@@ -1,20 +1,30 @@
-"""CLOB substitute with a zero-request budget."""
+"""Guarded CLOB reads using the installed py-clob-client endpoint contract.
+
+GET /simplified-markets starts at next_cursor=MA== and follows next_cursor
+until empty or LTE=. GET /markets/{condition_id} reads one market.
+"""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from threading import Lock
-from typing import NoReturn
+from typing import NoReturn, cast
+from urllib.parse import quote
 
+import httpx
 from scripts.e2e_smoke.policy import Refused
 
 from polymarket_insider_tracker.ingestor.clob_client import ClobClient
+from polymarket_insider_tracker.ingestor.models import Market
 
 
-class RefusedClob(ClobClient):
-    """Never construct or invoke the underlying CLOB client."""
+class GuardedClob(ClobClient):
+    """Use the guarded async client from metadata sync worker threads."""
 
-    def __init__(self) -> None:
+    def __init__(self, client: httpx.AsyncClient, loop: asyncio.AbstractEventLoop) -> None:
+        self._http_client = client
+        self._loop = loop
         self._refusals = 0
         self._lock = Lock()
         self.on_refusal: Callable[[], None] | None = None
@@ -29,15 +39,45 @@ class RefusedClob(ClobClient):
             self._refusals += 1
             if self.on_refusal is not None:
                 self.on_refusal()
-        raise Refused("CLOB destination has zero budget")
+        raise Refused("CLOB method is not allowed")
 
-    def get_markets(self, active_only: bool = True) -> NoReturn:
-        del active_only
-        self._refuse()
+    def _get(self, path: str, params: dict[str, str | None] | None = None) -> object:
+        async def request() -> object:
+            response = await self._http_client.get(
+                f"https://clob.polymarket.com{path}", params=params
+            )
+            response.raise_for_status()
+            return response.json()
 
-    def get_market(self, condition_id: str) -> NoReturn:
-        del condition_id
-        self._refuse()
+        return asyncio.run_coroutine_threadsafe(request(), self._loop).result()
+
+    def get_markets(self, active_only: bool = True) -> list[Market]:
+        markets: list[Market] = []
+        cursor: str | None = "MA=="
+        while True:
+            page, cursor = self._page(cursor, active_only)
+            markets.extend(page)
+            if self._is_cursor_terminal(cursor):
+                return markets
+
+    def _page(self, cursor: str | None, active_only: bool) -> tuple[list[Market], str | None]:
+        response = self._get("/simplified-markets", params={"next_cursor": cursor})
+        if not isinstance(response, dict):
+            raise ValueError("invalid CLOB page")
+        page = cast(dict[str, object], response)
+        markets = self._extract_page_markets(
+            cast(list[dict[str, object]], page["data"]), active_only
+        )
+        next_cursor = page.get("next_cursor")
+        if next_cursor is not None and not isinstance(next_cursor, str):
+            raise ValueError("invalid CLOB cursor")
+        return markets, next_cursor
+
+    def get_market(self, condition_id: str) -> Market:
+        response = self._get(f"/markets/{quote(condition_id, safe='')}")
+        if not isinstance(response, dict):
+            raise ValueError("invalid CLOB market")
+        return Market.from_dict(cast(dict[str, object], response))
 
     def get_orderbook(self, token_id: str) -> NoReturn:
         del token_id

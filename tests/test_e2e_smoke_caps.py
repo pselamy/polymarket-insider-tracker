@@ -16,12 +16,14 @@ from scripts.e2e_smoke.policy import CAPS, Budget, Refused
     [
         ("trades", "GET", "https://data-api.polymarket.com/v2/trades"),
         ("gamma", "GET", "https://gamma-api.polymarket.com/markets"),
+        ("clob", "GET", "https://clob.polymarket.com/simplified-markets"),
         ("polygon", "POST", "https://polygon-rpc.com/"),
     ],
 )
 async def test_attempt_cap_includes_failed_responses_and_stays_closed(
     tmp_path: Path, name: str, method: str, url: str
 ) -> None:
+    # Arrange / Act
     seen: list[int] = []
 
     async def app(
@@ -50,4 +52,5 @@ async def test_attempt_cap_includes_failed_responses_and_stays_closed(
                     method, url, json={"jsonrpc": "2.0", "method": "test", "params": []}
                 )
 
+    # Assert
     assert len(seen) == CAPS[name]

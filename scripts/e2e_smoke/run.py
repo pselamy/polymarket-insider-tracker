@@ -55,10 +55,6 @@ def stop_at_deadline(process: BaseProcess, seconds: float) -> None:
 def build_summary(directory: Path, exitcode: int | None) -> dict[str, object]:
     result: dict[str, object] = {
         "worker exit code": exitcode,
-        "limitations": [
-            "CLOB is refused: initial metadata sync fails and cancels the first Gamma refresh; "
-            "scored alerts are not established by this harness."
-        ],
     }
     if (directory / "attempts.sqlite3").exists():
         result["requests"] = request_summary(directory)
