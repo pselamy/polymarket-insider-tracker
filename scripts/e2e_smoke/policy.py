@@ -16,12 +16,29 @@ class Refused(ValueError):
     """The destination or attempt exceeds the authorized policy."""
 
 
+def _polygon_destination(method: str, url: str, polygon_url: str) -> bool:
+    polygon = urlsplit(polygon_url)
+    return (
+        polygon.scheme == "https"
+        and polygon.netloc == "polygon-rpc.com"
+        and not polygon.username
+        and not polygon.password
+        and not polygon.fragment
+        and urlsplit(url) == polygon
+        and method == "POST"
+    )
+
+
+def _validate_url(url: str) -> None:
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.fragment:
+        raise Refused("invalid destination")
+
+
 def destination(method: str, url: str, polygon_url: str) -> str:
     """Classify an exact HTTPS destination or refuse it before sending."""
     parsed = urlsplit(url)
-    polygon = urlsplit(polygon_url)
-    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.fragment:
-        raise Refused("invalid destination")
+    _validate_url(url)
     if (
         parsed.netloc == "data-api.polymarket.com"
         and method == "GET"
@@ -30,15 +47,7 @@ def destination(method: str, url: str, polygon_url: str) -> str:
         return "trades"
     if parsed.netloc == "gamma-api.polymarket.com" and method == "GET":
         return "gamma"
-    if (
-        polygon.scheme == "https"
-        and polygon.netloc == "polygon-rpc.com"
-        and not polygon.username
-        and not polygon.password
-        and not polygon.fragment
-        and parsed == polygon
-        and method == "POST"
-    ):
+    if _polygon_destination(method, url, polygon_url):
         return "polygon"
     raise Refused("destination is not allowed")
 
