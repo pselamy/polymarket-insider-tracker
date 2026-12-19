@@ -71,7 +71,9 @@ async def test_start_reuses_installed_components(monkeypatch: pytest.MonkeyPatch
     assert state is pipeline_module.PipelineState.RUNNING
 
 
-@pytest.mark.parametrize("message", ["Pipeline started successfully", "Stopping pipeline..."])
+@pytest.mark.parametrize(
+    "message", ["Starting pipeline...", "Pipeline started successfully", "Stopping pipeline..."]
+)
 async def test_lifecycle_reports_start_and_stop(
     caplog: pytest.LogCaptureFixture, message: str
 ) -> None:
@@ -92,6 +94,28 @@ async def test_lifecycle_reports_start_and_stop(
 
     # Assert
     assert message in caplog.messages
+
+
+async def test_failed_start_reports_exact_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+    from contextlib import suppress
+
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    async def fail_build(_settings: object, **_kwargs: object) -> PipelineComponents:
+        raise RuntimeError("builder unavailable")
+
+    monkeypatch.setattr(pipeline_module, "build_components", fail_build)
+
+    # Act
+    with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__), suppress(RuntimeError):
+        await pipeline.start()
+
+    # Assert
+    assert "Failed to start pipeline: builder unavailable" in caplog.messages
 
 
 class EvidenceScorer(RiskScorer):
