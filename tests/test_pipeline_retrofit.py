@@ -73,6 +73,48 @@ async def test_start_reuses_installed_components(monkeypatch: pytest.MonkeyPatch
     assert state is pipeline_module.PipelineState.RUNNING
 
 
+async def test_failed_installation_is_rebuilt_on_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    import logging
+    from contextlib import suppress
+
+    from polymarket_insider_tracker.ingestor.alert_path_health import AlertPathHealthMonitor
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(persist_assessments=False)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    components = cast(PipelineComponents, source.components)
+    pipeline = NoBackgroundServicesPipeline(settings)
+    original_bind = AlertPathHealthMonitor.bind_scorer
+    first_attempt = True
+    builds: list[int] = []
+
+    def fail_first_bind(
+        monitor: AlertPathHealthMonitor, scorer: RiskScorer, logger: logging.Logger
+    ) -> None:
+        nonlocal first_attempt
+        if first_attempt:
+            first_attempt = False
+            raise RuntimeError("initial bind failed")
+        original_bind(monitor, scorer, logger)
+
+    async def build(_settings: object, **_kwargs: object) -> PipelineComponents:
+        builds.append(1)
+        return components
+
+    monkeypatch.setattr(AlertPathHealthMonitor, "bind_scorer", fail_first_bind)
+    monkeypatch.setattr(pipeline_module, "build_components", build)
+    with suppress(RuntimeError):
+        pipeline.install_components(components)
+
+    # Act
+    await pipeline.start()
+    await pipeline.stop()
+
+    # Assert
+    assert len(builds) == 1
+
+
 @pytest.mark.parametrize(
     "message", ["Starting pipeline...", "Pipeline started successfully", "Stopping pipeline..."]
 )
