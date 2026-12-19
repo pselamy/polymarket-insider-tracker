@@ -150,12 +150,15 @@ async def test_builder_passes_injected_components() -> None:
     )
     poller = cast(TradePoller, built.trade_poller)
     tracer = cast(FundingTracer, built.funding_tracer)
+    metadata = vars(built.metadata_sync)
+    gamma = vars(vars(metadata["_gamma_refresh"])["_gamma"])
+    rpc = vars(tracer.polygon_client)
     observed = (
-        poller._http,
-        built.metadata_sync._gamma_refresh._gamma._http_client,
-        tracer.polygon_client._w3,
-        tracer.polygon_client._w3_fallback,
-        built.metadata_sync._clob,
+        vars(poller)["_http"],
+        gamma["_http_client"],
+        rpc["_w3"],
+        rpc["_w3_fallback"],
+        metadata["_clob"],
     )
     await built.redis.aclose()
     if built.db_manager is not None:
