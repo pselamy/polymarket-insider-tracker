@@ -629,3 +629,79 @@ async def test_abandoned_send_logs_deadline(caplog: pytest.LogCaptureFixture) ->
         "Send to alerts exceeded the 2.0s deadline and resists cancellation; classifying it"
         " ambiguous and guarding its delivery claim until it terminates"
     ]
+
+
+def _formatted_alert() -> FormattedAlert:
+    return FormattedAlert(
+        title="alert", body="body", discord_embed={}, telegram_markdown="", plain_text=""
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("observe_log", [False, True])
+async def test_open_circuit_skips_send(observe_log: bool, caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    channel = FakeAlertChannel("alerts")
+    dispatcher = AlertDispatcher([channel])
+    dispatcher._circuit_state["alerts"].is_open = True
+    caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
+
+    # Act
+    result = await dispatcher._execute_channel_send(channel, _formatted_alert(), "", "", None)
+
+    # Assert
+    assert (caplog.messages if observe_log else result) == (
+        ["Skipping alerts - circuit open"] if observe_log else (False, "circuit_open", False)
+    )
+
+
+@pytest.mark.asyncio
+async def test_abandoned_failure_log_names_exception(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    task = asyncio.create_task(_failed_send())
+    await asyncio.wait({task})
+    caplog.set_level(logging.DEBUG, logger=dispatcher_module.__name__)
+
+    # Act
+    AlertDispatcher._consume_send_result("alerts", task)
+
+    # Assert
+    assert caplog.messages == ["Abandoned send to alerts terminated with ConnectionError"]
+
+
+@pytest.mark.asyncio
+async def test_suppression_before_send_uses_channel() -> None:
+    # Arrange
+    history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
+    await history.record_channel_delivery("alerts", "wallet", "market")
+    dispatcher = AlertDispatcher([], history=history)
+
+    # Act
+    result = await dispatcher._suppression_before_send("alerts", "wallet", "market")
+
+    # Assert
+    assert result == ("duplicate", None)
+
+
+def test_aggregate_counts_each_failed_channel() -> None:
+    # Arrange
+    results = [("first", False, "failed"), ("second", False, "ambiguous")]
+
+    # Act
+    _, _, _, failure_count = AlertDispatcher._aggregate_results(results)
+
+    # Assert
+    assert failure_count == 2
+
+
+@pytest.mark.asyncio
+async def test_no_channels_logs_dispatch_warning(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([])
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher.dispatch(_formatted_alert())
+
+    # Assert
+    assert caplog.messages == ["No channels configured for dispatch"]
