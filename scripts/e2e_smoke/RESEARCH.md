@@ -50,3 +50,22 @@ does not itself confine process egress. A complete design still needs a
 fail-closed boundary for every network-capable collaborator, an offline proof of
 retry and redirect handling, and a hard stop that also handles worker threads.
 These observations do not establish that a product change is unavoidable.
+
+## Guarded runner
+
+The worker now uses the injected HTTPX and Polygon clients, a refusing CLOB client,
+local-only storage settings, and a loopback capture channel. An authorization reference
+and an exact 3,200 request budget are required by the entry point:
+
+```console
+python -m scripts.e2e_smoke.run --authorization-reference REFERENCE --request-budget 3200 --minutes 30 --output-dir NEW_DIRECTORY
+```
+
+This command is for a future separately authorized run; it was not run live. Configure
+run-only local PostgreSQL and Redis with numeric loopback addresses. The output directory
+must not exist yet. A process deadline requests cancellation, then kills the worker if it
+has not exited. The receipt includes completed responses, failures and interrupted
+reservations. Each reservation is committed before the transport is called, so the
+reservation total is an upper bound on physical requests, including when a worker is
+terminated mid-attempt. The response bodies and captured webhook bodies are retained in
+the output directory. A deadline termination yields a nonzero worker exit code.
