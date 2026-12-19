@@ -1,0 +1,53 @@
+"""Offline process and receipt checks for the smoke runner."""
+
+import multiprocessing
+import signal
+import time
+from multiprocessing.synchronize import Event
+from pathlib import Path
+
+from scripts.e2e_smoke.counters import Counters
+from scripts.e2e_smoke.run import _stop_at_deadline, _summary, main
+
+
+def _ignore_interrupt(ready: Event) -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    ready.set()
+    time.sleep(60)
+
+
+def test_runner_kills_worker_that_ignores_interrupt() -> None:
+    context = multiprocessing.get_context("fork")
+    ready = context.Event()
+    worker = context.Process(target=_ignore_interrupt, args=(ready,))
+
+    _stop_at_deadline(worker, 0.3)
+
+    assert worker.exitcode == -signal.SIGKILL and ready.is_set()
+
+
+def test_summary_reads_persisted_counts(tmp_path: Path) -> None:
+    counters = Counters(tmp_path)
+    counters.record("trades ingested")
+    (tmp_path / "alert-000000.json").write_text("{}")
+
+    summary = _summary(tmp_path, 0)
+
+    assert (summary["trades ingested"], summary["alerts captured"]) == (1, 1)
+
+
+def test_runner_refuses_wrong_budget_before_creating_output(tmp_path: Path) -> None:
+    import pytest
+
+    directory = tmp_path / "output"
+    with pytest.raises(ValueError, match="3200"):
+        main(
+            [
+                "--output-dir",
+                str(directory),
+                "--authorization-reference",
+                "test",
+                "--request-budget",
+                "1",
+            ]
+        )
