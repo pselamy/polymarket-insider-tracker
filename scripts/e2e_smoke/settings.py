@@ -8,7 +8,8 @@ from polymarket_insider_tracker.config import Settings
 
 
 def require_loopback(url: str, name: str) -> None:
-    if urlsplit(url).hostname not in {"127.0.0.1", "::1"}:
+    parsed = urlsplit(url)
+    if parsed.hostname not in {"127.0.0.1", "::1"} or parsed.query or parsed.fragment:
         raise ValueError(f"{name} must use a numeric loopback address")
 
 
