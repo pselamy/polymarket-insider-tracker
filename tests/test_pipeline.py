@@ -2031,6 +2031,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2044,15 +2045,18 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(first_channel.deliveries) >= 1)
         finally:
             await asyncio.wait_for(first.stop(), timeout=2.0)
+        # Assert
         assert first.poller is not None
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2074,6 +2078,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2093,6 +2098,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2106,6 +2112,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2114,6 +2121,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2135,6 +2143,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2142,6 +2151,7 @@ class TestIngestionRestart:
         finally:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
+        # Assert
         assert second.poller is not None
         _status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
@@ -2155,6 +2165,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2168,6 +2179,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2176,6 +2188,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2197,6 +2210,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2205,6 +2219,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         _status = _required(second.poller).status
+        # Assert
         assert boundary_at_stop is not None
         _rows = await persisted_assessments(async_engine)
 
@@ -2217,6 +2232,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2230,6 +2246,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2238,6 +2255,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2259,6 +2277,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2267,6 +2286,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         status = _required(second.poller).status
+        # Assert
         assert status.boundary_time is not None and status.boundary_time > _required(
             boundary_at_stop
         )
@@ -2281,6 +2301,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2294,6 +2315,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2302,6 +2324,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2323,6 +2346,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2331,6 +2355,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         status = _required(second.poller).status
+        # Assert
         assert status.loss_events == ()
         _rows = await persisted_assessments(async_engine)
 
@@ -2343,6 +2368,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2356,6 +2382,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2364,6 +2391,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2385,6 +2413,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2393,6 +2422,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         _status = _required(second.poller).status
+        # Assert
         assert second.stats.trades_processed == 3
         _rows = await persisted_assessments(async_engine)
 
@@ -2405,6 +2435,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2418,6 +2449,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2426,6 +2458,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2447,6 +2480,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2455,6 +2489,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(second.stop(), timeout=2.0)
 
         _status = _required(second.poller).status
+        # Assert
         assert first.stats.trades_processed == 1
         _rows = await persisted_assessments(async_engine)
 
@@ -2467,6 +2502,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2480,6 +2516,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2488,6 +2525,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2509,6 +2547,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2518,6 +2557,7 @@ class TestIngestionRestart:
 
         _status = _required(second.poller).status
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert sorted(row.trade_id for row in rows) == sorted(
             [trade_row(timestamp=0, transaction=9)["transactionHash"]]
             + [row["transactionHash"] for row in missed]
@@ -2532,6 +2572,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2545,6 +2586,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2553,6 +2595,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2574,6 +2617,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2583,6 +2627,7 @@ class TestIngestionRestart:
 
         _status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert len(first_channel.deliveries) == 1
 
     async def test_restart_delivers_every_missed_trade_once_and_replays_nothing_check_10(
@@ -2594,6 +2639,7 @@ class TestIngestionRestart:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         first_channel = FakeAlertChannel("discord")
@@ -2607,6 +2653,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: process and stop the first instance.
         try:
             await asyncio.wait_for(first.start(), timeout=2.0)
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
@@ -2615,6 +2662,7 @@ class TestIngestionRestart:
             await asyncio.wait_for(first.stop(), timeout=2.0)
         _boundary_at_stop = _required(first.poller).status.boundary_time
 
+        # Arrange the missed observations and second instance.
         clock.advance(120)
         missed = [
             dict(pipeline_row(sample_trade_event, clock), timestamp=int(clock.now) - 30 + n)
@@ -2636,6 +2684,7 @@ class TestIngestionRestart:
             trades=server,
             poll_clock=clock,
         )
+        # Act: resume polling.
         try:
             await asyncio.wait_for(second.start(), timeout=2.0)
             await run_until(lambda: second.stats.trades_processed >= 3)
@@ -2645,6 +2694,7 @@ class TestIngestionRestart:
 
         status = _required(second.poller).status
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert status.counts["emitted"] == 3
 
 
@@ -2657,6 +2707,7 @@ class TestWorkerSupervision:
         unused_tcp_port: int,
     ) -> None:
         """When trade poller crashes, pipeline state becomes ERROR and readiness fails."""
+        # Arrange
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
@@ -2671,10 +2722,12 @@ class TestWorkerSupervision:
             trades=server,
             poll_clock=clock,
         )
+        # Act
         await pipeline.start()
 
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
+            # Assert
             assert pipeline.state is PipelineState.ERROR
 
             _ready_status, _, _components = await pipeline.check_readiness()
@@ -2687,6 +2740,7 @@ class TestWorkerSupervision:
         unused_tcp_port: int,
     ) -> None:
         """When trade poller crashes, pipeline state becomes ERROR and readiness fails."""
+        # Arrange
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
@@ -2701,10 +2755,12 @@ class TestWorkerSupervision:
             trades=server,
             poll_clock=clock,
         )
+        # Act
         await pipeline.start()
 
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
+            # Assert
             assert pipeline.stats.errors >= 1
 
             _ready_status, _, _components = await pipeline.check_readiness()
@@ -2717,6 +2773,7 @@ class TestWorkerSupervision:
         unused_tcp_port: int,
     ) -> None:
         """When trade poller crashes, pipeline state becomes ERROR and readiness fails."""
+        # Arrange
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
@@ -2731,10 +2788,12 @@ class TestWorkerSupervision:
             trades=server,
             poll_clock=clock,
         )
+        # Act
         await pipeline.start()
 
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
+            # Assert
             assert pipeline.health_monitor is not None
 
             _ready_status, _, _components = await pipeline.check_readiness()
@@ -2747,6 +2806,7 @@ class TestWorkerSupervision:
         unused_tcp_port: int,
     ) -> None:
         """When trade poller crashes, pipeline state becomes ERROR and readiness fails."""
+        # Arrange
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
@@ -2761,12 +2821,14 @@ class TestWorkerSupervision:
             trades=server,
             poll_clock=clock,
         )
+        # Act
         await pipeline.start()
 
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
 
             ready_status, _, _components = await pipeline.check_readiness()
+            # Assert
             assert ready_status is False
         finally:
             await pipeline.stop()
@@ -2777,6 +2839,7 @@ class TestWorkerSupervision:
         unused_tcp_port: int,
     ) -> None:
         """When trade poller crashes, pipeline state becomes ERROR and readiness fails."""
+        # Arrange
         from tests.fakes import terminal
 
         clock = FakeClock(POLL_START)
@@ -2791,12 +2854,14 @@ class TestWorkerSupervision:
             trades=server,
             poll_clock=clock,
         )
+        # Act
         await pipeline.start()
 
         try:
             await run_until(lambda: pipeline.state is PipelineState.ERROR)
 
             _ready_status, _, components = await pipeline.check_readiness()
+            # Assert
             assert components.get("ingestion") == "down"
         finally:
             await pipeline.stop()
@@ -2805,6 +2870,7 @@ class TestWorkerSupervision:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """A terminal worker failure while still STARTING must reach ERROR, not stay hidden."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port),
             redis=fake_redis,
@@ -2812,8 +2878,10 @@ class TestWorkerSupervision:
             pipeline_type=_FailsDuringStartup,
         )
 
+        # Act
         await pipeline.start()
 
+        # Assert
         assert pipeline.state is PipelineState.ERROR
         await pipeline.stop()
 
@@ -2821,6 +2889,7 @@ class TestWorkerSupervision:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """A terminal worker failure while still STARTING must reach ERROR, not stay hidden."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port),
             redis=fake_redis,
@@ -2828,8 +2897,10 @@ class TestWorkerSupervision:
             pipeline_type=_FailsDuringStartup,
         )
 
+        # Act
         await pipeline.start()
 
+        # Assert
         assert pipeline.stats.errors == 1
         await pipeline.stop()
 
@@ -2837,6 +2908,7 @@ class TestWorkerSupervision:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """A terminal worker failure while still STARTING must reach ERROR, not stay hidden."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port),
             redis=fake_redis,
@@ -2844,8 +2916,10 @@ class TestWorkerSupervision:
             pipeline_type=_FailsDuringStartup,
         )
 
+        # Act
         await pipeline.start()
 
+        # Assert
         assert pipeline.stats.last_error == "terminal poller failure during startup"
         await pipeline.stop()
 
@@ -3413,6 +3487,7 @@ class TestAssessmentDurabilityOrdering:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         channel = _RowCountingChannel("discord", async_engine)
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3423,9 +3498,11 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         # The pending row was already durable when the channel was contacted...
+        # Assert
         assert channel.rows_at_send == [1]
         # ...and the same single row now carries the final delivery outcome.
         _rows = await persisted_assessments(async_engine)
@@ -3438,6 +3515,7 @@ class TestAssessmentDurabilityOrdering:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         channel = _RowCountingChannel("discord", async_engine)
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3448,11 +3526,13 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         # The pending row was already durable when the channel was contacted...
         # ...and the same single row now carries the final delivery outcome.
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [row.delivery_disposition for row in rows] == ["delivered"]
 
     async def test_qualifying_assessment_is_persisted_before_delivery_attempt_check_3(
@@ -3463,6 +3543,7 @@ class TestAssessmentDurabilityOrdering:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         channel = _RowCountingChannel("discord", async_engine)
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3473,11 +3554,13 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         # The pending row was already durable when the channel was contacted...
         # ...and the same single row now carries the final delivery outcome.
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert pipeline.stats.errors == 0
 
     async def test_formatter_failure_does_not_lose_the_assessment_check_1(
@@ -3489,6 +3572,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3500,9 +3584,11 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert len(rows) == 1
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
 
@@ -3515,6 +3601,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3526,9 +3613,11 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert rows[0].should_alert is True
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
 
@@ -3541,6 +3630,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3552,10 +3642,12 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
+        # Assert
         assert rows[0].delivery_disposition == "unrecorded"
 
     async def test_formatter_failure_does_not_lose_the_assessment_check_4(
@@ -3567,6 +3659,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3578,10 +3671,12 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
+        # Assert
         assert channel.deliveries == []
 
     async def test_formatter_failure_does_not_lose_the_assessment_check_5(
@@ -3593,6 +3688,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3604,10 +3700,12 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
+        # Assert
         assert pipeline.stats.errors == 1
 
     async def test_formatter_failure_does_not_lose_the_assessment_check_6(
@@ -3619,6 +3717,7 @@ class TestAssessmentDurabilityOrdering:
         niche_market: MarketMetadata,
     ) -> None:
         """The round-4 reproduction: a formatter exception used to leave persist_calls=0."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -3630,10 +3729,12 @@ class TestAssessmentDurabilityOrdering:
             substitutes=Substitutes(formatter=_ExplodingFormatter()),
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
         # No delivery outcome exists yet, so the row truthfully stays unrecorded.
+        # Assert
         assert "formatter exploded" in (pipeline.stats.last_error or "")
 
     async def test_initial_persist_failure_is_observable_and_recovered_after_delivery_check_1(
@@ -3645,6 +3746,7 @@ class TestAssessmentDurabilityOrdering:
     ) -> None:
         """FR-013: the pending write failing must not block delivery, must be counted,
         and the post-delivery write must still produce the durable record."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         # The first two sessions serve the wallet/funding write and the pending
         # assessment write; both fail, then the database recovers.
@@ -3658,8 +3760,10 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert len(channel.deliveries) == 1
         _rows = await persisted_assessments(async_engine)
 
@@ -3672,6 +3776,7 @@ class TestAssessmentDurabilityOrdering:
     ) -> None:
         """FR-013: the pending write failing must not block delivery, must be counted,
         and the post-delivery write must still produce the durable record."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         # The first two sessions serve the wallet/funding write and the pending
         # assessment write; both fail, then the database recovers.
@@ -3685,8 +3790,10 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.errors == 1
         _rows = await persisted_assessments(async_engine)
 
@@ -3699,6 +3806,7 @@ class TestAssessmentDurabilityOrdering:
     ) -> None:
         """FR-013: the pending write failing must not block delivery, must be counted,
         and the post-delivery write must still produce the durable record."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         # The first two sessions serve the wallet/funding write and the pending
         # assessment write; both fail, then the database recovers.
@@ -3712,8 +3820,10 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert "Failed to persist risk assessment" in (pipeline.stats.last_error or "")
         _rows = await persisted_assessments(async_engine)
 
@@ -3726,6 +3836,7 @@ class TestAssessmentDurabilityOrdering:
     ) -> None:
         """FR-013: the pending write failing must not block delivery, must be counted,
         and the post-delivery write must still produce the durable record."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         # The first two sessions serve the wallet/funding write and the pending
         # assessment write; both fail, then the database recovers.
@@ -3739,9 +3850,11 @@ class TestAssessmentDurabilityOrdering:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [row.delivery_disposition for row in rows] == ["delivered"]
 
 
@@ -3749,9 +3862,11 @@ class TestProcessingErrorVisibility:
     """Per-trade processing failures must be visible in the detailed health report (FR-003)."""
 
     async def test_pipeline_wires_stats_last_error_into_health_body(self) -> None:
+        # Arrange
         pipeline = Pipeline(make_test_settings())
         pipeline.stats.last_error = "scoring failed for trade t-42"
 
+        # Act
         monitor = pipeline.health_monitor
         await monitor.start_http_server(port=0)
         try:
@@ -3764,6 +3879,7 @@ class TestProcessingErrorVisibility:
         finally:
             await monitor.stop_http_server()
 
+        # Assert
         assert body["last_error"] == "scoring failed for trade t-42"
 
 
