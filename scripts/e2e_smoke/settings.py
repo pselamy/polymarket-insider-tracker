@@ -19,3 +19,16 @@ def validate_settings(settings: Settings) -> None:
         raise ValueError("POLYGON_FALLBACK_RPC_URL must be unset")
     require_loopback(settings.redis.url, "Redis")
     require_loopback(settings.database.url, "database")
+
+
+def isolated_settings(settings: Settings) -> Settings:
+    """Remove configured delivery channels before assembling any collaborators."""
+    validate_settings(settings)
+    return settings.model_copy(
+        update={
+            "discord": settings.discord.model_copy(update={"webhook_url": None}),
+            "telegram": settings.telegram.model_copy(update={"bot_token": None, "chat_id": None}),
+            "health_host": "127.0.0.1",
+            "detector": settings.detector.model_copy(update={"alert_threshold": 0.4}),
+        }
+    )

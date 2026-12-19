@@ -39,3 +39,33 @@ def test_fallback_rpc_is_refused() -> None:
 
     with pytest.raises(ValueError, match="POLYGON_FALLBACK_RPC_URL"):
         validate_settings(settings)
+
+
+def test_isolated_settings_remove_notification_credentials() -> None:
+    from pydantic import SecretStr
+    from scripts.e2e_smoke.settings import isolated_settings
+
+    from polymarket_insider_tracker.config import (
+        DatabaseSettings,
+        DiscordSettings,
+        PolygonSettings,
+        RedisSettings,
+        Settings,
+        TelegramSettings,
+    )
+
+    settings = Settings.model_construct(
+        database=DatabaseSettings.model_construct(url="postgresql://127.0.0.1/test"),
+        redis=RedisSettings.model_construct(url="redis://127.0.0.1/0"),
+        polygon=PolygonSettings.model_construct(fallback_rpc_url=None),
+        discord=DiscordSettings.model_construct(webhook_url=SecretStr("example")),
+        telegram=TelegramSettings.model_construct(bot_token=SecretStr("example"), chat_id="1"),
+    )
+
+    result = isolated_settings(settings)
+
+    assert (result.discord.enabled, result.telegram.enabled, result.health_host) == (
+        False,
+        False,
+        "127.0.0.1",
+    )
