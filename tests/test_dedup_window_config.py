@@ -36,13 +36,17 @@ def _run_with_zero_window(
 def test_zero_window_rejects_startup_and_config_check(
     tmp_path: Path, args: tuple[str, ...]
 ) -> None:
+    # Arrange / Act
     result = _run_with_zero_window(tmp_path, args)
+    # Assert
     assert result.returncode == 2
 
 
 @pytest.mark.parametrize("args", [(), ("--config-check",)])
 def test_zero_window_reports_validation_message(tmp_path: Path, args: tuple[str, ...]) -> None:
+    # Arrange / Act
     result = _run_with_zero_window(tmp_path, args)
+    # Assert
     assert "DETECTOR_DEDUP_WINDOW_SECONDS: has an invalid value" in result.stderr
 
 
