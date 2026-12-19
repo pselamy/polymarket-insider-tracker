@@ -20,6 +20,7 @@ from fakeredis import FakeAsyncRedis, FakeServer
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from polymarket_insider_tracker.alerter.models import FormattedAlert
+from polymarket_insider_tracker.ingestor.health import ComponentStatus
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
 from polymarket_insider_tracker.pipeline import Pipeline, PipelineState
@@ -149,6 +150,19 @@ async def test_unreachable_redis_is_reported_down(check: str) -> None:
 
     # Assert
     assert {"ready": check_ready, "redis": check_redis}[check]
+
+
+async def test_uninitialized_redis_is_reported_down() -> None:
+    # Arrange
+    pipeline = Pipeline(make_test_settings())
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["redis"] == ComponentStatus(
+        status="down", last_error="Redis client not initialized"
+    )
 
 
 @pytest.mark.parametrize("check", ["poller", "timestamp", "health"])
