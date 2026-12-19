@@ -380,3 +380,40 @@ def test_database_manager_is_absent_before_installation() -> None:
 
     # Assert
     assert manager is None
+
+
+async def test_start_passes_callbacks_and_dry_run_to_component_builder(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+
+    from tests.test_pipeline_installed import NoBackgroundServicesPipeline
+
+    settings = make_test_settings(dry_run=True)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    components = cast(PipelineComponents, source.components)
+    observed: dict[str, object] = {}
+
+    async def build(settings_arg: object, **kwargs: object) -> PipelineComponents:
+        observed.update(settings=settings_arg, **kwargs)
+        return components
+
+    monkeypatch.setattr(pipeline_module, "build_components", build)
+    pipeline = NoBackgroundServicesPipeline(settings)
+
+    # Act
+    with caplog.at_level(logging.INFO, logger=pipeline_module.__name__):
+        await pipeline.start()
+        await pipeline.stop()
+
+    # Assert
+    assert (observed, "All components initialized" in caplog.messages) == (
+        {
+            "settings": settings,
+            "dry_run": True,
+            "on_trade": pipeline.process_trade,
+            "on_ingestion_state": pipeline.on_ingestion_state,
+        },
+        True,
+    )
