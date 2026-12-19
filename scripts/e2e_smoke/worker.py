@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -48,11 +49,13 @@ class CountingScorer(RiskScorer):
         return assessment
 
 
-async def run_worker(settings: Settings, directory: Path) -> None:
+async def run_worker(
+    settings: Settings, directory: Path, on_counter_failure: Callable[[], None] | None = None
+) -> None:
     """Run the actual pipeline over injected clients and a local-only alert channel."""
     settings = isolated_settings(settings)
     clients = guarded_clients(directory, settings.polygon.rpc_url)
-    counters = Counters(directory)
+    counters = Counters(directory, on_counter_failure)
     clients.clob.on_refusal = lambda: counters.record("clob refusals")
     capture = AlertCapture(directory)
     await capture.start()

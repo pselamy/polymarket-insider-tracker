@@ -13,6 +13,7 @@ import time
 from collections.abc import Sequence
 from multiprocessing.process import BaseProcess
 from pathlib import Path
+from typing import Protocol
 
 from scripts.e2e_smoke.counters import Counters
 from scripts.e2e_smoke.options import parse_authorization
@@ -22,9 +23,17 @@ from scripts.e2e_smoke.worker import run_worker
 from polymarket_insider_tracker.config import Settings
 
 
-def _worker(directory: Path, seconds: float) -> None:
+class FailureFlag(Protocol):
+    value: int
+
+
+def _worker(directory: Path, seconds: float, counter_failure: FailureFlag) -> None:
     signal.setitimer(signal.ITIMER_REAL, seconds)
-    asyncio.run(run_worker(Settings(), directory))
+
+    def mark_failure() -> None:
+        counter_failure.value = 1
+
+    asyncio.run(run_worker(Settings(), directory, mark_failure))
 
 
 def stop_at_deadline(process: BaseProcess, seconds: float) -> None:
@@ -62,13 +71,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if directory.exists():
         raise ValueError("output directory must not already exist")
     seconds = authorization.minutes * 60
-    process = multiprocessing.get_context("spawn").Process(
-        target=_worker, args=(directory, seconds)
-    )
+    context = multiprocessing.get_context("spawn")
+    counter_failure = context.RawValue("b", 0)
+    process = context.Process(target=_worker, args=(directory, seconds, counter_failure))
     stop_at_deadline(process, seconds)
     if directory.exists():
         receipt = build_summary(directory, process.exitcode)
         receipt["authorization reference"] = authorization.reference
+        receipt["counter write failed"] = bool(counter_failure.value)
         (directory / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n")
     return 0 if process.exitcode == 0 else 1
 
