@@ -36,6 +36,20 @@ from tests.fakes import (
 from tests.ingestor._poller_harness import RecordingTradeCallback, build_poller
 
 
+class InspectableTradePoller(TradePoller):
+    """Expose otherwise unreachable invariant and loop states for characterization."""
+
+    def open_gap_with_start(self, start: int | None, proof: ProofResult) -> None:
+        self._provisional = start
+        self._open_gap(None, proof)
+
+    def continuation_for(self, stopped: bool, state: IngestionState) -> bool:
+        self._state = state
+        if stopped:
+            self._stop_event.set()
+        return self._should_continue()
+
+
 @given(st.text(alphabet="0123456789abcdefABCDEF", min_size=40, max_size=40))
 def test_wallet_scrub_has_a_stable_marker(address: str) -> None:
     # Arrange
@@ -713,15 +727,19 @@ def test_gap_requires_both_interval_endpoints(fake_redis: FakeAsyncRedis, missin
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    poller = InspectableTradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
     )
-    poller._provisional = None if missing == "start" else 10
     proof = ProofResult(reach=False, continuity=False, oldest=None if missing == "oldest" else 20)
 
     # Act / Assert
     with pytest.raises(AssertionError):
-        poller._open_gap(None, proof)
+        poller.open_gap_with_start(None if missing == "start" else 10, proof)
 
 
 @pytest.mark.parametrize("operation", ["retain", "advance"])
@@ -1034,15 +1052,17 @@ def test_loop_continues_only_while_active_and_not_failed(
     # Arrange
     clock = FakeClock(1_788_983_720.0)
     server = FakeV2TradesServer(clock=clock)
-    poller = build_poller(
-        server, clock, fake_redis, make_test_settings().polymarket, RecordingTradeCallback()
+    poller = InspectableTradePoller(
+        RecordingTradeCallback(),
+        redis=fake_redis,
+        settings=make_test_settings().polymarket,
+        http_client=server.client(),
+        clock=clock,
+        sleeper=clock.sleep,
     )
-    poller._state = state
-    if stopped:
-        poller._stop_event.set()
 
     # Act
-    result = poller._should_continue()
+    result = poller.continuation_for(stopped, state)
 
     # Assert
     assert result is expected
