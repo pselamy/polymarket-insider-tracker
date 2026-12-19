@@ -3902,3 +3902,30 @@ async def test_repeated_trade_is_delivered_once(
 
     # Assert
     assert len(channel.deliveries) == 1
+
+
+async def test_repeated_trade_does_not_warn_about_duplicate_dispatch(
+    fake_redis: FakeAsyncRedis,
+    sample_trade_event: TradeEvent,
+    niche_market: MarketMetadata,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Arrange
+    import logging
+
+    channel = FakeAlertChannel("discord")
+    pipeline = await wire_pipeline(
+        make_test_settings(alert_threshold=0.4, persist_assessments=False),
+        redis=fake_redis,
+        eth=FakeEth(transaction_count=0),
+        market=niche_market,
+        channels=[channel],
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger="polymarket_insider_tracker.pipeline"):
+        await pipeline.process_trade(sample_trade_event)
+        await pipeline.process_trade(sample_trade_event)
+
+    # Assert
+    assert not any("Alert dispatch disposition=duplicate" in r.getMessage() for r in caplog.records)
