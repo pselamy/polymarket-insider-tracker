@@ -92,3 +92,14 @@ async def test_detector_failure_records_exception_class(
         "error_class": "ValueError",
         "message": f"size anomaly detection failed for trade {trade.trade_id}: unavailable",
     }
+
+
+def test_record_processing_error_increments_error_count() -> None:
+    # Arrange
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    # Act
+    pipeline.record_processing_error("trade could not be processed")
+
+    # Assert
+    assert pipeline.stats.errors == 1
