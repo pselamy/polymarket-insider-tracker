@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
 import httpx
+from scripts.e2e_smoke.journal import Journal
 from scripts.e2e_smoke.policy import Budget, destination
 
 
@@ -19,15 +19,16 @@ class Evidence:
         directory.mkdir(parents=True, exist_ok=False)
         self._directory = directory
         self._lock = Lock()
+        self.journal = Journal(directory)
 
-    def write(self, record: dict[str, object], body: bytes | None) -> None:
-        """Append a record, storing a received body under its digest."""
+    def finish(self, attempt: int, record: dict[str, object], body: bytes | None) -> None:
+        """Persist a response body and the final outcome."""
         with self._lock:
             if body is not None:
                 digest = hashlib.sha256(body).hexdigest()
                 (self._directory / digest).write_bytes(body)
-            with (self._directory / "attempts.jsonl").open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps(record, sort_keys=True) + "\n")
+            self.journal.finish(attempt, record)
+            self.journal.export(self._directory)
 
 
 class GuardedTransport(httpx.AsyncBaseTransport):
@@ -60,17 +61,20 @@ class GuardedTransport(httpx.AsyncBaseTransport):
             "path": request.url.path,
             "request_sha256": hashlib.sha256(body).hexdigest(),
             "response_sha256": None,
+            "error": "interrupted",
         }
+        attempt = self._evidence.journal.begin(record)
         try:
             response = await self._inner.handle_async_request(request)
             response_body = await response.aread()
         except BaseException as exc:
             record["error"] = type(exc).__name__
-            self._evidence.write(record, None)
+            self._evidence.finish(attempt, record, None)
             raise
+        del record["error"]
         record["status"] = response.status_code
         record["response_sha256"] = hashlib.sha256(response_body).hexdigest()
-        self._evidence.write(record, response_body)
+        self._evidence.finish(attempt, record, response_body)
         return response
 
     async def aclose(self) -> None:

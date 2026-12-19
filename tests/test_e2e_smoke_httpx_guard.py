@@ -79,3 +79,18 @@ def test_production_transport_has_no_retries(tmp_path: Path) -> None:
     guard = GuardedTransport(Budget(), Evidence(tmp_path / "evidence"), POLYGON)
 
     assert isinstance(guard._inner, httpx.AsyncHTTPTransport) and guard._inner._pool._retries == 0
+
+
+def test_journal_exports_unfinished_attempt_after_restart(tmp_path: Path) -> None:
+    from scripts.e2e_smoke.journal import Journal
+
+    directory = tmp_path / "evidence"
+    evidence = Evidence(directory)
+    evidence.journal.begin({"destination": "gamma", "error": "interrupted"})
+
+    Journal.export(directory)
+
+    assert json.loads((directory / "attempts.jsonl").read_text()) == {
+        "destination": "gamma",
+        "error": "interrupted",
+    }
