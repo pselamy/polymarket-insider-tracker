@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 import polymarket_insider_tracker.alerter.dispatcher as dispatcher_module
 from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, CircuitBreakerState
 from polymarket_insider_tracker.alerter.history import AlertHistory
+from polymarket_insider_tracker.alerter.models import FormattedAlert
 from tests.fakes import FakeAlertChannel
 from tests.fakes.redis_history import DelegatingPipeline, DelegatingRedis
 
@@ -551,3 +552,47 @@ async def test_send_failure_logs_details(
 
     # Assert
     assert caplog.messages == [expected]
+
+
+def test_circuit_status_reports_last_failure_time() -> None:
+    # Arrange
+    failure_time = datetime(2026, 1, 1, tzinfo=UTC)
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"].last_failure_time = failure_time
+
+    # Act
+    status = dispatcher.get_circuit_status()
+
+    # Assert
+    assert status["alerts"]["last_failure"] == failure_time.isoformat()
+
+
+def test_reset_circuit_logs_channel(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    caplog.set_level(logging.INFO, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher.reset_circuit("alerts")
+
+    # Assert
+    assert caplog.messages == ["Circuit reset for alerts"]
+
+
+@pytest.mark.asyncio
+async def test_batch_delivers_each_original_alert() -> None:
+    # Arrange
+    alerts = [
+        FormattedAlert(
+            title=title, body="body", discord_embed={}, telegram_markdown="", plain_text=""
+        )
+        for title in ("first", "second")
+    ]
+    channel = FakeAlertChannel("alerts")
+    dispatcher = AlertDispatcher([channel])
+
+    # Act
+    await dispatcher.dispatch_batch(alerts)
+
+    # Assert
+    assert channel.deliveries == alerts
