@@ -164,3 +164,40 @@ def test_success_logs_circuit_closure(caplog: pytest.LogCaptureFixture) -> None:
 
     # Assert
     assert "Circuit closed for alerts" in caplog.messages
+
+
+@given(wallet=st.one_of(st.none(), st.text()), market=st.one_of(st.none(), st.text()))
+def test_missing_assessment_uses_explicit_identity(wallet: str | None, market: str | None) -> None:
+    # Arrange
+    expected = (wallet or "", market or "")
+
+    # Act
+    identity = AlertDispatcher._extract_wallet_market(wallet, market, None)
+
+    # Assert
+    assert identity == expected
+
+
+def test_half_open_failure_increments_attempt_count() -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")])
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(5, datetime.now(UTC), True, 1)
+
+    # Act
+    dispatcher._record_failure("alerts")
+
+    # Assert
+    assert dispatcher._circuit_state["alerts"].half_open_attempts == 2
+
+
+def test_threshold_failure_logs_circuit_open(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    dispatcher = AlertDispatcher([FakeAlertChannel("alerts")], failure_threshold=2)
+    dispatcher._circuit_state["alerts"] = CircuitBreakerState(failure_count=1)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    dispatcher._record_failure("alerts")
+
+    # Assert
+    assert "Circuit opened for alerts after 2 failures" in caplog.messages
