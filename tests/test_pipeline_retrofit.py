@@ -120,3 +120,22 @@ async def test_redis_health_reports_ping_latency(monkeypatch: pytest.MonkeyPatch
 
     # Assert
     assert (components["redis"].status, components["redis"].latency_ms) == ("up", 1234.56)
+
+
+async def test_redis_health_reports_ping_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+
+    async def fail_ping(_redis: object) -> None:
+        raise ValueError("simulated ping failure")
+
+    pipeline = await wire_pipeline(make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth())
+    monkeypatch.setattr(pipeline_module, "ping_redis", fail_ping)
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["redis"] == ComponentStatus(
+        status="down", last_error="simulated ping failure"
+    )
