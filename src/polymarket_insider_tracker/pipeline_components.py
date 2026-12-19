@@ -87,7 +87,12 @@ def _redis_factory() -> type[RedisFactory]:
 
 @dataclass(frozen=True)
 class ClientInjections:
-    """Caller-owned HTTP clients and RPC handles for production assembly."""
+    """Caller-owned request paths for production assembly.
+
+    Supply both Polygon handles when a fallback URL is configured. Each handle must
+    account for its own provider retries and redirects. Gamma requires a base URL.
+    The caller owns injected clients and their underlying transports.
+    """
 
     trades: httpx.AsyncClient | None = None
     gamma: httpx.AsyncClient | None = None

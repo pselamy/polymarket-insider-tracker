@@ -168,7 +168,8 @@ class GammaClient:
     Provides batched, paginated reads of every active market with their
     24h/weekly/monthly volume and current liquidity. Designed to be called
     from MarketMetadataSync once per sync interval; results are merged into
-    Redis-cached MarketMetadata objects.
+    Redis-cached MarketMetadata objects. An injected HTTP client must have a base URL
+    and remains owned by the caller, which closes it after the last crawl.
     """
 
     def __init__(
