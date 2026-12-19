@@ -1680,6 +1680,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1693,12 +1694,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [row.should_alert for row in rows] == [True]
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_2(
@@ -1709,6 +1712,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1722,12 +1726,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert rows[0].wallet_address == sample_trade_event.wallet_address.lower()
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_3(
@@ -1738,6 +1744,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1751,12 +1758,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert rows[0].trade_id == trade_row(timestamp=0, transaction=9)["transactionHash"]
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_4(
@@ -1767,6 +1776,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1780,12 +1790,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert [alert.links["wallet"] for alert in channel.deliveries] == [
             f"https://polygonscan.com/address/{sample_trade_event.wallet_address}"
         ]
@@ -1798,6 +1810,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1811,12 +1824,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert pipeline.stats.trades_processed == 1
 
     async def test_polled_observations_reach_detection_scoring_persistence_and_delivery_check_6(
@@ -1827,6 +1842,7 @@ class TestIngestionWiring:
         sample_trade_event: TradeEvent,
         niche_market: MarketMetadata,
     ) -> None:
+        # Arrange
         clock = FakeClock(POLL_START)
         server = seeded_server(clock)
         channel = FakeAlertChannel("discord")
@@ -1840,12 +1856,14 @@ class TestIngestionWiring:
             poll_clock=clock,
         )
 
+        # Act
         async with running_pipeline(pipeline):
             await publish_after_first_poll(server, v2_row(pipeline_row(sample_trade_event, clock)))
             await run_until(lambda: len(channel.deliveries) >= 1)
             await run_until(lambda: len(server.requests) >= 4)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert pipeline.stats.alerts_sent == 1
 
     async def test_terminal_ingestion_failure_is_recorded_on_pipeline_stats_check_1(
