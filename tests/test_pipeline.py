@@ -957,6 +957,7 @@ class TestOnTrade:
         niche_market: MarketMetadata,
     ) -> None:
         """A brand-new wallet in a niche market is scored, persisted, and alerted."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -967,10 +968,12 @@ class TestOnTrade:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
-        assert pipeline.stats.signals_generated == 1
         _rows = await persisted_assessments(async_engine)
+        # Assert
+        assert pipeline.stats.signals_generated == 1
 
     async def test_on_trade_calls_score_and_alert_when_signals_check_2(
         self,
@@ -981,6 +984,7 @@ class TestOnTrade:
         niche_market: MarketMetadata,
     ) -> None:
         """A brand-new wallet in a niche market is scored, persisted, and alerted."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -991,10 +995,12 @@ class TestOnTrade:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
-        assert pipeline.stats.alerts_sent == 1
         _rows = await persisted_assessments(async_engine)
+        # Assert
+        assert pipeline.stats.alerts_sent == 1
 
     async def test_on_trade_calls_score_and_alert_when_signals_check_3(
         self,
@@ -1005,6 +1011,7 @@ class TestOnTrade:
         niche_market: MarketMetadata,
     ) -> None:
         """A brand-new wallet in a niche market is scored, persisted, and alerted."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -1015,9 +1022,11 @@ class TestOnTrade:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [row.should_alert for row in rows] == [True]
 
     async def test_on_trade_calls_score_and_alert_when_signals_check_4(
@@ -1029,6 +1038,7 @@ class TestOnTrade:
         niche_market: MarketMetadata,
     ) -> None:
         """A brand-new wallet in a niche market is scored, persisted, and alerted."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -1039,9 +1049,11 @@ class TestOnTrade:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [(r.signals_triggered, float(r.weighted_score)) for r in rows] == [(1, 0.45)]
 
     async def test_on_trade_calls_score_and_alert_when_signals_check_5(
@@ -1053,6 +1065,7 @@ class TestOnTrade:
         niche_market: MarketMetadata,
     ) -> None:
         """A brand-new wallet in a niche market is scored, persisted, and alerted."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(alert_threshold=0.4),
@@ -1063,9 +1076,11 @@ class TestOnTrade:
             channels=[channel],
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert [alert.links["wallet"] for alert in channel.deliveries] == [
             f"https://polygonscan.com/address/{sample_trade_event.wallet_address}"
         ]
@@ -1082,6 +1097,7 @@ class TestScoreAndAlert:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Dry run formats the alert and logs it but never hands it to a channel."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(dry_run=True, persist_assessments=False, alert_threshold=0.4),
@@ -1091,9 +1107,11 @@ class TestScoreAndAlert:
             channels=[channel],
         )
 
+        # Act
         with caplog.at_level(logging.INFO):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert "[DRY RUN] Would send alert" in caplog.text
 
     async def test_dry_run_skips_dispatch_check_2(
@@ -1104,6 +1122,7 @@ class TestScoreAndAlert:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Dry run formats the alert and logs it but never hands it to a channel."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(dry_run=True, persist_assessments=False, alert_threshold=0.4),
@@ -1113,9 +1132,11 @@ class TestScoreAndAlert:
             channels=[channel],
         )
 
+        # Act
         with caplog.at_level(logging.INFO):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert channel.deliveries == []
 
     async def test_dry_run_skips_dispatch_check_3(
@@ -1126,6 +1147,7 @@ class TestScoreAndAlert:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Dry run formats the alert and logs it but never hands it to a channel."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             make_test_settings(dry_run=True, persist_assessments=False, alert_threshold=0.4),
@@ -1135,9 +1157,11 @@ class TestScoreAndAlert:
             channels=[channel],
         )
 
+        # Act
         with caplog.at_level(logging.INFO):
             await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.alerts_sent == 0
 
     async def test_no_alert_when_below_threshold_check_1(
@@ -1149,6 +1173,7 @@ class TestScoreAndAlert:
         sample_trade_event: TradeEvent,
     ) -> None:
         """A sub-threshold assessment is persisted and nothing is delivered."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             test_settings,
@@ -1157,9 +1182,11 @@ class TestScoreAndAlert:
             db_manager=db_manager,
             channels=[channel],
         )
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         rows = await persisted_assessments(async_engine)
+        # Assert
         assert [(row.should_alert, float(row.weighted_score)) for row in rows] == [(False, 0.12)]
 
     async def test_no_alert_when_below_threshold_check_2(
@@ -1171,6 +1198,7 @@ class TestScoreAndAlert:
         sample_trade_event: TradeEvent,
     ) -> None:
         """A sub-threshold assessment is persisted and nothing is delivered."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             test_settings,
@@ -1179,9 +1207,11 @@ class TestScoreAndAlert:
             db_manager=db_manager,
             channels=[channel],
         )
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert channel.deliveries == []
 
     async def test_no_alert_when_below_threshold_check_3(
@@ -1193,6 +1223,7 @@ class TestScoreAndAlert:
         sample_trade_event: TradeEvent,
     ) -> None:
         """A sub-threshold assessment is persisted and nothing is delivered."""
+        # Arrange
         channel = FakeAlertChannel("discord")
         pipeline = await wire_pipeline(
             test_settings,
@@ -1201,9 +1232,11 @@ class TestScoreAndAlert:
             db_manager=db_manager,
             channels=[channel],
         )
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
         _rows = await persisted_assessments(async_engine)
+        # Assert
         assert pipeline.stats.alerts_sent == 0
 
 
