@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, TypeVar
 
+import httpx
 from redis.asyncio import Redis
 
 from polymarket_insider_tracker.alerter.channels.discord import DiscordChannel
@@ -31,12 +32,14 @@ from polymarket_insider_tracker.detector.scorer import RiskScorer
 from polymarket_insider_tracker.detector.scoring_config import DetectorConfig
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
 from polymarket_insider_tracker.ingestor.clob_client import ClobClient
+from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
 from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync
 from polymarket_insider_tracker.ingestor.models import TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
 from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
 from polymarket_insider_tracker.profiler.chain import PolygonClient
 from polymarket_insider_tracker.profiler.funding import FundingTracer
+from polymarket_insider_tracker.profiler.rpc_handle import Web3Handle
 from polymarket_insider_tracker.storage.database import DatabaseManager
 
 logger = logging.getLogger("polymarket_insider_tracker.pipeline")
@@ -80,6 +83,22 @@ class RedisFactory(Protocol):
 def _redis_factory() -> type[RedisFactory]:
     """The real ``Redis`` class viewed through its typed ``from_url``."""
     return Redis
+
+
+@dataclass(frozen=True)
+class ClientInjections:
+    """Caller-owned request paths for production assembly.
+
+    Supply both Polygon handles when a fallback URL is configured. Each handle must
+    account for its own provider retries and redirects. Gamma requires a base URL.
+    The caller owns injected clients and their underlying transports.
+    """
+
+    trades: httpx.AsyncClient | None = None
+    gamma: httpx.AsyncClient | None = None
+    polygon: Web3Handle | None = None
+    polygon_fallback: Web3Handle | None = None
+    clob: ClobClient | None = None
 
 
 @dataclass(frozen=True)
@@ -143,6 +162,7 @@ async def build_components(
     dry_run: bool,
     on_trade: Callable[[TradeEvent], Awaitable[None]],
     on_ingestion_state: Callable[[IngestionState], None],
+    injections: ClientInjections | None = None,
 ) -> PipelineComponents:
     """Assemble the production collaborators from ``settings``.
 
@@ -154,7 +174,9 @@ async def build_components(
     try:
         logger.debug("Initializing database manager...")
         db_manager = DatabaseManager(settings.database.url, async_mode=True)
-        return _assemble(settings, redis, db_manager, dry_run, on_trade, on_ingestion_state)
+        return _assemble(
+            settings, redis, db_manager, dry_run, on_trade, on_ingestion_state, injections
+        )
     except Exception:
         if db_manager is not None:
             await db_manager.dispose_async()
@@ -169,19 +191,28 @@ def _assemble(
     dry_run: bool,
     on_trade: Callable[[TradeEvent], Awaitable[None]],
     on_ingestion_state: Callable[[IngestionState], None],
+    injections: ClientInjections | None = None,
 ) -> PipelineComponents:
+    injections = injections or ClientInjections()
     logger.debug("Initializing Polygon client...")
     polygon_client = PolygonClient(
         settings.polygon.rpc_url,
         fallback_rpc_url=settings.polygon.fallback_rpc_url,
         redis=redis,
+        web3=injections.polygon,
+        fallback_web3=injections.polygon_fallback,
     )
 
     logger.debug("Initializing CLOB client...")
-    clob_client = ClobClient()
+    clob_client = injections.clob if injections.clob is not None else ClobClient()
 
     logger.debug("Initializing market metadata sync...")
-    metadata_sync = MarketMetadataSync(redis=redis, clob_client=clob_client)
+    gamma_client = (
+        GammaClient(http_client=injections.gamma) if injections.gamma is not None else None
+    )
+    metadata_sync = MarketMetadataSync(
+        redis=redis, clob_client=clob_client, gamma_client=gamma_client
+    )
 
     logger.debug("Initializing wallet analyzer...")
     wallet_analyzer = WalletAnalyzer(
@@ -225,6 +256,7 @@ def _assemble(
         settings=settings.polymarket,
         metadata=metadata_sync,
         on_state_change=on_ingestion_state,
+        http_client=injections.trades,
     )
 
     return PipelineComponents(

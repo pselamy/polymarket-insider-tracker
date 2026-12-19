@@ -1,10 +1,12 @@
 """Tests for alert dispatcher and channels."""
 
 import asyncio
-from typing import Literal
+from contextlib import suppress
+from typing import Literal, cast
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from polymarket_insider_tracker.alerter.channels.discord import DiscordChannel
 from polymarket_insider_tracker.alerter.channels.response_values import validated_retry_delay
@@ -102,7 +104,7 @@ def wired_channel(
     return channel, server
 
 
-async def assert_failure_logged_without(
+async def failure_log_checks(
     channel: DiscordChannel | TelegramChannel,
     server: FakeWebhookServer,
     alert: FormattedAlert,
@@ -110,16 +112,15 @@ async def assert_failure_logged_without(
     *,
     logged: tuple[str, ...],
     secrets: tuple[str, ...],
-) -> None:
-    """One send fails after a single request; the log names the failure but leaks no secret."""
+) -> list[bool]:
+    """Collect each failure, request, and redaction condition independently."""
     result = await channel.send(alert)
-
-    assert result is False
-    assert len(server.requests) == 1
-    for text in logged:
-        assert text in caplog.text
-    for secret in secrets:
-        assert secret not in caplog.text
+    return [
+        result is False,
+        len(server.requests) == 1,
+        *(text in caplog.text for text in logged),
+        *(secret not in caplog.text for secret in secrets),
+    ]
 
 
 # ============================================================================
@@ -131,7 +132,24 @@ class TestChannelErrorRedaction:
     """Channel error logs must never echo the credential-bearing URL or token."""
 
     @pytest.mark.asyncio
-    async def test_discord_network_error_log_redacts_webhook_url(
+    async def test_discord_network_error_log_redacts_webhook_url_condition_1(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        channel, _ = wired_channel(
+            "discord",
+            monkeypatch,
+            max_retries=1,
+            network_error=httpx.ConnectError(f"connection failed for {DISCORD_WEBHOOK_URL}"),
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_discord_network_error_log_redacts_webhook_url_condition_2(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -144,14 +162,51 @@ class TestChannelErrorRedaction:
             network_error=httpx.ConnectError(f"connection failed for {DISCORD_WEBHOOK_URL}"),
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
         assert "connection failed" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_discord_network_error_log_redacts_webhook_url_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        channel, _ = wired_channel(
+            "discord",
+            monkeypatch,
+            max_retries=1,
+            network_error=httpx.ConnectError(f"connection failed for {DISCORD_WEBHOOK_URL}"),
+        )
+
+        await channel.send(sample_alert)
+
         assert DISCORD_WEBHOOK_URL not in caplog.text
 
     @pytest.mark.asyncio
-    async def test_telegram_network_error_log_redacts_token(
+    async def test_telegram_network_error_log_redacts_token_condition_1(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        token = "12345:SECRET-BOT-TOKEN"
+        channel, _ = wired_channel(
+            "telegram",
+            monkeypatch,
+            max_retries=1,
+            credential=token,
+            network_error=httpx.ConnectError(
+                f"connection failed for https://api.telegram.org/bot{token}/sendMessage"
+            ),
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_telegram_network_error_log_redacts_token_condition_2(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -168,15 +223,37 @@ class TestChannelErrorRedaction:
             ),
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
         assert "connection failed" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_telegram_network_error_log_redacts_token_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        token = "12345:SECRET-BOT-TOKEN"
+        channel, _ = wired_channel(
+            "telegram",
+            monkeypatch,
+            max_retries=1,
+            credential=token,
+            network_error=httpx.ConnectError(
+                f"connection failed for https://api.telegram.org/bot{token}/sendMessage"
+            ),
+        )
+
+        await channel.send(sample_alert)
+
         assert token not in caplog.text
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(6))
     async def test_discord_failure_response_body_is_redacted(
         self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -192,7 +269,7 @@ class TestChannelErrorRedaction:
         )
         channel, server = wired_channel("discord", monkeypatch, max_retries=1, failure=failure)
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel,
             server,
             sample_alert,
@@ -201,9 +278,13 @@ class TestChannelErrorRedaction:
             secrets=(DISCORD_WEBHOOK_URL, secret),
         )
 
+        assert checks[check]
+
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(6))
     async def test_telegram_error_description_is_redacted(
         self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -226,7 +307,7 @@ class TestChannelErrorRedaction:
             "telegram", monkeypatch, max_retries=1, credential=bot_path, failure=failure
         )
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel,
             server,
             sample_alert,
@@ -235,10 +316,14 @@ class TestChannelErrorRedaction:
             secrets=(bot_path, echoed),
         )
 
+        assert checks[check]
+
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(4))
     @pytest.mark.parametrize("style", ["escaped-slashes", "bare-token", "quoted-path"])
     async def test_discord_response_echo_forms_never_reach_the_log(
         self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -261,7 +346,7 @@ class TestChannelErrorRedaction:
             "discord", monkeypatch, max_retries=1, credential=webhook, failure=failure
         )
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel,
             server,
             sample_alert,
@@ -270,10 +355,14 @@ class TestChannelErrorRedaction:
             secrets=(secret,),
         )
 
+        assert checks[check]
+
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(4))
     @pytest.mark.parametrize("style", ["escaped-slashes", "bare-token", "quoted-path"])
     async def test_telegram_response_echo_forms_never_reach_the_log(
         self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -295,16 +384,44 @@ class TestChannelErrorRedaction:
             "telegram", monkeypatch, max_retries=1, credential=token, failure=failure
         )
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel, server, sample_alert, caplog, logged=("Telegram API error",), secrets=(secret,)
         )
+
+        assert checks[check]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "style", ["encoded-path-decoded-echo", "query-value", "json-unicode-escape"]
     )
-    async def test_discord_configured_credential_reencodings_never_reach_the_log(
+    async def test_discord_configured_credential_reencodings_never_reach_the_log_condition_1(
         self,
+        style: str,
+    ) -> None:
+        """Round-23 N-R23-1: an accepted webhook URL and a response echo may spell
+        the credential in different reversible encodings — a percent-encoded
+        configured path echoed decoded, a query value echoed bare, or a plain
+        path token echoed with JSON ``\\uXXXX`` escapes. No replacement list can
+        enumerate the encodings, so the server-controlled body never reaches the
+        log in any form.
+        """
+        secret = "R23-DISCORD-PATH-SECRET"
+        webhook = f"https://discord.invalid/api/webhooks/987654/{secret}"
+        if style == "encoded-path-decoded-echo":
+            webhook = webhook.replace(secret, "%52" + secret[1:])
+        if style == "query-value":
+            webhook = f"https://discord.invalid/api/webhooks/987654/public?token={secret}"
+        config = DiscordSettings.model_validate({"DISCORD_WEBHOOK_URL": webhook})
+        assert config.enabled
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(6))
+    @pytest.mark.parametrize(
+        "style", ["encoded-path-decoded-echo", "query-value", "json-unicode-escape"]
+    )
+    async def test_discord_configured_credential_reencodings_never_reach_the_log_redaction(
+        self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -327,18 +444,16 @@ class TestChannelErrorRedaction:
         if style == "json-unicode-escape":
             echo = "\\u0052" + secret[1:]
         config = DiscordSettings.model_validate({"DISCORD_WEBHOOK_URL": webhook})
-        assert config.enabled
-        assert config.webhook_url is not None
         body = ('{"message":"' + echo + '"}').encode()
         channel, server = wired_channel(
             "discord",
             monkeypatch,
             max_retries=1,
-            credential=config.webhook_url.get_secret_value(),
+            credential=cast(SecretStr, config.webhook_url).get_secret_value(),
             failure=httpx.Response(400, content=body),
         )
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel,
             server,
             sample_alert,
@@ -347,9 +462,37 @@ class TestChannelErrorRedaction:
             secrets=(secret, "\\u0052" + secret[1:]),
         )
 
+        assert checks[check]
+
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "style", ["encoded-path-decoded-echo", "query-value", "json-unicode-escape"]
+    )
+    async def test_discord_configured_credential_reencodings_never_reach_the_log_condition_2(
+        self,
+        style: str,
+    ) -> None:
+        """Round-23 N-R23-1: an accepted webhook URL and a response echo may spell
+        the credential in different reversible encodings — a percent-encoded
+        configured path echoed decoded, a query value echoed bare, or a plain
+        path token echoed with JSON ``\\uXXXX`` escapes. No replacement list can
+        enumerate the encodings, so the server-controlled body never reaches the
+        log in any form.
+        """
+        secret = "R23-DISCORD-PATH-SECRET"
+        webhook = f"https://discord.invalid/api/webhooks/987654/{secret}"
+        if style == "encoded-path-decoded-echo":
+            webhook = webhook.replace(secret, "%52" + secret[1:])
+        if style == "query-value":
+            webhook = f"https://discord.invalid/api/webhooks/987654/public?token={secret}"
+        config = DiscordSettings.model_validate({"DISCORD_WEBHOOK_URL": webhook})
+        assert config.webhook_url is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("check", range(5))
     async def test_telegram_unicode_escaped_error_code_echo_never_reaches_the_log(
         self,
+        check: int,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
@@ -374,7 +517,7 @@ class TestChannelErrorRedaction:
             "telegram", monkeypatch, max_retries=1, credential=token, failure=failure
         )
 
-        await assert_failure_logged_without(
+        checks = await failure_log_checks(
             channel,
             server,
             sample_alert,
@@ -383,14 +526,55 @@ class TestChannelErrorRedaction:
             secrets=(secret, "\\u0052" + secret[1:]),
         )
 
+        assert checks[check]
+
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
     @pytest.mark.parametrize("shape", ["bytes", "dict", "list"])
-    async def test_channel_transport_error_nonstring_arguments_never_reach_the_log(
+    async def test_channel_transport_error_nonstring_arguments_never_reach_the_log_condition_1(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
+        channel_kind: ChannelKind,
+        shape: str,
+    ) -> None:
+        """Round-23 N-R23-2: HTTPX annotates error messages as ``str``, but a
+        runtime fault can carry bytes or container arguments (fault injection
+        beyond the annotated producer contract, not a shape ordinary providers
+        emit); ``str(e)`` would interpolate them verbatim before any text
+        replacement could see them. The shared argument-aware renderer runs
+        first, so no raw argument is ever rendered.
+        """
+        secret = "R23-CHANNEL-ARG-SECRET"
+        payload = {
+            "bytes": secret.encode(),
+            "dict": {"secret": secret},
+            "list": [secret],
+        }[shape]
+        error = httpx.ConnectError("")
+        error.args = (payload,)
+        channel, _ = wired_channel(
+            channel_kind,
+            monkeypatch,
+            max_retries=1,
+            credential={
+                "discord": "https://discord.invalid/api/webhooks/1/different-config-token",
+                "telegram": "different-config-token",
+            }[channel_kind],
+            network_error=error,
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    @pytest.mark.parametrize("shape", ["bytes", "dict", "list"])
+    async def test_channel_transport_error_nonstring_arguments_never_reach_the_log_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
         channel_kind: ChannelKind,
         shape: str,
     ) -> None:
@@ -420,28 +604,98 @@ class TestChannelErrorRedaction:
             network_error=error,
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
         assert len(server.requests) == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    @pytest.mark.parametrize("shape", ["bytes", "dict", "list"])
+    async def test_channel_transport_error_nonstring_arguments_never_reach_the_log_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        channel_kind: ChannelKind,
+        shape: str,
+    ) -> None:
+        """Round-23 N-R23-2: HTTPX annotates error messages as ``str``, but a
+        runtime fault can carry bytes or container arguments (fault injection
+        beyond the annotated producer contract, not a shape ordinary providers
+        emit); ``str(e)`` would interpolate them verbatim before any text
+        replacement could see them. The shared argument-aware renderer runs
+        first, so no raw argument is ever rendered.
+        """
+        secret = "R23-CHANNEL-ARG-SECRET"
+        payload = {
+            "bytes": secret.encode(),
+            "dict": {"secret": secret},
+            "list": [secret],
+        }[shape]
+        error = httpx.ConnectError("")
+        error.args = (payload,)
+        channel, _ = wired_channel(
+            channel_kind,
+            monkeypatch,
+            max_retries=1,
+            credential={
+                "discord": "https://discord.invalid/api/webhooks/1/different-config-token",
+                "telegram": "different-config-token",
+            }[channel_kind],
+            network_error=error,
+        )
+
+        await channel.send(sample_alert)
+
         assert secret not in caplog.text
 
 
 class TestDiscordChannel:
     """Tests for Discord channel."""
 
-    def test_init(self) -> None:
+    def test_init_condition_1(self) -> None:
         """Test channel initialization."""
         channel = DiscordChannel(
             webhook_url="https://discord.com/api/webhooks/123/abc",
             rate_limit_per_minute=30,
         )
         assert channel.webhook_url == "https://discord.com/api/webhooks/123/abc"
+
+    def test_init_condition_2(self) -> None:
+        """Test channel initialization."""
+        channel = DiscordChannel(
+            webhook_url="https://discord.com/api/webhooks/123/abc",
+            rate_limit_per_minute=30,
+        )
         assert channel.rate_limit_per_minute == 30
+
+    def test_init_condition_3(self) -> None:
+        """Test channel initialization."""
+        channel = DiscordChannel(
+            webhook_url="https://discord.com/api/webhooks/123/abc",
+            rate_limit_per_minute=30,
+        )
         assert channel.name == "discord"
 
     @pytest.mark.asyncio
-    async def test_connect_timeout_is_confirmed_failure(
+    async def test_connect_timeout_is_confirmed_failure_condition_1(
+        self, sample_alert: FormattedAlert, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A connect timeout means nothing reached the server: confirmed failure, retried."""
+        channel, _ = wired_channel(
+            "discord",
+            monkeypatch,
+            max_retries=2,
+            retry_delay=0.01,
+            network_error=httpx.ConnectTimeout("connect timed out"),
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_connect_timeout_is_confirmed_failure_condition_2(
         self, sample_alert: FormattedAlert, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A connect timeout means nothing reached the server: confirmed failure, retried."""
@@ -453,9 +707,8 @@ class TestDiscordChannel:
             network_error=httpx.ConnectTimeout("connect timed out"),
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
         assert len(server.requests) == 2
 
 
@@ -467,7 +720,7 @@ class TestDiscordChannel:
 class TestTelegramChannel:
     """Tests for Telegram channel."""
 
-    def test_init(self) -> None:
+    def test_init_condition_1(self) -> None:
         """Test channel initialization."""
         channel = TelegramChannel(
             bot_token="123456:ABC-DEF",
@@ -475,7 +728,23 @@ class TestTelegramChannel:
             rate_limit_per_minute=20,
         )
         assert channel.bot_token == "123456:ABC-DEF"
+
+    def test_init_condition_2(self) -> None:
+        """Test channel initialization."""
+        channel = TelegramChannel(
+            bot_token="123456:ABC-DEF",
+            chat_id="-1001234567890",
+            rate_limit_per_minute=20,
+        )
         assert channel.chat_id == "-1001234567890"
+
+    def test_init_condition_3(self) -> None:
+        """Test channel initialization."""
+        channel = TelegramChannel(
+            bot_token="123456:ABC-DEF",
+            chat_id="-1001234567890",
+            rate_limit_per_minute=20,
+        )
         assert channel.name == "telegram"
 
 
@@ -484,14 +753,29 @@ class TestChannelContract:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
-    async def test_send_success(
+    async def test_send_success_condition_1(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
         channel_kind: ChannelKind,
     ) -> None:
         """A success reply is one delivery of the provider-shaped payload."""
-        expected_url, expected_payload = {
+        channel, _ = wired_channel(channel_kind, monkeypatch, chat_id="-1001234567890")
+
+        result = await channel.send(sample_alert)
+
+        assert result is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_send_success_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+    ) -> None:
+        """A success reply is one delivery of the provider-shaped payload."""
+        expected_url, _ = {
             "discord": (DISCORD_WEBHOOK_URL, {"embeds": [sample_alert.discord_embed]}),
             "telegram": (
                 f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
@@ -505,15 +789,57 @@ class TestChannelContract:
         }[channel_kind]
         channel, server = wired_channel(channel_kind, monkeypatch, chat_id="-1001234567890")
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is True
         assert [str(request.url) for request in server.requests] == [expected_url]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_send_success_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+    ) -> None:
+        """A success reply is one delivery of the provider-shaped payload."""
+        _, expected_payload = {
+            "discord": (DISCORD_WEBHOOK_URL, {"embeds": [sample_alert.discord_embed]}),
+            "telegram": (
+                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                {
+                    "chat_id": "-1001234567890",
+                    "text": sample_alert.telegram_markdown,
+                    "parse_mode": "MarkdownV2",
+                    "disable_web_page_preview": False,
+                },
+            ),
+        }[channel_kind]
+        channel, server = wired_channel(channel_kind, monkeypatch, chat_id="-1001234567890")
+
+        await channel.send(sample_alert)
+
         assert server.payloads() == [expected_payload]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
-    async def test_send_rate_limited(
+    async def test_send_rate_limited_condition_1(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+    ) -> None:
+        """A 429 is retried and the second attempt delivers."""
+        channel, _ = wired_channel(
+            channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, rate_limited_requests=1
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_send_rate_limited_condition_2(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -524,14 +850,36 @@ class TestChannelContract:
             channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, rate_limited_requests=1
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is True
         assert len(server.requests) == 2
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
-    async def test_send_failure(
+    async def test_send_failure_condition_1(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+    ) -> None:
+        """A provider failure exhausts the retries and reports failure."""
+        failure = {
+            "discord": httpx.Response(500, text="Internal Server Error"),
+            "telegram": httpx.Response(
+                400, json={"ok": False, "error_code": 400, "description": "Bad Request"}
+            ),
+        }[channel_kind]
+        channel, _ = wired_channel(
+            channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, failure=failure
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_send_failure_condition_2(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -548,14 +896,33 @@ class TestChannelContract:
             channel_kind, monkeypatch, max_retries=2, retry_delay=0.01, failure=failure
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
         assert len(server.requests) == 2
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
-    async def test_read_timeout_is_ambiguous_and_not_retried(
+    async def test_read_timeout_is_ambiguous_and_not_retried_raises(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+    ) -> None:
+        """A read timeout after the payload was sent is ambiguous: no internal retry, raise."""
+        channel, _ = wired_channel(
+            channel_kind,
+            monkeypatch,
+            max_retries=3,
+            retry_delay=0.01,
+            network_error=httpx.ReadTimeout("read timed out"),
+        )
+
+        with pytest.raises(TimeoutError):
+            await channel.send(sample_alert)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_read_timeout_is_ambiguous_and_not_retried_one_request(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -570,7 +937,7 @@ class TestChannelContract:
             network_error=httpx.ReadTimeout("read timed out"),
         )
 
-        with pytest.raises(TimeoutError):
+        with suppress(TimeoutError):
             await channel.send(sample_alert)
 
         assert len(server.requests) == 1
@@ -584,12 +951,24 @@ class TestChannelContract:
 class TestCircuitBreakerState:
     """Tests for circuit breaker state."""
 
-    def test_default_state(self) -> None:
+    def test_default_state_condition_1(self) -> None:
         """Test default circuit breaker state."""
         state = CircuitBreakerState()
         assert state.failure_count == 0
+
+    def test_default_state_condition_2(self) -> None:
+        """Test default circuit breaker state."""
+        state = CircuitBreakerState()
         assert state.is_open is False
+
+    def test_default_state_condition_3(self) -> None:
+        """Test default circuit breaker state."""
+        state = CircuitBreakerState()
         assert state.half_open_attempts == 0
+
+    def test_default_state_condition_4(self) -> None:
+        """Test default circuit breaker state."""
+        state = CircuitBreakerState()
         assert state.last_failure_time is None
 
 
@@ -633,7 +1012,7 @@ class TestDispatchResult:
 class TestAlertDispatcher:
     """Tests for alert dispatcher."""
 
-    def test_init(
+    def test_init_condition_1(
         self,
         fake_discord_channel: FakeAlertChannel,
         fake_telegram_channel: FakeAlertChannel,
@@ -641,10 +1020,18 @@ class TestAlertDispatcher:
         """Test dispatcher initialization."""
         dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
         assert len(dispatcher.channels) == 2
+
+    def test_init_condition_2(
+        self,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test dispatcher initialization."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
         assert set(dispatcher.get_circuit_status()) == {"discord", "telegram"}
 
     @pytest.mark.asyncio
-    async def test_dispatch_all_success(
+    async def test_dispatch_all_success_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -656,13 +1043,65 @@ class TestAlertDispatcher:
         result = await dispatcher.dispatch(sample_alert)
 
         assert result.success_count == 2
+
+    @pytest.mark.asyncio
+    async def test_dispatch_all_success_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test successful dispatch to all channels."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.failure_count == 0
+
+    @pytest.mark.asyncio
+    async def test_dispatch_all_success_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test successful dispatch to all channels."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.all_succeeded is True
+
+    @pytest.mark.asyncio
+    async def test_dispatch_all_success_condition_4(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test successful dispatch to all channels."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        await dispatcher.dispatch(sample_alert)
+
         assert len(fake_discord_channel.deliveries) == 1
+
+    @pytest.mark.asyncio
+    async def test_dispatch_all_success_condition_5(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test successful dispatch to all channels."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        await dispatcher.dispatch(sample_alert)
+
         assert len(fake_telegram_channel.deliveries) == 1
 
     @pytest.mark.asyncio
-    async def test_dispatch_partial_failure(
+    async def test_dispatch_partial_failure_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -676,24 +1115,93 @@ class TestAlertDispatcher:
         result = await dispatcher.dispatch(sample_alert)
 
         assert result.success_count == 1
+
+    @pytest.mark.asyncio
+    async def test_dispatch_partial_failure_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test dispatch with one channel failing."""
+        fake_telegram_channel.accepting = False
+
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.failure_count == 1
+
+    @pytest.mark.asyncio
+    async def test_dispatch_partial_failure_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test dispatch with one channel failing."""
+        fake_telegram_channel.accepting = False
+
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.channel_results["discord"] is True
+
+    @pytest.mark.asyncio
+    async def test_dispatch_partial_failure_condition_4(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test dispatch with one channel failing."""
+        fake_telegram_channel.accepting = False
+
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.channel_results["telegram"] is False
 
     @pytest.mark.asyncio
-    async def test_dispatch_no_channels(self, sample_alert: FormattedAlert) -> None:
+    async def test_dispatch_no_channels_condition_1(self, sample_alert: FormattedAlert) -> None:
         """Dispatch with no channels configured must not claim a delivery happened."""
         dispatcher = AlertDispatcher(channels=[])
 
         result = await dispatcher.dispatch(sample_alert)
 
         assert result.success_count == 0
+
+    @pytest.mark.asyncio
+    async def test_dispatch_no_channels_condition_2(self, sample_alert: FormattedAlert) -> None:
+        """Dispatch with no channels configured must not claim a delivery happened."""
+        dispatcher = AlertDispatcher(channels=[])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.failure_count == 0
+
+    @pytest.mark.asyncio
+    async def test_dispatch_no_channels_condition_3(self, sample_alert: FormattedAlert) -> None:
+        """Dispatch with no channels configured must not claim a delivery happened."""
+        dispatcher = AlertDispatcher(channels=[])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.all_succeeded is False
+
+    @pytest.mark.asyncio
+    async def test_dispatch_no_channels_condition_4(self, sample_alert: FormattedAlert) -> None:
+        """Dispatch with no channels configured must not claim a delivery happened."""
+        dispatcher = AlertDispatcher(channels=[])
+
+        result = await dispatcher.dispatch(sample_alert)
+
         assert result.disposition == "no_channels"
 
     @pytest.mark.asyncio
-    async def test_circuit_opens_after_failures(
+    async def test_circuit_opens_after_failures_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -713,10 +1221,31 @@ class TestAlertDispatcher:
         # Circuit should be open now
         status = dispatcher.get_circuit_status()["discord"]
         assert status["is_open"] is True
+
+    @pytest.mark.asyncio
+    async def test_circuit_opens_after_failures_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test circuit breaker opens after threshold failures."""
+        fake_discord_channel.accepting = False
+
+        dispatcher = AlertDispatcher(
+            channels=[fake_discord_channel],
+            failure_threshold=3,
+        )
+
+        # First 3 failures
+        for _ in range(3):
+            await dispatcher.dispatch(sample_alert)
+
+        # Circuit should be open now
+        status = dispatcher.get_circuit_status()["discord"]
         assert status["failure_count"] == 3
 
     @pytest.mark.asyncio
-    async def test_circuit_skips_when_open(
+    async def test_circuit_skips_when_open_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -732,15 +1261,53 @@ class TestAlertDispatcher:
         # One failed delivery opens the circuit
         await dispatcher.dispatch(sample_alert)
         assert dispatcher.get_circuit_status()["discord"]["is_open"] is True
+
+    @pytest.mark.asyncio
+    async def test_circuit_skips_when_open_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test that open circuit skips delivery."""
+        fake_discord_channel.accepting = False
+        dispatcher = AlertDispatcher(
+            channels=[fake_discord_channel],
+            failure_threshold=1,
+            recovery_timeout_seconds=3600,
+        )
+
+        # One failed delivery opens the circuit
+        await dispatcher.dispatch(sample_alert)
         fake_discord_channel.accepting = True
 
         result = await dispatcher.dispatch(sample_alert)
 
         assert result.channel_results["discord"] is False
+
+    @pytest.mark.asyncio
+    async def test_circuit_skips_when_open_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test that open circuit skips delivery."""
+        fake_discord_channel.accepting = False
+        dispatcher = AlertDispatcher(
+            channels=[fake_discord_channel],
+            failure_threshold=1,
+            recovery_timeout_seconds=3600,
+        )
+
+        # One failed delivery opens the circuit
+        await dispatcher.dispatch(sample_alert)
+        fake_discord_channel.accepting = True
+
+        await dispatcher.dispatch(sample_alert)
+
         assert len(fake_discord_channel.deliveries) == 1
 
     @pytest.mark.asyncio
-    async def test_circuit_closes_on_success(
+    async def test_circuit_closes_on_success_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -759,16 +1326,60 @@ class TestAlertDispatcher:
         await dispatcher.dispatch(sample_alert)
         assert dispatcher.get_circuit_status()["discord"]["is_open"] is True
 
+    @pytest.mark.asyncio
+    async def test_circuit_closes_on_success_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test circuit closes on successful delivery."""
+        fake_discord_channel.accepting = False
+
+        dispatcher = AlertDispatcher(
+            channels=[fake_discord_channel],
+            failure_threshold=2,
+            recovery_timeout_seconds=0,
+        )
+
+        # Cause failures to open circuit
+        await dispatcher.dispatch(sample_alert)
+        await dispatcher.dispatch(sample_alert)
+
         # Now succeed; a zero recovery timeout makes the next attempt a half-open probe
         fake_discord_channel.accepting = True
 
         result = await dispatcher.dispatch(sample_alert)
 
         assert result.channel_results["discord"] is True
+
+    @pytest.mark.asyncio
+    async def test_circuit_closes_on_success_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test circuit closes on successful delivery."""
+        fake_discord_channel.accepting = False
+
+        dispatcher = AlertDispatcher(
+            channels=[fake_discord_channel],
+            failure_threshold=2,
+            recovery_timeout_seconds=0,
+        )
+
+        # Cause failures to open circuit
+        await dispatcher.dispatch(sample_alert)
+        await dispatcher.dispatch(sample_alert)
+
+        # Now succeed; a zero recovery timeout makes the next attempt a half-open probe
+        fake_discord_channel.accepting = True
+
+        await dispatcher.dispatch(sample_alert)
+
         assert dispatcher.get_circuit_status()["discord"]["is_open"] is False
 
     @pytest.mark.asyncio
-    async def test_dispatch_batch(
+    async def test_dispatch_batch_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -780,10 +1391,36 @@ class TestAlertDispatcher:
         results = await dispatcher.dispatch_batch(alerts)
 
         assert len(results) == 3
+
+    @pytest.mark.asyncio
+    async def test_dispatch_batch_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test batch dispatch."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel])
+
+        alerts = [sample_alert, sample_alert, sample_alert]
+        results = await dispatcher.dispatch_batch(alerts)
+
         assert all(r.success_count == 1 for r in results)
+
+    @pytest.mark.asyncio
+    async def test_dispatch_batch_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test batch dispatch."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel])
+
+        alerts = [sample_alert, sample_alert, sample_alert]
+        await dispatcher.dispatch_batch(alerts)
+
         assert len(fake_discord_channel.deliveries) == 3
 
-    def test_get_circuit_status(
+    def test_get_circuit_status_condition_1(
         self,
         fake_discord_channel: FakeAlertChannel,
         fake_telegram_channel: FakeAlertChannel,
@@ -794,12 +1431,45 @@ class TestAlertDispatcher:
         status = dispatcher.get_circuit_status()
 
         assert "discord" in status
+
+    def test_get_circuit_status_condition_2(
+        self,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test getting circuit status."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        status = dispatcher.get_circuit_status()
+
         assert "telegram" in status
+
+    def test_get_circuit_status_condition_3(
+        self,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test getting circuit status."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        status = dispatcher.get_circuit_status()
+
         assert status["discord"]["is_open"] is False
+
+    def test_get_circuit_status_condition_4(
+        self,
+        fake_discord_channel: FakeAlertChannel,
+        fake_telegram_channel: FakeAlertChannel,
+    ) -> None:
+        """Test getting circuit status."""
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel, fake_telegram_channel])
+
+        status = dispatcher.get_circuit_status()
+
         assert status["discord"]["failure_count"] == 0
 
     @pytest.mark.asyncio
-    async def test_reset_circuit(
+    async def test_reset_circuit_condition_1(
         self,
         sample_alert: FormattedAlert,
         fake_discord_channel: FakeAlertChannel,
@@ -811,12 +1481,57 @@ class TestAlertDispatcher:
         await dispatcher.dispatch(sample_alert)
         assert dispatcher.get_circuit_status()["discord"]["is_open"] is True
 
+    @pytest.mark.asyncio
+    async def test_reset_circuit_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test manual circuit reset."""
+        fake_discord_channel.accepting = False
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel], failure_threshold=2)
+        await dispatcher.dispatch(sample_alert)
+        await dispatcher.dispatch(sample_alert)
+
         # Reset
         result = dispatcher.reset_circuit("discord")
 
         assert result is True
+
+    @pytest.mark.asyncio
+    async def test_reset_circuit_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test manual circuit reset."""
+        fake_discord_channel.accepting = False
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel], failure_threshold=2)
+        await dispatcher.dispatch(sample_alert)
+        await dispatcher.dispatch(sample_alert)
+
+        # Reset
+        dispatcher.reset_circuit("discord")
+
         status = dispatcher.get_circuit_status()["discord"]
         assert status["failure_count"] == 0
+
+    @pytest.mark.asyncio
+    async def test_reset_circuit_condition_4(
+        self,
+        sample_alert: FormattedAlert,
+        fake_discord_channel: FakeAlertChannel,
+    ) -> None:
+        """Test manual circuit reset."""
+        fake_discord_channel.accepting = False
+        dispatcher = AlertDispatcher(channels=[fake_discord_channel], failure_threshold=2)
+        await dispatcher.dispatch(sample_alert)
+        await dispatcher.dispatch(sample_alert)
+
+        # Reset
+        dispatcher.reset_circuit("discord")
+
+        status = dispatcher.get_circuit_status()["discord"]
         assert status["is_open"] is False
 
     def test_reset_circuit_unknown_channel(
@@ -884,10 +1599,58 @@ class TestRetryDelayResponseBoundary:
         collapses to the fixed default; ordinary finite delays survive."""
         assert validated_retry_delay(value) == expected
 
+    @pytest.mark.usefixtures("recorded_sleeps")
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
     @pytest.mark.parametrize("sign", [1, -1])
-    async def test_unrepresentable_retry_after_takes_the_fixed_fallback(
+    async def test_unrepresentable_retry_after_takes_the_fixed_fallback_condition_1(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+        sign: int,
+    ) -> None:
+        huge = sign * 10**400
+        failure = {
+            "discord": httpx.Response(429, json={"retry_after": huge}),
+            "telegram": httpx.Response(
+                429, json={"ok": False, "error_code": 429, "parameters": {"retry_after": huge}}
+            ),
+        }[channel_kind]
+        channel, _ = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
+
+        result = await channel.send(sample_alert)
+
+        assert result is False
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    @pytest.mark.parametrize("sign", [1, -1])
+    async def test_unrepresentable_retry_after_takes_the_fixed_fallback_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        channel_kind: ChannelKind,
+        sign: int,
+    ) -> None:
+        huge = sign * 10**400
+        failure = {
+            "discord": httpx.Response(429, json={"retry_after": huge}),
+            "telegram": httpx.Response(
+                429, json={"ok": False, "error_code": 429, "parameters": {"retry_after": huge}}
+            ),
+        }[channel_kind]
+        channel, server = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
+
+        await channel.send(sample_alert)
+
+        assert len(server.requests) == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    @pytest.mark.parametrize("sign", [1, -1])
+    async def test_unrepresentable_retry_after_takes_the_fixed_fallback_condition_3(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
@@ -902,21 +1665,38 @@ class TestRetryDelayResponseBoundary:
                 429, json={"ok": False, "error_code": 429, "parameters": {"retry_after": huge}}
             ),
         }[channel_kind]
-        channel, server = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
+        channel, _ = wired_channel(channel_kind, monkeypatch, max_retries=1, failure=failure)
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is False
-        assert len(server.requests) == 1
         assert recorded_sleeps == [1.0]
 
+    @pytest.mark.usefixtures("recorded_sleeps")
     @pytest.mark.asyncio
     @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
-    async def test_ordinary_rate_limit_still_delays_then_delivers(
+    async def test_ordinary_rate_limit_still_delays_then_delivers_condition_1(
         self,
         sample_alert: FormattedAlert,
         monkeypatch: pytest.MonkeyPatch,
-        recorded_sleeps: list[float],
+        channel_kind: ChannelKind,
+    ) -> None:
+        """Control: a finite server delay is honored as requested and the
+        retried attempt still delivers."""
+        channel, _ = wired_channel(
+            channel_kind, monkeypatch, max_retries=2, rate_limited_requests=1
+        )
+
+        result = await channel.send(sample_alert)
+
+        assert result is True
+
+    @pytest.mark.usefixtures("recorded_sleeps")
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_ordinary_rate_limit_still_delays_then_delivers_condition_2(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
         channel_kind: ChannelKind,
     ) -> None:
         """Control: a finite server delay is honored as requested and the
@@ -925,8 +1705,25 @@ class TestRetryDelayResponseBoundary:
             channel_kind, monkeypatch, max_retries=2, rate_limited_requests=1
         )
 
-        result = await channel.send(sample_alert)
+        await channel.send(sample_alert)
 
-        assert result is True
         assert len(server.requests) == 2
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("channel_kind", CHANNEL_KINDS)
+    async def test_ordinary_rate_limit_still_delays_then_delivers_condition_3(
+        self,
+        sample_alert: FormattedAlert,
+        monkeypatch: pytest.MonkeyPatch,
+        recorded_sleeps: list[float],
+        channel_kind: ChannelKind,
+    ) -> None:
+        """Control: a finite server delay is honored as requested and the
+        retried attempt still delivers."""
+        channel, _ = wired_channel(
+            channel_kind, monkeypatch, max_retries=2, rate_limited_requests=1
+        )
+
+        await channel.send(sample_alert)
+
         assert recorded_sleeps == [0.01]

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -167,7 +168,8 @@ class GammaClient:
     Provides batched, paginated reads of every active market with their
     24h/weekly/monthly volume and current liquidity. Designed to be called
     from MarketMetadataSync once per sync interval; results are merged into
-    Redis-cached MarketMetadata objects.
+    Redis-cached MarketMetadata objects. An injected HTTP client must have a base URL
+    and remains owned by the caller, which closes it after the last crawl.
     """
 
     def __init__(
@@ -181,6 +183,7 @@ class GammaClient:
         max_retries: int = DEFAULT_MAX_RETRIES,
         retry_base_delay_seconds: float = DEFAULT_RETRY_BASE_DELAY_SECONDS,
         clock: Clock = utc_now,
+        http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._host = host.rstrip("/")
         self._timeout = timeout_seconds
@@ -190,6 +193,7 @@ class GammaClient:
         self._max_retries = max_retries
         self._retry_base = retry_base_delay_seconds
         self._clock = clock
+        self._http_client = http_client
 
     async def _fetch_page_payload(
         self,
@@ -288,11 +292,16 @@ class GammaClient:
             The per-market stats and the page counts that tell absence from truncation.
         """
         started = self._clock().astimezone(UTC)
-        async with httpx.AsyncClient(
-            base_url=self._host,
-            timeout=self._timeout,
-            headers={"User-Agent": "polymarket-insider-tracker/0.1"},
-        ) as client:
+        client_context = (
+            nullcontext(self._http_client)
+            if self._http_client is not None
+            else httpx.AsyncClient(
+                base_url=self._host,
+                timeout=self._timeout,
+                headers={"User-Agent": "polymarket-insider-tracker/0.1"},
+            )
+        )
+        async with client_context as client:
             pages = await self._fetch_all_pages(client)
 
         stats = _aggregate_pages(pages)
