@@ -509,6 +509,45 @@ async def test_processed_trade_timestamp_is_utc() -> None:
     assert timestamp is not None and timestamp.tzinfo is UTC
 
 
+async def test_no_channel_dispatch_logs_disposition(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger=pipeline_module.__name__):
+        await pipeline.process_trade(make_sample_trade_event())
+
+    # Assert
+    assert "Alert dispatch disposition=no_channels (0/0 succeeded)" in caplog.messages
+
+
+async def test_no_channel_dispatch_persists_absent_channel_statuses(
+    fake_redis: FakeAsyncRedis, db_manager: DatabaseManager, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=True, alert_threshold=0.1),
+        redis=fake_redis,
+        eth=FakeEth(),
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.process_trade(make_sample_trade_event())
+    rows = await persisted_assessments(async_engine)
+
+    # Assert
+    assert [row.delivery_channels for row in rows] == [None]
+
+
 def test_database_manager_is_absent_before_installation() -> None:
     # Arrange
     pipeline = pipeline_module.Pipeline(make_test_settings())
