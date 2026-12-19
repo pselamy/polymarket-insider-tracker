@@ -532,49 +532,27 @@ class TestChannelScopedDeduplication:
         assert result.disposition == "dry_run"
 
     @pytest.mark.asyncio
-    async def test_dry_run_makes_zero_calls_and_writes_zero_keys_check_3_len_discord_calls_0(
-        self, alert_history: AlertHistory
+    @pytest.mark.parametrize("observed", ["discord", "telegram", "redis"])
+    async def test_dry_run_makes_zero_calls_and_writes_zero_keys(
+        self, fake_redis: FakeAsyncRedis, alert_history: AlertHistory, observed: str
     ) -> None:
+        # Arrange
         discord = FakeChannel("discord")
         telegram = FakeChannel("telegram")
         dispatcher = AlertDispatcher([discord, telegram], history=alert_history, dry_run=True)
-
         assessment = _make_sample_assessment()
         alert = _make_sample_alert()
 
+        # Act
         await dispatcher.dispatch(alert, assessment=assessment)
+        counts = {
+            "discord": len(discord.calls),
+            "telegram": len(telegram.calls),
+            "redis": await key_count(fake_redis),
+        }
 
-        assert len(discord.calls) == 0
-
-    @pytest.mark.asyncio
-    async def test_dry_run_makes_zero_calls_and_writes_zero_keys_check_4_len_telegram_calls_0(
-        self, alert_history: AlertHistory
-    ) -> None:
-        discord = FakeChannel("discord")
-        telegram = FakeChannel("telegram")
-        dispatcher = AlertDispatcher([discord, telegram], history=alert_history, dry_run=True)
-
-        assessment = _make_sample_assessment()
-        alert = _make_sample_alert()
-
-        await dispatcher.dispatch(alert, assessment=assessment)
-
-        assert len(telegram.calls) == 0
-
-    @pytest.mark.asyncio
-    async def test_dry_run_makes_zero_calls_and_writes_zero_keys_check_5_await_key_count_fake_redis_0(
-        self, fake_redis: FakeAsyncRedis, alert_history: AlertHistory
-    ) -> None:
-        discord = FakeChannel("discord")
-        telegram = FakeChannel("telegram")
-        dispatcher = AlertDispatcher([discord, telegram], history=alert_history, dry_run=True)
-
-        assessment = _make_sample_assessment()
-        alert = _make_sample_alert()
-
-        await dispatcher.dispatch(alert, assessment=assessment)
-
-        assert await key_count(fake_redis) == 0
+        # Assert
+        assert counts[observed] == 0
 
     @pytest.mark.asyncio
     async def test_ambiguity_timeout_sets_60s_key_and_suppresses_then_allows_check_1_result1_channel_statuses_discord_ambiguous(
