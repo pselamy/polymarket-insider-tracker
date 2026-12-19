@@ -117,28 +117,43 @@ class TestPipelineState:
 
     def test_initial_state_is_stopped(self, test_settings: Settings) -> None:
         """Pipeline should start in stopped state."""
+        # Arrange
         pipeline = Pipeline(test_settings)
-        assert pipeline.state == PipelineState.STOPPED
+
+        # Act
+        state = pipeline.state
+
+        # Assert
+        assert state == PipelineState.STOPPED
 
     async def test_is_running_property_check_1(
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """is_running property should reflect state."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port), redis=fake_redis, eth=FakeEth()
         )
-        assert not pipeline.is_running
+
+        # Act
+        is_running = pipeline.is_running
+
+        # Assert
+        assert not is_running
 
     async def test_is_running_property_check_2(
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """is_running property should reflect state."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port), redis=fake_redis, eth=FakeEth()
         )
 
+        # Act
         await pipeline.start()
         try:
+            # Assert
             assert pipeline.is_running
         finally:
             await pipeline.stop()
@@ -147,15 +162,18 @@ class TestPipelineState:
         self, fake_redis: FakeAsyncRedis, unused_tcp_port: int
     ) -> None:
         """is_running property should reflect state."""
+        # Arrange
         pipeline = await wire_pipeline(
             make_test_settings(health_port=unused_tcp_port), redis=fake_redis, eth=FakeEth()
         )
 
+        # Act
         await pipeline.start()
         try:
             pass
         finally:
             await pipeline.stop()
+        # Assert
         assert not pipeline.is_running
 
 
