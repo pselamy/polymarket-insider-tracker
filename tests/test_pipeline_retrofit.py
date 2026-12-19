@@ -461,3 +461,28 @@ async def test_install_binds_scorer_to_alert_path_health() -> None:
 
     # Assert
     assert monitor.alert_path.threshold == Decimal("0.300")
+
+
+async def test_start_passes_configured_address_to_health_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+
+    settings = make_test_settings(health_port=12345).model_copy(update={"health_host": "127.0.0.2"})
+    pipeline = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    addresses: list[tuple[str, int]] = []
+
+    async def record_server(
+        _monitor: HealthMonitor, port: int = 8080, host: str = "0.0.0.0"
+    ) -> None:
+        addresses.append((host, port))
+
+    monkeypatch.setattr(HealthMonitor, "start_http_server", record_server)
+
+    # Act
+    await pipeline.start()
+    await pipeline.stop()
+
+    # Assert
+    assert addresses == [("127.0.0.2", 12345)]
