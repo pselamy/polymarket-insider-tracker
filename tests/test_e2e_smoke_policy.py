@@ -22,6 +22,12 @@ def test_allowed_destination(method: str, url: str, expected: str) -> None:
     assert result == expected
 
 
+def test_default_polygon_url_matches_httpx_normalized_path() -> None:
+    result = destination("POST", "https://polygon-rpc.com/", "https://polygon-rpc.com")
+
+    assert result == "polygon"
+
+
 @given(st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1))
 def test_unlisted_hosts_are_refused(host: str) -> None:
     with pytest.raises(Refused):

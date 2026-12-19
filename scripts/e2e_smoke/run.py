@@ -27,7 +27,7 @@ def _worker(directory: Path, seconds: float) -> None:
     asyncio.run(run_worker(Settings(), directory))
 
 
-def _stop_at_deadline(process: BaseProcess, seconds: float) -> None:
+def stop_at_deadline(process: BaseProcess, seconds: float) -> None:
     deadline = time.monotonic() + seconds
     process.start()
     try:
@@ -43,7 +43,7 @@ def _stop_at_deadline(process: BaseProcess, seconds: float) -> None:
         process.join()
 
 
-def _summary(directory: Path, exitcode: int | None) -> dict[str, object]:
+def build_summary(directory: Path, exitcode: int | None) -> dict[str, object]:
     result: dict[str, object] = {"worker exit code": exitcode}
     if (directory / "attempts.sqlite3").exists():
         result["requests"] = request_summary(directory)
@@ -63,9 +63,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     process = multiprocessing.get_context("spawn").Process(
         target=_worker, args=(directory, seconds)
     )
-    _stop_at_deadline(process, seconds)
+    stop_at_deadline(process, seconds)
     if directory.exists():
-        receipt = _summary(directory, process.exitcode)
+        receipt = build_summary(directory, process.exitcode)
         receipt["authorization reference"] = authorization.reference
         (directory / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n")
     return 0 if process.exitcode == 0 else 1

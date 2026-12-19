@@ -18,13 +18,14 @@ class Refused(ValueError):
 
 def _polygon_destination(method: str, url: str, polygon_url: str) -> bool:
     polygon = urlsplit(polygon_url)
+    actual = urlsplit(url)
     return (
         polygon.scheme == "https"
         and polygon.netloc == "polygon-rpc.com"
         and not polygon.username
         and not polygon.password
         and not polygon.fragment
-        and urlsplit(url) == polygon
+        and actual._replace(path=actual.path or "/") == polygon._replace(path=polygon.path or "/")
         and method == "POST"
     )
 

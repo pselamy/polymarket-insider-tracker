@@ -7,7 +7,7 @@ from multiprocessing.synchronize import Event
 from pathlib import Path
 
 from scripts.e2e_smoke.counters import Counters
-from scripts.e2e_smoke.run import _stop_at_deadline, _summary, main
+from scripts.e2e_smoke.run import build_summary, main, stop_at_deadline
 
 
 def _ignore_interrupt(ready: Event) -> None:
@@ -21,7 +21,7 @@ def test_runner_kills_worker_that_ignores_interrupt() -> None:
     ready = context.Event()
     worker = context.Process(target=_ignore_interrupt, args=(ready,))
 
-    _stop_at_deadline(worker, 0.3)
+    stop_at_deadline(worker, 0.3)
 
     assert worker.exitcode == -signal.SIGKILL and ready.is_set()
 
@@ -31,7 +31,7 @@ def test_summary_reads_persisted_counts(tmp_path: Path) -> None:
     counters.record("trades ingested")
     (tmp_path / "alert-000000.json").write_text("{}")
 
-    summary = _summary(tmp_path, 0)
+    summary = build_summary(tmp_path, 0)
 
     assert (summary["trades ingested"], summary["alerts captured"]) == (1, 1)
 
