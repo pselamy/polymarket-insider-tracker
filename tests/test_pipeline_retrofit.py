@@ -199,3 +199,51 @@ async def test_database_health_reports_query_failure(
     assert components["database"] == ComponentStatus(
         status="down", last_error="simulated database failure"
     )
+
+
+async def test_ingestion_health_reports_missing_poller() -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+
+    pipeline = pipeline_module.Pipeline(make_test_settings())
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["ingestion"] == ComponentStatus(
+        status="down", last_error="Trade poller not initialized"
+    )
+
+
+async def test_ingestion_health_reports_stopped_poller() -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+    from tests.fakes.trades_v2 import FakeV2TradesServer
+
+    pipeline = await wire_pipeline(
+        make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), trades=FakeV2TradesServer()
+    )
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["ingestion"] == ComponentStatus(
+        status="down", last_error="Trade poller stopped"
+    )
+
+
+async def test_ingestion_health_reports_failed_poller_reason() -> None:
+    # Arrange
+    from polymarket_insider_tracker.ingestor.health import ComponentStatus
+    from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
+    from tests.fakes.ingestion import stubbed_pipeline
+
+    pipeline = await stubbed_pipeline(FakeAsyncRedis(), IngestionState.FAILED, "poll failed")
+
+    # Act
+    components = await pipeline.health_monitor.evaluate_components()
+
+    # Assert
+    assert components["ingestion"] == ComponentStatus(status="down", last_error="poll failed")
