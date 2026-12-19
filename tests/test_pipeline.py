@@ -228,7 +228,13 @@ class TestPipelineInitialization:
 
     def test_dry_run_override(self) -> None:
         """Pipeline should allow overriding dry_run."""
-        pipeline = Pipeline(make_test_settings(dry_run=False), dry_run=True)
+        # Arrange
+        settings = make_test_settings(dry_run=False)
+
+        # Act
+        pipeline = Pipeline(settings, dry_run=True)
+
+        # Assert
         assert pipeline.dry_run is True
 
     @pytest.mark.parametrize(
@@ -248,6 +254,7 @@ class TestPipelineInitialization:
     def test_settings_helper_ignores_environment_and_dotenv_check_1(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        # Arrange
         expected = make_test_settings().model_dump()
         overrides = {
             "DATABASE_URL": "postgresql+psycopg://other:synthetic@untrusted.invalid/db",
@@ -271,13 +278,16 @@ class TestPipelineInitialization:
         monkeypatch.chdir(tmp_path)
         (tmp_path / ".env").write_text("REDIS_URL=redis://dotenv.invalid:6379\n")
 
+        # Act
         settings = make_test_settings()
 
+        # Assert
         assert settings.model_dump() == expected
 
     def test_settings_helper_ignores_environment_and_dotenv_check_2(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        # Arrange
         _expected = make_test_settings().model_dump()
         overrides = {
             "DATABASE_URL": "postgresql+psycopg://other:synthetic@untrusted.invalid/db",
@@ -301,13 +311,16 @@ class TestPipelineInitialization:
         monkeypatch.chdir(tmp_path)
         (tmp_path / ".env").write_text("REDIS_URL=redis://dotenv.invalid:6379\n")
 
+        # Act
         settings = make_test_settings()
 
+        # Assert
         assert settings.discord.enabled is False
 
     def test_settings_helper_ignores_environment_and_dotenv_check_3(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        # Arrange
         _expected = make_test_settings().model_dump()
         overrides = {
             "DATABASE_URL": "postgresql+psycopg://other:synthetic@untrusted.invalid/db",
@@ -331,8 +344,10 @@ class TestPipelineInitialization:
         monkeypatch.chdir(tmp_path)
         (tmp_path / ".env").write_text("REDIS_URL=redis://dotenv.invalid:6379\n")
 
+        # Act
         settings = make_test_settings()
 
+        # Assert
         assert settings.telegram.enabled is False
 
     @pytest.mark.parametrize("check", ["settings", "dry_run"])
@@ -356,9 +371,13 @@ class TestBuildAlertChannels:
 
     def test_no_channels_when_none_enabled(self) -> None:
         """Should return empty list when no channels enabled."""
+        # Arrange
         settings = make_test_settings(discord_enabled=False, telegram_enabled=False)
+
+        # Act
         channels = build_alert_channels(settings)
 
+        # Assert
         assert channels == []
 
     @pytest.mark.parametrize("check", ["count", "name"])
@@ -392,6 +411,7 @@ class TestBuildAlertChannels:
 
     def test_both_channels_when_both_enabled(self) -> None:
         """Should add both channels when both enabled."""
+        # Arrange
         settings = make_test_settings(
             discord_enabled=True,
             discord_webhook_url="https://discord.com/webhook",
@@ -399,8 +419,10 @@ class TestBuildAlertChannels:
             telegram_bot_token="bot_token",
             telegram_chat_id="chat_123",
         )
+        # Act
         channels = build_alert_channels(settings)
 
+        # Assert
         assert len(channels) == 2
 
 
@@ -423,6 +445,7 @@ class TestOnTrade:
         mainstream_market: MarketMetadata,
     ) -> None:
         """A trade from an established wallet in a mainstream market yields no signal."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -430,8 +453,10 @@ class TestOnTrade:
             market=mainstream_market,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.trades_processed == 1
 
     async def test_on_trade_increments_stats_check_2(
@@ -442,6 +467,7 @@ class TestOnTrade:
         mainstream_market: MarketMetadata,
     ) -> None:
         """A trade from an established wallet in a mainstream market yields no signal."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -449,8 +475,10 @@ class TestOnTrade:
             market=mainstream_market,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.last_trade_time is not None
 
     async def test_on_trade_increments_stats_check_3(
@@ -461,6 +489,7 @@ class TestOnTrade:
         mainstream_market: MarketMetadata,
     ) -> None:
         """A trade from an established wallet in a mainstream market yields no signal."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -468,8 +497,10 @@ class TestOnTrade:
             market=mainstream_market,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.signals_generated == 0
 
     async def test_on_trade_increments_stats_check_4(
@@ -480,6 +511,7 @@ class TestOnTrade:
         mainstream_market: MarketMetadata,
     ) -> None:
         """A trade from an established wallet in a mainstream market yields no signal."""
+        # Arrange
         pipeline = await wire_pipeline(
             test_settings,
             redis=fake_redis,
@@ -487,8 +519,10 @@ class TestOnTrade:
             market=mainstream_market,
         )
 
+        # Act
         await pipeline.process_trade(sample_trade_event)
 
+        # Assert
         assert pipeline.stats.errors == 0
 
     async def test_on_trade_runs_detectors_in_parallel_check_1(
