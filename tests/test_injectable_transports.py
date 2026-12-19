@@ -13,9 +13,10 @@ from web3.providers.rpc.utils import ExceptionRetryConfiguration
 from polymarket_insider_tracker.ingestor.clob_client import ClobClient
 from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
 from polymarket_insider_tracker.ingestor.models import TradeEvent
-from polymarket_insider_tracker.ingestor.trade_poller import IngestionState
+from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
 from polymarket_insider_tracker.pipeline_components import ClientInjections, build_components
 from polymarket_insider_tracker.profiler.chain import PolygonClient
+from polymarket_insider_tracker.profiler.funding import FundingTracer
 from tests.fakes.pipeline import make_test_settings
 from tests.fakes.web3 import FakeAsyncWeb3, FakeEth
 
@@ -147,11 +148,13 @@ async def test_builder_passes_injected_components() -> None:
         on_ingestion_state=_ignore_state,
         injections=injected,
     )
+    poller = cast(TradePoller, built.trade_poller)
+    tracer = cast(FundingTracer, built.funding_tracer)
     observed = (
-        built.trade_poller._http,
+        poller._http,
         built.metadata_sync._gamma_refresh._gamma._http_client,
-        built.funding_tracer.polygon_client._w3,
-        built.funding_tracer.polygon_client._w3_fallback,
+        tracer.polygon_client._w3,
+        tracer.polygon_client._w3_fallback,
         built.metadata_sync._clob,
     )
     await built.redis.aclose()
