@@ -752,7 +752,9 @@ class TestPolymarketSettings:
             "unused": "not used" in message,
             "replacements": all(variable in message for variable in TRADES_REPLACEMENT_VARIABLES),
             "host": "legacy.invalid" not in message,
-            "type": issubclass(WebSocketSettingDeprecationWarning, UserWarning),
+            "type": (
+                issubclass(type(deprecations[0].message), UserWarning) if deprecations else False
+            ),
         }
         # Assert
         assert checks[check]
