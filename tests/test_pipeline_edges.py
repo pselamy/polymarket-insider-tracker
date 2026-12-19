@@ -228,7 +228,9 @@ async def test_crashing_poller_puts_the_pipeline_into_error(
     # Act
     await pipeline.start()
     try:
-        await run_until(lambda: pipeline.state is PipelineState.ERROR)
+        await asyncio.wait_for(
+            run_until(lambda: pipeline.state is PipelineState.ERROR), timeout=0.5
+        )
     finally:
         await pipeline.stop()
 
