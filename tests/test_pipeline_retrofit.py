@@ -436,6 +436,28 @@ async def test_detector_failure_logs_its_diagnostic(caplog: pytest.LogCaptureFix
         await pipeline.process_trade(trade)
 
     # Assert
-    assert (
-        f"fresh wallet detection failed for trade {trade.trade_id}: unavailable" in caplog.messages
+    message = f"fresh wallet detection failed for trade {trade.trade_id}: unavailable"
+    assert [
+        (record.msg, record.args) for record in caplog.records if record.getMessage() == message
+    ] == [("%s", (message,))]
+
+
+async def test_install_binds_scorer_to_alert_path_health() -> None:
+    # Arrange
+    from decimal import Decimal
+
+    from polymarket_insider_tracker.ingestor.alert_path_health import AlertPathHealthMonitor
+
+    settings = make_test_settings(alert_threshold=0.8)
+    source = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+    components = replace(
+        cast(PipelineComponents, source.components), risk_scorer=RiskScorer(alert_threshold=0.3)
     )
+    pipeline = pipeline_module.Pipeline(settings)
+
+    # Act
+    pipeline.install_components(components)
+    monitor = cast(AlertPathHealthMonitor, pipeline.health_monitor)
+
+    # Assert
+    assert monitor.alert_path.threshold == Decimal("0.300")
