@@ -724,6 +724,54 @@ async def test_trade_poller_failure_logs_diagnostic(
     assert "Trade poller error: poller unavailable" in caplog.messages
 
 
+async def test_crashed_trade_poller_persists_worker_identity(
+    monkeypatch: pytest.MonkeyPatch, db_manager: DatabaseManager, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    import asyncio
+
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+    from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
+    from polymarket_insider_tracker.storage.models import PipelineTerminalErrorModel
+    from tests.fakes import FakeV2TradesServer
+
+    failed = asyncio.Event()
+
+    async def fail_poller(_poller: TradePoller) -> None:
+        failed.set()
+        raise ValueError("poller unavailable")
+
+    async def skip_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(TradePoller, "start", fail_poller)
+    monkeypatch.setattr(HealthMonitor, "start_http_server", skip_server)
+    pipeline = await wire_pipeline(
+        make_test_settings(),
+        redis=FakeAsyncRedis(),
+        eth=FakeEth(),
+        trades=FakeV2TradesServer(),
+        db_manager=db_manager,
+    )
+
+    # Act
+    await pipeline.start()
+    try:
+        await asyncio.wait_for(failed.wait(), timeout=1)
+        await asyncio.gather(*pipeline.terminal_writes)
+        async with async_sessionmaker(bind=async_engine)() as session:
+            rows = list((await session.execute(select(PipelineTerminalErrorModel))).scalars())
+        workers = [row.worker for row in rows]
+    finally:
+        await pipeline.stop()
+
+    # Assert
+    assert workers == ["trade_poller"]
+
+
 async def test_stopping_pipeline_logs_trade_poller_cancellation(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
