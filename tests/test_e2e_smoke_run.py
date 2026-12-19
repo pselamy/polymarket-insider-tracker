@@ -36,6 +36,12 @@ def test_summary_reads_persisted_counts(tmp_path: Path) -> None:
     assert (summary["trades ingested"], summary["alerts captured"]) == (1, 1)
 
 
+def test_summary_discloses_metadata_limitation(tmp_path: Path) -> None:
+    summary = build_summary(tmp_path, 0)
+
+    assert "initial metadata sync fails" in str(summary["limitations"])
+
+
 def test_runner_refuses_wrong_budget_before_creating_output(tmp_path: Path) -> None:
     import pytest
 

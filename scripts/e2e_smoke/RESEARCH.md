@@ -69,3 +69,12 @@ reservations. Each reservation is committed before the transport is called, so t
 reservation total is an upper bound on physical requests, including when a worker is
 terminated mid-attempt. The response bodies and captured webhook bodies are retained in
 the output directory. A deadline termination yields a nonzero worker exit code.
+
+The zero-budget CLOB substitute necessarily causes the installed metadata service's
+initial CLOB sync to fail. The service cancels its first Gamma volume refresh and
+does not start its refresh loop. The pipeline continues, but on an empty run-only
+store it lacks the normal market and volume metadata needed for size signals. The
+receipt states this limitation: this wrapper does not establish that the future
+run can produce an alert. Resolving that product dependency requires a separately
+reviewed change; substituting fabricated metadata would change the pipeline being
+observed. No live run is authorized by this wrapper.
