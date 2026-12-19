@@ -2801,71 +2801,92 @@ class TestIngestionComponentTruthfulness:
     async def test_degraded_poller_with_recent_success_maps_to_degraded_with_error_check_1(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis, IngestionState.DEGRADED, "acquisition cycle failed: 503"
         )
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "degraded"
 
     async def test_degraded_poller_with_recent_success_maps_to_degraded_with_error_check_2(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(
             fake_redis, IngestionState.DEGRADED, "acquisition cycle failed: 503"
         )
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.last_error == "acquisition cycle failed: 503"
 
     async def test_possible_data_loss_maps_to_degraded_with_state_fallback_error_check_1(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.POSSIBLE_DATA_LOSS)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.status == "degraded"
 
     async def test_possible_data_loss_maps_to_degraded_with_state_fallback_error_check_2(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
+        # Arrange
         pipeline = await stubbed_pipeline(fake_redis, IngestionState.POSSIBLE_DATA_LOSS)
 
+        # Act
         component = await ingestion_component(pipeline)
 
+        # Assert
         assert component.last_error == "ingestion state: possible-data-loss"
 
     async def test_degraded_ingestion_keeps_readiness_but_is_reported_check_1(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
+        # Arrange
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
+        # Act
         ready_status, _reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert ready_status is True
 
     async def test_degraded_ingestion_keeps_readiness_but_is_reported_check_2(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
+        # Arrange
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
+        # Act
         _ready_status, reason, _components = await pipeline.check_readiness()
 
+        # Assert
         assert reason is None
 
     async def test_degraded_ingestion_keeps_readiness_but_is_reported_check_3(
         self, fake_redis: FakeAsyncRedis, db_manager: DatabaseManager
     ) -> None:
         """FR-002: readiness fails only for unavailable/terminal states; degraded is visible."""
+        # Arrange
         pipeline = await _degraded_readiness_pipeline(fake_redis, db_manager)
 
+        # Act
         _ready_status, _reason, components = await pipeline.check_readiness()
 
+        # Assert
         assert components["ingestion"] == "degraded"
 
     async def test_degraded_readiness_setup_does_not_depend_on_database_latency(
@@ -2891,19 +2912,25 @@ class TestIngestionComponentTruthfulness:
     async def test_running_poller_with_recent_success_still_reports_up_check_1(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
-        component = await ingestion_component(
-            await stubbed_pipeline(fake_redis, IngestionState.RUNNING)
-        )
+        # Arrange
+        pipeline = await stubbed_pipeline(fake_redis, IngestionState.RUNNING)
 
+        # Act
+        component = await ingestion_component(pipeline)
+
+        # Assert
         assert component.status == "up"
 
     async def test_running_poller_with_recent_success_still_reports_up_check_2(
         self, fake_redis: FakeAsyncRedis
     ) -> None:
-        component = await ingestion_component(
-            await stubbed_pipeline(fake_redis, IngestionState.RUNNING)
-        )
+        # Arrange
+        pipeline = await stubbed_pipeline(fake_redis, IngestionState.RUNNING)
 
+        # Act
+        component = await ingestion_component(pipeline)
+
+        # Assert
         assert component.last_error is None
 
     async def test_successful_empty_page_counts_as_acquisition_and_is_up_check_1(
