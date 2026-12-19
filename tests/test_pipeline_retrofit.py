@@ -486,3 +486,30 @@ async def test_start_passes_configured_address_to_health_server(
 
     # Assert
     assert addresses == [("127.0.0.2", 12345)]
+
+
+async def test_health_bind_failure_logs_configured_address(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+    from contextlib import suppress
+
+    from polymarket_insider_tracker.ingestor.health import HealthMonitor
+
+    settings = make_test_settings(health_port=12345).model_copy(update={"health_host": "127.0.0.2"})
+    pipeline = await wire_pipeline(settings, redis=FakeAsyncRedis(), eth=FakeEth())
+
+    async def fail_server(_monitor: HealthMonitor, **_kwargs: object) -> None:
+        raise OSError("bind failed")
+
+    monkeypatch.setattr(HealthMonitor, "start_http_server", fail_server)
+
+    # Act
+    with caplog.at_level(logging.ERROR, logger=pipeline_module.__name__), suppress(OSError):
+        await pipeline.start()
+
+    # Assert
+    assert (
+        "Failed to bind health server on port 12345, host 127.0.0.2: bind failed" in caplog.messages
+    )
