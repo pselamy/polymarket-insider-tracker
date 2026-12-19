@@ -4,12 +4,15 @@ import logging
 from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
+from fakeredis import FakeAsyncRedis
 from hypothesis import given
 from hypothesis import strategies as st
 
 import polymarket_insider_tracker.alerter.dispatcher as dispatcher_module
 from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, CircuitBreakerState
+from polymarket_insider_tracker.alerter.history import AlertHistory
 from tests.fakes import FakeAlertChannel
+from tests.fakes.redis_history import DelegatingRedis
 
 
 @pytest.mark.parametrize(
@@ -201,3 +204,76 @@ def test_threshold_failure_logs_circuit_open(caplog: pytest.LogCaptureFixture) -
 
     # Assert
     assert "Circuit opened for alerts after 2 failures" in caplog.messages
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("wallet", "market"), [("", "market"), ("wallet", "")])
+async def test_missing_identity_does_not_claim(wallet: str, market: str) -> None:
+    # Arrange
+    history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+
+    # Act
+    result = await dispatcher._claim_channel("alerts", wallet, market)
+
+    # Assert
+    assert result == ("unverified", None)
+
+
+@pytest.mark.asyncio
+async def test_claim_uses_configured_ttl() -> None:
+    # Arrange
+    backend = FakeAsyncRedis()
+    history = AlertHistory(DelegatingRedis(backend))
+    dispatcher = AlertDispatcher([], history=history, claim_ttl_seconds=90)
+
+    # Act
+    await dispatcher._claim_channel("alerts", "wallet", "market")
+
+    # Assert
+    assert await backend.ttl(history.get_channel_ambiguous_key("alerts", "wallet", "market")) == 90
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("wallet", "market", "expected"),
+    [("wallet", "market", "duplicate"), ("other", "market", None), ("wallet", "other", None)],
+)
+async def test_suppression_uses_the_delivery_identity(
+    wallet: str, market: str, expected: str | None
+) -> None:
+    # Arrange
+    history = AlertHistory(DelegatingRedis(FakeAsyncRedis()))
+    await history.record_channel_delivery("alerts", "wallet", "market")
+    dispatcher = AlertDispatcher([], history=history)
+
+    # Act
+    result = await dispatcher._check_channel_suppression("alerts", wallet, market)
+
+    # Assert
+    assert result == expected
+
+
+class UnavailableReadsRedis(DelegatingRedis):
+    """Simulate a Redis read outage at the suppression boundary."""
+
+    async def exists(self, *names: str) -> object:
+        _ = names
+        raise ConnectionError("read unavailable")
+
+
+@pytest.mark.asyncio
+async def test_suppression_failure_logs_delivery_risk(caplog: pytest.LogCaptureFixture) -> None:
+    # Arrange
+    history = AlertHistory(UnavailableReadsRedis(FakeAsyncRedis()))
+    dispatcher = AlertDispatcher([], history=history)
+    caplog.set_level(logging.WARNING, logger=dispatcher_module.__name__)
+
+    # Act
+    await dispatcher._check_channel_suppression("alerts", "wallet", "market")
+
+    # Assert
+    assert caplog.messages == [
+        "Deduplication check unavailable for alerts (read unavailable); attempting delivery,"
+        " a duplicate is possible"
+    ]
