@@ -343,3 +343,29 @@ async def test_detector_failure_skip_persists_dry_run(
     assert [(row.delivery_disposition, row.dry_run) for row in rows] == [
         ("detector_failure", dry_run)
     ]
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+async def test_alert_logs_wallet_and_score(
+    dry_run: bool, fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    import logging
+
+    from tests.fakes import FakeAlertChannel
+
+    trade = make_sample_trade_event()
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False, alert_threshold=0.1, dry_run=dry_run),
+        redis=fake_redis,
+        eth=FakeEth(),
+        channels=[FakeAlertChannel("discord")],
+    )
+    prefix = "[DRY RUN] Would send alert" if dry_run else "Alert sent successfully"
+
+    # Act
+    with caplog.at_level(logging.INFO, logger=pipeline_module.__name__):
+        await pipeline.process_trade(trade)
+
+    # Assert
+    assert f"{prefix}: wallet={trade.wallet_address[:10]}..., score=0.12" in caplog.messages
