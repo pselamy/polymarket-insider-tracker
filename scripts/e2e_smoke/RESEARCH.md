@@ -72,3 +72,24 @@ The guarded CLOB substitute implements only metadata reads, with a 300-attempt c
 It uses the same guarded transport, without redirects or hidden retries. No live run is
 authorized by this wrapper, and this offline implementation does not establish that a
 future run will produce an alert.
+
+## Run #425 count reconciliation
+
+The retained run-only PostgreSQL dump has 443 assessment rows: 401 have
+`detector_failure` disposition, zero signals and zero score, and 42 have one
+signal. The failure-only path constructs and persists a skip assessment without
+calling the scorer; it is an intentional research record, not a scored result.
+The retained SQLite event journal counts 64,928 ingested trades and 42 completed
+scorer calls. The 42 scored rows comprise 31 below threshold and 11 above it.
+Of those 11, six rows say `duplicate` and five say `delivered` to the capture
+channel. Five captured alert bodies exist. The console records wallet detector
+RPC authentication failures; it does not establish a per-row cause for every
+failure-only row. The persisted dispositions and number of bodies agree, but
+counts alone do not prove each body corresponds to a particular row, nor do
+these observations establish successful external notification.
+
+The summary now separates completed scorer calls, above-threshold decisions,
+committed failure-only rows and completed duplicate dispatches, alongside captured
+bodies. These are independently recorded events, not a transactional database
+snapshot: interrupted work or a counter write failure can prevent exact equality.
+In particular, a durable database write can finish before its counter is written.

@@ -9,6 +9,15 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+KINDS = (
+    "trades ingested",
+    "assessments scored",
+    "clob refusals",
+    "detector failure rows persisted",
+    "assessments above threshold",
+    "alerts duplicate",
+)
+
 
 class Counters:
     """Record completed scoring and delivered ingestion callbacks in SQLite."""
@@ -26,7 +35,7 @@ class Counters:
 
     def record(self, kind: str) -> None:
         """Persist a single event before returning to the pipeline."""
-        if kind not in {"trades ingested", "assessments scored", "clob refusals"}:
+        if kind not in KINDS:
             raise ValueError("unknown pipeline counter")
         try:
             with self._connect() as db:
@@ -39,7 +48,7 @@ class Counters:
     @staticmethod
     def summary(directory: Path) -> dict[str, int]:
         """Read the committed event counts after worker termination."""
-        result = {"trades ingested": 0, "assessments scored": 0, "clob refusals": 0}
+        result = dict.fromkeys(KINDS, 0)
         with sqlite3.connect(directory / "pipeline.sqlite3") as db:
             for kind, count in db.execute("SELECT kind, COUNT(*) FROM events GROUP BY kind"):
                 result[kind] = count
