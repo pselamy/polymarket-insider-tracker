@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import Any, cast
 
 from aiohttp import ClientResponseError
 from eth_typing import ABI
@@ -101,12 +102,12 @@ class RateLimiter:
             await asyncio.sleep(wait_time)
 
 
-class _AuthenticationAwareProvider(AsyncHTTPProvider):
+class AuthenticationAwareProvider(AsyncHTTPProvider):
     """Keep Web3 retry behavior while immediately surfacing rejected credentials."""
 
     async def _make_request(self, method: RPCEndpoint, request_data: bytes) -> bytes:
         config = self.exception_retry_configuration
-        if config is None or not check_if_retry_on_failure(method, config.method_allowlist):
+        if not check_if_retry_on_failure(method, config.method_allowlist):
             return await self._post(request_data)
         for attempt in range(config.retries):
             try:
@@ -122,13 +123,14 @@ class _AuthenticationAwareProvider(AsyncHTTPProvider):
     async def _post(self, request_data: bytes) -> bytes:
         if self.endpoint_uri is None:
             raise ValueError("Polygon RPC endpoint is missing")
+        kwargs = cast(dict[str, Any], self.get_request_kwargs())
         return await self._request_session_manager.async_make_post_request(
-            self.endpoint_uri, request_data, **self.get_request_kwargs()
+            self.endpoint_uri, request_data, **kwargs
         )
 
 
 def _http_provider(url: str) -> AsyncHTTPProvider:
-    return _AuthenticationAwareProvider(url)
+    return AuthenticationAwareProvider(url)
 
 
 class PolygonClient:
