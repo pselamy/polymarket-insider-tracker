@@ -13,7 +13,7 @@ from scripts.e2e_smoke.clients import guarded_clients
 from scripts.e2e_smoke.counters import Counters
 from scripts.e2e_smoke.settings import isolated_settings
 
-from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher
+from polymarket_insider_tracker.alerter.dispatcher import AlertDispatcher, DispatchResult
 from polymarket_insider_tracker.alerter.models import FormattedAlert
 from polymarket_insider_tracker.config import Settings
 from polymarket_insider_tracker.detector.models import RiskAssessment
@@ -47,7 +47,42 @@ class CountingScorer(RiskScorer):
     async def assess(self, bundle: SignalBundle) -> RiskAssessment:
         assessment = await super().assess(bundle)
         self._counters.record("assessments scored")
+        if assessment.should_alert:
+            self._counters.record("assessments above threshold")
         return assessment
+
+
+class CountingPipeline(Pipeline):
+    """Count committed failure-only rows separately from scored assessments."""
+
+    def __init__(self, settings: Settings, counters: Counters) -> None:
+        super().__init__(settings, dry_run=False)
+        self._counters = counters
+
+    async def _persist_assessment(self, assessment: RiskAssessment) -> bool:
+        written = await super()._persist_assessment(assessment)
+        if written and assessment.delivery_disposition == "detector_failure":
+            self._counters.record("detector failure rows persisted")
+        return written
+
+
+class CountingDispatcher(AlertDispatcher):
+    """Count completed duplicate dispositions at the dispatch boundary."""
+
+    counters: Counters
+
+    async def dispatch(
+        self,
+        alert: FormattedAlert,
+        wallet_address: str | None = None,
+        market_id: str | None = None,
+        *,
+        assessment: RiskAssessment | None = None,
+    ) -> DispatchResult:
+        result = await super().dispatch(alert, wallet_address, market_id, assessment=assessment)
+        if result.disposition == "duplicate":
+            self.counters.record("alerts duplicate")
+        return result
 
 
 async def run_worker(
@@ -60,7 +95,7 @@ async def run_worker(
     clients.clob.on_refusal = lambda: counters.record("clob refusals")
     capture = AlertCapture(directory)
     await capture.start()
-    pipeline = Pipeline(settings, dry_run=False)
+    pipeline = CountingPipeline(settings, counters)
 
     async def on_trade(trade: TradeEvent) -> None:
         counters.record("trades ingested")
@@ -74,9 +109,10 @@ async def run_worker(
             on_ingestion_state=pipeline.on_ingestion_state,
             injections=clients.injections,
         )
-        dispatcher = AlertDispatcher(
+        dispatcher = CountingDispatcher(
             [CaptureChannel(capture)], history=components.alert_dispatcher.history
         )
+        dispatcher.counters = counters
         pipeline.install_components(
             dataclasses.replace(
                 components,
