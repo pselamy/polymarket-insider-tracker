@@ -543,7 +543,7 @@ class TestOnTrade:
         # Assert
         assert pipeline.stats.trades_processed == 1
 
-    async def test_on_trade_runs_detectors_in_parallel_check_2(
+    async def test_on_trade_runs_detectors_in_parallel(
         self, test_settings: Settings, fake_redis: FakeAsyncRedis, sample_trade_event: TradeEvent
     ) -> None:
         """Both detectors must be in flight at once; sequential execution would deadlock."""
