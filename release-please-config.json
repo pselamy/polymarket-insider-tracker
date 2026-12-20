@@ -2,10 +2,31 @@
   "release-type": "python",
   "bump-minor-pre-major": true,
   "changelog-sections": [
-    {"type": "feat", "section": "Features"},
-    {"type": "fix", "section": "Bug Fixes"},
-    {"type": "perf", "section": "Performance"},
-    {"type": "revert", "section": "Reverts"}
+    {
+      "type": "feat",
+      "section": "Features"
+    },
+    {
+      "type": "fix",
+      "section": "Bug Fixes"
+    },
+    {
+      "type": "perf",
+      "section": "Performance"
+    },
+    {
+      "type": "revert",
+      "section": "Reverts"
+    }
   ],
-  "packages": {".": {}}
+  "packages": {
+    ".": {}
+  },
+  "extra-files": [
+    {
+      "type": "toml",
+      "path": "uv.lock",
+      "jsonpath": "$.package[?(@.name=='polymarket-insider-tracker')].version"
+    }
+  ]
 }
