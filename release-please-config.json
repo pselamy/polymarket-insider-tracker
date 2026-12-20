@@ -1,4 +1,5 @@
 {
+  "bootstrap-sha": "1cc68ed79216b86f690740c39e1b5083fccffa38",
   "release-type": "python",
   "bump-minor-pre-major": true,
   "changelog-sections": [
