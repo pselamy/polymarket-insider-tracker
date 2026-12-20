@@ -70,3 +70,21 @@ def test_push_runs_only_on_main(name: str) -> None:
     # A push to a pull-request branch would otherwise start a second, uncancellable run next to
     # the pull_request run for the same commit.
     assert _load(name)["on"]["push"] == {"branches": ["main"]}
+
+
+def test_release_workflow_runs_only_on_main_push() -> None:
+    # Arrange
+    workflow = _load("release-please.yml")
+    # Act
+    triggers = workflow["on"]
+    # Assert
+    assert triggers == {"push": {"branches": ["main"]}}
+
+
+def test_title_workflow_runs_for_pull_request_updates() -> None:
+    # Arrange
+    workflow = _load("pr-title.yml")
+    # Act
+    triggers = workflow["on"]
+    # Assert
+    assert triggers == {"pull_request": {"types": ["opened", "edited", "synchronize", "reopened"]}}
