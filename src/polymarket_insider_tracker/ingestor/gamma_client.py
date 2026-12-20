@@ -120,6 +120,13 @@ class GammaClientError(Exception):
     """Raised when gamma-api returns an unrecoverable error."""
 
 
+def _raise_on_client_error(path: str, exc: Exception) -> None:
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if 400 <= status < 500 and status != 429:
+            raise GammaClientError(f"gamma {path} failed: {redact_exception_message(exc)}") from exc
+
+
 def _try_parse_item(raw: JsonValue, acquired_at: datetime | None) -> GammaMarketStats | None:
     if isinstance(raw, dict):
         return _parse_market(raw, acquired_at)
@@ -238,6 +245,7 @@ class GammaClient:
                     self._max_retries,
                     redact_exception_message(exc),
                 )
+                _raise_on_client_error(path, exc)
                 delay = await self._retry_sleep(attempt, self._max_retries, delay)
         detail = redact_exception_message(last_exc) if last_exc is not None else "None"
         raise GammaClientError(f"gamma {path} failed after {self._max_retries} attempts: {detail}")
