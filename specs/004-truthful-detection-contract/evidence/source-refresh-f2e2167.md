@@ -313,3 +313,10 @@ hashes and the historical replay receipt remain unchanged.
 
 
 Issue #366 refresh: `ingestor/models.py` now rejects provider prices and sizes outside the documented decimal bounds. This changes accepted inputs, not scoring rules; the historical replay receipt remains unchanged. Hash recomputed with `sha256sum`.
+
+## Issue #437 refresh: Polygon RPC authentication failure
+
+`base_commit` stays 3aafd0b. `pipeline.py` records and reports a Polygon RPC authentication
+failure, disables subsequent wallet profiling for the process, and continues size detection. This
+changes degraded-operation behavior; it does not regenerate or certify the historical replay.
+The current-base `pipeline.py` hash is refreshed; the historical replay receipt remains unchanged.
