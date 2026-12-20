@@ -385,6 +385,8 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 ## Development
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests, and pull requests.
+
 Install the git hooks and run the complete hook set with the locked runner:
 
 ```bash
@@ -505,3 +507,7 @@ This software is provided for **educational and research purposes only**.
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for supported versions and private vulnerability reporting.
