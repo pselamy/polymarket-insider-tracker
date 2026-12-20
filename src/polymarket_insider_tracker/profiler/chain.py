@@ -12,11 +12,10 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, cast
 
 from aiohttp import ClientResponseError
 from eth_typing import ABI
@@ -24,8 +23,6 @@ from redis.asyncio import Redis
 from web3 import AsyncWeb3
 from web3.exceptions import Web3Exception
 from web3.providers import AsyncHTTPProvider
-from web3.providers.rpc.utils import ExceptionRetryConfiguration, check_if_retry_on_failure
-from web3.types import RPCEndpoint
 
 from polymarket_insider_tracker.profiler.models import Transaction, WalletInfo
 from polymarket_insider_tracker.profiler.rpc_handle import (
@@ -102,49 +99,6 @@ class RateLimiter:
             await asyncio.sleep(wait_time)
 
 
-def _stop_retrying(exc: BaseException, attempt: int, retries: int) -> bool:
-    return (isinstance(exc, ClientResponseError) and exc.status in (401, 403)) or (
-        attempt == retries - 1
-    )
-
-
-class AuthenticationAwareProvider(AsyncHTTPProvider):
-    """Keep Web3 retry behavior while immediately surfacing rejected credentials."""
-
-    async def _make_request(self, method: RPCEndpoint, request_data: bytes) -> bytes:
-        config = self.exception_retry_configuration
-        if not check_if_retry_on_failure(method, config.method_allowlist):
-            return await self._post(request_data)
-        return await self._retry_post(request_data, config)
-
-    async def _retry_post(self, request_data: bytes, config: ExceptionRetryConfiguration) -> bytes:
-        for attempt in range(config.retries):
-            try:
-                return await self._post(request_data)
-            except tuple(config.errors) as exc:
-                await self._handle_failure(exc, attempt, config)
-        raise RuntimeError("RPC retry configuration has no attempts")
-
-    async def _handle_failure(
-        self, exc: BaseException, attempt: int, config: ExceptionRetryConfiguration
-    ) -> None:
-        if _stop_retrying(exc, attempt, config.retries):
-            raise exc
-        await asyncio.sleep(config.backoff_factor * 2**attempt)
-
-    async def _post(self, request_data: bytes) -> bytes:
-        if self.endpoint_uri is None:
-            raise ValueError("Polygon RPC endpoint is missing")
-        kwargs = cast(Mapping[str, Any], self.get_request_kwargs())
-        return await self._request_session_manager.async_make_post_request(
-            self.endpoint_uri, request_data, **kwargs
-        )
-
-
-def _http_provider(url: str) -> AsyncHTTPProvider:
-    return AuthenticationAwareProvider(url)
-
-
 class PolygonClient:
     """Polygon blockchain client with caching and rate limiting.
 
@@ -203,13 +157,12 @@ class PolygonClient:
         self._max_retries = max_retries
         self._retry_delay = retry_delay_seconds
         self._auth_error: str | None = None
-        self._rpc_lock = asyncio.Lock()
 
         # Create web3 instances
-        self._w3: Web3Handle = web3 or AsyncWeb3(_http_provider(rpc_url))
+        self._w3: Web3Handle = web3 or AsyncWeb3(AsyncHTTPProvider(rpc_url))
         self._w3_fallback: Web3Handle | None = fallback_web3
         if fallback_web3 is None and fallback_rpc_url:
-            self._w3_fallback = AsyncWeb3(_http_provider(fallback_rpc_url))
+            self._w3_fallback = AsyncWeb3(AsyncHTTPProvider(fallback_rpc_url))
 
         # Rate limiter
         self._rate_limiter = rate_limiter or RateLimiter.create(max_requests_per_second)
@@ -340,12 +293,8 @@ class PolygonClient:
         Raises:
             RPCError: If all retries and failover fail.
         """
-        async with self._rpc_lock:
-            if self._auth_error is not None:
-                raise RPCAuthenticationError(self._auth_error)
-            return await self._execute_unlocked(func_name, call)
-
-    async def _execute_unlocked(self, func_name: str, call: RpcCall[T]) -> T:
+        if self._auth_error is not None:
+            raise RPCAuthenticationError(self._auth_error)
         await self._rate_limiter.acquire()
         res = await self._try_primary_rpc(func_name, call)
         if not isinstance(res, RpcFailure):
@@ -512,19 +461,16 @@ class PolygonClient:
         return Decimal(balance)
 
     async def _token_balance(self, address: str, token_address: str, abi: ABI) -> int:
-        async with self._rpc_lock:
-            if self._auth_error is not None:
-                raise RPCAuthenticationError(self._auth_error)
-            await self._rate_limiter.acquire()
-            w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
-            try:
-                return await self._call_provider(
-                    w3, lambda _eth: erc20_balance_of(w3, token_address, address, abi)
-                )
-            except Web3Exception as exc:
-                raise RPCError(
-                    f"Failed to get token balance: {redact_exception_message(exc)}"
-                ) from exc
+        if self._auth_error is not None:
+            raise RPCAuthenticationError(self._auth_error)
+        await self._rate_limiter.acquire()
+        w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
+        try:
+            return await self._call_provider(
+                w3, lambda _eth: erc20_balance_of(w3, token_address, address, abi)
+            )
+        except Web3Exception as exc:
+            raise RPCError(f"Failed to get token balance: {redact_exception_message(exc)}") from exc
 
     async def get_block(self, block_number: int) -> dict[str, object]:
         """Get block by number.

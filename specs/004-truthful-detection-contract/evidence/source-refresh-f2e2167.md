@@ -320,3 +320,7 @@ Issue #366 refresh: `ingestor/models.py` now rejects provider prices and sizes o
 failure, disables subsequent wallet profiling for the process, and continues size detection. This
 changes degraded-operation behavior; it does not regenerate or certify the historical replay.
 The current-base `pipeline.py` hash is refreshed; the historical replay receipt remains unchanged.
+
+Issue #437 review correction: `pipeline.py` delegates generic detector failures to the existing
+helper while retaining the authentication latch. The current-source hash is refreshed; the
+historical replay receipt remains unchanged.

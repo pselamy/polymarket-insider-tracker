@@ -76,6 +76,8 @@ async def _run_detector(
     """Await one detector's evaluation; a failure is logged redacted and returned, not raised."""
     try:
         return await evaluation, None
+    except RPCAuthenticationError:
+        raise
     except Exception as e:
         message = redact_text(
             f"{detector.replace('_', ' ')} detection failed for trade {trade.trade_id}:"
@@ -685,7 +687,9 @@ class Pipeline:
             )
         detector = installed.current.fresh_wallet_detector
         try:
-            return await detector.evaluate(trade, evaluated_at=evaluated_at), None
+            return await _run_detector(
+                "fresh_wallet", trade, detector.evaluate(trade, evaluated_at=evaluated_at)
+            )
         except RPCAuthenticationError as exc:
             if self._polygon_auth_error is None:
                 self._polygon_auth_error = str(exc)
@@ -693,13 +697,6 @@ class Pipeline:
             return None, DetectorError(
                 "fresh_wallet", "RPCAuthenticationError", self._polygon_auth_error
             )
-        except Exception as exc:
-            message = redact_text(
-                f"fresh wallet detection failed for trade {trade.trade_id}: "
-                f"{redact_exception_message(exc)}"
-            )
-            logger.warning("%s", message)
-            return None, DetectorError("fresh_wallet", type(exc).__name__, message)
 
     async def _detect_size_anomaly(
         self, trade: TradeEvent, evaluated_at: datetime, installed: _InstalledComponents
