@@ -18,6 +18,7 @@ import yaml
 WORKFLOW_DIRECTORY = Path(__file__).parents[2] / ".github" / "workflows"
 WORKFLOW_FILES = ("ci.yml", "relentless-ci.yml", "mutation.yml")
 MANUAL_ONLY_WORKFLOW_FILES = ("quickstart-timing.yml",)
+SPECIAL_WORKFLOW_FILES = ("release-please.yml", "pr-title.yml")
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -33,7 +34,7 @@ def _load(name: str) -> dict[str, Any]:
 
 def test_every_workflow_file_is_covered_by_the_merge_group_contract() -> None:
     present = {path.name for path in WORKFLOW_DIRECTORY.glob("*.yml")}
-    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES)
+    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES) | set(SPECIAL_WORKFLOW_FILES)
 
 
 @pytest.mark.parametrize("name", MANUAL_ONLY_WORKFLOW_FILES)

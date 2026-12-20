@@ -333,6 +333,14 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Reason:** Redis requires a positive expiry, so invalid configuration must fail before delivery.
 - **Source:** Owner decision adopting the supervisor recommendation for [#330](https://github.com/pselamy/polymarket-insider-tracker/issues/330): "You can choose all your recommended options for those."
 
+## PIT-DEC-033 — Automate reviewed GitHub releases
+
+- **Status:** Confirmed by owner (2026-12-19), tracked in [#447](https://github.com/pselamy/polymarket-insider-tracker/issues/447) under [#436](https://github.com/pselamy/polymarket-insider-tracker/issues/436).
+- **Decision:** Use release-please with 0.x versions and reviewed release pull requests for GitHub releases only, with no PyPI publishing. Enforce Conventional Commit pull request titles; breaking changes before 1.0 bump the minor version.
+- **Reason:** Make versioning and changelogs consistent and retain review before a release.
+- **Boundary:** No package publishing or build artifacts; preserve the existing changelog history.
+- **Source:** Owner approval quoted in #447: "Yes" to the recommendation and "i want you to do exactly what you recommend for each of these. i approve of all."
+
 ## Open decisions
 
 None at present.

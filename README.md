@@ -385,6 +385,18 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 ## Development
 
+Use Conventional Commit messages and pull request titles such as `fix(parser): handle empty input`.
+The title check accepts `feat`, `fix`, `test`, `docs`, `chore`, `ci`, `refactor`, `perf`,
+`build`, and `revert`, with an optional scope and `!` for breaking changes. Describe the migration
+in the pull request body when changing an exposed API.
+
+On pushes to `main`, release-please proposes a version and changelog in a release pull request.
+A reviewed and merged release pull request creates the tag and GitHub release; there is no PyPI
+publication. Before 1.0, breaking changes bump the minor version. The default GitHub token does not
+trigger ordinary workflows for release-please-created pull requests, so reviewers must arrange and
+verify required checks for those pull requests. Repository Actions settings must permit creation of
+pull requests.
+
 Install the git hooks and run the complete hook set with the locked runner:
 
 ```bash
