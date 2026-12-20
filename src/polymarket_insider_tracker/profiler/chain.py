@@ -17,13 +17,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from aiohttp import ClientConnectionError, ClientResponseError
+from aiohttp import ClientResponseError
 from eth_typing import ABI
 from redis.asyncio import Redis
 from web3 import AsyncWeb3
 from web3.exceptions import Web3Exception
 from web3.providers import AsyncHTTPProvider
-from web3.providers.rpc.utils import ExceptionRetryConfiguration
+from web3.providers.rpc.utils import check_if_retry_on_failure
+from web3.types import RPCEndpoint
 
 from polymarket_insider_tracker.profiler.models import Transaction, WalletInfo
 from polymarket_insider_tracker.profiler.rpc_handle import (
@@ -100,10 +101,32 @@ class RateLimiter:
             await asyncio.sleep(wait_time)
 
 
+class _AuthenticationAwareProvider(AsyncHTTPProvider):
+    """Keep Web3 retry behavior while immediately surfacing rejected credentials."""
+
+    async def _make_request(self, method: RPCEndpoint, request_data: bytes) -> bytes:
+        config = self.exception_retry_configuration
+        if config is None or not check_if_retry_on_failure(method, config.method_allowlist):
+            return await self._post(request_data)
+        for attempt in range(config.retries):
+            try:
+                return await self._post(request_data)
+            except tuple(config.errors) as exc:
+                if isinstance(exc, ClientResponseError) and exc.status in (401, 403):
+                    raise
+                if attempt == config.retries - 1:
+                    raise
+                await asyncio.sleep(config.backoff_factor * 2**attempt)
+        raise RuntimeError("RPC retry configuration has no attempts")
+
+    async def _post(self, request_data: bytes) -> bytes:
+        return await self._request_session_manager.async_make_post_request(
+            self.endpoint_uri, request_data, **self.get_request_kwargs()
+        )
+
+
 def _http_provider(url: str) -> AsyncHTTPProvider:
-    """Keep connection retries, but let HTTP authentication failures reach the client."""
-    retry = ExceptionRetryConfiguration(errors=(ClientConnectionError, TimeoutError))
-    return AsyncHTTPProvider(url, exception_retry_configuration=retry)
+    return _AuthenticationAwareProvider(url)
 
 
 class PolygonClient:

@@ -6,9 +6,14 @@ from fakeredis import FakeAsyncRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from multidict import CIMultiDict, CIMultiDictProxy
+from web3.types import RPCEndpoint
 from yarl import URL
 
-from polymarket_insider_tracker.profiler.chain import PolygonClient, RPCError
+from polymarket_insider_tracker.profiler.chain import (
+    PolygonClient,
+    RPCError,
+    _AuthenticationAwareProvider,
+)
 from tests.fakes.web3 import FakeAsyncWeb3, FakeEth
 
 
@@ -108,3 +113,34 @@ async def test_auth_failure_is_logged_once(
 
     # Assert
     assert sum("POLYGON_RPC_URL authentication failed" in r.message for r in caplog.records) == 1
+
+
+class FailingHTTPProvider(_AuthenticationAwareProvider):
+    """Exercise the provider retry loop without a network connection."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__("https://example.invalid")
+        self.status = status
+        self.attempts = 0
+        self.exception_retry_configuration.backoff_factor = 0
+
+    async def _post(self, request_data: bytes) -> bytes:
+        _ = request_data
+        self.attempts += 1
+        url = URL("https://example.invalid")
+        request = RequestInfo(url, "POST", CIMultiDictProxy(CIMultiDict[str]()), url)
+        raise ClientResponseError(request, (), status=self.status)
+
+
+@given(st.sampled_from([401, 403, 429, 500, 503]))
+@settings(max_examples=5, deadline=None)
+async def test_http_provider_retries_only_non_authentication_errors(status: int) -> None:
+    # Arrange
+    provider = FailingHTTPProvider(status)
+
+    # Act
+    with pytest.raises(ClientResponseError):
+        await provider._make_request(RPCEndpoint("eth_getBalance"), b"{}")
+
+    # Assert
+    assert provider.attempts == (1 if status in (401, 403) else 5)
