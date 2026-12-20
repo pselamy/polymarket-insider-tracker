@@ -120,6 +120,8 @@ class _AuthenticationAwareProvider(AsyncHTTPProvider):
         raise RuntimeError("RPC retry configuration has no attempts")
 
     async def _post(self, request_data: bytes) -> bytes:
+        if self.endpoint_uri is None:
+            raise ValueError("Polygon RPC endpoint is missing")
         return await self._request_session_manager.async_make_post_request(
             self.endpoint_uri, request_data, **self.get_request_kwargs()
         )
