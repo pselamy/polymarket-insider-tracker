@@ -16,6 +16,11 @@ from tests.fakes import make_test_settings
 from tests.integration._journey_harness import make_sample_trade_event
 
 
+class ObservablePipeline(CountingPipeline):
+    async def persist(self, assessment: RiskAssessment) -> bool:
+        return await self._persist_assessment(assessment)
+
+
 @given(st.lists(st.sampled_from(KINDS), max_size=30))
 def test_event_counts_reconcile(events: list[str]) -> None:
     # Arrange
@@ -35,7 +40,7 @@ async def test_failure_row_counter_requires_successful_write(
 ) -> None:
     # Arrange
     counters = Counters(tmp_path)
-    pipeline = CountingPipeline(make_test_settings(), counters)
+    pipeline = ObservablePipeline(make_test_settings(), counters)
     trade = make_sample_trade_event()
     assessment = RiskAssessment(
         trade, trade.wallet_address, trade.market_id, delivery_disposition="detector_failure"
@@ -46,7 +51,7 @@ async def test_failure_row_counter_requires_successful_write(
 
     monkeypatch.setattr(Pipeline, "_persist_assessment", persist)
     # Act
-    await pipeline._persist_assessment(assessment)
+    await pipeline.persist(assessment)
     # Assert
     assert Counters.summary(tmp_path)["detector failure rows persisted"] == int(written)
 
@@ -76,7 +81,7 @@ async def test_duplicate_dispatch_is_counted(tmp_path: Path) -> None:
     dispatcher = CountingDispatcher(
         [FakeAlertChannel("capture")], history=AlertHistory(FakeAsyncRedis())
     )
-    dispatcher._counters = counters
+    dispatcher.counters = counters
     alert = FormattedAlert("title", "body", {}, "text", "text")
     # Act
     await dispatcher.dispatch(alert, "wallet", "market")

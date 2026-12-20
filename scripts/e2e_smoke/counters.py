@@ -48,7 +48,7 @@ class Counters:
     @staticmethod
     def summary(directory: Path) -> dict[str, int]:
         """Read the committed event counts after worker termination."""
-        result = dict.fromkeys(KINDS, 0)
+        result: dict[str, int] = dict.fromkeys(KINDS, 0)
         with sqlite3.connect(directory / "pipeline.sqlite3") as db:
             for kind, count in db.execute("SELECT kind, COUNT(*) FROM events GROUP BY kind"):
                 result[kind] = count

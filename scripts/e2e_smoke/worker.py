@@ -69,7 +69,7 @@ class CountingPipeline(Pipeline):
 class CountingDispatcher(AlertDispatcher):
     """Count completed duplicate dispositions at the dispatch boundary."""
 
-    _counters: Counters
+    counters: Counters
 
     async def dispatch(
         self,
@@ -81,7 +81,7 @@ class CountingDispatcher(AlertDispatcher):
     ) -> DispatchResult:
         result = await super().dispatch(alert, wallet_address, market_id, assessment=assessment)
         if result.disposition == "duplicate":
-            self._counters.record("alerts duplicate")
+            self.counters.record("alerts duplicate")
         return result
 
 
@@ -112,7 +112,7 @@ async def run_worker(
         dispatcher = CountingDispatcher(
             [CaptureChannel(capture)], history=components.alert_dispatcher.history
         )
-        dispatcher._counters = counters
+        dispatcher.counters = counters
         pipeline.install_components(
             dataclasses.replace(
                 components,
