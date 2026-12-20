@@ -238,9 +238,13 @@ class GammaClient:
                     self._max_retries,
                     redact_exception_message(exc),
                 )
+                if isinstance(exc, httpx.HTTPStatusError):
+                    status = exc.response.status_code
+                    if 400 <= status < 500 and status != 429:
+                        break
                 delay = await self._retry_sleep(attempt, self._max_retries, delay)
         detail = redact_exception_message(last_exc) if last_exc is not None else "None"
-        raise GammaClientError(f"gamma {path} failed after {self._max_retries} attempts: {detail}")
+        raise GammaClientError(f"gamma {path} failed: {detail}")
 
     async def _fetch_single_page(
         self,
