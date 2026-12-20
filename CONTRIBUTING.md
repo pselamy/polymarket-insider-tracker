@@ -15,7 +15,7 @@ This installs the locked dependencies and the Git hooks using prek. Run the hook
 
 ## Verify changes
 
-Copy the example configuration and start the local services as described in the [quickstart](specs/002-reproducible-runtime/quickstart.md). Then run the complete local runtime gate:
+If you have no services running, first run `uv run python scripts/verify.py --profile static`. Then copy the example configuration and start the local services as described in the [quickstart](specs/002-reproducible-runtime/quickstart.md), and run the complete local runtime gate:
 
 ```bash
 uv run --env-file .env python scripts/verify.py --profile all
@@ -25,11 +25,11 @@ For faster feedback, run `uv run python scripts/verify.py --profile static` or `
 
 ## Tests
 
-Use arrange, act, and assert, with one assertion per test case. Use property-based tests where an invariant fits, and provide mutation evidence for test effectiveness. Do not weaken or delete tests to make a change pass. See the [constitution](.specify/memory/constitution.md) and [mutation testing design](docs/testing/mutation-retrofit-design.md).
+Use arrange, act, and assert, with one assertion per test case. Use property-based tests where an invariant fits. New or changed logic should come with tests that fail when the logic is broken; maintainers can help with the mutation run. Do not weaken or delete tests to make a change pass. See the [constitution](.specify/memory/constitution.md) and [mutation testing design](docs/testing/mutation-retrofit-design.md).
 
 ## Commits and review
 
-Use Conventional Commits for commit messages and pull request titles, such as `docs: explain setup` or `fix(ingestor): handle an error`. Push your branch and open a draft pull request against `main`. Explain the change and how you verified it. A different model reviews the change, and required checks must pass. The owner reviews and merges the pull request; bot contributors do not approve or merge it. See the [slice index](specs/README.md) for the workflow.
+Use Conventional Commits for commit messages and pull request titles, such as `docs: explain setup` or `fix(ingestor): handle an error`. Push your branch and open a draft pull request against `main`. Explain the change and how you verified it. A maintainer reviews the pull request, the required checks must pass, and the owner merges it. See the [slice index](specs/README.md) for the workflow.
 
 ## Repository map
 
