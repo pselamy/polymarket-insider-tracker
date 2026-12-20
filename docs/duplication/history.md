@@ -9,7 +9,7 @@ Re-measured 2026-10-19 on the round-1 rebase of the "introduced by #151" card,
 which now includes #152 (default v2 endpoint), #154 (cluster 9), and this card.
 The authored scope is enumerated by `quality.source_scope.discover` +
 `validate_path` (the `verify_sources` file set without its 399-line size hook;
-see [relentless-ci-adoption.md](relentless-ci-adoption.md) for the coupling):
+see [relentless-ci-adoption.md](../relentless-ci-adoption.md) for the coupling):
 **279 authored Python files**. Vendored `SCAN_POLICY` at the 50-token tier:
 `--mode mild --format python --min-tokens 50 --min-lines 4 --threshold 0
 --no-gitignore --workers 1`, empty config, no ignore lists, no exclusions. (The

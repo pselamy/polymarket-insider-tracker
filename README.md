@@ -385,6 +385,8 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 
 ## Development
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests, and pull requests.
+
 Use Conventional Commit messages and pull request titles such as `fix(parser): handle empty input`.
 The title check accepts `feat`, `fix`, `test`, `docs`, `chore`, `ci`, `refactor`, `perf`,
 `build`, and `revert`, with an optional scope and `!` for breaking changes. Describe the migration
@@ -517,3 +519,7 @@ This software is provided for **educational and research purposes only**.
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for supported versions and private vulnerability reporting.
