@@ -12,7 +12,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -24,7 +24,7 @@ from redis.asyncio import Redis
 from web3 import AsyncWeb3
 from web3.exceptions import Web3Exception
 from web3.providers import AsyncHTTPProvider
-from web3.providers.rpc.utils import check_if_retry_on_failure
+from web3.providers.rpc.utils import ExceptionRetryConfiguration, check_if_retry_on_failure
 from web3.types import RPCEndpoint
 
 from polymarket_insider_tracker.profiler.models import Transaction, WalletInfo
@@ -102,6 +102,12 @@ class RateLimiter:
             await asyncio.sleep(wait_time)
 
 
+def _stop_retrying(exc: BaseException, attempt: int, retries: int) -> bool:
+    return (isinstance(exc, ClientResponseError) and exc.status in (401, 403)) or (
+        attempt == retries - 1
+    )
+
+
 class AuthenticationAwareProvider(AsyncHTTPProvider):
     """Keep Web3 retry behavior while immediately surfacing rejected credentials."""
 
@@ -109,21 +115,27 @@ class AuthenticationAwareProvider(AsyncHTTPProvider):
         config = self.exception_retry_configuration
         if not check_if_retry_on_failure(method, config.method_allowlist):
             return await self._post(request_data)
+        return await self._retry_post(request_data, config)
+
+    async def _retry_post(self, request_data: bytes, config: ExceptionRetryConfiguration) -> bytes:
         for attempt in range(config.retries):
             try:
                 return await self._post(request_data)
             except tuple(config.errors) as exc:
-                if isinstance(exc, ClientResponseError) and exc.status in (401, 403):
-                    raise
-                if attempt == config.retries - 1:
-                    raise
-                await asyncio.sleep(config.backoff_factor * 2**attempt)
+                await self._handle_failure(exc, attempt, config)
         raise RuntimeError("RPC retry configuration has no attempts")
+
+    async def _handle_failure(
+        self, exc: BaseException, attempt: int, config: ExceptionRetryConfiguration
+    ) -> None:
+        if _stop_retrying(exc, attempt, config.retries):
+            raise exc
+        await asyncio.sleep(config.backoff_factor * 2**attempt)
 
     async def _post(self, request_data: bytes) -> bytes:
         if self.endpoint_uri is None:
             raise ValueError("Polygon RPC endpoint is missing")
-        kwargs = cast(dict[str, Any], self.get_request_kwargs())
+        kwargs = cast(Mapping[str, Any], self.get_request_kwargs())
         return await self._request_session_manager.async_make_post_request(
             self.endpoint_uri, request_data, **kwargs
         )
