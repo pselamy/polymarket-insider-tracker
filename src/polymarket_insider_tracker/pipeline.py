@@ -46,6 +46,7 @@ from polymarket_insider_tracker.pipeline_components import (
     build_components,
     ping_redis,
 )
+from polymarket_insider_tracker.profiler.chain import RPCAuthenticationError
 from polymarket_insider_tracker.profiler.funding import FundingTracer
 from polymarket_insider_tracker.redaction import redact_exception_message, redact_text
 from polymarket_insider_tracker.storage.database import DatabaseManager
@@ -75,6 +76,8 @@ async def _run_detector(
     """Await one detector's evaluation; a failure is logged redacted and returned, not raised."""
     try:
         return await evaluation, None
+    except RPCAuthenticationError:
+        raise
     except Exception as e:
         message = redact_text(
             f"{detector.replace('_', ' ')} detection failed for trade {trade.trade_id}:"
@@ -178,6 +181,7 @@ class Pipeline:
         self._redis: Redis | None = None
         self._db_manager: DatabaseManager | None = None
         self._owns_connections = True
+        self._polygon_auth_error: str | None = None
         self._components_installed = False
         self._installed: _InstalledComponents | None = None
         self._detector_config = default_detector_config()
@@ -246,7 +250,9 @@ class Pipeline:
         self._health_monitor.set_component_checker("database", self._check_database)
         self._health_monitor.set_component_checker("redis", self._check_redis)
         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
-        self._health_monitor.set_last_error_provider(lambda: self._stats.last_error)
+        self._health_monitor.set_last_error_provider(
+            lambda: self._polygon_auth_error or self._stats.last_error
+        )
 
     async def _check_database(self) -> ComponentStatus:
         if not self._db_manager:
@@ -675,9 +681,22 @@ class Pipeline:
         self, trade: TradeEvent, evaluated_at: datetime, installed: _InstalledComponents
     ) -> tuple[WalletEvaluation | None, DetectorError | None]:
         """Run fresh wallet detection; a failure is returned so it can be counted."""
+        if self._polygon_auth_error is not None:
+            return None, DetectorError(
+                "fresh_wallet", "RPCAuthenticationError", self._polygon_auth_error
+            )
         detector = installed.current.fresh_wallet_detector
-        evaluation = detector.evaluate(trade, evaluated_at=evaluated_at)
-        return await _run_detector("fresh_wallet", trade, evaluation)
+        try:
+            return await _run_detector(
+                "fresh_wallet", trade, detector.evaluate(trade, evaluated_at=evaluated_at)
+            )
+        except RPCAuthenticationError as exc:
+            if self._polygon_auth_error is None:
+                self._polygon_auth_error = str(exc)
+                logger.error("%s", self._polygon_auth_error)
+            return None, DetectorError(
+                "fresh_wallet", "RPCAuthenticationError", self._polygon_auth_error
+            )
 
     async def _detect_size_anomaly(
         self, trade: TradeEvent, evaluated_at: datetime, installed: _InstalledComponents

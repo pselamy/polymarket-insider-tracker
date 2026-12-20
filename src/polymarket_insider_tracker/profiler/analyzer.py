@@ -13,6 +13,7 @@ from typing import Protocol
 
 from redis.asyncio import Redis
 
+from polymarket_insider_tracker.profiler.chain import RPCAuthenticationError
 from polymarket_insider_tracker.profiler.models import WalletInfo, WalletProfile
 from polymarket_insider_tracker.redaction import redact_exception_message
 
@@ -187,13 +188,7 @@ class WalletAnalyzer:
         wallet_info = await self._client.get_wallet_info(address)
 
         # Get USDC balance
-        try:
-            usdc_balance = await self._client.get_token_balance(address, self._usdc_address)
-        except Exception as e:
-            logger.warning(
-                "Failed to get USDC balance for %s: %s", address, redact_exception_message(e)
-            )
-            usdc_balance = Decimal(0)
+        usdc_balance = await self._get_usdc_balance(address)
 
         # Calculate age from first transaction
         first_seen: datetime | None = None
@@ -225,6 +220,17 @@ class WalletAnalyzer:
         await self._cache_profile(profile)
 
         return profile
+
+    async def _get_usdc_balance(self, address: str) -> Decimal:
+        try:
+            return await self._client.get_token_balance(address, self._usdc_address)
+        except RPCAuthenticationError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Failed to get USDC balance for %s: %s", address, redact_exception_message(exc)
+            )
+            return Decimal(0)
 
     def _is_wallet_fresh(self, nonce: int, age_hours: float | None) -> bool:
         """Determine if wallet should be considered fresh.
