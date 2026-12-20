@@ -13,6 +13,7 @@ from typing import Protocol
 
 from redis.asyncio import Redis
 
+from polymarket_insider_tracker.profiler.chain import RPCAuthenticationError
 from polymarket_insider_tracker.profiler.models import WalletInfo, WalletProfile
 from polymarket_insider_tracker.redaction import redact_exception_message
 
@@ -189,6 +190,8 @@ class WalletAnalyzer:
         # Get USDC balance
         try:
             usdc_balance = await self._client.get_token_balance(address, self._usdc_address)
+        except RPCAuthenticationError:
+            raise
         except Exception as e:
             logger.warning(
                 "Failed to get USDC balance for %s: %s", address, redact_exception_message(e)

@@ -17,11 +17,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from aiohttp import ClientConnectionError, ClientResponseError
 from eth_typing import ABI
 from redis.asyncio import Redis
 from web3 import AsyncWeb3
 from web3.exceptions import Web3Exception
 from web3.providers import AsyncHTTPProvider
+from web3.providers.rpc.utils import ExceptionRetryConfiguration
 
 from polymarket_insider_tracker.profiler.models import Transaction, WalletInfo
 from polymarket_insider_tracker.profiler.rpc_handle import (
@@ -50,6 +52,10 @@ class PolygonClientError(Exception):
 
 class RPCError(PolygonClientError):
     """Raised when RPC call fails."""
+
+
+class RPCAuthenticationError(RPCError):
+    """The configured Polygon provider rejected its credentials."""
 
 
 class RateLimitError(PolygonClientError):
@@ -92,6 +98,12 @@ class RateLimiter:
             # Wait for tokens to refill
             wait_time = (tokens - self.tokens) / self.refill_rate
             await asyncio.sleep(wait_time)
+
+
+def _http_provider(url: str) -> AsyncHTTPProvider:
+    """Keep connection retries, but let HTTP authentication failures reach the client."""
+    retry = ExceptionRetryConfiguration(errors=(ClientConnectionError, TimeoutError))
+    return AsyncHTTPProvider(url, exception_retry_configuration=retry)
 
 
 class PolygonClient:
@@ -151,12 +163,14 @@ class PolygonClient:
         self._cache_ttl = cache_ttl_seconds
         self._max_retries = max_retries
         self._retry_delay = retry_delay_seconds
+        self._auth_error: str | None = None
+        self._rpc_lock = asyncio.Lock()
 
         # Create web3 instances
-        self._w3: Web3Handle = web3 or AsyncWeb3(AsyncHTTPProvider(rpc_url))
+        self._w3: Web3Handle = web3 or AsyncWeb3(_http_provider(rpc_url))
         self._w3_fallback: Web3Handle | None = fallback_web3
         if fallback_web3 is None and fallback_rpc_url:
-            self._w3_fallback = AsyncWeb3(AsyncHTTPProvider(fallback_rpc_url))
+            self._w3_fallback = AsyncWeb3(_http_provider(fallback_rpc_url))
 
         # Rate limiter
         self._rate_limiter = rate_limiter or RateLimiter.create(max_requests_per_second)
@@ -234,6 +248,11 @@ class PolygonClient:
         for attempt in range(self._max_retries):
             try:
                 return await call(w3.eth)
+            except ClientResponseError as e:
+                if e.status in (401, 403):
+                    self._auth_error = f"POLYGON_RPC_URL authentication failed (HTTP {e.status}); wallet profiling disabled"
+                    raise RPCAuthenticationError(self._auth_error) from None
+                raise
             except Web3Exception as e:
                 last_error = e
                 logger.warning(
@@ -278,6 +297,12 @@ class PolygonClient:
         Raises:
             RPCError: If all retries and failover fail.
         """
+        async with self._rpc_lock:
+            if self._auth_error is not None:
+                raise RPCAuthenticationError(self._auth_error)
+            return await self._execute_unlocked(func_name, call)
+
+    async def _execute_unlocked(self, func_name: str, call: RpcCall[T]) -> T:
         await self._rate_limiter.acquire()
         res = await self._try_primary_rpc(func_name, call)
         if not isinstance(res, RpcFailure):
@@ -436,13 +461,11 @@ class PolygonClient:
             }
         ]
 
-        await self._rate_limiter.acquire()
-
-        try:
+        async def token_balance(_eth: object) -> int:
             w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
-            balance = await erc20_balance_of(w3, token_address, address, erc20_abi)
-        except Web3Exception as e:
-            raise RPCError(f"Failed to get token balance: {redact_exception_message(e)}") from e
+            return await erc20_balance_of(w3, token_address, address, erc20_abi)
+
+        balance = await self._execute_with_retry("token_balance", token_balance)
 
         # Cache result
         await self._set_cached(cache_key, str(balance))
