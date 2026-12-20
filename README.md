@@ -227,7 +227,7 @@ The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` o
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string |
 | `REDIS_URL` | No | `redis://localhost:6379` | Redis connection string |
-| `POLYGON_RPC_URL` | No | `https://polygon-rpc.com` | Polygon RPC (public default works) |
+| `POLYGON_RPC_URL` | No | `https://polygon-rpc.com` | Polygon RPC endpoint; the default may require an API key |
 | `POLYGON_FALLBACK_RPC_URL` | No | — | Fallback RPC endpoint |
 | `POLYMARKET_TRADES_URL` | No | `https://data-api.polymarket.com/v2/trades` | Documented anonymous public trades query (official Data API v2). The official v1 URL is retired on 2026-10-24 and is rejected at validation with a migration message; custom HTTP(S) proxies must serve the documented v2 envelope |
 | `POLYMARKET_TRADES_COVERAGE` | No | `all` | `all` public participant observations, or the provider's `taker-only` subset |
@@ -489,7 +489,7 @@ Ensure PostgreSQL is healthy with `docker compose ps` and that `.env` contains a
 the canonical Psycopg spelling. Driver-specific asyncpg query options are rejected before connection.
 
 **Rate limiting on Polygon RPC**
-The default public RPC (`https://polygon-rpc.com`) has low rate limits. For production use, set `POLYGON_RPC_URL` to a dedicated provider (Alchemy, QuickNode, etc.).
+The default RPC (`https://polygon-rpc.com`) may require an API key and may have low rate limits. Set `POLYGON_RPC_URL` in `.env` to the authenticated endpoint URL supplied by your Polygon RPC provider.
 
 ---
 
