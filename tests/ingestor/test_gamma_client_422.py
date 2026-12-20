@@ -2,7 +2,8 @@
 
 import httpx
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
 
