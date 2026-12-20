@@ -11,6 +11,7 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from polymarket_insider_tracker.storage.database import DatabaseManager
+from polymarket_insider_tracker.storage.models import RiskAssessmentModel
 from tests.fakes import FakeAlertChannel, FakeEth, make_test_settings, wire_pipeline
 from tests.integration._journey_harness import (
     make_sample_trade_event,
@@ -38,6 +39,7 @@ class _GatedWriteDatabaseManager(DatabaseManager):
         self.sessions_opened = 0
         self.write_in_flight = asyncio.Event()
         self.release = asyncio.Event()
+        self.fail_after_release = False
 
     @asynccontextmanager
     async def get_async_session(self) -> AsyncGenerator[AsyncSession, None]:
@@ -48,11 +50,13 @@ class _GatedWriteDatabaseManager(DatabaseManager):
             if gated:
                 self.write_in_flight.set()
                 await self.release.wait()
+                if self.fail_after_release:
+                    raise RuntimeError("assessment write failed")
 
 
-async def test_cancelled_trade_still_persists_the_scored_assessment(
+async def _cancel_during_persistence(
     fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
-) -> None:
+) -> tuple[list[RiskAssessmentModel], FakeAlertChannel]:
     trade = make_sample_trade_event()
     database = _GatedWriteDatabaseManager(async_engine, PENDING_ASSESSMENT_SESSION)
     channel = FakeAlertChannel("discord")
@@ -76,7 +80,75 @@ async def test_cancelled_trade_still_persists_the_scored_assessment(
         await processing
 
     rows = await persisted_assessments(async_engine)
+    return list(rows), channel
+
+
+async def test_cancelled_trade_persists_unrecorded_disposition(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    rows, _ = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert [row.delivery_disposition for row in rows] == ["unrecorded"]
+
+
+async def test_cancelled_trade_persists_alert_decision(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    rows, _ = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert rows[0].should_alert is True
-    # The cancelled task stops before any delivery work.
+
+
+async def test_cancelled_trade_does_not_deliver(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    engine = async_engine
+
+    # Act
+    _, channel = await _cancel_during_persistence(fake_redis, engine)
+
+    # Assert
     assert channel.deliveries == []
+
+
+async def test_cancelled_trade_reports_late_assessment_write_failure(
+    fake_redis: FakeAsyncRedis, async_engine: AsyncEngine
+) -> None:
+    # Arrange
+    trade = make_sample_trade_event()
+    database = _GatedWriteDatabaseManager(async_engine, PENDING_ASSESSMENT_SESSION)
+    database.fail_after_release = True
+    pipeline = await wire_pipeline(
+        make_test_settings(alert_threshold=0.4),
+        redis=fake_redis,
+        eth=FakeEth(transaction_count=0),
+        market=stamped_volume_market(trade),
+        db_manager=database,
+        channels=[FakeAlertChannel("discord")],
+    )
+
+    # Act
+    processing = asyncio.create_task(pipeline.process_trade(trade))
+    await database.write_in_flight.wait()
+    processing.cancel()
+    await asyncio.sleep(0)
+    database.release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await processing
+
+    # Assert
+    assert (
+        pipeline.stats.last_error
+        == "Durable write failed after cancellation: assessment write failed"
+    )
