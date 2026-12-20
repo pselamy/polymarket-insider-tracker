@@ -64,7 +64,7 @@ async def test_non_rate_limit_client_errors_are_not_retried(status: int) -> None
     assert attempts == [status]
 
 
-@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize("status", [302, 429, 503])
 @pytest.mark.asyncio
 async def test_transient_statuses_are_retried(status: int) -> None:
     # Arrange
