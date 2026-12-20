@@ -1,12 +1,13 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 34,
+    "revision": 35,
     "created_at": "2026-12-14",
-    "updated_at": "2026-12-19",
-    "command": "backlog-catchup-dec19",
+    "updated_at": "2026-12-20",
+    "command": "backlog-catchup-dec20",
     "changed": [
       "meta",
+      "epics",
       "stories",
       "tasks"
     ]
@@ -4413,6 +4414,20 @@
         "C32",
         "C33"
       ]
+    },
+    {
+      "id": "E6",
+      "existing_id": "#436",
+      "title": "Open-source repository hygiene and a recording for every user story",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Owner request of 2026-12-19, issue #436.",
+      "summary": "Improve open-source community hygiene and provide reproducible recordings for every user story.",
+      "outcome": "A welcoming public repository with an indexed recording for every user story.",
+      "depends_on": [],
+      "evidence": [
+        "C32"
+      ]
     }
   ],
   "stories": [
@@ -6019,7 +6034,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open: PR #375 (f3a27c38bb40abb77e45a190fe2a604a2ae011ef) merged the pre-registration; the owner authorized 23,000 requests on 2026-12-18 (https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7853361277). The run and verdict remain outstanding. Capture is running; no verdict has been recorded."
+      "status_reason": "Issue #325 remains open. T027 Part B completed 2026-12-20: all computed checks pass, automated verdict INCONCLUSIVE due to the receipt ceiling. Independent review and owner adjudication remain pending; wallet group stays non-scoring until adjudicated PASS. https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7877475129"
     },
     {
       "id": "S3.13",
@@ -6673,7 +6688,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #425 remains open; the live run awaits completion of T027 and written owner budget authorization. GitHub records no parent; E3 is associated by scope."
+      "status_reason": "Issue #425 remains open. Live run completed 2026-12-20 under written owner authorization https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7873077622; receipt https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409. GitHub records no parent; E3 is associated by scope."
     },
     {
       "id": "S3.24",
@@ -6716,6 +6731,358 @@
         "C32"
       ],
       "status_reason": "Issue #429 closed by PR #430 (ee11faedc107169009bf68f0ced163f6a8dcc0cd); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "S5.21",
+      "parent": "E5",
+      "title": "Retrofit config.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Retrofit config.py tests to the #240 standard with mutation evidence",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Retrofit config.py tests to the #240 standard with mutation evidence"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#432",
+      "status_reason": "Issue #432 closed by PR #433 (3eb57ec35a61a915e6a577aca3e3196cced3ae77); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S5.22",
+      "parent": "E5",
+      "title": "Retrofit pipeline.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Retrofit pipeline.py tests to the #240 standard with mutation evidence",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Retrofit pipeline.py tests to the #240 standard with mutation evidence"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#434",
+      "status_reason": "Issue #434 closed by PR #435 (59a4e3e2c3217fbf5296cd0f3c4022f663fe64ee); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S3.28",
+      "parent": "E3",
+      "title": "Gamma /markets crawl draws HTTP 422 on 15 of 36 requests and retries a non-transient error",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Gamma /markets crawl draws HTTP 422 on 15 of 36 requests and retries a non-transient error",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Gamma /markets crawl draws HTTP 422 on 15 of 36 requests and retries a non-transient error"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#439",
+      "status_reason": "Issue #439 closed by PR #442 (06da5f751c7f2cf185fe3524f7542704886fb787); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S3.29",
+      "parent": "E3",
+      "title": "Reconcile e2e smoke counts: 42 scored assessments vs 443 persisted rows",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Reconcile e2e smoke counts: 42 scored assessments vs 443 persisted rows",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Reconcile e2e smoke counts: 42 scored assessments vs 443 persisted rows"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#440",
+      "status_reason": "Issue #440 closed by PR #445 (64233612442269a5fbc1ec867c96f37e511e7ef3); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S3.26",
+      "parent": "E3",
+      "title": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+      "status": "in_progress",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Handle RPC authentication failures without per-trade retries and expose configuration failure."
+        },
+        {
+          "id": "AC2",
+          "text": "Decide and document the default endpoint or require explicit configuration."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#437",
+      "status_reason": "Issue #437 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S3.27",
+      "parent": "E3",
+      "title": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#438",
+      "status_reason": "Issue #438 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S3.30",
+      "parent": "E3",
+      "title": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#443",
+      "status_reason": "Issue #443 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S5.23",
+      "parent": "E5",
+      "title": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)"
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "existing_id": "#444",
+      "status_reason": "Issue #444 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "S6.1",
+      "parent": "E6",
+      "title": "Community files and contribution guidance",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Community files and contribution guidance",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Create contributing, conduct, security, issue and pull request guidance."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "S6.2",
+      "parent": "E6",
+      "title": "Automate GitHub releases with release-please",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Automate GitHub releases with release-please",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Implement owner-approved release-please 0.x GitHub releases, title check and exposed-API PR template line; no PyPI."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436. Owner approved release-please on 2026-12-19: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "S6.3",
+      "parent": "E6",
+      "title": "Lead README with product description and recording",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Lead README with product description and recording",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Put what the product does and a recording first; move detailed runtime and governance guidance lower."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "S6.4",
+      "parent": "E6",
+      "title": "Map stories to reproducible recordings and journeys",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Map stories to reproducible recordings and journeys",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Map every story to recorded scenes; add hermetic scripted recordings, live smoke recording, checked index and derived GIFs."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "S6.5",
+      "parent": "E6",
+      "title": "Automate dependency updates and add CODEOWNERS",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Automate dependency updates and add CODEOWNERS",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Set up dependency update automation and CODEOWNERS."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "S6.6",
+      "parent": "E6",
+      "title": "Set repository topics",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Set repository topics",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Set approved repository topics."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Completed 2026-12-19 under owner approval: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "S6.7",
+      "parent": "E6",
+      "title": "Delete approved stale branches",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Delete approved stale branches",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Delete approved merged stale branches while preserving unmerged work."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Completed 2026-12-19 under owner approval: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "S6.8",
+      "parent": "E6",
+      "title": "Decide and set repository homepage",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Decide and set repository homepage",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Determine the repository homepage with owner approval."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "S6.9",
+      "parent": "E6",
+      "title": "Review root repository clutter",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "size": "M",
+      "benefit": "Review root repository clutter",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Decide whether to keep, move or explain each root item in contributing guidance."
+        }
+      ],
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
     }
   ],
   "tasks": [
@@ -8878,7 +9245,7 @@
       "id": "T4.6.3",
       "parent": "S4.6",
       "title": "Complete the qualification run and record its verdict",
-      "status": "in_progress",
+      "status": "done",
       "priority": "P2",
       "priority_rationale": "The run and verdict require owner authorization and the enforcing harness.",
       "size": "M",
@@ -8890,7 +9257,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #325 remains open; capture is running and the verdict remains outstanding."
+      "status_reason": "Run completed 2026-12-20; all computed checks passed, automated verdict INCONCLUSIVE due to receipt ceiling: https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7877475129. Independent review and owner adjudication remain pending."
     },
     {
       "id": "T5.12.1",
@@ -9125,7 +9492,7 @@
       "id": "T3.23.3",
       "parent": "S3.23",
       "title": "Complete the live run and record its receipt",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Track a required step of issue #425.",
       "size": "S",
@@ -9136,7 +9503,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Await T027 completion and written owner authorization of the revised request budget before the live run."
+      "status_reason": "Live run completed 2026-12-20 under written authorization https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7873077622; receipt https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409."
     },
     {
       "id": "T3.24.1",
@@ -9171,6 +9538,330 @@
         "C32"
       ],
       "status_reason": "Issue #429 closed by PR #430 (ee11faedc107169009bf68f0ced163f6a8dcc0cd); GitHub records no parent, so the epic is associated by scope."
+    },
+    {
+      "id": "T5.21.1",
+      "parent": "S5.21",
+      "title": "Retrofit config.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #432 closed by PR #433 (3eb57ec35a61a915e6a577aca3e3196cced3ae77); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T5.22.1",
+      "parent": "S5.22",
+      "title": "Retrofit pipeline.py tests to the #240 standard with mutation evidence",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #434 closed by PR #435 (59a4e3e2c3217fbf5296cd0f3c4022f663fe64ee); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T3.28.1",
+      "parent": "S3.28",
+      "title": "Gamma /markets crawl draws HTTP 422 on 15 of 36 requests and retries a non-transient error",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #439 closed by PR #442 (06da5f751c7f2cf185fe3524f7542704886fb787); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T3.29.1",
+      "parent": "S3.29",
+      "title": "Reconcile e2e smoke counts: 42 scored assessments vs 443 persisted rows",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #440 closed by PR #445 (64233612442269a5fbc1ec867c96f37e511e7ef3); GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T3.26.1",
+      "parent": "S3.26",
+      "title": "Handle RPC authentication failures",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "PR #441 merged as 29b2dca06e052bacc9b134aaf514d565c612f18e."
+    },
+    {
+      "id": "T3.26.2",
+      "parent": "S3.26",
+      "title": "Decide and document the default Polygon RPC endpoint",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC2"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #437 default-endpoint decision remains open."
+    },
+    {
+      "id": "T3.27.1",
+      "parent": "S3.27",
+      "title": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #438 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T3.30.1",
+      "parent": "S3.30",
+      "title": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #443 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T5.23.1",
+      "parent": "S5.23",
+      "title": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Issue #444 is open; GitHub records no parent, so epic is associated by scope."
+    },
+    {
+      "id": "T6.1.1",
+      "parent": "S6.1",
+      "title": "Community files and contribution guidance",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T6.2.1",
+      "parent": "S6.2",
+      "title": "Automate GitHub releases with release-please",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436. Owner approved release-please on 2026-12-19: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "T6.3.1",
+      "parent": "S6.3",
+      "title": "Lead README with product description and recording",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T6.4.1",
+      "parent": "S6.4",
+      "title": "Map stories to reproducible recordings and journeys",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T6.5.1",
+      "parent": "S6.5",
+      "title": "Automate dependency updates and add CODEOWNERS",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T6.6.1",
+      "parent": "S6.6",
+      "title": "Set repository topics",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Completed 2026-12-19 under owner approval: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "T6.7.1",
+      "parent": "S6.7",
+      "title": "Delete approved stale branches",
+      "status": "done",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Completed 2026-12-19 under owner approval: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+    },
+    {
+      "id": "T6.8.1",
+      "parent": "S6.8",
+      "title": "Decide and set repository homepage",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T6.9.1",
+      "parent": "S6.9",
+      "title": "Review root repository clutter",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Checklist item of open epic #436."
+    },
+    {
+      "id": "T4.6.4",
+      "parent": "S4.6",
+      "title": "Complete independent review and owner adjudication",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Complete the associated story.",
+      "size": "S",
+      "covers": [
+        "AC3",
+        "AC4"
+      ],
+      "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
+      "evidence": [
+        "C32"
+      ],
+      "status_reason": "Review raw evidence independently and record owner adjudication; wallet scoring remains disabled until an adjudicated PASS."
     }
   ],
   "decisions": [
