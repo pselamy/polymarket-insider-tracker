@@ -85,3 +85,25 @@ async def test_transient_statuses_are_retried(status: int) -> None:
 
     # Assert
     assert (len(attempts), crawl.pages_ok) == (3, 1)
+
+
+@pytest.mark.asyncio
+async def test_transport_error_is_retried() -> None:
+    # Arrange
+    attempts: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise httpx.ConnectError("connection failed", request=request)
+        return httpx.Response(200, json=[])
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="https://test.invalid"
+    ) as http:
+        client = GammaClient(http_client=http, max_pages=1, retry_base_delay_seconds=0)
+        # Act
+        crawl = await client.crawl_active_markets()
+
+    # Assert
+    assert (len(attempts), crawl.pages_ok) == (2, 1)
