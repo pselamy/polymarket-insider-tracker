@@ -46,7 +46,11 @@ Witness tests:
 
 Story: `GATE-01`.
 
-The viewer sees: Every story and clause ID is well formed and every source story (API-01..16, OPS-01..04) and OPEN item is registered. Every FR/NFR in docs/requirements/REQUIREMENTS.md is reconciled to stories or an explicit out-of-scope reason, nothing else, and every story->requirement edge is mirrored by a requirement->story edge and vice versa. Every witness names a collected test and every story test binds only registered clauses. Certification fails on a skip, an xfail, a failure, an orphan, an unknown clause, an unexecuted service configuration, an empty test (no reachable assert or pytest.raises/raises call in a top-level test or a Test\* method), or a blocked clause without an owner. The current registry certifies cleanly from synthetic passing results and reports every blocked clause. Certification compares executed JUnit cases with an independent, unfiltered collect-only inventory of full parameterized node IDs: every collected case of every witness must execute and pass (executed == collected). A PYTEST_ADDOPTS that selects, deselects, stops early or reshapes collection (e.g. -k 'not sigint') fails story_gate.py before any run, and PYTEST_ADDOPTS/PYTEST_PLUGINS are never inherited by its pytest children.
+The viewer sees: The registry connects each story and requirement in
+`docs/requirements/REGISTER.md`. Each witness names a collected test. Every story
+test binds to a registered clause. Certification compares the collected tests
+with the results. It fails when tests are missing, skipped or failed, or when a
+binding is invalid. The report also lists blocked clauses.
 
 Witness tests:
 
