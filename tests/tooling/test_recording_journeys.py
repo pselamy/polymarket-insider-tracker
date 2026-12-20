@@ -22,14 +22,24 @@ def _recorded_story_ids() -> set[str]:
 
 
 def test_every_registered_story_has_a_scene() -> None:
+    # Arrange
     registered = _story_ids()
     recorded = _recorded_story_ids()
 
-    assert registered - recorded == set()
+    # Act
+    missing = registered - recorded
+
+    # Assert
+    assert missing == set()
 
 
 def test_every_scene_story_is_registered() -> None:
+    # Arrange
     registered = _story_ids()
     recorded = _recorded_story_ids()
 
-    assert recorded - registered == set()
+    # Act
+    unknown = recorded - registered
+
+    # Assert
+    assert unknown == set()
