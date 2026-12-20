@@ -2376,6 +2376,9 @@
     "PIT-NFR-047": {
       "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
+    "PIT-NFR-048": {
+      "out_of_story_scope": "Release automation is outside the runtime story matrix; see the canonical register row for evidence and status."
+    },
     "PIT-FR-018": {
       "out_of_story_scope": "No story-level mapping; see the canonical register row for evidence and status."
     },
