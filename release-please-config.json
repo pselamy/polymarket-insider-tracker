@@ -26,7 +26,7 @@
     {
       "type": "toml",
       "path": "uv.lock",
-      "jsonpath": "$.package[?(@.name=='polymarket-insider-tracker')].version"
+      "jsonpath": "$.package[?(@.name.value=='polymarket-insider-tracker')].version"
     }
   ]
 }
