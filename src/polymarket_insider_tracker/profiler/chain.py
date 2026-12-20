@@ -504,16 +504,27 @@ class PolygonClient:
             }
         ]
 
-        async def token_balance(_eth: object) -> int:
-            w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
-            return await erc20_balance_of(w3, token_address, address, erc20_abi)
-
-        balance = await self._execute_with_retry("token_balance", token_balance)
+        balance = await self._token_balance(address, token_address, erc20_abi)
 
         # Cache result
         await self._set_cached(cache_key, str(balance))
 
         return Decimal(balance)
+
+    async def _token_balance(self, address: str, token_address: str, abi: ABI) -> int:
+        async with self._rpc_lock:
+            if self._auth_error is not None:
+                raise RPCAuthenticationError(self._auth_error)
+            await self._rate_limiter.acquire()
+            w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
+            try:
+                return await self._call_provider(
+                    w3, lambda _eth: erc20_balance_of(w3, token_address, address, abi)
+                )
+            except Web3Exception as exc:
+                raise RPCError(
+                    f"Failed to get token balance: {redact_exception_message(exc)}"
+                ) from exc
 
     async def get_block(self, block_number: int) -> dict[str, object]:
         """Get block by number.
