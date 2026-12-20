@@ -34,7 +34,9 @@ def _load(name: str) -> dict[str, Any]:
 
 def test_every_workflow_file_is_covered_by_the_merge_group_contract() -> None:
     present = {path.name for path in WORKFLOW_DIRECTORY.glob("*.yml")}
-    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES) | set(SPECIAL_WORKFLOW_FILES)
+    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES) | set(
+        SPECIAL_WORKFLOW_FILES
+    )
 
 
 @pytest.mark.parametrize("name", MANUAL_ONLY_WORKFLOW_FILES)
