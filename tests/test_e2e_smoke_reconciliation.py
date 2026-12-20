@@ -4,7 +4,8 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 from scripts.e2e_smoke.counters import KINDS, Counters
 from scripts.e2e_smoke.worker import CountingPipeline, CountingScorer
 
@@ -60,3 +61,25 @@ async def test_scorer_counts_qualifying_decisions(tmp_path: Path, threshold: flo
     result = await scorer.assess(bundle)
     # Assert
     assert Counters.summary(tmp_path)["assessments above threshold"] == int(result.should_alert)
+
+
+async def test_duplicate_dispatch_is_counted(tmp_path: Path) -> None:
+    # Arrange
+    from fakeredis import FakeAsyncRedis
+    from scripts.e2e_smoke.worker import CountingDispatcher
+
+    from polymarket_insider_tracker.alerter.history import AlertHistory
+    from polymarket_insider_tracker.alerter.models import FormattedAlert
+    from tests.fakes import FakeAlertChannel
+
+    counters = Counters(tmp_path)
+    dispatcher = CountingDispatcher(
+        [FakeAlertChannel("capture")], history=AlertHistory(FakeAsyncRedis())
+    )
+    dispatcher._counters = counters
+    alert = FormattedAlert("title", "body", {}, "text", "text")
+    # Act
+    await dispatcher.dispatch(alert, "wallet", "market")
+    await dispatcher.dispatch(alert, "wallet", "market")
+    # Assert
+    assert Counters.summary(tmp_path)["alerts duplicate"] == 1
