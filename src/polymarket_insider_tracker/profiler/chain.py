@@ -247,12 +247,7 @@ class PolygonClient:
         last_error: Exception | None = None
         for attempt in range(self._max_retries):
             try:
-                return await call(w3.eth)
-            except ClientResponseError as e:
-                if e.status in (401, 403):
-                    self._auth_error = f"POLYGON_RPC_URL authentication failed (HTTP {e.status}); wallet profiling disabled"
-                    raise RPCAuthenticationError(self._auth_error) from None
-                raise
+                return await self._call_provider(w3, call)
             except Web3Exception as e:
                 last_error = e
                 logger.warning(
@@ -265,6 +260,15 @@ class PolygonClient:
                 )
                 delay = await self._sleep_retry_backoff(attempt, delay)
         return RpcFailure(last_error)
+
+    async def _call_provider(self, w3: Web3Handle, call: RpcCall[T]) -> T:
+        try:
+            return await call(w3.eth)
+        except ClientResponseError as exc:
+            if exc.status not in (401, 403):
+                raise
+            self._auth_error = f"POLYGON_RPC_URL authentication failed (HTTP {exc.status}); wallet profiling disabled"
+            raise RPCAuthenticationError(self._auth_error) from None
 
     async def _try_primary_rpc(self, func_name: str, call: RpcCall[T]) -> T | RpcFailure:
         if not self._should_try_primary():
