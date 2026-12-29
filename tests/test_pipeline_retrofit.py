@@ -349,6 +349,10 @@ async def test_database_health_reports_query_latency(
     pipeline = await wire_pipeline(
         make_test_settings(), redis=FakeAsyncRedis(), eth=FakeEth(), db_manager=db_manager
     )
+    # The default 0.09 s probe bound is real time around a real SQLite query, so a loaded host
+    # can expire it before the query returns (issue #444). The reported latency uses the
+    # injected clock below; inject a probe bound that cannot race the fixture.
+    pipeline.health_monitor.set_component_check_timeout(5.0)
     readings = cycle([10.0, 11.234567])
     monkeypatch.setattr(
         pipeline_module, "time", SimpleNamespace(perf_counter=lambda: next(readings))
