@@ -312,3 +312,24 @@ def test_replay_cli_prints_research_disclaimer(tmp_path: Path) -> None:
     )
 
     assert json.loads(result.stdout)["disclaimer"] == "Suspicious timing is not proof."
+
+
+def test_importing_replay_helpers_leaves_process_cli_state_alone() -> None:
+    script = """
+import json
+import sys
+from absl import flags
+before = set(flags.FLAGS)
+from scripts.pit455 import fetch, replay
+print(json.dumps([sorted(set(flags.FLAGS) - before), "absl.app" in sys.modules]))
+"""
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert json.loads(result.stdout) == [[], False]

@@ -13,11 +13,11 @@ from enum import StrEnum
 from pathlib import Path
 
 import httpx
-from absl import app, flags
+from absl import flags
 
 from polymarket_insider_tracker.ingestor.v2_page import V2SourceError
 from scripts.pit455 import cli
-from scripts.pit455.cli import Study, study
+from scripts.pit455.cli import Study
 from scripts.pit455.pages import Query, Walk, candidate_wallets, study_trades
 
 TRADES = "https://data-api.polymarket.com/v2/trades"
@@ -31,14 +31,6 @@ class Scope(StrEnum):
     PARTICIPANTS = "participants"
     VOLUME = "volume"
     WALLETS = "wallets"
-
-
-_CAP = flags.DEFINE_integer(
-    "cap", None, "Approved cumulative request cap.", lower_bound=1, upper_bound=MAX_ATTEMPTS
-)
-_SCOPE = flags.DEFINE_enum_class(
-    "scope", None, Scope, "Capture scope (participants, volume, or wallets)."
-)
 
 
 class CaptureStopped(RuntimeError):
@@ -128,20 +120,29 @@ async def collect(
             return _attempts(db)
 
 
-def main(argv: list[str]) -> None:
-    cap, scope = _CAP.value, _SCOPE.value
+def _fetch(job: Study, cap: int | None, scope: Scope | None) -> None:
     if cap is None or scope is None:
-        raise app.UsageError("supply --cap and --scope to enable collection")
+        raise ValueError("supply --cap and --scope to enable collection")
     try:
-        job = study(argv)
         used = asyncio.run(collect(job, scope, cap))
     except (OSError, sqlite3.Error) as exc:
-        raise app.UsageError(f"could not write capture: {type(exc).__name__}") from None
-    except (ValueError, CaptureStopped, V2SourceError) as exc:
-        raise app.UsageError(str(exc)) from None
+        raise ValueError(f"could not write capture: {type(exc).__name__}") from None
+    except (CaptureStopped, V2SourceError) as exc:
+        raise ValueError(str(exc)) from None
     print(f"Cumulative request attempts: {used}")
 
 
-if __name__ == "__main__":
+def main() -> None:
+    cap = flags.DEFINE_integer(
+        "cap", None, "Approved cumulative request cap.", lower_bound=1, upper_bound=MAX_ATTEMPTS
+    )
+    scope = flags.DEFINE_enum_class(
+        "scope", None, Scope, "Capture scope (participants, volume, or wallets)."
+    )
+    settings = cli.StudyFlags.define()
     flags.adopt_module_key_flags(cli)
-    app.run(main)
+    cli.run(settings, lambda job: _fetch(job, cap.value, scope.value))
+
+
+if __name__ == "__main__":
+    main()

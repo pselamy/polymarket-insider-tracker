@@ -11,7 +11,7 @@ from decimal import Decimal
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from absl import app, flags
+from absl import flags
 
 from polymarket_insider_tracker.detector.fresh_wallet import (
     DEFAULT_MAX_AGE_HOURS,
@@ -25,7 +25,6 @@ from polymarket_insider_tracker.detector.scorer import (
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
 from polymarket_insider_tracker.ingestor.v2_page import V2SourceError
 from scripts.pit455 import cli
-from scripts.pit455.cli import study
 from scripts.pit455.pages import Query, Walk, candidate_wallets, study_trades
 from scripts.spec004_evidence.real_scoring import UNKNOWN_AGE_CONFIDENCE, two_group_score
 
@@ -34,6 +33,7 @@ if TYPE_CHECKING:
 
     from polymarket_insider_tracker.ingestor.models import MarketMetadata
     from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
+    from scripts.pit455.cli import Study
 
 DISCLAIMER = "Suspicious timing is not proof."
 
@@ -163,15 +163,14 @@ async def _evaluate(
     return await scoring.report_row(row, volume.before(row.provider_timestamp), age)
 
 
-def main(argv: list[str]) -> None:
+def _print_report(job: Study) -> None:
     logging.getLogger("polymarket_insider_tracker").setLevel(logging.ERROR)
     try:
-        job = study(argv)
         rows = asyncio.run(replay(job.folder, job.condition, job.start, job.end))
     except OSError as exc:
-        raise app.UsageError(f"could not read capture: {type(exc).__name__}") from None
-    except (ValueError, V2SourceError) as exc:
-        raise app.UsageError(str(exc)) from None
+        raise ValueError(f"could not read capture: {type(exc).__name__}") from None
+    except V2SourceError as exc:
+        raise ValueError(str(exc)) from None
     print(
         json.dumps(
             {"market": job.condition, "start": job.start, "end": job.end, "disclaimer": DISCLAIMER}
@@ -182,5 +181,6 @@ def main(argv: list[str]) -> None:
 
 
 if __name__ == "__main__":
+    settings = cli.StudyFlags.define()
     flags.adopt_module_key_flags(cli)
-    app.run(main)
+    cli.run(settings, _print_report)
