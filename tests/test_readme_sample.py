@@ -1,7 +1,8 @@
 """The README sample alert is the real AlertFormatter output for a fixture assessment.
 
 The block between the sample-alert markers in README.md must equal the plain-text rendering of
-the fixture below, so the documentation cannot drift from what the formatter emits.
+the fixture below, so the documentation cannot drift from what the formatter emits. The example
+picture carries the same lines.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from xml.etree import ElementTree
 
 from markdown_it import MarkdownIt
 
@@ -28,6 +30,9 @@ SAMPLE_BLOCK = re.compile(
     r"<!-- sample-alert:start -->\n```text\n(.*?)\n```\n<!-- sample-alert:end -->",
     re.DOTALL,
 )
+EXAMPLE_IMAGE = "docs/images/example-alert.svg"
+THRESHOLD_LABEL = "alert threshold"
+SVG_TEXT = "{http://www.w3.org/2000/svg}text"
 SAMPLE_END_MARKER = "<!-- sample-alert:end -->"
 ARCHITECTURE_HEADING = "Architecture"
 
@@ -115,6 +120,21 @@ def _readme_text() -> str:
     return (REPO_ROOT / "README.md").read_text(encoding="utf-8")
 
 
+def _picture_alert_lines() -> list[str]:
+    picture = ElementTree.parse(REPO_ROOT / EXAMPLE_IMAGE)
+    return [
+        "".join(element.itertext())
+        for element in picture.iter(SVG_TEXT)
+        if "alert" in element.get("class", "").split()
+    ]
+
+
+def _readme_risk_score_cells() -> tuple[str, str]:
+    row = next(line for line in _readme_text().splitlines() if line.startswith("| Risk score,"))
+    _, _, discord, telegram, _ = re.split(r"(?<!\\)\|", row)
+    return discord, telegram
+
+
 def _fence_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.lstrip().startswith("```")]
 
@@ -137,6 +157,51 @@ def test_readme_sample_alert_is_the_formatter_output() -> None:
 
     # Assert
     assert sample == expected
+
+
+def test_readme_example_picture_shows_the_formatter_output() -> None:
+    # Arrange
+    expected = [line for line in _rendered_fixture().splitlines() if line]
+
+    # Act
+    picture = _picture_alert_lines()
+
+    # Assert
+    assert picture == expected
+
+
+def test_the_readme_shows_the_example_picture() -> None:
+    # Arrange
+    link = f"]({EXAMPLE_IMAGE})"
+
+    # Act
+    text = _readme_text()
+
+    # Assert
+    assert link in text
+
+
+def test_readme_discloses_the_alert_threshold_where_a_channel_sends_it() -> None:
+    # Arrange
+    alert = AlertFormatter(verbosity="detailed").format(_fixture_assessment())
+    payloads = (str(alert.discord_embed), alert.telegram_markdown)
+
+    # Act
+    disclosed = [THRESHOLD_LABEL in cell for cell in _readme_risk_score_cells()]
+
+    # Assert
+    assert disclosed == [THRESHOLD_LABEL in payload for payload in payloads]
+
+
+def test_readme_never_sent_list_leaves_out_the_alert_threshold() -> None:
+    # Arrange
+    never_sent = _readme_text().split("**Never sent in outbound alert payloads**", 1)[1]
+
+    # Act
+    fields = never_sent.split("\n---\n", 1)[0]
+
+    # Assert
+    assert "`alert_threshold`" not in fields
 
 
 def test_the_sample_closing_fence_is_on_its_own_line() -> None:
