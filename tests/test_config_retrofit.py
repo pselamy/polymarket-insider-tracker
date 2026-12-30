@@ -147,7 +147,10 @@ def test_default_summary_contains_every_public_field(monkeypatch: pytest.MonkeyP
     assert result == {
         "database_url": "postgresql+psycopg://user:***@localhost/***path***",
         "redis_url": "redis://localhost:6379",
-        "polygon": {"rpc_url": "https://polygon-rpc.com", "fallback_rpc_url": "(not set)"},
+        "polygon": {
+            "rpc_url": "https://polygon-bor-rpc.publicnode.com",
+            "fallback_rpc_url": "(not set)",
+        },
         "polymarket": {
             "trades_url": "https://data-api.polymarket.com/***path***",
             "coverage": "all",
