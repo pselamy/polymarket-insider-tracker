@@ -183,6 +183,7 @@ class Pipeline:
         self._db_manager: DatabaseManager | None = None
         self._owns_connections = True
         self._polygon_auth_error: str | None = None
+        self._metadata_start_error: str | None = None
         self._components_installed = False
         self._installed: _InstalledComponents | None = None
         self._detector_config = default_detector_config()
@@ -260,6 +261,8 @@ class Pipeline:
             metadata_error = self._installed.current.metadata_sync.stats.last_error
             if metadata_error is not None:
                 return f"Market metadata sync: {metadata_error}"
+        if self._stats.last_error == self._metadata_start_error:
+            return None
         return self._stats.last_error
 
     async def _check_database(self) -> ComponentStatus:
@@ -486,7 +489,10 @@ class Pipeline:
             await installed.current.metadata_sync.start()
         except asyncio.CancelledError:
             logger.debug("Metadata sync task cancelled")
-        except MetadataSyncError:
+        except MetadataSyncError as exc:
+            message = redact_exception_message(exc)
+            self._metadata_start_error = message
+            self._stats.last_error = message
             self._stats.errors += 1
         except Exception as e:
             logger.error("Metadata sync error: %s", redact_exception_message(e))

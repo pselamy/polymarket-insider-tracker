@@ -142,8 +142,12 @@ async def test_stop_after_initial_crawl_is_cancelled(fake_redis: FakeAsyncRedis)
     assert sync.state == SyncState.STOPPED
 
 
-async def test_initial_market_listing_failure_is_visible_on_health(
-    fake_redis: FakeAsyncRedis,
+@pytest.mark.parametrize(
+    ("recover", "expected"),
+    [(False, "Market metadata sync: All 1 attempts failed for get_markets_page"), (True, None)],
+)
+async def test_health_reports_metadata_failure_until_recovery(
+    fake_redis: FakeAsyncRedis, recover: bool, expected: str | None
 ) -> None:
     # Arrange
     sdk = FakeBaseClobClient()
@@ -158,6 +162,9 @@ async def test_initial_market_listing_failure_is_visible_on_health(
         clob=sdk,
         clob_max_retries=0,
     )
+    sync = pipeline.metadata_sync
+    if sync is None:
+        pytest.fail("The test pipeline did not install a metadata synchronizer")
 
     # Act
     await pipeline.start()
@@ -165,6 +172,9 @@ async def test_initial_market_listing_failure_is_visible_on_health(
         async with asyncio.timeout(10):
             while pipeline.stats.errors == 0:
                 await asyncio.sleep(0.01)
+        if recover:
+            sdk.markets_error = None
+            await sync.force_sync()
         port = pipeline.health_monitor.http_addresses[0][1]
         async with (
             ClientSession() as session,
@@ -175,4 +185,4 @@ async def test_initial_market_listing_failure_is_visible_on_health(
         await pipeline.stop()
 
     # Assert
-    assert body["last_error"] == "Market metadata sync: All 1 attempts failed for get_markets_page"
+    assert body["last_error"] == expected

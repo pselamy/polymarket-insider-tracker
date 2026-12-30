@@ -330,3 +330,6 @@ historical replay receipt remains unchanged.
 `pipeline.py` exposes the current metadata error through health and counts a failed initial
 attempt while the metadata service schedules another attempt. The current pipeline hash covers
 this change. The historical replay remains the receipt for its original checkout.
+
+Issue #481 restores the initial crawl error in pipeline statistics while the health response
+clears the active metadata error after a successful retry.
