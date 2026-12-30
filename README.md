@@ -304,6 +304,10 @@ depends on live trade rate and an outage or high-volume burst can produce a reco
 is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
 missing outcomes and enriches detection.
 
+The CLOB crawl caches each page as it arrives. After an interruption it resumes from the cursor
+stored in Redis for the cache lifetime. Markets outside the cached pages can still be fetched
+individually for detection. An incomplete crawl with an error is visible in `/health`.
+
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`). The snapshot exposes the lifecycle state (`running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and
 invalid-row counts, and recent loss events; Prometheus metrics use the `polymarket_ingest_` prefix.

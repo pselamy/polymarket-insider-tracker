@@ -39,6 +39,7 @@ from polymarket_insider_tracker.detector.models import RiskAssessment
 from polymarket_insider_tracker.detector.scorer import SignalBundle
 from polymarket_insider_tracker.ingestor.alert_path_health import AlertPathHealthMonitor
 from polymarket_insider_tracker.ingestor.health import ComponentStatus, HealthMonitor
+from polymarket_insider_tracker.ingestor.metadata_sync import MetadataSyncError
 from polymarket_insider_tracker.ingestor.readiness import running_ingestion_status
 from polymarket_insider_tracker.ingestor.trade_poller import IngestionState, TradePoller
 from polymarket_insider_tracker.pipeline_components import (
@@ -250,9 +251,16 @@ class Pipeline:
         self._health_monitor.set_component_checker("database", self._check_database)
         self._health_monitor.set_component_checker("redis", self._check_redis)
         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
-        self._health_monitor.set_last_error_provider(
-            lambda: self._polygon_auth_error or self._stats.last_error
-        )
+        self._health_monitor.set_last_error_provider(self._current_health_error)
+
+    def _current_health_error(self) -> str | None:
+        if self._polygon_auth_error is not None:
+            return self._polygon_auth_error
+        if self._installed is not None:
+            metadata_error = self._installed.current.metadata_sync.stats.last_error
+            if metadata_error is not None:
+                return f"Market metadata sync: {metadata_error}"
+        return self._stats.last_error
 
     async def _check_database(self) -> ComponentStatus:
         if not self._db_manager:
@@ -478,6 +486,8 @@ class Pipeline:
             await installed.current.metadata_sync.start()
         except asyncio.CancelledError:
             logger.debug("Metadata sync task cancelled")
+        except MetadataSyncError:
+            self._stats.errors += 1
         except Exception as e:
             logger.error("Metadata sync error: %s", redact_exception_message(e))
             self._stats.last_error = redact_exception_message(e)

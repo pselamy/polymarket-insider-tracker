@@ -72,7 +72,7 @@ class MarketMetadataSync:
     """Background service that syncs market metadata to Redis.
 
     This service:
-    - Fetches all markets from the CLOB API on startup
+    - Caches each CLOB listing page as it arrives and resumes interrupted listings
     - Refreshes the cache every sync_interval_seconds (default: 5 minutes)
     - Stores market metadata in Redis with TTL-based expiration
     - Provides cache-first lookups via get_market()
@@ -131,6 +131,7 @@ class MarketMetadataSync:
         self._sync_interval = sync_interval_seconds
         self._cache_ttl = cache_ttl_seconds
         self._key_prefix = key_prefix
+        self._cursor_key = f"metadata-sync:{key_prefix}:listing-cursor"
         self._on_state_change = on_state_change
         self._on_sync_complete = on_sync_complete
 
@@ -138,6 +139,7 @@ class MarketMetadataSync:
         self._stats = SyncStats()
         self._sync_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
+        self._crawl_lock = asyncio.Lock()
 
     @property
     def state(self) -> SyncState:
@@ -178,8 +180,8 @@ class MarketMetadataSync:
         """Start the background sync service.
 
         This will:
-        1. Perform an initial sync of all markets
-        2. Start a background task to periodically refresh
+        1. Attempt a listing from the last saved cursor
+        2. Start a background task to refresh or resume, even after an initial failure
         """
         if self._state != SyncState.STOPPED:
             logger.warning(f"Cannot start sync: already in state {self._state}")
@@ -195,15 +197,17 @@ class MarketMetadataSync:
             logger.error("Initial sync failed: %s", redact_exception_message(e))
             self._set_state(SyncState.ERROR)
             self._stats.last_error = redact_exception_message(e)
+            self._start_background_refresh()
             raise MetadataSyncError(
                 f"Failed to start: initial sync failed: {redact_exception_message(e)}"
             ) from e
 
-        # Start background sync loops
+        self._start_background_refresh()
+        logger.info("Market metadata sync started")
+
+    def _start_background_refresh(self) -> None:
         self._sync_task = asyncio.create_task(self._sync_loop())
         self._gamma_refresh.start()
-        self._set_state(SyncState.IDLE)
-        logger.info("Market metadata sync started")
 
     async def _initial_sync(self) -> None:
         """Sync the CLOB markets while the first Gamma refresh runs beside it."""
@@ -212,6 +216,8 @@ class MarketMetadataSync:
             await self._sync_all_markets()
         except BaseException:
             refresh.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await refresh
             raise
         await refresh
 
@@ -250,19 +256,13 @@ class MarketMetadataSync:
         await self._sync_all_markets()
         return True
 
-    def _handle_sync_loop_error(self, e: Exception) -> None:
-        logger.error("Sync loop error: %s", redact_exception_message(e))
-        self._stats.failed_syncs += 1
-        self._stats.last_error = redact_exception_message(e)
-        self._set_state(SyncState.ERROR)
-
     async def _run_sync_cycle(self) -> bool:
         try:
             return await self._sync_loop_step()
         except asyncio.CancelledError:
             return False
-        except Exception as e:
-            self._handle_sync_loop_error(e)
+        except Exception:
+            # The crawl recorded its failure. The next interval resumes from Redis.
             return True
 
     async def _sync_loop(self) -> None:
@@ -285,17 +285,16 @@ class MarketMetadataSync:
                 )
         return cached_count
 
-    def _record_sync_success(self, start_time: datetime, cached_count: int) -> None:
+    def _record_sync_success(self, start_time: datetime) -> None:
         end_time = datetime.now(UTC)
         self._stats.successful_syncs += 1
-        self._stats.markets_cached = cached_count
         self._stats.last_sync_time = end_time
         self._stats.last_sync_duration_seconds = (end_time - start_time).total_seconds()
         self._stats.last_error = None
         self._set_state(SyncState.IDLE)
         logger.info(
             "Synced %d markets in %.2fs",
-            cached_count,
+            self._stats.markets_cached,
             self._stats.last_sync_duration_seconds,
         )
         if self._on_sync_complete:
@@ -311,16 +310,42 @@ class MarketMetadataSync:
         logger.error("Market sync failed: %s", redact_exception_message(exc))
 
     async def _sync_all_markets(self) -> None:
-        """Fetch all markets and cache them in Redis."""
-        self._set_state(SyncState.SYNCING)
-        start_time = datetime.now(UTC)
-        self._stats.total_syncs += 1
-        try:
-            markets = await asyncio.to_thread(self._clob.get_markets, True)
-            self._record_sync_success(start_time, await self._cache_markets_batch(markets))
-        except Exception as e:
-            self._record_sync_failure(e)
-            raise
+        """Complete a listing or keep the last cursor for the next attempt."""
+        async with self._crawl_lock:
+            self._set_state(SyncState.SYNCING)
+            start_time = datetime.now(UTC)
+            self._stats.total_syncs += 1
+            try:
+                await self._cache_listing()
+                self._record_sync_success(start_time)
+            except Exception as e:
+                self._record_sync_failure(e)
+                raise
+
+    async def _cache_listing(self) -> None:
+        saved = await self._redis.get(self._cursor_key)
+        cursor = saved.decode() if isinstance(saved, bytes) else saved
+        if cursor is None:
+            self._stats.markets_cached = 0
+        seen = {cursor}
+        while True:
+            markets, next_cursor = await asyncio.to_thread(self._clob.get_markets_page, cursor)
+            cached = await self._cache_markets_batch(markets)
+            finished = await self._checkpoint_page(next_cursor, seen)
+            self._stats.markets_cached += cached
+            if finished:
+                return
+            cursor = next_cursor
+
+    async def _checkpoint_page(self, cursor: str | None, seen: set[str | None]) -> bool:
+        if cursor is None or ClobClient.is_terminal_cursor(cursor):
+            await self._redis.delete(self._cursor_key)
+            return True
+        if cursor in seen:
+            raise MetadataSyncError("CLOB listing returned a repeated cursor")
+        await self._redis.setex(self._cursor_key, self._cache_ttl, cursor)
+        seen.add(cursor)
+        return False
 
     async def _cache_market(self, metadata: MarketMetadata) -> None:
         """Cache a single market metadata in Redis.
