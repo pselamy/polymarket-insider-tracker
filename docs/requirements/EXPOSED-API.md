@@ -49,7 +49,7 @@ silently ignored. CLI flags override `LOG_LEVEL`, `DRY_RUN` and `HEALTH_PORT`.
 |---|---|---|---|---|---|---|
 | EA-17 | `DATABASE_URL` | none (required) | canonical `postgresql+psycopg://`; bare `postgresql://` and `postgresql+asyncpg://` normalized with a warning; asyncpg query options rejected | `config.py:DatabaseSettings.url`, `storage/database_url.py` | `tests/storage/test_database_url.py`, `tests/test_config.py` | RP-17, RP-82 |
 | EA-18 | `REDIS_URL` | `redis://localhost:6379` | `redis://` only | `config.py:RedisSettings.url` | `tests/test_config.py` | RP-51 |
-| EA-19 | `POLYGON_RPC_URL` | `https://polygon-rpc.com` | HTTP(S) | `config.py:PolygonSettings.rpc_url` | `tests/test_config.py` | RP-52 |
+| EA-19 | `POLYGON_RPC_URL` | `https://polygon-bor-rpc.publicnode.com` | HTTP(S) | `config.py:PolygonSettings.rpc_url` | `tests/test_config.py` | RP-52 |
 | EA-20 | `POLYGON_FALLBACK_RPC_URL` | none | HTTP(S) | `config.py:PolygonSettings.fallback_rpc_url` | `tests/profiler/test_chain_failover.py` | RP-52 |
 | EA-21 | `POLYMARKET_TRADES_URL` | `https://data-api.polymarket.com/v2/trades` | HTTP(S); the official v1 route is rejected | `config.py:PolymarketSettings.trades_url`, `endpoints.py:reject_v1_trades_url` | `tests/test_trades_v2_config.py`, `tests/test_endpoints.py` | RP-53 |
 | EA-22 | `POLYMARKET_TRADES_COVERAGE` | `all` | `all` or `taker-only` | `config.py:TradesCoverage` | `tests/test_config.py` | RP-54 |

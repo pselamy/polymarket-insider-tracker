@@ -293,7 +293,7 @@ class TestPolygonSettings:
 
     @pytest.mark.parametrize(
         ("attribute", "expected"),
-        [("rpc_url", "https://polygon-rpc.com"), ("fallback_rpc_url", None)],
+        [("rpc_url", "https://polygon-bor-rpc.publicnode.com"), ("fallback_rpc_url", None)],
     )
     def test_default_rpc_url(self, attribute: str, expected: str | None) -> None:
         # Arrange
