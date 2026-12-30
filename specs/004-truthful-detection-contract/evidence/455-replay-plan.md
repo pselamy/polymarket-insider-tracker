@@ -132,6 +132,22 @@ research requirements without wiring in a detector. The decisions on [#437], [#4
 step. A provider-permitted recording and independently reviewed run are required before closing
 [#455].
 
+## After the first replay — Standing detector evaluation
+
+After the first replay has been reviewed, plan one evaluation task per publicly reported case
+with usable trade history, starting with Cuba and the January Venezuela market. Label cases
+“reported as suspicious.” For each case, select several times as many comparable ordinary markets
+and freeze the selection before seeing detector results. Use recordings approved for retention
+and keep some entire cases and their matched markets unseen during tuning for a final evaluation.
+
+Feed trades in time order using only information available at each trade. Report which reported
+accounts were flagged, how long before the event, and the number of ordinary markets with flags
+per 1,000 ordinary markets evaluated. Include the underlying count and denominator.
+
+Compare the effort of implementing and maintaining a [Harbor] evaluation with that of a plain
+regression test for the deterministic detector before choosing a runner. This follow-up comes
+after the first replay under the [owner’s evaluation proposal].
+
 [#455]: https://github.com/pselamy/polymarket-insider-tracker/issues/455
 [#325]: https://github.com/pselamy/polymarket-insider-tracker/issues/325
 [#305]: https://github.com/pselamy/polymarket-insider-tracker/issues/305
@@ -143,3 +159,5 @@ step. A provider-permitted recording and independently reviewed run are required
 [reachability]: reachability.md
 [SniperDetector removal]: https://github.com/pselamy/polymarket-insider-tracker/pull/255
 [group spec]: ../contracts/455-group-signal.md
+[Harbor]: https://github.com/laude-institute/harbor
+[owner’s evaluation proposal]: https://github.com/pselamy/polymarket-insider-tracker/issues/455#issuecomment-8237896794
