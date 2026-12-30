@@ -432,3 +432,11 @@ FR-021 → T010; FR-007c → T027; FR-022/FR-022a/SC-009 → T028/T029; FR-022b/
 (US1-1..4, US2-1..4, US3-1..4) → T009d/T010/T013/T014/T015a/T017/T019a with journey
 scenarios 1–10 in `quickstart.md`. No FR/SC/scenario is covered by nominal reference —
 each names its task, test file, and evidence receipt.
+
+## Issue #455 case-study evidence
+
+- [x] Add an offline cursor recording contract and detector replay with invented fixtures under
+  [the pre-registration proposal](evidence/455-replay-plan.md).
+- [ ] Owner review of comparison inputs, storage rights, and request budget before capture.
+- [ ] Run and adjudicate the case and controls, then record results and address the linked issues
+  in their own scopes.
