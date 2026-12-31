@@ -125,6 +125,7 @@ class GammaCrawl:
     started: datetime
     finished: datetime
     restart_required: bool = False
+    restart_reason: str | None = None
 
 
 _UNSTAMPED = datetime.min.replace(tzinfo=UTC)
@@ -157,8 +158,8 @@ def _raise_on_client_error(exc: Exception) -> None:
     if not isinstance(exc, httpx.HTTPStatusError):
         return
     status = exc.response.status_code
-    if status == 422:
-        raise _GammaCursorError("gamma markets query rejected (HTTP 422)") from exc
+    if status in (400, 422):
+        raise _GammaCursorError(f"gamma markets query rejected (HTTP {status})") from exc
     if 400 <= status < 500 and status != 429:
         raise GammaClientError(f"gamma markets query failed (HTTP {status})") from exc
 
@@ -167,7 +168,9 @@ def _next_cursor(payload: dict[str, JsonValue]) -> str | None:
     if "next_cursor" not in payload:
         return None
     cursor = payload["next_cursor"]
-    if not isinstance(cursor, str) or not cursor:
+    if cursor is None or cursor == "":
+        raise _GammaCursorError("gamma listing returned a null or empty next_cursor")
+    if not isinstance(cursor, str):
         raise GammaClientError("Unexpected gamma next_cursor value")
     return cursor
 
@@ -310,6 +313,7 @@ class GammaClient:
         exc: GammaClientError,
     ) -> GammaCrawl:
         logger.debug("gamma stop at page %d: %s", pages_ok, exc)
+        restart = isinstance(exc, _GammaCursorError) and cursor is not None
         return GammaCrawl(
             results,
             pages_ok,
@@ -317,7 +321,8 @@ class GammaClient:
             True,
             started,
             self._clock().astimezone(UTC),
-            restart_required=isinstance(exc, _GammaCursorError) and cursor is not None,
+            restart_required=restart,
+            restart_reason=str(exc) if restart else None,
         )
 
     async def _walk(

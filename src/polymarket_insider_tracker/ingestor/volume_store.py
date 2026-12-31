@@ -8,6 +8,7 @@ so an old value stays readable as ``stale`` instead of vanishing.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from dataclasses import dataclass, replace
@@ -16,7 +17,7 @@ from typing import Literal
 
 from redis.asyncio import Redis
 
-from polymarket_insider_tracker.ingestor.gamma_client import GammaCrawl, GammaMarketStats
+from polymarket_insider_tracker.ingestor.gamma_client import Clock, GammaCrawl, GammaMarketStats
 from polymarket_insider_tracker.ingestor.models import MarketMetadata
 from polymarket_insider_tracker.ingestor.volume_observation import JsonValue, VolumeObservation
 from polymarket_insider_tracker.redaction import redact_exception_message
@@ -27,6 +28,8 @@ DEFAULT_VOLUME_KEY_PREFIX = "polymarket:volume:"
 VOLUME_RECORD_TTL_SECONDS = 1200
 CRAWL_STATUS_KEY = "_crawl"
 CURSOR_KEY = "_cursor:keyset-open-v1"
+PASS_STATE_KEY = "_pass:keyset-open-v1"
+MAX_TRACKED_CURSOR_HASHES = 2000
 
 CrawlOutcome = Literal["ok", "truncated", "failed"]
 # P1 reason for a market with no volume record, by the outcome of the last crawl.
@@ -36,6 +39,62 @@ _UNAVAILABLE_BY_OUTCOME: dict[str, str] = {
     "failed": "gamma_fetch_failed",
 }
 NO_VOLUME_RECORD = "no_volume_record"
+
+
+def cursor_digest(cursor: str) -> str:
+    """Opaque-safe digest used for cross-segment repetition checks without storing raw cursors."""
+    return hashlib.sha256(cursor.encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass(frozen=True)
+class KeysetPassState:
+    """Start instant and seen cursor digests carried across keyset segments."""
+
+    started_at: datetime | None
+    seen_hashes: frozenset[str]
+
+
+def _decode_json_dict(raw: str | bytes | None) -> dict[str, JsonValue] | None:
+    if not raw:
+        return None
+    try:
+        data: JsonValue = json.loads(raw)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _parse_utc(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed.astimezone(UTC) if parsed.tzinfo is not None else None
+
+
+def _string_set(value: JsonValue) -> frozenset[str]:
+    if not isinstance(value, list):
+        return frozenset()
+    return frozenset(item for item in value if isinstance(item, str))
+
+
+def _parse_pass_state(raw: str | bytes | None) -> KeysetPassState:
+    data = _decode_json_dict(raw)
+    if data is None:
+        return KeysetPassState(None, frozenset())
+    return KeysetPassState(_parse_utc(data.get("started_at")), _string_set(data.get("seen_hashes")))
+
+
+def _serialize_pass_state(started_at: datetime | None, seen_hashes: set[str] | None) -> str:
+    ordered = sorted(seen_hashes or ())[-MAX_TRACKED_CURSOR_HASHES:]
+    return json.dumps(
+        {
+            "started_at": started_at.astimezone(UTC).isoformat() if started_at else None,
+            "seen_hashes": ordered,
+        }
+    )
 
 
 @dataclass(frozen=True)
@@ -81,6 +140,34 @@ class VolumePageWriteError(RuntimeError):
     """The observations and checkpoint could not be saved for this page."""
 
 
+class RepeatedCursorError(RuntimeError):
+    """A resumed keyset pass returned a cursor already seen in an earlier segment."""
+
+
+def _record_seen_cursor(next_cursor: str, seen_hashes: set[str] | None) -> None:
+    if seen_hashes is None:
+        return
+    digest = cursor_digest(next_cursor)
+    if digest in seen_hashes:
+        raise RepeatedCursorError("gamma listing returned a repeated cursor")
+    seen_hashes.add(digest)
+
+
+def _decode_utf8(raw: bytes) -> str | None:
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        logger.warning("gamma keyset cursor checkpoint is not valid UTF-8; clearing")
+        return None
+    return decoded or None
+
+
+def _decode_cursor(raw: object) -> str | None:
+    if isinstance(raw, bytes):
+        return _decode_utf8(raw)
+    return raw if isinstance(raw, str) and raw else None
+
+
 class VolumeStore:
     """Reads and writes the per-market volume records and the last-crawl status."""
 
@@ -90,10 +177,12 @@ class VolumeStore:
         *,
         key_prefix: str = DEFAULT_VOLUME_KEY_PREFIX,
         ttl_seconds: int = VOLUME_RECORD_TTL_SECONDS,
+        clock: Clock | None = None,
     ) -> None:
         self._redis = redis
         self._prefix = key_prefix
         self._ttl = ttl_seconds
+        self._clock = clock
 
     async def _write_one(self, stats: GammaMarketStats) -> bool:
         record = VolumeRecord.from_stats(stats)
@@ -108,14 +197,31 @@ class VolumeStore:
             return False
         return True
 
-    async def read_cursor(self) -> str | None:
+    async def _read_cursor_with_status(self) -> tuple[str | None, bool]:
         raw = await self._redis.get(self._prefix + CURSOR_KEY)
-        if isinstance(raw, bytes):
-            return raw.decode()
-        return raw if isinstance(raw, str) else None
+        if raw is None:
+            return None, False
+        decoded = _decode_cursor(raw)
+        if decoded is None:
+            await self.clear_cursor()
+            return None, True
+        return decoded, False
+
+    async def read_cursor(self) -> str | None:
+        cursor, _cleared = await self._read_cursor_with_status()
+        return cursor
+
+    async def read_checkpoint(self) -> tuple[str | None, KeysetPassState, bool]:
+        """Return ``(cursor, pass_state, cleared_malformed)`` for the next keyset segment."""
+        cursor, cleared = await self._read_cursor_with_status()
+        if cursor is None:
+            return None, KeysetPassState(None, frozenset()), cleared
+        state = _parse_pass_state(await self._redis.get(self._prefix + PASS_STATE_KEY))
+        hashes = state.seen_hashes | {cursor_digest(cursor)}
+        return cursor, KeysetPassState(state.started_at, hashes), False
 
     async def clear_cursor(self) -> None:
-        await self._redis.delete(self._prefix + CURSOR_KEY)
+        await self._redis.delete(self._prefix + CURSOR_KEY, self._prefix + PASS_STATE_KEY)
 
     async def write_observations(self, stats: dict[str, GammaMarketStats]) -> set[str]:
         """Store observations and return the condition IDs successfully saved."""
@@ -125,23 +231,92 @@ class VolumeStore:
                 written.add(observation.condition_id)
         return written
 
-    async def write_page(self, stats: dict[str, GammaMarketStats], next_cursor: str | None) -> None:
+    async def _persist_checkpoint(
+        self,
+        next_cursor: str | None,
+        pass_started_at: datetime | None,
+        seen_hashes: set[str] | None,
+    ) -> None:
+        if next_cursor is None:
+            await self.clear_cursor()
+            return
+        if pass_started_at is not None or seen_hashes is not None:
+            payload = _serialize_pass_state(pass_started_at, seen_hashes)
+            await self._redis.setex(self._prefix + PASS_STATE_KEY, self._ttl, payload)
+        await self._redis.setex(self._prefix + CURSOR_KEY, self._ttl, next_cursor)
+
+    async def write_page(
+        self,
+        stats: dict[str, GammaMarketStats],
+        next_cursor: str | None,
+        *,
+        pass_started_at: datetime | None = None,
+        seen_hashes: set[str] | None = None,
+    ) -> None:
         """Save all observations before advancing the checkpoint so a stop can replay the page."""
         if len(await self.write_observations(stats)) != len(stats):
             raise VolumePageWriteError("some observations could not be saved")
+        if next_cursor is not None:
+            _record_seen_cursor(next_cursor, seen_hashes)
         try:
-            if next_cursor is None:
-                await self.clear_cursor()
-                return
-            await self._redis.setex(self._prefix + CURSOR_KEY, self._ttl, next_cursor)
+            await self._persist_checkpoint(next_cursor, pass_started_at, seen_hashes)
         except Exception as exc:
             raise VolumePageWriteError(redact_exception_message(exc)) from exc
 
-    async def write_crawl_status(self, crawl: GammaCrawl | None, finished: datetime) -> None:
-        status = json.dumps(
-            {"outcome": crawl_outcome(crawl), "finished_at": finished.astimezone(UTC).isoformat()}
-        )
-        await self._redis.setex(self._prefix + CRAWL_STATUS_KEY, self._ttl, status)
+    def _remaining_complete_ttl(
+        self, pass_started_at: datetime | None, now: datetime
+    ) -> int | None:
+        if pass_started_at is None:
+            return None
+        elapsed = (now.astimezone(UTC) - pass_started_at.astimezone(UTC)).total_seconds()
+        if elapsed < 0 or elapsed >= self._ttl:
+            return None
+        return max(1, int(self._ttl - elapsed))
+
+    def _complete_pass_start(
+        self,
+        crawl: GammaCrawl | None,
+        pass_started_at: datetime | None,
+        resumed: bool,
+    ) -> datetime | None:
+        if pass_started_at is not None:
+            return pass_started_at
+        if resumed or crawl is None:
+            return None
+        return crawl.started
+
+    def _crawl_status_record(
+        self,
+        crawl: GammaCrawl | None,
+        finished: datetime,
+        pass_started_at: datetime | None,
+        resumed: bool,
+    ) -> tuple[dict[str, JsonValue], int]:
+        outcome = crawl_outcome(crawl)
+        payload: dict[str, JsonValue] = {
+            "outcome": outcome,
+            "finished_at": finished.astimezone(UTC).isoformat(),
+        }
+        if outcome != "ok":
+            return payload, self._ttl
+        start = self._complete_pass_start(crawl, pass_started_at, resumed)
+        remaining = self._remaining_complete_ttl(start, finished)
+        if remaining is None or start is None:
+            payload["outcome"] = "expired"
+            return payload, self._ttl
+        payload["pass_started_at"] = start.astimezone(UTC).isoformat()
+        return payload, remaining
+
+    async def write_crawl_status(
+        self,
+        crawl: GammaCrawl | None,
+        finished: datetime,
+        *,
+        pass_started_at: datetime | None = None,
+        resumed: bool = False,
+    ) -> None:
+        payload, ttl = self._crawl_status_record(crawl, finished, pass_started_at, resumed)
+        await self._redis.setex(self._prefix + CRAWL_STATUS_KEY, ttl, json.dumps(payload))
 
     async def write_crawl(self, crawl: GammaCrawl | None, finished: datetime) -> int:
         """Store a complete result supplied by a caller and return the number of records written."""
@@ -149,17 +324,20 @@ class VolumeStore:
         await self.write_crawl_status(crawl, finished)
         return written
 
-    async def _unavailable_reason(self) -> str:
-        raw = await self._redis.get(self._prefix + CRAWL_STATUS_KEY)
-        return _UNAVAILABLE_BY_OUTCOME.get(self._outcome_text(raw), NO_VOLUME_RECORD)
+    def _pass_is_expired(self, status: dict[str, JsonValue]) -> bool:
+        if self._clock is None:
+            return False
+        start = _parse_utc(status.get("pass_started_at"))
+        return self._remaining_complete_ttl(start, self._clock()) is None
 
-    @staticmethod
-    def _outcome_text(raw: str | bytes | None) -> str:
-        try:
-            status: JsonValue = json.loads(raw) if raw else None
-        except ValueError:
-            return ""
-        return str(status.get("outcome")) if isinstance(status, dict) else ""
+    async def _unavailable_reason(self) -> str:
+        status = _decode_json_dict(await self._redis.get(self._prefix + CRAWL_STATUS_KEY))
+        if status is None:
+            return NO_VOLUME_RECORD
+        outcome = str(status.get("outcome"))
+        if outcome == "ok" and self._pass_is_expired(status):
+            return NO_VOLUME_RECORD
+        return _UNAVAILABLE_BY_OUTCOME.get(outcome, NO_VOLUME_RECORD)
 
     async def read(self, condition_id: str) -> VolumeRecord | None:
         raw = await self._redis.get(self._prefix + condition_id)
