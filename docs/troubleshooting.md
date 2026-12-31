@@ -26,9 +26,25 @@ Ensure PostgreSQL is healthy with `docker compose ps` and that `.env` contains a
 [upgrading the database](../README.md#run-it-on-live-data). See the
 [PostgreSQL driver migration note](migration-notes.md#postgresql-driver) for legacy URLs.
 
-**Wallet data missing, or rate limiting on Polygon RPC**
-The default RPC (`https://polygon-rpc.com`) may require an API key and may have low rate limits: it answered HTTP 401 to every
-request in the project's live run of December 20, 2026 ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
-Set `POLYGON_RPC_URL` in `.env` to the authenticated endpoint URL supplied by your Polygon RPC provider.
-`POLYGON_FALLBACK_RPC_URL` is used only after a JSON-RPC level error from the primary endpoint. HTTP errors, refused connections
-and timeouts do not lead to it, and an HTTP 401 or 403 switches wallet profiling off ([#468](https://github.com/pselamy/polymarket-insider-tracker/issues/468)).
+**Polygon RPC availability**
+
+The default RPC (`https://polygon-rpc.com`) may reject anonymous requests. Set `POLYGON_RPC_URL`
+in `.env` to the authenticated endpoint URL supplied by your Polygon RPC provider. The tracker
+logs the setting name and HTTP status once when an endpoint returns 401 or 403 and skips that
+endpoint until restart. While a configured fallback serves wallet reads, that single-endpoint
+refusal stays visible in `/health` `last_error` whenever no higher-priority fault is active (all
+Polygon endpoints rejected or an active CLOB metadata crawl failure) and reappears automatically
+once a failing metadata crawl recovers. Size scoring can continue if every configured endpoint
+rejects authentication. Wallet age is unknown because the tracker has no first-transaction history
+source. A failed token balance lookup leaves the balance unknown.
+
+After five failed attempts at a retryable HTTP request (about two seconds of backoff
+for fast HTTP 503 responses), the primary can pause for up to 60 seconds. If no fallback
+can serve the lookup, uncached transaction-count and native-balance reads fail during
+that pause, even if the primary has recovered. The tracker skips the fresh-wallet observation
+for affected trades, and `/health` can show the wallet profiling error. Size scoring continues.
+
+PublicNode (`https://polygon-bor-rpc.publicnode.com`) and Tenderly
+(`https://polygon.gateway.tenderly.co`) are proposed alternatives. Using either requires the
+repository owner’s approval and separate, bounded qualification. The runtime default and sample
+configuration keep their existing addresses.

@@ -57,8 +57,11 @@ missing outcomes and enriches detection.
 
 The CLOB crawl caches each page as it arrives and saves the cursor in Redis with the cache lifetime.
 After an interruption, the next sync resumes from that cursor if it is still available. Markets
-outside the cached pages can still be fetched individually for detection. An active crawl error
-appears in `/health` under `last_error` unless a Polygon authentication error takes priority.
+outside the cached pages can still be fetched individually for detection. Because `/health`
+exposes a single `last_error` string, active faults follow a fixed severity order: (1) all Polygon
+RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl failure (clears
+automatically after a completed listing), (3) single Polygon RPC endpoint rejected while a fallback
+serves wallet reads, and (4) most recent pipeline worker, persistence, detector, or trade error.
 
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`); `last_error` exists in both, and the one in `/health` is the pipeline's. The snapshot exposes the lifecycle state (`stopped`, `starting`, `running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and

@@ -80,7 +80,7 @@ class WalletProfile:
         is_fresh: True if wallet meets fresh wallet criteria.
         total_tx_count: Total number of transactions (same as nonce for now).
         matic_balance: MATIC balance in Wei.
-        usdc_balance: USDC balance in smallest unit (6 decimals).
+        usdc_balance: USDC balance in smallest unit (6 decimals), if observed.
         analyzed_at: Timestamp when this profile was created.
         fresh_threshold: The threshold used to determine freshness.
     """
@@ -92,7 +92,7 @@ class WalletProfile:
     is_fresh: bool
     total_tx_count: int
     matic_balance: Decimal
-    usdc_balance: Decimal
+    usdc_balance: Decimal | None
     analyzed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     fresh_threshold: int = 5
 
@@ -109,8 +109,10 @@ class WalletProfile:
         return self.matic_balance / Decimal("1000000000000000000")
 
     @property
-    def usdc_balance_formatted(self) -> Decimal:
-        """Return USDC balance in human-readable format (6 decimals)."""
+    def usdc_balance_formatted(self) -> Decimal | None:
+        """Return an observed USDC balance in human-readable format (6 decimals)."""
+        if self.usdc_balance is None:
+            return None
         return self.usdc_balance / Decimal("1000000")
 
     @property

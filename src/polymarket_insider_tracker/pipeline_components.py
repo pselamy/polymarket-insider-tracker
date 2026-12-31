@@ -121,6 +121,7 @@ class PipelineComponents:
     alert_dispatcher: AlertDispatcher
     trade_poller: TradePoller | None
     owns_connections: bool = True
+    polygon_client: PolygonClient | None = None
 
 
 def _build_discord_channel(settings: Settings) -> DiscordChannel | None:
@@ -271,4 +272,5 @@ def _assemble(
         alert_formatter=alert_formatter,
         alert_dispatcher=alert_dispatcher,
         trade_poller=trade_poller,
+        polygon_client=polygon_client,
     )

@@ -151,13 +151,20 @@ class WiredPipeline(Pipeline):
         self.components: PipelineComponents | None = None
 
 
-def _polygon_client(settings: Settings, redis: Redis, eth: FakeEth) -> PolygonClient:
+def _polygon_client(
+    settings: Settings,
+    redis: Redis,
+    eth: FakeEth,
+    fallback_eth: FakeEth | None = None,
+) -> PolygonClient:
     return PolygonClient(
         settings.polygon.rpc_url,
+        fallback_rpc_url=settings.polygon.fallback_rpc_url,
         redis=redis,
         max_requests_per_second=10_000.0,
         retry_delay_seconds=0.0,
         web3=FakeAsyncWeb3(eth),
+        fallback_web3=FakeAsyncWeb3(fallback_eth) if fallback_eth is not None else None,
     )
 
 
@@ -232,6 +239,7 @@ async def wire_pipeline(
     *,
     redis: Redis,
     eth: FakeEth,
+    fallback_eth: FakeEth | None = None,
     market: MarketMetadata | None = None,
     db_manager: DatabaseManager | None = None,
     channels: Sequence[AlertChannel] = (),
@@ -270,7 +278,7 @@ async def wire_pipeline(
     substitutes = substitutes or Substitutes()
     log = state_log if state_log is not None else []
     pipeline = pipeline_type(settings)
-    polygon_client = _polygon_client(settings, redis, eth)
+    polygon_client = _polygon_client(settings, redis, eth, fallback_eth)
     metadata_sync = _metadata_sync(
         redis, crawl_gate, log, clob or FakeBaseClobClient(), clob_max_retries
     )
@@ -294,6 +302,7 @@ async def wire_pipeline(
         alert_dispatcher=_dispatcher(settings, redis, channels, pipeline.dry_run),
         trade_poller=substitutes.poller or pipeline.poller,
         owns_connections=owns_connections,
+        polygon_client=polygon_client,
     )
     pipeline.install_components(pipeline.components)
     return pipeline

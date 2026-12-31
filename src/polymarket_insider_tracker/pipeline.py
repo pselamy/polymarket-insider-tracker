@@ -254,16 +254,39 @@ class Pipeline:
         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
         self._health_monitor.set_last_error_provider(self._current_health_error)
 
-    def _current_health_error(self) -> str | None:
-        if self._polygon_auth_error is not None:
-            return self._polygon_auth_error
-        if self._installed is not None:
-            metadata_error = self._installed.current.metadata_sync.stats.last_error
-            if metadata_error is not None:
-                return f"Market metadata sync: {metadata_error}"
+    def _current_metadata_error(self) -> str | None:
+        if self._installed is None:
+            return None
+        metadata_error = self._installed.current.metadata_sync.stats.last_error
+        return f"Market metadata sync: {metadata_error}" if metadata_error is not None else None
+
+    def _current_provider_auth_error(self) -> str | None:
+        if self._installed is None:
+            return None
+        client = self._installed.current.polygon_client
+        return client.provider_auth_error if client is not None else None
+
+    def _current_processing_error(self) -> str | None:
         if self._stats.last_error == self._metadata_start_error:
             return None
         return self._stats.last_error
+
+    def _current_health_error(self) -> str | None:
+        """Return the highest-priority active fault for `/health` `last_error`.
+
+        Order of precedence (highest to lowest):
+        1. Terminal Polygon RPC auth failure (all endpoints rejected).
+        2. Active CLOB market metadata crawl failure (clears on completion).
+        3. Single Polygon RPC endpoint auth failure while fallback serves.
+        4. Most recent pipeline worker, persistence, detector, or trade error.
+        """
+        candidates = (
+            self._polygon_auth_error,
+            self._current_metadata_error(),
+            self._current_provider_auth_error(),
+            self._current_processing_error(),
+        )
+        return next((error for error in candidates if error is not None), None)
 
     async def _check_database(self) -> ComponentStatus:
         if not self._db_manager:
@@ -709,7 +732,6 @@ class Pipeline:
         except RPCAuthenticationError as exc:
             if self._polygon_auth_error is None:
                 self._polygon_auth_error = str(exc)
-                logger.error("%s", self._polygon_auth_error)
             return None, DetectorError(
                 "fresh_wallet", "RPCAuthenticationError", self._polygon_auth_error
             )
