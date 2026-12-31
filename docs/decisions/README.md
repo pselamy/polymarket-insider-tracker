@@ -333,6 +333,14 @@ Product and scope decisions for `pselamy/polymarket-insider-tracker`. Every deci
 - **Reason:** Redis requires a positive expiry, so invalid configuration must fail before delivery.
 - **Source:** Owner decision adopting the supervisor recommendation for [#330](https://github.com/pselamy/polymarket-insider-tracker/issues/330): "You can choose all your recommended options for those."
 
+## PIT-DEC-033 — The README opens with the promise as a goal
+
+- **Status:** Proposed in [PR #477](https://github.com/pselamy/polymarket-insider-tracker/pull/477); it takes effect when the owner merges it. It replaces item 2 of PIT-DEC-006 for `README.md` only.
+- **Decision:** `README.md` line 3 is exactly `**Goal: detect informed money before the market moves.**`. The line under it says what works today, including that no alert can fire with default settings. Package metadata, the package docstring and the command-line help keep the PIT-DEC-006 headline.
+- **Reason:** The owner asked for the opening of the first README back ([#456](https://github.com/pselamy/polymarket-insider-tracker/issues/456)). Nothing measures lead time yet, so the sentence is a goal and not a claim.
+- **Boundary:** The words of the promise may appear only in that one line. `tests/test_cli_contract_drift.py` enforces this.
+- **Revisit trigger:** The replay in [#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455) shows what the detector would have found.
+
 ## Open decisions
 
 None at present.

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="242" viewBox="0 0 740 242" role="img" aria-labelledby="label">
+  <title id="label">From a trade to an alert</title>
+  <style>
+    text { font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; text-anchor: middle; }
+    .step { font-size: 17px; font-weight: 600; }
+    .box { fill: #ffffff; stroke: #8c959f; stroke-width: 1.5; }
+    .alert { fill: #fff8e1; stroke: #b42318; stroke-width: 2; }
+    .later { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .way { fill: none; stroke: #6e7781; stroke-width: 2; marker-end: url(#tip); }
+    .aside { stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#6e7781"/></marker>
+  </defs>
+  <rect class="box" x="8" y="8" width="208" height="84" rx="8"/>
+  <text class="step" x="112" y="36">1. Trade</text>
+  <text x="112" y="58">a public trade</text>
+  <text x="112" y="76">on Polymarket</text>
+  <rect class="box" x="266" y="8" width="208" height="84" rx="8"/>
+  <text class="step" x="370" y="36">2. Compare</text>
+  <text x="370" y="58">its size with the market's</text>
+  <text x="370" y="76">24-hour volume, if known</text>
+  <rect class="box" x="524" y="8" width="208" height="84" rx="8"/>
+  <text class="step" x="628" y="36">3. Score</text>
+  <text x="628" y="58">from 0 to 1, higher</text>
+  <text x="628" y="76">in a small market</text>
+  <rect class="box" x="524" y="150" width="208" height="84" rx="8"/>
+  <text class="step" x="628" y="178">4. Your threshold</text>
+  <text x="628" y="200">is the score</text>
+  <text x="628" y="218">high enough?</text>
+  <rect class="alert" x="266" y="150" width="208" height="84" rx="8"/>
+  <text class="step" x="370" y="178">5. Alert</text>
+  <text x="370" y="200">a live run can send it to</text>
+  <text x="370" y="218">your Discord or Telegram</text>
+  <rect class="later" x="8" y="150" width="208" height="84" rx="8"/>
+  <text class="step" x="112" y="178">Wallet activity</text>
+  <text x="112" y="200">looked up from $1,000,</text>
+  <text x="112" y="218">does not count yet</text>
+  <path class="way" d="M216 50 H264"/>
+  <path class="way" d="M474 50 H522"/>
+  <path class="way" d="M628 92 V148"/>
+  <path class="way" d="M524 192 H476"/>
+  <path class="way aside" d="M112 92 V148"/>
+</svg>
