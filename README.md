@@ -227,7 +227,7 @@ The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` o
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string |
 | `REDIS_URL` | No | `redis://localhost:6379` | Redis connection string |
-| `POLYGON_RPC_URL` | No | `https://polygon-bor-rpc.publicnode.com` | Polygon RPC endpoint for wallet profiling |
+| `POLYGON_RPC_URL` | No | `https://polygon-rpc.com` | Polygon RPC endpoint; the default may require an API key |
 | `POLYGON_FALLBACK_RPC_URL` | No | — | Fallback RPC endpoint |
 | `POLYMARKET_TRADES_URL` | No | `https://data-api.polymarket.com/v2/trades` | Documented anonymous public trades query (official Data API v2). The official v1 URL is retired on 2026-10-24 and is rejected at validation with a migration message; custom HTTP(S) proxies must serve the documented v2 envelope |
 | `POLYMARKET_TRADES_COVERAGE` | No | `all` | `all` public participant observations, or the provider's `taker-only` subset |
@@ -492,21 +492,18 @@ the canonical Psycopg spelling. Driver-specific asyncpg query options are reject
 
 **Polygon RPC availability**
 
-PublicNode documents its Polygon Bor HTTPS endpoint as free and keyless for current-state reads.
-It is shared and rate-limited, and historical state and trace requests require a token.
-Its terms permit automated RPC access subject to service usage limits.
-[PublicNode Polygon documentation](https://polygon.publicnode.com/) · [Terms](https://www.publicnode.com/terms)
+The default RPC (`https://polygon-rpc.com`) may reject anonymous requests. Set `POLYGON_RPC_URL`
+in `.env` to the authenticated endpoint URL supplied by your Polygon RPC provider. The tracker
+logs the setting name when an endpoint returns HTTP 401 or 403 and skips that endpoint until
+restart. A configured fallback can serve reads. If all configured providers reject authentication,
+`/health` reports the failure and size scoring can continue. Wallet age is unknown because the
+tracker has no first-transaction history source. A failed token balance lookup leaves the balance
+unknown.
 
-The sample environment puts Tenderly second, so it can serve reads if the primary fails. Its
-keyless endpoint documents limits of 20 Tenderly Units per second and 1 GB of response data per
-day per IP, plus up to 3,000 results per log request.
-Tenderly's terms restrict use to the user's own benefit and the platform's intended purposes.
-[Tenderly public endpoint limits](https://docs.tenderly.co/node-rpc/overview#public-endpoint-limits) · [Terms](https://tenderly.co/terms)
-
-An HTTP 401 or 403 disables the rejecting endpoint until the tracker restarts. If all configured
-endpoints reject authentication, the tracker logs the failure and shows it in `/health`. Wallet
-age is unknown and size scoring can continue. Successful RPC reads can establish on-chain
-activity. First-transaction age still requires an independent history source.
+PublicNode (`https://polygon-bor-rpc.publicnode.com`) and Tenderly
+(`https://polygon.gateway.tenderly.co`) are proposed alternatives. Using either requires the
+repository owner’s approval and separate, bounded qualification. The runtime default and sample
+configuration keep their existing addresses.
 
 ---
 

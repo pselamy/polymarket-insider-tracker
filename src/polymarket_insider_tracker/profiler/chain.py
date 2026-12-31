@@ -12,12 +12,13 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 
-from aiohttp import ClientError, ClientResponseError
+from aiohttp import ClientError, ClientResponse, ClientResponseError
 from eth_typing import ABI
 from redis.asyncio import Redis
 from web3 import AsyncWeb3
@@ -55,6 +56,21 @@ class RPCError(PolygonClientError):
 
 class RPCAuthenticationError(RPCError):
     """The configured Polygon provider rejected its credentials."""
+
+
+class _HTTPAuthenticationRejected(Exception):
+    """Stop Web3 transport retries on an HTTP authentication rejection."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(status)
+        self.status = status
+
+
+async def _check_rpc_authentication(response: ClientResponse) -> None:
+    if response.status in (401, 403):
+        response.release()
+        raise _HTTPAuthenticationRejected(response.status)
+    response.raise_for_status()
 
 
 class RateLimitError(PolygonClientError):
@@ -113,8 +129,8 @@ class PolygonClient:
         ```python
         redis = Redis.from_url("redis://localhost:6379")
         client = PolygonClient(
-            rpc_url="https://polygon-bor-rpc.publicnode.com",
-            fallback_rpc_url="https://polygon.gateway.tenderly.co",
+            rpc_url="https://polygon-rpc.com",
+            fallback_rpc_url="https://backup.example.invalid",
             redis=redis,
         )
 
@@ -178,8 +194,10 @@ class PolygonClient:
 
     @staticmethod
     def _http_web3(url: str) -> Web3Handle:
-        # Inspect the first HTTP failure so authorization failures are never retried by Web3.
-        return AsyncWeb3(AsyncHTTPProvider(url, exception_retry_configuration=None))
+        # Keep Web3's bounded transport retries and let auth failures bypass them.
+        return AsyncWeb3(
+            AsyncHTTPProvider(url, request_kwargs={"raise_for_status": _check_rpc_authentication})
+        )
 
     def _cache_key(self, key_type: str, address: str) -> str:
         """Generate a cache key."""
@@ -277,6 +295,8 @@ class PolygonClient:
     async def _call_provider(self, w3: Web3Handle, call: RpcCall[T]) -> T:
         try:
             return await call(w3.eth)
+        except _HTTPAuthenticationRejected as exc:
+            raise self._reject_provider(w3, exc.status) from None
         except ClientResponseError as exc:
             if exc.status not in (401, 403):
                 raise
@@ -287,10 +307,14 @@ class PolygonClient:
         setting = "POLYGON_RPC_URL" if primary else "POLYGON_FALLBACK_RPC_URL"
         message = f"{setting} authentication failed (HTTP {status})"
         if primary:
+            previous = self._primary_auth_error
             self._primary_auth_error = message
             self._primary_healthy = False
         else:
+            previous = self._fallback_auth_error
             self._fallback_auth_error = message
+        if previous is None:
+            logger.error("%s; endpoint disabled until restart; wallet age unknown", message)
         return RPCAuthenticationError(message)
 
     def _terminal_auth_error(self) -> RPCAuthenticationError | None:
@@ -515,32 +539,42 @@ class PolygonClient:
         return Decimal(balance)
 
     async def _token_balance(self, address: str, token_address: str, abi: ABI) -> int:
-        w3 = self.select_web3()
+        first = self.select_web3()
+        call = partial(erc20_balance_of, token=token_address, holder=address, abi=abi)
+        try:
+            return await self._read_token_balance(first, call)
+        except (RPCAuthenticationError, ClientError, TimeoutError) as exc:
+            return await self._retry_token_on_other_provider(first, call, exc)
+
+    async def _retry_token_on_other_provider(
+        self,
+        first: Web3Handle,
+        call: Callable[[Web3Handle], Awaitable[int]],
+        first_error: Exception,
+    ) -> int:
+        other = self._other_usable_provider(first)
+        if other is None:
+            raise self._terminal_auth_error() or first_error from None
+        try:
+            return await self._read_token_balance(other, call)
+        except RPCAuthenticationError:
+            raise self._terminal_auth_error() or first_error from None
+
+    def _other_usable_provider(self, first: Web3Handle) -> Web3Handle | None:
+        if first is self._w3 and self._fallback_auth_error is None:
+            return self._w3_fallback
+        if first is self._w3_fallback and self._primary_auth_error is None:
+            return self._w3
+        return None
+
+    async def _read_token_balance(
+        self, w3: Web3Handle, call: Callable[[Web3Handle], Awaitable[int]]
+    ) -> int:
         await self._rate_limiter.acquire()
         try:
-            return await self._call_provider(
-                w3, lambda _eth: erc20_balance_of(w3, token_address, address, abi)
-            )
-        except RPCAuthenticationError:
-            return await self._retry_token_after_auth(w3, address, token_address, abi)
+            return await self._call_provider(w3, lambda _eth: call(w3))
         except Web3Exception as exc:
             raise RPCError(f"Failed to get token balance: {redact_exception_message(exc)}") from exc
-
-    async def _retry_token_after_auth(
-        self, rejected: Web3Handle, address: str, token_address: str, abi: ABI
-    ) -> int:
-        other = self._w3_fallback if rejected is self._w3 else self._w3
-        auth_error = self._terminal_auth_error()
-        if auth_error is not None:
-            raise auth_error from None
-        assert other is not None
-        await self._rate_limiter.acquire()
-        try:
-            return await self._call_provider(
-                other, lambda _eth: erc20_balance_of(other, token_address, address, abi)
-            )
-        except RPCAuthenticationError as exc:
-            raise self._terminal_auth_error() or exc from None
 
     async def get_block(self, block_number: int) -> dict[str, object]:
         """Get block by number.

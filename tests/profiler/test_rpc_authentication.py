@@ -2,6 +2,8 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import suppress
+from decimal import Decimal
 
 import pytest
 from aiohttp import ClientResponseError, RequestInfo, web
@@ -15,6 +17,7 @@ from web3.providers import AsyncHTTPProvider
 from yarl import URL
 
 from polymarket_insider_tracker.profiler import chain
+from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
 from polymarket_insider_tracker.profiler.chain import (
     PolygonClient,
     RPCAuthenticationError,
@@ -56,10 +59,8 @@ async def rpc_servers(
 async def closed_providers(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     providers: list[AsyncHTTPProvider] = []
 
-    def connect(url: str, *, exception_retry_configuration: None) -> AsyncHTTPProvider:
-        provider = AsyncHTTPProvider(
-            url, exception_retry_configuration=exception_retry_configuration
-        )
+    def connect(url: str, *, request_kwargs: dict[str, object]) -> AsyncHTTPProvider:
+        provider = AsyncHTTPProvider(url, request_kwargs=request_kwargs)
         providers.append(provider)
         return provider
 
@@ -69,9 +70,14 @@ async def closed_providers(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Non
         await provider.disconnect()
 
 
-@pytest.mark.parametrize("rpc_servers", [(401, None), (403, None), (503, None)], indirect=True)
+@pytest.mark.parametrize(
+    ("rpc_servers", "primary_attempts"),
+    [((401, None), 1), ((403, None), 1), ((503, None), 5)],
+    indirect=["rpc_servers"],
+    ids=["rpc_servers0", "rpc_servers1", "rpc_servers2"],
+)
 async def test_loopback_failure_uses_fallback(
-    rpc_servers: tuple[TestServer, list[str]],
+    rpc_servers: tuple[TestServer, list[str]], primary_attempts: int
 ) -> None:
     # Arrange
     server, attempts = rpc_servers
@@ -82,12 +88,20 @@ async def test_loopback_failure_uses_fallback(
     reachable = (await client.health_check(), await client.health_check())
 
     # Assert
-    assert (reachable, attempts) == ((True, True), ["/primary", "/fallback", "/fallback"])
+    assert (reachable, attempts) == (
+        (True, True),
+        ["/primary"] * primary_attempts + ["/fallback", "/fallback"],
+    )
 
 
-@pytest.mark.parametrize("rpc_servers", [(401, 403), (503, 401)], indirect=True)
+@pytest.mark.parametrize(
+    ("rpc_servers", "primary_attempts"),
+    [((401, 403), 1), ((503, 401), 5)],
+    indirect=["rpc_servers"],
+    ids=["rpc_servers0", "rpc_servers1"],
+)
 async def test_loopback_rejection_stops_further_fallback_calls(
-    rpc_servers: tuple[TestServer, list[str]],
+    rpc_servers: tuple[TestServer, list[str]], primary_attempts: int
 ) -> None:
     # Arrange
     server, attempts = rpc_servers
@@ -99,7 +113,80 @@ async def test_loopback_rejection_stops_further_fallback_calls(
     reachable = (await client.health_check(), await client.health_check())
 
     # Assert
-    assert (reachable, attempts) == ((False, False), ["/primary", "/fallback"])
+    assert (reachable, attempts) == (
+        (False, False),
+        ["/primary"] * primary_attempts + ["/fallback"],
+    )
+
+
+@pytest.mark.parametrize("rpc_servers", [(401, None), (403, None)], indirect=True)
+async def test_rejected_primary_is_logged_once_while_fallback_serves(
+    rpc_servers: tuple[TestServer, list[str]], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    server, _ = rpc_servers
+    client = PolygonClient(
+        str(server.make_url("/primary")), fallback_rpc_url=str(server.make_url("/fallback"))
+    )
+
+    # Act
+    await client.health_check()
+    await client.health_check()
+
+    # Assert
+    assert sum("POLYGON_RPC_URL authentication failed" in r.message for r in caplog.records) == 1
+
+
+@pytest.fixture
+async def token_rpc_server(closed_providers: None) -> AsyncIterator[TestServer]:
+    """Serve the given number of transient failures before returning a token balance of 100."""
+    del closed_providers
+    healthy = {"eth_getTransactionCount": "0x0", "eth_getBalance": "0x0", "eth_chainId": "0x89"}
+    failures: dict[str, int] = {}
+
+    async def serve(rpc: web.Request) -> web.Response:
+        body = await rpc.json()
+        result = healthy.get(body["method"])
+        if result is None:
+            remaining = failures.setdefault(rpc.path, int(rpc.match_info["failures"]))
+            if remaining:
+                failures[rpc.path] = remaining - 1
+                return web.Response(status=503)
+            result = f"0x{100:064x}"
+        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": result})
+
+    app = web.Application()
+    app.router.add_post("/{failures}", serve)
+    server = TestServer(app)
+    async with server:
+        yield server
+
+
+@pytest.mark.parametrize(
+    ("failures", "reserve", "first_balance"),
+    [(1, False, Decimal(100)), (4, False, Decimal(100)), (5, False, None), (6, True, Decimal(100))],
+)
+async def test_token_balance_retries_and_only_caches_observed_balance(
+    token_rpc_server: TestServer,
+    fake_redis: FakeAsyncRedis,
+    failures: int,
+    reserve: bool,
+    first_balance: Decimal | None,
+) -> None:
+    # Arrange
+    client = PolygonClient(
+        str(token_rpc_server.make_url(f"/{failures}")),
+        fallback_rpc_url=str(token_rpc_server.make_url("/0")) if reserve else None,
+    )
+    analyzer = WalletAnalyzer(client, redis=fake_redis)
+    address = "0x" + "ab" * 20
+
+    # Act
+    first = await analyzer.analyze(address)
+    second = await analyzer.analyze(address)
+
+    # Assert
+    assert (first.usdc_balance, second.usdc_balance) == (first_balance, Decimal(100))
 
 
 class RejectingEth(FakeEth):
@@ -125,9 +212,13 @@ def _rejection(status: int) -> ClientResponseError:
 class RejectingTokenEth(FakeEth):
     """Reject the token-balance request but allow other RPC operations."""
 
+    def __init__(self, status: int = 403, *, fail_count: int = 0) -> None:
+        super().__init__(fail_count=fail_count)
+        self.status = status
+
     def contract(self, address: ChecksumAddress, **kwargs: object) -> object:
         del address, kwargs
-        raise _rejection(403)
+        raise _rejection(self.status)
 
 
 @pytest.mark.parametrize("rejects", ["primary", "fallback"])
@@ -287,6 +378,23 @@ async def test_non_authentication_response_is_propagated() -> None:
         await client.get_transaction_count("0x" + "ab" * 20)
 
 
+async def test_token_failure_preserves_transport_error_when_fallback_was_rejected() -> None:
+    # Arrange
+    address = "0x" + "ab" * 20
+    client = PolygonClient(
+        "https://example.invalid",
+        web3=FakeAsyncWeb3(RejectingTokenEth(503, fail_count=1)),
+        fallback_web3=FakeAsyncWeb3(RejectingEth(401)),
+        max_retries=1,
+    )
+    with suppress(RPCError):
+        await client.get_transaction_count(address)
+
+    # Act / Assert
+    with pytest.raises(ClientResponseError, match="503"):
+        await client.get_token_balance(address, "0x" + "cd" * 20)
+
+
 async def test_token_balance_stays_disabled_after_authentication_failure() -> None:
     # Arrange
     eth = RejectingEth(401)
@@ -301,7 +409,6 @@ async def test_token_balance_stays_disabled_after_authentication_failure() -> No
 
 async def test_analyzer_propagates_token_authentication_failure() -> None:
     # Arrange
-    from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
     from tests.profiler.test_analyzer import VALID_ADDRESS, FakePolygonClient
 
     analyzer = WalletAnalyzer(
@@ -311,25 +418,6 @@ async def test_analyzer_propagates_token_authentication_failure() -> None:
     # Act / Assert
     with pytest.raises(RPCAuthenticationError):
         await analyzer.analyze(VALID_ADDRESS)
-
-
-async def test_simultaneous_auth_failures_are_reported_once(
-    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
-) -> None:
-    # Arrange
-    from tests.fakes.pipeline import make_test_settings, wire_pipeline
-    from tests.integration._journey_harness import make_sample_trade_event
-
-    pipeline = await wire_pipeline(
-        make_test_settings(persist_assessments=False), redis=fake_redis, eth=RejectingEth(401)
-    )
-    trade = make_sample_trade_event()
-
-    # Act
-    await asyncio.gather(pipeline.process_trade(trade), pipeline.process_trade(trade))
-
-    # Assert
-    assert sum("POLYGON_RPC_URL authentication failed" in r.message for r in caplog.records) == 1
 
 
 class ConcurrentEth(FakeEth):
@@ -347,6 +435,30 @@ class ConcurrentEth(FakeEth):
             self.both_entered.set()
         await self.both_entered.wait()
         return 7
+
+
+async def test_simultaneous_auth_failures_are_reported_once(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange
+    from tests.fakes.pipeline import make_test_settings, wire_pipeline
+    from tests.integration._journey_harness import make_sample_trade_event
+
+    class ConcurrentRejection(ConcurrentEth):
+        async def get_transaction_count(self, account: str) -> int:
+            await super().get_transaction_count(account)
+            raise _rejection(401)
+
+    pipeline = await wire_pipeline(
+        make_test_settings(persist_assessments=False), redis=fake_redis, eth=ConcurrentRejection()
+    )
+    trade = make_sample_trade_event()
+
+    # Act
+    await asyncio.gather(pipeline.process_trade(trade), pipeline.process_trade(trade))
+
+    # Assert
+    assert sum("POLYGON_RPC_URL authentication failed" in r.message for r in caplog.records) == 1
 
 
 async def test_concurrent_rpc_calls_are_not_serialized() -> None:

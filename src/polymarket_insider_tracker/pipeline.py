@@ -693,7 +693,6 @@ class Pipeline:
         except RPCAuthenticationError as exc:
             if self._polygon_auth_error is None:
                 self._polygon_auth_error = str(exc)
-                logger.error("%s", self._polygon_auth_error)
             return None, DetectorError(
                 "fresh_wallet", "RPCAuthenticationError", self._polygon_auth_error
             )

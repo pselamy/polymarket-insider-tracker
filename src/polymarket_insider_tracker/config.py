@@ -222,7 +222,7 @@ class PolygonSettings(BaseSettings):
     )
 
     rpc_url: HttpEndpointUrl = Field(
-        default="https://polygon-bor-rpc.publicnode.com",
+        default="https://polygon-rpc.com",
         alias="POLYGON_RPC_URL",
         description="Primary Polygon RPC endpoint",
     )

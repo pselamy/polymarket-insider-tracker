@@ -239,6 +239,32 @@ class TestWalletAnalyzerAnalyze:
         assert len(client.wallet_info_queries) == 0
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("observed", "expected_balance"), [(False, Decimal(7)), (True, Decimal(0))]
+    )
+    async def test_cached_zero_requires_an_observed_balance(
+        self, fake_redis: FakeAsyncRedis, observed: bool, expected_balance: Decimal
+    ) -> None:
+        # Arrange
+        address = VALID_ADDRESS.lower()
+        zero_analyzer = WalletAnalyzer(
+            FakePolygonClient(token_balance=Decimal(0)), redis=fake_redis
+        )
+        await zero_analyzer.analyze(address)
+        if not observed:
+            key = f"wallet_profile:{address}"
+            data = json.loads(await fake_redis.get(key) or "{}")
+            del data["usdc_balance_observed"]
+            await fake_redis.set(key, json.dumps(data))
+        analyzer = WalletAnalyzer(FakePolygonClient(token_balance=Decimal(7)), redis=fake_redis)
+
+        # Act
+        profile = await analyzer.analyze(address)
+
+        # Assert
+        assert profile.usdc_balance == expected_balance
+
+    @pytest.mark.asyncio
     async def test_analyze_force_refresh(self, fake_redis: FakeAsyncRedis) -> None:
         """Test that force_refresh bypasses cache."""
         cached_data = {
@@ -273,7 +299,7 @@ class TestWalletAnalyzerAnalyze:
 
     @pytest.mark.asyncio
     async def test_analyze_handles_usdc_error(self) -> None:
-        """Test that USDC balance error is handled gracefully."""
+        # Arrange
         info = WalletInfo(
             address=VALID_ADDRESS.lower(),
             transaction_count=1,
@@ -285,9 +311,12 @@ class TestWalletAnalyzerAnalyze:
             raise_token_error=Exception("Token query failed"),
         )
         analyzer = WalletAnalyzer(client)
+
+        # Act
         profile = await analyzer.analyze(VALID_ADDRESS)
 
-        assert profile.usdc_balance == Decimal(0)
+        # Assert
+        assert profile.usdc_balance is None
 
 
 class TestWalletAnalyzerIsFresh:

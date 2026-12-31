@@ -1,6 +1,7 @@
 """Tests for the profiler data models."""
 
 import math
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -295,6 +296,16 @@ class TestWalletProfile:
     def test_usdc_balance_formatted(self, fresh_profile: WalletProfile) -> None:
         """Test USDC balance formatting."""
         assert fresh_profile.usdc_balance_formatted == Decimal("1")
+
+    def test_unknown_usdc_balance_formats_as_unknown(self, fresh_profile: WalletProfile) -> None:
+        # Arrange
+        profile = replace(fresh_profile, usdc_balance=None)
+
+        # Act
+        formatted = profile.usdc_balance_formatted
+
+        # Assert
+        assert formatted is None
 
     def test_is_brand_new(self) -> None:
         """Test is_brand_new property."""

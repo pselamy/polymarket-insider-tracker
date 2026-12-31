@@ -50,7 +50,7 @@ class WalletAnalyzer:
 
     Example:
         ```python
-        client = PolygonClient("https://polygon-bor-rpc.publicnode.com", redis=redis)
+        client = PolygonClient("https://polygon-rpc.com", redis=redis)
         analyzer = WalletAnalyzer(client, redis=redis)
 
         # Full analysis
@@ -109,6 +109,10 @@ class WalletAnalyzer:
                 return None
 
             data = json.loads(cached if isinstance(cached, str) else cached.decode())
+            usdc_balance = Decimal(data["usdc_balance"])
+            # Older zero balances could represent a failed lookup. Refresh them once.
+            if not data.get("usdc_balance_observed", bool(usdc_balance)):
+                return None
             return WalletProfile(
                 address=data["address"],
                 nonce=data["nonce"],
@@ -119,7 +123,7 @@ class WalletAnalyzer:
                 is_fresh=data["is_fresh"],
                 total_tx_count=data["total_tx_count"],
                 matic_balance=Decimal(data["matic_balance"]),
-                usdc_balance=Decimal(data["usdc_balance"]),
+                usdc_balance=usdc_balance,
                 analyzed_at=datetime.fromisoformat(data["analyzed_at"]),
                 fresh_threshold=data["fresh_threshold"],
             )
@@ -131,7 +135,7 @@ class WalletAnalyzer:
 
     async def _cache_profile(self, profile: WalletProfile) -> None:
         """Cache a wallet profile."""
-        if not self._redis:
+        if not self._redis or profile.usdc_balance is None:
             return
 
         try:
@@ -145,6 +149,7 @@ class WalletAnalyzer:
                 "total_tx_count": profile.total_tx_count,
                 "matic_balance": str(profile.matic_balance),
                 "usdc_balance": str(profile.usdc_balance),
+                "usdc_balance_observed": True,
                 "analyzed_at": profile.analyzed_at.isoformat(),
                 "fresh_threshold": profile.fresh_threshold,
             }
@@ -221,7 +226,7 @@ class WalletAnalyzer:
 
         return profile
 
-    async def _get_usdc_balance(self, address: str) -> Decimal:
+    async def _get_usdc_balance(self, address: str) -> Decimal | None:
         try:
             return await self._client.get_token_balance(address, self._usdc_address)
         except RPCAuthenticationError:
@@ -230,7 +235,7 @@ class WalletAnalyzer:
             logger.warning(
                 "Failed to get USDC balance for %s: %s", address, redact_exception_message(exc)
             )
-            return Decimal(0)
+            return None
 
     def _is_wallet_fresh(self, nonce: int, age_hours: float | None) -> bool:
         """Determine if wallet should be considered fresh.
