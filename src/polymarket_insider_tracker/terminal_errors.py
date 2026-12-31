@@ -225,10 +225,10 @@ def record_terminal_failure(pipeline: TerminalPipeline, error: str, worker: str)
 def apply_terminal_transition(pipeline: TerminalPipeline, error: str) -> bool:
     """Record terminal state/stats; return True on the first terminal call."""
     first = pipeline.state in (TerminalLifecycle.STARTING, TerminalLifecycle.RUNNING)
-    pipeline.stats.errors += 1
-    pipeline.stats.last_error = redact_text(error)
     if first:
         pipeline.enter_terminal_state()
+    pipeline.stats.errors += 1
+    pipeline.stats.last_error = redact_text(error)
     stop_event = pipeline.stop_event
     if stop_event is not None and not stop_event.is_set():
         stop_event.set()

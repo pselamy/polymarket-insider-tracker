@@ -33,7 +33,6 @@ from polymarket_insider_tracker.profiler.chain import (
     RPCAuthenticationError,
     RPCError,
 )
-from polymarket_insider_tracker.terminal_errors import record_terminal_failure
 from tests.fakes import make_test_settings
 from tests.fakes.clob import FakeBaseClobClient
 from tests.fakes.health_http import served
@@ -292,7 +291,6 @@ def _fake_clob_client(sdk: FakeBaseClobClient) -> clob_client_module.ClobClient:
 
 
 _HEALTH_FAULT_ORDER: tuple[str, ...] = (
-    "terminal_pipeline",
     "polygon_auth_disabled",
     "metadata_sync",
     "polygon_provider_auth",
@@ -307,11 +305,6 @@ _HEALTH_FAULT_PAIRS: tuple[tuple[str, str], ...] = tuple(
 class _FaultHarness:
     pipeline: WiredPipeline
     clob: FakeBaseClobClient
-
-
-async def _activate_terminal_pipeline(harness: _FaultHarness) -> str:
-    record_terminal_failure(harness.pipeline, "poller crashed terminally", "trade_poller")
-    return "poller crashed terminally"
 
 
 async def _activate_polygon_auth_disabled(harness: _FaultHarness) -> str:
@@ -343,7 +336,6 @@ async def _activate_processing_error(harness: _FaultHarness) -> str:
 
 
 _FAULT_ACTIVATORS: dict[str, Callable[[_FaultHarness], Awaitable[str]]] = {
-    "terminal_pipeline": _activate_terminal_pipeline,
     "polygon_auth_disabled": _activate_polygon_auth_disabled,
     "metadata_sync": _activate_metadata_sync,
     "polygon_provider_auth": _activate_polygon_provider_auth,

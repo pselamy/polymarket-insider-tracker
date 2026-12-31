@@ -182,7 +182,6 @@ class Pipeline:
         self._redis: Redis | None = None
         self._db_manager: DatabaseManager | None = None
         self._owns_connections = True
-        self._terminal_error: str | None = None
         self._polygon_auth_error: str | None = None
         self._metadata_start_error: str | None = None
         self._components_installed = False
@@ -255,11 +254,6 @@ class Pipeline:
         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
         self._health_monitor.set_last_error_provider(self._current_health_error)
 
-    def _current_terminal_error(self) -> str | None:
-        if self._state == PipelineState.ERROR:
-            return self._terminal_error or self._stats.last_error
-        return None
-
     def _current_metadata_error(self) -> str | None:
         if self._installed is None:
             return None
@@ -281,14 +275,12 @@ class Pipeline:
         """Return the highest-priority active fault for `/health` `last_error`.
 
         Order of precedence (highest to lowest):
-        1. Terminal pipeline failure (`PipelineState.ERROR`).
-        2. Terminal Polygon RPC auth failure (all endpoints rejected).
-        3. Active CLOB market metadata crawl failure (clears on completion).
-        4. Single Polygon RPC endpoint auth failure while fallback serves.
-        5. Recoverable pipeline processing or detector error.
+        1. Terminal Polygon RPC auth failure (all endpoints rejected).
+        2. Active CLOB market metadata crawl failure (clears on completion).
+        3. Single Polygon RPC endpoint auth failure while fallback serves.
+        4. Most recent pipeline worker, persistence, detector, or trade error.
         """
         candidates = (
-            self._current_terminal_error(),
             self._polygon_auth_error,
             self._current_metadata_error(),
             self._current_provider_auth_error(),
@@ -387,7 +379,6 @@ class Pipeline:
         except Exception as e:
             self._state = PipelineState.ERROR
             self._stats.last_error = redact_exception_message(e)
-            self._terminal_error = self._stats.last_error
             logger.error("Failed to start pipeline: %s", self._stats.last_error)
             await self._cleanup()
             raise
@@ -498,7 +489,6 @@ class Pipeline:
     def enter_terminal_state(self) -> None:
         """Move to ERROR; bookkeeping lives in terminal_errors."""
         self._state = PipelineState.ERROR
-        self._terminal_error = self._terminal_error or self._stats.last_error
 
     async def _drain_terminal_writes(self) -> None:
         """Await retained failure writes across stop/shutdown. Never raises."""
