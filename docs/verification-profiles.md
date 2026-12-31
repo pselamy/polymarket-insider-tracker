@@ -25,7 +25,7 @@ over `src`, `tests` and `scripts`, strict mypy, strict Pyright, Vulture dead cod
 Unit tests use working fakes and real values instead of `unittest.mock`; an AST policy test rejects
 direct imports, attribute access and literal dynamic imports of that framework, Redis is `fakeredis` verified by the services-profile contract, and mainly
 external boundaries (alert channels, the CLOB SDK, the Polygon RPC, webhook servers) are faked. Pyright is an additional checker, not a mypy replacement. Its canonical
-scope is the production package, the scripts, the quality tools, the migrations and the tests, configured for the lowest supported Python version:
+scope is the production package, the scripts, the quality tools, the migrations, the tests and `conftest.py`, configured for the lowest supported Python version:
 
 ```bash
 uv run --isolated --locked --all-extras --python 3.11 pyright

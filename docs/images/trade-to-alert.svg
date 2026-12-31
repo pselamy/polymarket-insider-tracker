@@ -18,8 +18,8 @@
   <text x="112" y="76">on Polymarket</text>
   <rect class="box" x="266" y="8" width="208" height="84" rx="8"/>
   <text class="step" x="370" y="36">2. Compare</text>
-  <text x="370" y="58">its size against the</text>
-  <text x="370" y="76">market's 24-hour volume</text>
+  <text x="370" y="58">its size with the market's</text>
+  <text x="370" y="76">24-hour volume, if known</text>
   <rect class="box" x="524" y="8" width="208" height="84" rx="8"/>
   <text class="step" x="628" y="36">3. Score</text>
   <text x="628" y="58">from 0 to 1, higher</text>
@@ -30,11 +30,11 @@
   <text x="628" y="218">high enough?</text>
   <rect class="alert" x="266" y="150" width="208" height="84" rx="8"/>
   <text class="step" x="370" y="178">5. Alert</text>
-  <text x="370" y="200">to Discord</text>
-  <text x="370" y="218">or Telegram</text>
+  <text x="370" y="200">a live run can send it to</text>
+  <text x="370" y="218">your Discord or Telegram</text>
   <rect class="later" x="8" y="150" width="208" height="84" rx="8"/>
-  <text class="step" x="112" y="178">Wallet history</text>
-  <text x="112" y="200">recorded,</text>
+  <text class="step" x="112" y="178">Wallet activity</text>
+  <text x="112" y="200">looked up from $1,000,</text>
   <text x="112" y="218">does not count yet</text>
   <path class="way" d="M216 50 H264"/>
   <path class="way" d="M474 50 H522"/>

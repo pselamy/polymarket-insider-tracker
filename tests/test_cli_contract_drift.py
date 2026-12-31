@@ -242,6 +242,24 @@ def _tables_by_heading(markdown_text: str) -> dict[str, list[dict[str, str]]]:
     return tables
 
 
+def _opening_paragraphs(markdown_text: str) -> tuple[Token, Token]:
+    tokens = _parse_markdown(markdown_text)
+    first, second, *_ = (
+        tokens[idx + 1] for idx, token in enumerate(tokens) if token.type == "paragraph_open"
+    )
+    return first, second
+
+
+def _visible_text(paragraph: Token) -> str:
+    return "".join(child.content for child in paragraph.children or [] if child.type == "text")
+
+
+def _link_targets(paragraph: Token) -> list[str]:
+    return [
+        str(child.attrs["href"]) for child in paragraph.children or [] if child.type == "link_open"
+    ]
+
+
 def _heading_level(token: Token) -> int:
     return int(token.tag[1:])
 
@@ -655,15 +673,48 @@ def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     assert line_three == README_GOAL
 
 
-def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+def test_readme_shows_the_goal_as_its_first_visible_paragraph() -> None:
     # Arrange
-    lines = _read_text(README_PATH).splitlines()
+    readme_text = _read_text(README_PATH)
 
     # Act
-    today = lines[4]
+    first, _ = _opening_paragraphs(readme_text)
 
     # Assert
-    assert "by default [no alert can fire yet](#what-it-detects)" in today
+    assert _visible_text(first) == README_GOAL.strip("*")
+
+
+def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    _, second = _opening_paragraphs(readme_text)
+
+    # Assert
+    assert "by default no alert can fire yet" in _visible_text(second)
+
+
+def test_readme_status_under_the_goal_links_to_what_it_detects() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    _, second = _opening_paragraphs(readme_text)
+
+    # Assert
+    assert _link_targets(second) == ["#what-it-detects"]
+
+
+def test_opening_paragraphs_leave_out_a_commented_line() -> None:
+    # Arrange
+    markdown_text = "# T\n\nGoal\n\n<!-- Status -->\n\nStory\n"
+
+    # Act
+    opening = [_visible_text(paragraph) for paragraph in _opening_paragraphs(markdown_text)]
+
+    # Assert
+    assert opening == ["Goal", "Story"]
 
 
 def test_pyproject_description_matches_approved_headline() -> None:

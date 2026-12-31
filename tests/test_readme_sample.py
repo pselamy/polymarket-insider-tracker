@@ -7,6 +7,7 @@ picture carries the same lines.
 
 from __future__ import annotations
 
+import itertools
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -15,6 +16,7 @@ from xml.etree import ElementTree
 
 import pytest
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
 from polymarket_insider_tracker.alerter.formatter import RESEARCH_DISCLAIMER, AlertFormatter
 from polymarket_insider_tracker.detector.models import RiskAssessment, SizeAnomalySignal
@@ -122,12 +124,12 @@ def _readme_text() -> str:
     return (REPO_ROOT / "README.md").read_text(encoding="utf-8")
 
 
-def _picture_alert_lines() -> list[str]:
+def _picture_lines(css_class: str) -> list[str]:
     picture = ElementTree.parse(REPO_ROOT / EXAMPLE_IMAGE)
     return [
         "".join(element.itertext())
         for element in picture.iter(SVG_TEXT)
-        if "alert" in element.get("class", "").split()
+        if css_class in element.get("class", "").split()
     ]
 
 
@@ -150,6 +152,18 @@ def _heading_texts(text: str) -> list[str]:
     ]
 
 
+def _picture_tokens(text: str) -> list[Token]:
+    blocks = MarkdownIt("commonmark").parse(text)
+    children = itertools.chain.from_iterable(block.children or [] for block in blocks)
+    return [child for child in children if child.type == "image"]
+
+
+def _visible_pictures(text: str) -> list[str]:
+    """Sources of the pictures a reader sees: an existing file with alternative text."""
+    described = [str(token.attrs["src"]) for token in _picture_tokens(text) if token.content]
+    return [source for source in described if (REPO_ROOT / source).is_file()]
+
+
 def test_readme_sample_alert_is_the_formatter_output() -> None:
     # Arrange
     expected = _rendered_fixture()
@@ -166,22 +180,33 @@ def test_readme_example_picture_shows_the_formatter_output() -> None:
     expected = [line for line in _rendered_fixture().splitlines() if line]
 
     # Act
-    picture = _picture_alert_lines()
+    picture = _picture_lines("alert")
 
     # Assert
     assert picture == expected
 
 
-@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
-def test_the_readme_shows_the_picture(image: str) -> None:
+def test_readme_example_picture_says_the_trade_is_invented() -> None:
     # Arrange
-    link = f"]({image})"
+    expected = ["EXAMPLE: invented trade, alert threshold lowered to 0.40"]
 
     # Act
-    text = _readme_text()
+    label = _picture_lines("label")
 
     # Assert
-    assert link in text
+    assert label == expected
+
+
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_readme_shows_the_picture_with_alt_text(image: str) -> None:
+    # Arrange
+    text = _readme_text()
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert image in pictures
 
 
 def test_readme_discloses_the_alert_threshold_where_a_channel_sends_it() -> None:

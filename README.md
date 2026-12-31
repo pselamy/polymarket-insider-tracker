@@ -2,21 +2,26 @@
 
 **Goal: detect informed money before the market moves.**
 
-Today: a research preview. It scores unusually large public trades, but by default [no alert can fire yet](#what-it-detects).
+A free, open-source monitor that scores unusually large bets on Polymarket and can alert you on Discord or Telegram. For researchers, journalists and traders who want to see the evidence. Today: a research preview; by default [no alert can fire yet](#what-it-detects).
 
-## A bet 70 minutes before the strike
+[![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
+[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+## A bet 70 minutes before the news
 
 At 12:58 a.m. ET on December 28, 2026, a Polymarket account placed its first bet: that the US would strike Cuba.
-The market put the chance at roughly 11%. About 70 minutes later the operation began. The account had bet $1,127 and
-collected $9,951 ([AP](https://www.click2houston.com/business/2026/12/30/suspicious-polymarket-bets-hit-big-just-before-the-us-strike-on-cuba/)).
-It was not alone: the analytics firm BETINT counted 61 new accounts with around $17,000 on the strike, and 43 placed their
-first bet within an hour of opening
+The market put the chance at roughly 11%. The account had bet $1,127 and collected $9,951
+([AP](https://www.click2houston.com/business/2026/12/30/suspicious-polymarket-bets-hit-big-just-before-the-us-strike-on-cuba/)).
+The strike was announced 70 minutes after the bet ([BETINT](https://www.betint.net/p/61-brand-new-polymarket-wallets-bet)).
+The account was not alone: the analytics firm BETINT counted 61 new accounts with around $17,000 on the strike, and 43 placed their
+first bet within an hour of opening the account
 ([Euronews](https://www.euronews.com/2026/12/30/prediction-market-bets-on-us-attack-on-cuba-draw-scrutiny-over-possible-leaks)).
-Timing is not proof, and neither report knows who is behind the accounts.
+Timing is not proof, and none of these reports knows who is behind the accounts.
 
-The bets were public when they were made, yet both reports came out two days after the strike: one small bet says little
-until someone sets it beside the others. This project wants to do that while the market is still open. Today it would
-have missed this case; [here is what is missing](https://github.com/pselamy/polymarket-insider-tracker/issues/455).
+The bets are in public blockchain data, but one small bet says little until someone sets it beside the others. This project
+wants to do that while the market is still open. Today, with default settings, it would have missed this case;
+[here is what is missing](https://github.com/pselamy/polymarket-insider-tracker/issues/455).
 
 ## See an example alert
 
@@ -30,7 +35,7 @@ LOG_LEVEL=ERROR uv run --locked --all-extras pytest tests/integration/test_newco
 ```
 
 The second command installs the dependencies, then runs the real detector, scorer and formatter on one invented trade, with
-the threshold lowered to 0.40. The run itself contacts no outside service, and the alert appears among the test output.
+the threshold lowered to 0.40. The test itself contacts no outside service, and the alert appears among the test output.
 
 <details>
 <summary>The same alert as text</summary>
@@ -57,14 +62,14 @@ Note: Heuristic research signals are evidence for investigation, not proof of il
 
 ## What It Detects
 
-![From a trade to an alert: a public trade is compared with its market's 24-hour volume and scored from 0 to 1; if the score reaches your threshold, an alert goes to Discord or Telegram. The wallet's history is recorded but does not count yet.](docs/images/trade-to-alert.svg)
+![From a trade to an alert: a public trade is compared with its market's 24-hour volume, when that is known, and scored from 0 to 1, higher in a small market. If the score reaches your threshold, a live run can send an alert to the Discord or Telegram channel you set up. For trades of $1,000 or more the wallet's activity is looked up too, but it does not count yet.](docs/images/trade-to-alert.svg)
 
 | Capability | Today | Description |
 |------------|-------|-------------|
-| **Unusual size** | Counts towards the score | A trade above 2% of the market's 24-hour volume |
+| **Unusual size** | Counts towards the score | A trade above 2% (default) of the market's 24-hour volume, when that volume is known |
 | **Niche market** | Raises the size score; alone, it adds only a little | A market with less than $50,000 of 24-hour volume |
 | **New or quiet wallets** | Recorded, does not count yet | A wallet with fewer than 5 Polygon transactions trading $1,000 or more |
-| **Funding chains** | Recorded as context, never scored | Where the wallet's money came from: ERC20 USDC transfers only (bridged `USDC.e` and native USDC, `profiler/funding.py`); native MATIC transfers are not traced |
+| **Funding chains** | Recorded as context, never scored | A best-effort trace of where the wallet's money came from: ERC20 USDC transfers only (bridged `USDC.e` and native USDC, `profiler/funding.py`); native MATIC transfers are not traced |
 
 **With default settings, no alert can fire.** The best possible score today is 0.450 and the default threshold is 0.80; you can
 lower the threshold. New-wallet activity is recorded when a working Polygon endpoint is set, but does not count towards the
@@ -78,11 +83,10 @@ There is no backtest yet. The [scoring contract](docs/scoring.md) has the exact 
 
 ---
 
-## Foundation Quick Start (under 5 minutes)
+## Run it on live data
 
-The measured foundation path starts at `uv sync`. It excludes the clone, the uv and Python installs, and the first
-download of the PostgreSQL and Redis container images. It verifies the local runtime and services; it
-does not contact Polymarket, Polygon, Discord, or Telegram.
+You need Docker for PostgreSQL and Redis. Steps 1 to 4 install the tracker and check both services on your machine. They do
+not contact Polymarket, Polygon, Discord or Telegram. Step 5 starts it on live public trades.
 
 ### 1. Install
 
@@ -93,8 +97,7 @@ cd polymarket-insider-tracker
 uv sync --locked --all-extras
 ```
 
-The checked-in `uv.lock` is the reproducible dependency authority. Editable pip installation is an
-unsupported convenience and is not equivalent verification evidence.
+This installs the exact versions listed in `uv.lock`. Installing with pip is not supported.
 
 ### 2. Configure
 
@@ -140,8 +143,9 @@ uv run --env-file .env polymarket-insider-tracker --config-check  # or: uv run -
 uv run --env-file .env polymarket-insider-tracker                 # or: uv run --env-file .env python -m polymarket_insider_tracker
 ```
 
-The final command contacts configured external services. It is outside the deterministic foundation
-verification above.
+The last command starts the tracker. It reads live data from Polymarket and Polygon and runs until you press Ctrl+C.
+With the default settings it sends no alert. To get alerts, set `DISCORD_WEBHOOK_URL`, or `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_CHAT_ID`, in `.env`, and lower `DETECTOR_ALERT_THRESHOLD` to 0.45 or less.
 
 ### Newcomer walkthrough: disclosure and an offline dry run
 
@@ -160,7 +164,7 @@ With the default `DETECTOR_ALERT_THRESHOLD=0.80`, the output includes:
 ```
 <!-- walkthrough-default:end -->
 
-The pre-T027 best-case score is 0.450, so the default threshold cannot be reached. To inspect a
+The best possible score today is 0.450, so the default threshold cannot be reached. To inspect a
 reachable configuration without starting the tracker, run:
 
 ```bash
@@ -234,7 +238,7 @@ In detail: `1` covers a crash of the trade poller; a failed market-metadata sync
 or with `1` if the shutdown times out;
 the second signal decides between `130` and `143`.
 
-#### CLI Migration Notes (`absl-py` parser, `PIT-DEC-007`)
+#### CLI Migration Notes (`absl-py` parser)
 
 - **No prefix abbreviations (`PIT-DEC-007` `#1`)**: Undocumented `argparse` prefix abbreviations (such as `--dry`, `--conf`, `--ver`, `--log`, `--hea`, `--hel`, `--he`, `--h`) are rejected as unknown flags (exit `2`). Pass full canonical flag names (`--dry-run`, `--nodry-run`, `--config-check`, `--version`, `--log-level`, `--health-port`, `--help`) or `-h`.
 - **Typed `cli_flags` Python API replaces `create_parser()` (`PIT-DEC-007` `#3`)**: `polymarket_insider_tracker.__main__.main(argv)` is unchanged. Callers that imported `create_parser()` or passed an `argparse.Namespace` to `apply_cli_overrides()` should migrate to `polymarket_insider_tracker.cli_flags` (`parse_cli_flags(argv)` returning `ParsedCliFlags` with tri-state `dry_run: bool | None`, `registered_flag_names()`, `render_help_text()`, `CliUsageError`) and pass `ParsedCliFlags` to `apply_cli_overrides(settings, parsed)`.
@@ -290,7 +294,7 @@ The production pipeline uses `AlertFormatter(verbosity="detailed")` (`compact` o
 | `REDIS_URL` | No | `redis://localhost:6379` | Redis connection string |
 | `POLYGON_RPC_URL` | No | `https://polygon-rpc.com` | Polygon RPC endpoint; the default may require an API key |
 | `POLYGON_FALLBACK_RPC_URL` | No | — | Fallback RPC endpoint |
-| `POLYMARKET_TRADES_URL` | No | `https://data-api.polymarket.com/v2/trades` | Documented anonymous public trades query (official Data API v2). The official v1 URL (published retirement date of Data API v1: November 2, 2026) is rejected at validation with a migration message; custom HTTP(S) proxies must serve the documented v2 envelope |
+| `POLYMARKET_TRADES_URL` | No | `https://data-api.polymarket.com/v2/trades` | Documented anonymous public trades query (official Data API v2). The official v1 URL (Data API v1 [retired on November 2, 2026](https://docs.polymarket.com/changelog)) is rejected at validation with a migration message; custom HTTP(S) proxies must serve the documented v2 envelope |
 | `POLYMARKET_TRADES_COVERAGE` | No | `all` | `all` public participant observations, or the provider's `taker-only` subset |
 | `POLYMARKET_TRADES_POLL_INTERVAL_SECONDS` | No | `5` | Seconds between acquisition cycles. Accepted range: integer 1..60. |
 | `POLYMARKET_TRADES_RECOVERY_HORIZON_SECONDS` | No | `600` | Identity retention and loss-detection horizon. Accepted range: integer 60..3600. |
@@ -328,7 +332,7 @@ identity, and delivers each new observation to the detection pipeline **at most 
 (`PIT-DEC-008`): exact repeats are suppressed, while a trade whose downstream callback fails is logged,
 counted in `callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
 `Pipeline.process_trade`), recorded as observed, and is not retried without stalling the boundary.
-One exception: if the process stops or Redis fails before a delivered trade is saved, that trade is delivered again
+One exception: if the process stops or Redis fails before a delivered trade is saved, that trade can be delivered again
 ([#473](https://github.com/pselamy/polymarket-insider-tracker/issues/473)).
 Coverage defaults to all public participant observations (`taker_only=false`); several wallet rows per
 transaction are legitimate and distinct, while exact repeats are suppressed.
@@ -382,7 +386,7 @@ A bounded, aggregate-only live-safe smoke check is available on demand and never
 uv run --env-file .env python scripts/trades_smoke.py --live --window-seconds 5 --json
 ```
 
-#### Custom Proxy Migration Note (Data API v2, `PIT-DEC-006`)
+#### Custom Proxy Migration Note (Data API v2)
 
 - **Breaking change for private v1-format proxies (`FR-021`, `PIT-DEC-006`)**: Previously, setting `POLYMARKET_TRADES_URL` to a custom HTTP(S) proxy whose path was not `/v2/trades` (for example `https://proxy.example.com/trades` or `http://localhost:8080/trades`) fell back to the legacy v1 JSON-array client. Every accepted HTTP(S) `POLYMARKET_TRADES_URL` now speaks the Data API v2 `{data, pagination}` envelope in both production acquisition and `scripts/trades_smoke.py`, while the retired official v1 route (`https://data-api.polymarket.com/trades`) remains rejected at configuration load.
 - **Fail-closed behavior if a private proxy still serves v1 JSON arrays**: The tracker fails closed on the first acquisition cycle with terminal `incompatible-schema`, transitions ingestion to `failed`, leaves the durable Redis observation boundary untouched, delivers zero trades, marks `/ready` HTTP `503`, and exits with code `1`.
@@ -392,7 +396,8 @@ uv run --env-file .env python scripts/trades_smoke.py --live --window-seconds 5 
 
 ## Architecture
 
-Simplified: size detection uses market data (Gamma and CLOB) and does not wait for the profiler.
+Simplified: size detection (market data from Gamma and CLOB) and wallet detection (the profiler) run side by side, and the
+score waits for both.
 
 ```
 Public trades query ──> Ingestor ──> Profiler ──> Detector ──> Alerter
@@ -416,12 +421,6 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 ---
 
 ## Development
-
-[![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
-[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests, and pull requests.
 
 - [Supported runtime](docs/supported-runtime.md): Python versions, operating systems and uv.
 - [Verification profiles](docs/verification-profiles.md): the local checks and what each one covers.
@@ -483,6 +482,10 @@ Set `POLYGON_RPC_URL` in `.env` to the authenticated endpoint URL supplied by yo
 and timeouts do not lead to it, and an HTTP 401 or 403 switches wallet profiling off ([#468](https://github.com/pselamy/polymarket-insider-tracker/issues/468)).
 
 ---
+
+## Contributing
+
+Open an issue or a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains setup, tests and review.
 
 ## Disclaimer
 
