@@ -304,6 +304,10 @@ depends on live trade rate and an outage or high-volume burst can produce a reco
 is 10 minutes old. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
 missing outcomes and enriches detection.
 
+The CLOB crawl caches each page as it arrives. After an interruption it resumes from the cursor
+stored in Redis for the cache lifetime. Markets outside the cached pages can still be fetched
+individually for detection. An incomplete crawl with an error is visible in `/health`.
+
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`). The snapshot exposes the lifecycle state (`running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and
 invalid-row counts, and recent loss events; Prometheus metrics use the `polymarket_ingest_` prefix.
@@ -494,11 +498,17 @@ the canonical Psycopg spelling. Driver-specific asyncpg query options are reject
 
 The default RPC (`https://polygon-rpc.com`) may reject anonymous requests. Set `POLYGON_RPC_URL`
 in `.env` to the authenticated endpoint URL supplied by your Polygon RPC provider. The tracker
-logs the setting name when an endpoint returns HTTP 401 or 403 and skips that endpoint until
-restart. A configured fallback can serve reads. If all configured providers reject authentication,
-`/health` reports the failure and size scoring can continue. Wallet age is unknown because the
-tracker has no first-transaction history source. A failed token balance lookup leaves the balance
-unknown.
+logs the setting name and HTTP status once when an endpoint returns 401 or 403 and skips that
+endpoint until restart. The refusal stays visible in `/health` as `last_error` while a configured
+fallback serves wallet reads. Size scoring can continue if every configured endpoint rejects
+authentication. Wallet age is unknown because the tracker has no first-transaction history source.
+A failed token balance lookup leaves the balance unknown.
+
+After five failed attempts at a retryable HTTP request (about two seconds of backoff
+for fast HTTP 503 responses), the primary can pause for up to 60 seconds. If no fallback
+can serve the lookup, uncached transaction-count and native-balance reads fail during
+that pause, even if the primary has recovered. The tracker skips the fresh-wallet observation
+for affected trades, and `/health` can show the wallet profiling error. Size scoring continues.
 
 PublicNode (`https://polygon-bor-rpc.publicnode.com`) and Tenderly
 (`https://polygon.gateway.tenderly.co`) are proposed alternatives. Using either requires the

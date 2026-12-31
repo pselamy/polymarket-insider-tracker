@@ -317,6 +317,11 @@ class PolygonClient:
             logger.error("%s; endpoint disabled until restart; wallet age unknown", message)
         return RPCAuthenticationError(message)
 
+    @property
+    def provider_auth_error(self) -> str | None:
+        """Report a rejected endpoint even when the other provider is usable."""
+        return self._primary_auth_error or self._fallback_auth_error
+
     def _terminal_auth_error(self) -> RPCAuthenticationError | None:
         if self._primary_auth_error is None:
             return None

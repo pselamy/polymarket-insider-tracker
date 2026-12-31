@@ -1,6 +1,7 @@
 """Offline regression coverage for rejected Polygon credentials (issue #437)."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from decimal import Decimal
@@ -16,6 +17,8 @@ from multidict import CIMultiDict, CIMultiDictProxy
 from web3.providers import AsyncHTTPProvider
 from yarl import URL
 
+from polymarket_insider_tracker.pipeline import Pipeline
+from polymarket_insider_tracker.pipeline_components import _assemble
 from polymarket_insider_tracker.profiler import chain
 from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
 from polymarket_insider_tracker.profiler.chain import (
@@ -23,6 +26,9 @@ from polymarket_insider_tracker.profiler.chain import (
     RPCAuthenticationError,
     RPCError,
 )
+from polymarket_insider_tracker.storage.database import DatabaseManager
+from tests.fakes import make_test_settings
+from tests.fakes.health_http import served
 from tests.fakes.web3 import FakeAsyncWeb3, FakeEth
 
 
@@ -119,14 +125,20 @@ async def test_loopback_rejection_stops_further_fallback_calls(
     )
 
 
-@pytest.mark.parametrize("rpc_servers", [(401, None), (403, None)], indirect=True)
+@pytest.mark.parametrize(
+    ("rpc_servers", "rejection"),
+    [((401, None), 401), ((403, None), 403)],
+    indirect=["rpc_servers"],
+    ids=["rpc_servers0", "rpc_servers1"],
+)
 async def test_rejected_primary_is_logged_once_while_fallback_serves(
-    rpc_servers: tuple[TestServer, list[str]], caplog: pytest.LogCaptureFixture
+    rpc_servers: tuple[TestServer, list[str]], rejection: int, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange
     server, _ = rpc_servers
     client = PolygonClient(
-        str(server.make_url("/primary")), fallback_rpc_url=str(server.make_url("/fallback"))
+        str(server.make_url("/primary").with_query(key="fixture-key")),
+        fallback_rpc_url=str(server.make_url("/fallback")),
     )
 
     # Act
@@ -134,7 +146,49 @@ async def test_rejected_primary_is_logged_once_while_fallback_serves(
     await client.health_check()
 
     # Assert
-    assert sum("POLYGON_RPC_URL authentication failed" in r.message for r in caplog.records) == 1
+    assert [
+        (record.levelno, record.message)
+        for record in caplog.records
+        if "POLYGON_RPC_URL authentication failed" in record.message
+    ] == [
+        (
+            logging.ERROR,
+            f"POLYGON_RPC_URL authentication failed (HTTP {rejection}); "
+            "endpoint disabled until restart; wallet age unknown",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rpc_servers", "rejection"), [((401, None), 401), ((403, None), 403)], indirect=["rpc_servers"]
+)
+async def test_health_reports_rejected_primary_while_fallback_serves(
+    rpc_servers: tuple[TestServer, list[str]],
+    fake_redis: FakeAsyncRedis,
+    db_manager: DatabaseManager,
+    rejection: int,
+) -> None:
+    # Arrange
+    server, _ = rpc_servers
+    config = make_test_settings()
+    config.polygon.rpc_url = str(server.make_url("/primary").with_query(key="fixture-key"))
+    config.polygon.fallback_rpc_url = str(server.make_url("/fallback"))
+    pipeline = Pipeline(config, dry_run=True)
+    built = _assemble(
+        config, fake_redis, db_manager, True, pipeline.process_trade, pipeline.on_ingestion_state
+    )
+    pipeline.install_components(built)
+    if built.funding_tracer is None:
+        pytest.fail("The production assembly did not install a Polygon funding tracer")
+    polygon = built.funding_tracer.polygon_client
+
+    # Act
+    await polygon.get_transaction_count("0x0000000000000000000000000000000000000001")
+    async with served(pipeline.health_monitor) as session, session.get("/health") as response:
+        body = await response.json()
+
+    # Assert
+    assert body["last_error"] == f"POLYGON_RPC_URL authentication failed (HTTP {rejection})"
 
 
 @pytest.fixture
@@ -326,7 +380,6 @@ async def test_auth_failure_preserves_size_scoring(fake_redis: FakeAsyncRedis) -
 
 async def test_auth_failure_is_visible_on_health(fake_redis: FakeAsyncRedis) -> None:
     # Arrange
-    from tests.fakes.health_http import served
     from tests.fakes.pipeline import make_test_settings, wire_pipeline
     from tests.integration._journey_harness import make_sample_trade_event
 
