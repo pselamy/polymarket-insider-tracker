@@ -111,16 +111,37 @@ The HTTP health server is exposed on `0.0.0.0:<port>`, where `<port>` defaults t
   }
   ```
 
-The top-level `last_error` reports the pipeline's most recent worker or per-trade processing
-error (null when none has occurred). Per-trade processing failures are counted and surfaced
-here without failing `/ready` on their own; see the pipeline-lifecycle contract for their
-acknowledgment semantics.
+The top-level `last_error` holds a single string (or `null` when no fault is active) and
+reports the highest-severity active fault in this fixed order:
+
+1. Terminal Polygon RPC authentication failure (all configured endpoints returned HTTP 401 or
+   403; wallet profiling disabled until restart).
+2. Active CLOB market metadata crawl failure (clears automatically after a completed listing;
+   early cached pages remain available during recovery).
+3. Single Polygon RPC endpoint authentication failure while another configured endpoint still
+   serves wallet reads (names the setting and HTTP status; remains visible until restart once
+   higher-priority faults are absent or cleared).
+4. Most recent pipeline worker, persistence, detector, or per-trade processing error (counted
+   and surfaced here without failing `/ready` on its own; see the pipeline-lifecycle contract
+   for acknowledgment semantics).
+
+When a self-clearing fault (such as an active CLOB metadata crawl failure) recovers, it
+disappears automatically and reveals the next highest-priority active fault, or `null` when
+none remains. Terminal ingestion worker failures continue to appear on `components.ingestion`
+and fail `/ready`.
 
 Component and overall degradation semantics:
 
 - A `degraded` component (recoverable acquisition failure or possible-data-loss) carries its
   `last_error` (or `ingestion state: <state>` when the state itself is the condition) and makes
   the overall `status` at least `"degraded"` while the response stays `200`.
+- An open alert-channel circuit breaker is reported in `alert_channels` (per channel: `is_open`,
+  `failure_count`, `half_open_attempts`, `last_failure`, `next_retry_at`) and degrades overall
+  `status` from `"healthy"` to `"degraded"` (HTTP `200`, reflected in `/metrics`) without failing
+  `/ready`. Recovery probes are alert-driven (attempted on the next qualifying alert once the
+  cooldown elapses, not on a background timer), so in a quiet market `/health` stays `"degraded"`
+  and `next_retry_at` (the earliest eligible retry timestamp) can lie in the past until a
+  qualifying alert arrives and succeeds.
 - A `down` component makes the overall `status` `"unhealthy"` (`503`).
 - Stream staleness is based on the freshest evidence of source progress — a received trade
   **or** a successful acquisition — so a quiet market with current acquisitions stays

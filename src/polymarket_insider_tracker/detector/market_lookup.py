@@ -27,7 +27,7 @@ async def fetch_market(
     try:
         metadata = await source.get_market(trade.market_id)
         if metadata is None:
-            logger.warning(
+            logger.debug(
                 "No metadata found for market %s, creating minimal metadata",
                 trade.market_id,
             )

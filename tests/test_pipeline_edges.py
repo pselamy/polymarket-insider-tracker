@@ -12,14 +12,16 @@ import dataclasses
 import logging
 import socket
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 
+import httpx
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from polymarket_insider_tracker.alerter.models import FormattedAlert
+from polymarket_insider_tracker.ingestor.gamma_client import GammaClient, GammaMarketStats
 from polymarket_insider_tracker.ingestor.health import ComponentStatus
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
@@ -31,12 +33,14 @@ from tests.fakes import (
     FakeBaseClobClient,
     FakeClock,
     FakeEth,
+    FakeGammaClient,
     WiredPipeline,
     make_test_settings,
     publish_after_first_poll,
     run_until,
     wire_pipeline,
 )
+from tests.fakes import pipeline as pipeline_fakes
 from tests.fakes.database import UNUSED_DATABASE_URL, FailingSessionDatabase
 from tests.integration._journey_harness import (
     make_sample_trade_event,
@@ -319,6 +323,121 @@ async def test_failed_metadata_crawl_is_counted_and_ingestion_keeps_running(
 
     # Assert
     assert {"running": check_running, "error": check_error}[check]
+
+
+@pytest.mark.parametrize(
+    ("clob_error", "expected"),
+    [
+        (None, ("gamma ranked refresh failed: too many open files", 0)),
+        (
+            ConnectionError("CLOB unavailable"),
+            (
+                "Market metadata sync: All 1 attempts failed for get_markets_page. "
+                "gamma ranked refresh failed: too many open files",
+                1,
+            ),
+        ),
+    ],
+)
+async def test_health_reports_an_unexpected_ranked_failure_during_startup(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    clob_error: Exception | None,
+    expected: tuple[str, int],
+) -> None:
+    # Arrange
+    clob = FakeBaseClobClient()
+    clob.markets_error = clob_error
+    release_clob = threading.Event()
+    gamma = FakeGammaClient(raise_error=OSError("too many open files"))
+    read_ranked = gamma.get_ranked_market_stats
+
+    async def read_then_release_clob() -> dict[str, GammaMarketStats]:
+        release_clob.set()
+        return await read_ranked()
+
+    monkeypatch.setattr(gamma, "get_ranked_market_stats", read_then_release_clob)
+    monkeypatch.setattr(pipeline_fakes, "FakeGammaClient", lambda: gamma)
+    caplog.set_level(logging.INFO, logger="polymarket_insider_tracker.ingestor.metadata_sync")
+    pipeline = await wire_pipeline(
+        make_test_settings().model_copy(update={"health_host": "127.0.0.1", "health_port": 0}),
+        redis=fake_redis,
+        eth=FakeEth(),
+        clob=clob,
+        clob_max_retries=0,
+        crawl_gate=release_clob,
+    )
+
+    # Act
+    await pipeline.start()
+    try:
+        await run_until(
+            lambda: pipeline.stats.errors > 0 or "Market metadata sync started" in caplog.messages
+        )
+        port = pipeline.health_monitor.http_addresses[0][1]
+        async with httpx.AsyncClient(trust_env=False) as http:
+            response = await http.get(f"http://127.0.0.1:{port}/health")
+        observed = (response.json()["last_error"], pipeline.stats.errors)
+    finally:
+        release_clob.set()
+        await pipeline.stop()
+
+    # Assert
+    assert observed == expected
+
+
+async def test_trade_polling_continues_while_gamma_waits_for_a_page(
+    fake_redis: FakeAsyncRedis,
+    unused_tcp_port: int,
+    trade: TradeEvent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    blocked = asyncio.Event()
+    clock = FakeClock(POLL_START)
+    server = seeded_server(clock)
+
+    async def gamma_response(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/markets":
+            return httpx.Response(200, json=[])
+        if "after_cursor" not in request.url.params:
+            return httpx.Response(
+                200, json={"markets": [{"conditionId": "first"}], "next_cursor": "next"}
+            )
+        blocked.set()
+        await asyncio.Event().wait()
+        return httpx.Response(200, json={"markets": []})
+
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=httpx.MockTransport(gamma_response)
+    ) as http:
+        monkeypatch.setattr(
+            pipeline_fakes, "FakeGammaClient", lambda: GammaClient(http_client=http, page_limit=1)
+        )
+        pipeline = await wire_pipeline(
+            make_test_settings(health_port=unused_tcp_port),
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=100),
+            trades=server,
+            poll_clock=clock,
+        )
+        poller = cast(TradePoller, pipeline.poller)
+
+        # Act
+        await pipeline.start()
+        try:
+            await asyncio.wait_for(blocked.wait(), timeout=5)
+            row = pipeline_row(trade, clock)
+            expected = datetime.fromtimestamp(cast(int, row["timestamp"]), UTC)
+            await publish_after_first_poll(server, row)
+            await run_until(lambda: poller.status.last_trade_at == expected)
+            observed = poller.status.last_trade_at
+        finally:
+            await pipeline.stop()
+
+    # Assert
+    assert observed == expected
 
 
 @pytest.mark.parametrize("check", ["state", "errors", "idle"])

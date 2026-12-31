@@ -6,9 +6,10 @@ import asyncio
 import logging
 from abc import abstractmethod
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Protocol
 
+from polymarket_insider_tracker.ingestor.volume_observation import JsonValue
 from polymarket_insider_tracker.redaction import redact_exception_message
 
 if TYPE_CHECKING:
@@ -38,6 +39,19 @@ DEFAULT_SEND_DEADLINE_SECONDS = 45.0
 # A guarded claim is renewed well inside its lease; the floor keeps scaled-down
 # test leases renewable without busy-looping.
 MIN_CLAIM_RENEWAL_INTERVAL_SECONDS = 0.05
+
+
+# After the initial half-open attempts fail, retry at a bounded slower cadence.
+DEFAULT_EXTENDED_RECOVERY_MULTIPLIER = 5
+
+
+def _resolve_extended_recovery_timeout(
+    recovery_timeout_seconds: int,
+    extended_recovery_timeout_seconds: int | None,
+) -> int:
+    if extended_recovery_timeout_seconds is None:
+        return recovery_timeout_seconds * DEFAULT_EXTENDED_RECOVERY_MULTIPLIER
+    return max(recovery_timeout_seconds, extended_recovery_timeout_seconds)
 
 
 class AlertChannel(Protocol):
@@ -102,6 +116,7 @@ class AlertDispatcher:
         failure_threshold: int = 5,
         recovery_timeout_seconds: int = 60,
         half_open_max_attempts: int = 3,
+        extended_recovery_timeout_seconds: int | None = None,
         claim_ttl_seconds: int = DEFAULT_CLAIM_TTL_SECONDS,
         send_deadline_seconds: float = DEFAULT_SEND_DEADLINE_SECONDS,
     ) -> None:
@@ -112,8 +127,11 @@ class AlertDispatcher:
             history: Optional alert history tracker for channel-scoped deduplication.
             dry_run: If True, do not send network requests or write deduplication state.
             failure_threshold: Number of consecutive failures before opening circuit.
-            recovery_timeout_seconds: Time to wait before half-opening circuit.
-            half_open_max_attempts: Number of test attempts in half-open state.
+            recovery_timeout_seconds: Time to wait before initial half-open attempts.
+            half_open_max_attempts: Number of fast half-open attempts before extended backoff.
+            extended_recovery_timeout_seconds: Cooldown before the next qualifying alert may probe
+                recovery once initial half-open attempts fail. Defaults to five times
+                ``recovery_timeout_seconds``.
             claim_ttl_seconds: Lease on the per-identity in-flight claim and the
                 ambiguity suppression window.
             send_deadline_seconds: Logical bound on one channel send; it must stay
@@ -136,6 +154,9 @@ class AlertDispatcher:
         self.failure_threshold = failure_threshold
         self.recovery_timeout_seconds = recovery_timeout_seconds
         self.half_open_max_attempts = half_open_max_attempts
+        self.extended_recovery_timeout_seconds = _resolve_extended_recovery_timeout(
+            recovery_timeout_seconds, extended_recovery_timeout_seconds
+        )
         self.claim_ttl_seconds = claim_ttl_seconds
         self.send_deadline_seconds = send_deadline_seconds
 
@@ -157,25 +178,33 @@ class AlertDispatcher:
         while self._abandoned_guards:
             await asyncio.gather(*list(self._abandoned_guards), return_exceptions=True)
 
+    def _recovery_cooldown_seconds(self, state: CircuitBreakerState) -> int:
+        if state.half_open_attempts < self.half_open_max_attempts:
+            return self.recovery_timeout_seconds
+        return self.extended_recovery_timeout_seconds
+
+    def _next_retry_at(self, state: CircuitBreakerState) -> str | None:
+        if not state.is_open or state.last_failure_time is None:
+            return None
+        cooldown = timedelta(seconds=self._recovery_cooldown_seconds(state))
+        return (state.last_failure_time + cooldown).isoformat()
+
     def _should_attempt(self, channel_name: str) -> bool:
         """Check if we should attempt delivery to this channel."""
         state = self._circuit_state[channel_name]
-
         if not state.is_open:
             return True
-
-        # Check if we should try half-open (an open circuit always carries its failure time)
-        if (
-            (last_failure := state.last_failure_time) is not None
-            and (datetime.now(UTC) - last_failure).total_seconds() >= self.recovery_timeout_seconds
-            and state.half_open_attempts < self.half_open_max_attempts
-        ):
-            # Allow half-open attempt
+        last_failure = state.last_failure_time
+        if last_failure is None:
+            return False
+        elapsed = (datetime.now(UTC) - last_failure).total_seconds()
+        if elapsed >= self._recovery_cooldown_seconds(state):
             logger.info(
-                f"Circuit half-open for {channel_name}, attempt {state.half_open_attempts + 1}"
+                "Circuit half-open for %s, attempt %d",
+                channel_name,
+                state.half_open_attempts + 1,
             )
             return True
-
         return False
 
     def _record_success(self, channel_name: str) -> None:
@@ -642,8 +671,12 @@ class AlertDispatcher:
             results.append(result)
         return results
 
-    def get_circuit_status(self) -> dict[str, dict[str, object]]:
-        """Get current circuit breaker status for all channels."""
+    def get_circuit_status(self) -> dict[str, dict[str, JsonValue]]:
+        """Get current circuit breaker status for all channels.
+
+        ``next_retry_at`` is the earliest timestamp when a subsequent qualifying alert may probe
+        recovery; in a quiet market it can lie in the past until a qualifying alert arrives.
+        """
         return {
             name: {
                 "is_open": state.is_open,
@@ -652,6 +685,7 @@ class AlertDispatcher:
                 "last_failure": (
                     state.last_failure_time.isoformat() if state.last_failure_time else None
                 ),
+                "next_retry_at": self._next_retry_at(state),
             }
             for name, state in self._circuit_state.items()
         }

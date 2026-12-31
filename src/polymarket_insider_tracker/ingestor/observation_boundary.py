@@ -1,10 +1,12 @@
 """Durable complete-through boundary, identity window, and loss events in Redis.
 
 All keys share ``polymarket:ingest:<source-id>:`` where the source id derives from the trades URL
-and coverage mode, so changing either starts a fresh boundary (except the official v1/v2 pair). The identity window is mirrored in
-memory for duplicate checks and reloaded on start; every boundary advance writes the checkpoint,
-new identities, the trim, and any loss events in one ``MULTI``/``EXEC`` pipeline so a failed write
-leaves the previous checkpoint intact. See ``contracts/observation-boundary.md``.
+and coverage mode, so changing either starts a fresh boundary (except the official v1/v2 pair). The
+boundary assumes a single running tracker instance per Redis namespace: the identity window is
+mirrored in memory for duplicate checks and reloaded on start, and concurrent processes sharing the
+same namespace are not coordinated. Every boundary advance writes the checkpoint, new identities,
+the trim, and any loss events in one ``MULTI``/``EXEC`` pipeline so a failed write leaves the
+previous checkpoint intact. See ``contracts/observation-boundary.md``.
 """
 
 from __future__ import annotations
@@ -307,7 +309,7 @@ class ObservationBoundary:
         return self._checkpoint.boundary_time
 
     async def record_identity(self, identity: str, timestamp: int) -> None:
-        """Retain one delivered observation immediately, after its callback returned."""
+        """Retain one observation immediately, before invoking its callback."""
         await self._redis.zadd(self.identities_key, {identity: float(timestamp)})
         self._window[identity] = timestamp
 

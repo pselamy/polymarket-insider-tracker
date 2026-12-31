@@ -44,11 +44,11 @@ def _make_client(
 def _first_page_then(
     first_page: object, status: int, rest: object
 ) -> Callable[[httpx.Request], httpx.Response]:
-    """Serve ``first_page`` at offset 0 and ``status`` with ``rest`` for every later offset."""
+    """Serve the first page, then the supplied response at its continuation cursor."""
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if int(request.url.params.get("offset", "0")) == 0:
-            return httpx.Response(200, json=first_page)
+        if "after_cursor" not in request.url.params:
+            return httpx.Response(200, json={"markets": first_page, "next_cursor": "page-two"})
         return httpx.Response(status, json=rest)
 
     return handler
@@ -56,6 +56,7 @@ def _first_page_then(
 
 @pytest.mark.asyncio
 async def test_get_active_market_stats_single_page(patch_async_client: PatchAsyncClient) -> None:
+    # Arrange
     page_one = [
         {"conditionId": "0xa", "volume24hr": "100", "liquidityNum": "10"},
         {"conditionId": "0xb", "volume24hr": "200", "liquidityNum": "20"},
@@ -64,97 +65,98 @@ async def test_get_active_market_stats_single_page(patch_async_client: PatchAsyn
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(dict(request.url.params))
-        offset = int(request.url.params.get("offset", "0"))
-        if offset == 0:
-            return httpx.Response(200, json=page_one)
-        return httpx.Response(200, json=[])
+        return httpx.Response(200, json={"markets": page_one})
 
     transport = httpx.MockTransport(handler)
     patch_async_client(transport)
     client = _make_client(transport, page_limit=2, max_pages=3)
 
+    # Act
     result = await client.get_active_market_stats()
 
-    assert set(result.keys()) == {"0xa", "0xb"}
-    assert isinstance(result["0xa"], GammaMarketStats)
-    assert result["0xa"].volume24hr_raw == "100"
-    assert calls[0]["limit"] == "2"
-    assert calls[0]["order"] == "volume24hr"
-    assert calls[0]["ascending"] == "false"
+    # Assert
+    assert (
+        set(result),
+        isinstance(result["0xa"], GammaMarketStats),
+        result["0xa"].volume24hr_raw,
+        calls,
+    ) == (
+        {"0xa", "0xb"},
+        True,
+        "100",
+        [{"limit": "2", "closed": "false"}],
+    )
 
 
 @pytest.mark.asyncio
 async def test_get_active_market_stats_short_page_stops(
     patch_async_client: PatchAsyncClient,
 ) -> None:
-    """A page shorter than page_limit signals end-of-data after a small empty streak."""
+    # Arrange
     page_zero = [{"conditionId": f"0x{i}", "volume24hr": str(i)} for i in range(5)]
     page_one_short = [{"conditionId": "0xshort", "volume24hr": "1"}]
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        offset = int(request.url.params.get("offset", "0"))
-        if offset == 0:
-            return httpx.Response(200, json=page_zero)
-        if offset == 5:
-            return httpx.Response(200, json=page_one_short)
-        return httpx.Response(200, json=[])
-
-    transport = httpx.MockTransport(handler)
+    transport = httpx.MockTransport(_first_page_then(page_zero, 200, {"markets": page_one_short}))
     patch_async_client(transport)
     client = _make_client(transport, page_limit=5, max_pages=10)
 
+    # Act
     result = await client.get_active_market_stats()
 
-    assert "0xshort" in result
-    assert len(result) == 6
+    # Assert
+    assert set(result) == {"0x0", "0x1", "0x2", "0x3", "0x4", "0xshort"}
 
 
 @pytest.mark.asyncio
-async def test_get_active_market_stats_offset_cap_clean_stop(
+async def test_get_active_market_stats_invalid_query_clean_stop(
     patch_async_client: PatchAsyncClient,
 ) -> None:
-    """Gamma rejects offsets past its hard cap; that error is swallowed cleanly."""
-
+    # Arrange
     handler = _first_page_then(
-        [{"conditionId": "0xa", "volume24hr": "1"}], 400, {"error": "offset too large"}
+        [{"conditionId": "0xa", "volume24hr": "1"}], 422, {"error": "invalid cursor"}
     )
 
     transport = httpx.MockTransport(handler)
     patch_async_client(transport)
     client = _make_client(transport, page_limit=1, max_pages=4, max_retries=1)
 
+    # Act
     result = await client.get_active_market_stats()
-    assert "0xa" in result
+
+    # Assert
+    assert set(result) == {"0xa"}
 
 
 @pytest.mark.asyncio
 async def test_get_with_retry_recovers_after_transient_error(
     patch_async_client: PatchAsyncClient,
 ) -> None:
-    """Transient HTTP errors retry up to max_retries before giving up."""
+    # Arrange
     state = {"attempts": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        offset = int(request.url.params.get("offset", "0"))
-        if offset == 0:
+        if "after_cursor" not in request.url.params:
             state["attempts"] += 1
             if state["attempts"] < 2:
                 return httpx.Response(503, json={"error": "transient"})
-            return httpx.Response(200, json=[{"conditionId": "0xrecover", "volume24hr": "1"}])
-        return httpx.Response(200, json=[])
+            return httpx.Response(
+                200, json={"markets": [{"conditionId": "0xrecover", "volume24hr": "1"}]}
+            )
+        return httpx.Response(200, json={"markets": []})
 
     transport = httpx.MockTransport(handler)
     patch_async_client(transport)
     client = _make_client(transport, page_limit=1, max_pages=2, max_retries=3)
 
+    # Act
     result = await client.get_active_market_stats()
-    assert "0xrecover" in result
-    assert state["attempts"] == 2
+
+    # Assert
+    assert (set(result), state["attempts"]) == ({"0xrecover"}, 2)
 
 
 @pytest.mark.asyncio
 async def test_unexpected_response_shape_is_handled(patch_async_client: PatchAsyncClient) -> None:
-    """A non-list payload becomes a clean stop, not a crash."""
+    """An invalid envelope becomes a clean stop."""
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"unexpected": "shape"})
@@ -169,18 +171,20 @@ async def test_unexpected_response_shape_is_handled(patch_async_client: PatchAsy
 
 @pytest.mark.asyncio
 async def test_skips_non_dict_entries(patch_async_client: PatchAsyncClient) -> None:
-    """Defensive: server returning mixed-type list items shouldn't crash."""
-
+    # Arrange
     handler = _first_page_then(
-        [{"conditionId": "0xa", "volume24hr": "1"}, "garbage", None, 42], 200, []
+        [{"conditionId": "0xa", "volume24hr": "1"}, "garbage", None, 42], 200, {"markets": []}
     )
 
     transport = httpx.MockTransport(handler)
     patch_async_client(transport)
     client = _make_client(transport, page_limit=4, max_pages=2)
 
+    # Act
     result = await client.get_active_market_stats()
-    assert list(result.keys()) == ["0xa"]
+
+    # Assert
+    assert list(result) == ["0xa"]
 
 
 def test_gamma_client_error_inherits_exception() -> None:
@@ -197,8 +201,11 @@ def _paged_client(
     """A client over ``pages`` fetched one at a time, each stamped one second after the last."""
 
     def handler(request: httpx.Request) -> httpx.Response:
-        index = int(request.url.params.get("offset", "0")) // 100
-        return httpx.Response(200, json=pages[index] if index < len(pages) else [])
+        index = int(request.url.params.get("after_cursor", "0"))
+        body: dict[str, JsonValue] = {"markets": pages[index]}
+        if index + 1 < len(pages):
+            body["next_cursor"] = str(index + 1)
+        return httpx.Response(200, json=body)
 
     patch_async_client(httpx.MockTransport(handler))
     ticks = itertools.count()
@@ -206,7 +213,6 @@ def _paged_client(
     return GammaClient(
         page_limit=100,
         max_pages=len(pages),
-        page_concurrency=1,
         max_retries=1,
         retry_base_delay_seconds=0.0,
         clock=lambda: epoch + timedelta(seconds=next(ticks)),
@@ -255,7 +261,7 @@ class TestParseMarket:
 
 
 class TestAggregatePages:
-    """Pages arrive fully fetched, so aggregation must never discard a later page."""
+    """A supplied continuation token takes precedence over local page length."""
 
     @pytest.mark.asyncio
     async def test_keeps_every_page_after_empty_pages(

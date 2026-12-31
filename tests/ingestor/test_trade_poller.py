@@ -767,12 +767,37 @@ class StoppingCallback(RecordingTradeCallback):
 
 
 class InterruptedCallback(RecordingTradeCallback):
-    """A consumer whose process is cancelled right after it has taken the first delivery."""
+    """A consumer whose process is cancelled during the first delivery."""
 
     async def __call__(self, trade: TradeEvent) -> None:
         await super().__call__(trade)
         if len(self.trades) == 1:
             raise asyncio.CancelledError
+
+
+class InterruptedBeforeWorkCallback(RecordingTradeCallback):
+    """A consumer cancelled after the identity write, before recording any work."""
+
+    async def __call__(self, trade: TradeEvent) -> None:
+        del trade
+        raise asyncio.CancelledError
+
+
+def _fail_nth_zadd(
+    fake_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch, target: int
+) -> None:
+    """Fail the ``target``-th Redis ``zadd`` call once, then delegate normally."""
+    original = fake_redis.zadd
+    calls = 0
+
+    async def guarded_zadd(name: str, mapping: dict[str, float]) -> object:
+        nonlocal calls
+        calls += 1
+        if calls == target:
+            raise ConnectionError("redis identity write failed")
+        return await original(name, mapping)
+
+    monkeypatch.setattr(fake_redis, "zadd", guarded_zadd)
 
 
 async def _saturated(
@@ -1953,8 +1978,42 @@ class TestStopAndCrash:
         # Assert
         assert observed[field] == expected[field]
 
+    @pytest.mark.parametrize(
+        ("fail_on_write", "during_timestamps"),
+        [(1, []), (2, [T0 + 1])],
+    )
+    async def test_failing_identity_write_never_delivers_a_trade_twice(
+        self,
+        fail_on_write: int,
+        during_timestamps: list[int],
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Arrange
+        callback = RecordingTradeCallback()
+        poller = await _anchored(server, clock, fake_redis, settings, callback)
+        for offset in range(1, 4):
+            server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
+        _fail_nth_zadd(fake_redis, monkeypatch, fail_on_write)
+
+        # Act
+        await poller.run_cycle()
+        during = (callback.timestamps(), poller.state, poller.status.boundary_time)
+        clock.advance(5)
+        await poller.run_cycle()
+        after = (callback.timestamps(), poller.state, poller.status.boundary_time)
+
+        # Assert
+        assert (during, after) == (
+            (during_timestamps, IngestionState.DEGRADED, T0 - 1),
+            ([T0 + 1, T0 + 2, T0 + 3], IngestionState.RUNNING, T0 + 3),
+        )
+
     @pytest.mark.parametrize("field", ["interrupted", "identities", "resumed", "boundary"])
-    async def test_a_crash_after_delivery_re_delivers_at_most_that_observation(
+    async def test_a_crash_after_identity_write_loses_at_most_that_observation(
         self,
         field: str,
         server: FakeV2TradesServer,
@@ -1987,13 +2046,42 @@ class TestStopAndCrash:
         }
         expected = {
             "interrupted": [T0 + 1],
-            "identities": 2,
-            "resumed": [T0 + 1, T0 + 2, T0 + 3],
+            "identities": 3,
+            "resumed": [T0 + 2, T0 + 3],
             "boundary": T0 + 3,
         }
 
         # Assert
         assert observed[field] == expected[field]
+
+    async def test_a_stop_between_identity_write_and_callback_loses_only_that_observation(
+        self,
+        server: FakeV2TradesServer,
+        clock: FakeClock,
+        fake_redis: FakeAsyncRedis,
+        settings: PolymarketSettings,
+    ) -> None:
+        # Arrange
+        interrupted = InterruptedBeforeWorkCallback()
+        poller = await _anchored(server, clock, fake_redis, settings, interrupted)
+        for offset in range(1, 4):
+            server.publish(trade_row(timestamp=T0 + offset, transaction=offset))
+
+        # Act
+        with pytest.raises(asyncio.CancelledError):
+            await poller.run_cycle()
+        identities = await fake_redis.zcard(poller.boundary.identities_key)
+        resumed = RecordingTradeCallback()
+        restarted = _poller(server, clock, fake_redis, settings, resumed)
+        await restarted.run_cycle()
+
+        # Assert
+        assert (
+            interrupted.timestamps(),
+            identities,
+            resumed.timestamps(),
+            restarted.status.boundary_time,
+        ) == ([], 3, [T0 + 2, T0 + 3], T0 + 3)
 
 
 class RaisingStateCallback:

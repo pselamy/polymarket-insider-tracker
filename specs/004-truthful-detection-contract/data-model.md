@@ -115,7 +115,7 @@ removed (`"30"`, `"599.999999"`, `"-0.000001"`). The P7/P8 comparisons use that 
 
 | # | State | Condition (evaluated top to bottom) | `volume_reason` values | Representation |
 |---|---|---|---|---|
-| P1 | `unavailable` | No observation exists for this market at evaluation time, or an explicit `daily_volume` argument was not given and no volume record can be read | `gamma_fetch_failed` (whole Gamma fetch failed), `absent_from_complete_crawl` (crawl completed, market not returned — outside the top-5,000 window or not active), `crawl_truncated` (a page failed, so absence cannot be told from truncation), `clob_miss_path` (metadata came from the CLOB cache-miss path, no Gamma data), `no_volume_record` (volume record expired or never written), `metadata_lookup_failed` (minimal metadata, no volume lookup possible) | `present=false`, raw null, `acquired_at` null, `source` null, `daily_volume` null |
+| P1 | `unavailable` | No observation exists for this market at evaluation time, or an explicit `daily_volume` argument was not given and no volume record can be read | `gamma_fetch_failed` (whole Gamma fetch failed), `absent_from_complete_crawl` (listing reached its end, market not returned), `crawl_truncated` (a page failed or the page budget was reached with a cursor remaining), `clob_miss_path` (metadata came from the CLOB cache-miss path, no Gamma data), `no_volume_record` (volume record expired or never written), `metadata_lookup_failed` (minimal metadata, no volume lookup possible) | `present=false`, raw null, `acquired_at` null, `source` null, `daily_volume` null |
 | P2 | `unqualified` | An observation exists but its `daily_volume_source` is not in the qualified set | `unknown_source` (id not qualified), `no_provenance` (legacy pre-004 record: value possibly present, no source/stamp) | fields as stored; value is **not interpreted** (not parsed, not called invalid) |
 | P3 | `missing` | Qualified observation; `volume24hr_present` is false or the raw value is JSON `null` | `null_or_absent` | `present` false/true, raw null |
 | P4 | `invalid` | Raw present and non-null but not a finite number: a string that is not a numeric string (§1.1b; including the empty string and the strings `"NaN"`/`"Infinity"`), boolean, array, object, or a bare non-finite float (`NaN`, `±Infinity` tokens, or a number token that overflows to `inf` on decode); **or** a finite positive value outside the §1.1c bound | `not_a_finite_number`, `out_of_range` (§1.1c) | raw stored by the §1.1a rule: verbatim when it qualifies; a bare non-finite float as the `$nonfinite` tag; an oversize, reserved-key or nested-non-finite value as the truncation marker |
@@ -154,11 +154,61 @@ can never be mistaken for Gamma data. The live pipeline never passes it.
 - The Gamma refresh runs on its own cadence, decoupled from the CLOB crawl. See research R02a for the
   arithmetic: the current coupled loop makes the worst-case entry age `2D + w + S - g`
   (D = CLOB crawl duration, w = batch write, S = sleep 300 s, g = Gamma stamp offset), which exceeds 600 s
-  whenever `2D + w - g > 300`; the decoupled loop makes it `S_g + 2g + w_g`.
-- `GammaClient` page results carry `(page_index, acquired_at, items)` through aggregation; a duplicate
-  condition id keeps the observation with the later `acquired_at` (ties: lower page index). The crawl
-  result also reports `pages_ok`, `pages_failed`, `truncated` and start/finish times so P1 reasons can be
-  assigned. A failed or partial fetch never refreshes an older observation's time.
+  whenever `2D + w - g > 300`; the decoupled loop makes it `S_g + 2g + w_g` for the volume-ranked window.
+- `GammaClient` stamps each page at body receipt. Within a crawl a duplicate condition id keeps the
+  observation with the later `acquired_at` (ties keep the earlier page). The crawl result reports
+  `pages_ok`, `pages_failed`, `truncated`, and start/finish times so P1 reasons can be assigned.
+  A failed or partial fetch leaves observations from unfetched pages at their original timestamps.
+
+#### Gamma keyset listing (#443)
+
+The [List markets (keyset pagination) reference](https://docs.polymarket.com/api-reference/markets/list-markets-keyset-pagination)
+was checked on 2026-12-31. It calls `after_cursor` an “Opaque cursor token from a previous response's
+next_cursor” and says the response cursor is “Omitted on the last page.” The client reads the
+`markets` envelope, requests `limit=100&closed=false`, and passes `next_cursor` through unchanged
+via `after_cursor`. The documented market objects carry `conditionId` and `volume24hr`, which keep
+this listing on the existing Gamma volume observation contract. The [discovery guide](https://docs.polymarket.com/market-data/discover-markets)
+shows the same continuation and describes the default protocol selection as CTF markets (v1).
+
+Every round starts with the legacy `GET /markets?limit=100&active=true&closed=false&order=volume24hr&ascending=false`
+listing. It requests offsets 0 through 2,000 with up to five pages in flight. These 21 pages cover
+the top 2,100 active markets within the observed offset limit (#443, #495). The round's 50-page
+budget leaves up to 29 sequential keyset pages (2,900 rows). They use the existing 180-second
+pause after the ranked refresh. At the end of the pause, an unfinished keyset request is cancelled
+so the next ranked refresh can start. Rows in both listings use the same per-market key. The keyset
+crawl preserves observations that the ranked query successfully saved in that round.
+
+An unexpected ranked refresh error is logged once with credentials redacted and exposed in the
+`/health` diagnostic. Keyset still runs in that round, and the next ranked read runs on schedule.
+The diagnostic clears when the ranked phase recovers ([#499](https://github.com/pselamy/polymarket-insider-tracker/issues/499)).
+
+Each successful keyset page is written to Redis before its next cursor, with the same 1,200-second
+TTL as volume records. A stop, timeout, transient request failure or page-budget limit leaves the last
+committed cursor available for the next round. A terminal page clears it. A repeated cursor or
+HTTP 422 on a continuation clears the checkpoint so the next round starts at the head. The trade
+poller continues independently of metadata refresh.
+
+The keyset reference documents an `order` option and gives `volume_num` as an example. Support for
+the legacy `volume24hr` value and `active=true` filter on that route, and the lifetime of a cursor,
+remain unverified. The rotation uses the provider's default order, whose tie-break is unspecified. Markets outside the default
+CTF (v1) selection, closed markets, and rows without a condition ID are outside this rotation.
+A market inserted behind the cursor waits until the next pass. If resumed cursors are consistently
+rejected or expire during the pause, markets beyond the first segment may never be reached. The
+ranked query still runs every round. A terminal response confirms that the cursor reached the end
+of the listing. Records from earlier segments may already have expired.
+
+The offline model uses one second per page, five concurrent ranked requests, and immediate Redis
+writes. It starts with an empty cache and a stable catalog. Two different times matter:
+
+| Synthetic open markets | Busiest volume fresh after first acquisition | Start to end of first keyset pass | Time between visits to the same keyset page |
+| ---: | :---: | ---: | ---: |
+| 2,000 | Yes | 0.42 min | 3.08 min |
+| 15,000 | Yes | 15.58 min | 18.50 min |
+| 60,000 | Yes | 62.08 min | 64.75 min |
+
+The model revisits ranked rows every 185 seconds. Keyset rows can exceed the 600-second freshness
+limit or expire after 1,200 seconds before the next visit. The current live market count, cursor
+lifetime and full-pass duration remain unmeasured.
 
 ## 2. Wallet Evaluation Evidence (immutable snapshot)
 
