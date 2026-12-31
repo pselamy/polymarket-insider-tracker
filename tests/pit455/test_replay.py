@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 import sys
-from contextlib import suppress
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,10 +13,14 @@ import httpx
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from scripts.pit455 import protocol
+from scripts.pit455.budget import CaptureStopped, Mode, ledger
 from scripts.pit455.cli import Study
-from scripts.pit455.fetch import CaptureStopped, Scope, collect
+from scripts.pit455.fetch import Scope, collect
 from scripts.pit455.pages import Query, Walk
-from scripts.pit455.replay import MarketVolume, replay
+from scripts.pit455.protocol import Seal
+from scripts.pit455.replay import MarketVolume, _print_report, replay
+from scripts.pit455.report import short_address
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -24,7 +28,7 @@ if TYPE_CHECKING:
 CONDITION = "0x" + "ab" * 32
 WALLET = "0x" + "12" * 20
 OTHER = "0x" + "34" * 20
-START = 300_000
+START = protocol.START
 END = START + 10
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -73,28 +77,34 @@ async def test_report_contains_both_sides_and_hides_addresses(tmp_path: Path) ->
 
     rows = await replay(tmp_path, CONDITION, START, END)
 
-    assert [(row["account"], row["side"], row["price"]) for row in rows] == [
-        ("0x121212…1212", "BUY", "0.5"),
-        ("0x343434…3434", "SELL", "0.5"),
+    assert [
+        (
+            short_address(row.observation.event.wallet_address),
+            row.observation.event.side,
+            row.observation.event.price,
+        )
+        for row in rows
+    ] == [
+        ("0x121212…1212", "BUY", Decimal("0.5")),
+        ("0x343434…3434", "SELL", Decimal("0.5")),
     ]
 
 
 @pytest.mark.parametrize(
-    ("history", "age", "status", "proxy_score"),
+    ("history", "age", "proxy_score"),
     [
-        ("missing", None, "unknown", "0.450"),
-        ("partial", None, "unknown", "0.450"),
-        ("unmatched", None, "unknown", "0.450"),
-        ("old", 48 * 3600 + 1, "available", "0.450"),
-        ("boundary", 48 * 3600, "available", "0.780"),
-        ("first", 0, "available", "0.780"),
+        ("missing", None, "0.450"),
+        ("partial", None, "0.450"),
+        ("unmatched", None, "0.450"),
+        ("old", 48 * 3600 + 1, "0.450"),
+        ("boundary", 48 * 3600, "0.780"),
+        ("first", 0, "0.780"),
     ],
 )
 async def test_wallet_counterfactual_uses_complete_matching_address_history(
     tmp_path: Path,
     history: Literal["missing", "partial", "unmatched", "old", "boundary", "first"],
     age: int | None,
-    status: str,
     proxy_score: str,
 ) -> None:
     evaluated = trade(START, 1)
@@ -105,21 +115,19 @@ async def test_wallet_counterfactual_uses_complete_matching_address_history(
         "unmatched": page(earlier),
         "old": page(evaluated, trade(START - 48 * 3600 - 1, 3)),
         "boundary": page(evaluated, trade(START - 48 * 3600, 3)),
-        "first": page(earlier, evaluated, trade(START + 1, 4)),
+        "first": page(earlier, evaluated),
     }
     if history != "missing":
-        Walk(tmp_path, Query("user", WALLET, end=END - 1)).save(history_pages[history])
+        Walk(tmp_path, Query("user", WALLET, end=START)).save(history_pages[history])
 
     (row,) = await replay(tmp_path, CONDITION, START, END)
 
-    assert (
-        row["default_score"],
-        row["new_wallet_score"],
-        row["default_flag"],
-        row["new_wallet_flag"],
-        row["wallet_history"],
-        row["seconds_since_first_observed_polymarket_trade"],
-    ) == ("0.450", proxy_score, False, False, status, age)
+    assert (str(row.default), str(row.proxy), row.new_wallet_flag, row.age) == (
+        "0.450",
+        proxy_score,
+        None if age is None else False,
+        age,
+    )
 
 
 @given(offsets=st.lists(st.integers(-86_402, 3), max_size=25))
@@ -141,9 +149,8 @@ async def no_wait(_seconds: float) -> None:
     pass
 
 
-async def test_capture_uses_the_configured_http_deadline(tmp_path: Path) -> None:
+async def test_capture_uses_the_configured_http_deadline(job: Study, seal: Seal) -> None:
     # Arrange
-    job = Study(tmp_path, CONDITION, START, END)
     timeouts: list[object] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
@@ -151,14 +158,22 @@ async def test_capture_uses_the_configured_http_deadline(tmp_path: Path) -> None
         return httpx.Response(200, json=page())
 
     # Act
-    await collect(job, Scope.PARTICIPANTS, 1, transport=httpx.MockTransport(serve), pause=no_wait)
+    await collect(
+        job,
+        Scope.PARTICIPANTS,
+        1,
+        seal=seal,
+        mode=Mode.PILOT,
+        transport=httpx.MockTransport(serve),
+        pause=no_wait,
+    )
 
     # Assert
     assert timeouts == [httpx.Timeout(15).as_dict()]
 
 
-async def test_resume_uses_the_cumulative_cap_and_the_saved_cursor(tmp_path: Path) -> None:
-    job = Study(tmp_path, CONDITION, START, END)
+async def test_resume_uses_the_cumulative_cap_and_the_saved_cursor(job: Study, seal: Seal) -> None:
+    # Arrange
     requests: list[tuple[str, dict[str, str]]] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
@@ -168,11 +183,16 @@ async def test_resume_uses_the_cumulative_cap_and_the_saved_cursor(tmp_path: Pat
         return httpx.Response(200, json=page(trade(START + 1, 1), cursor="more"))
 
     options = httpx.MockTransport(serve)
-    with suppress(CaptureStopped):
-        await collect(job, Scope.PARTICIPANTS, 1, transport=options, pause=no_wait)
 
-    attempts = await collect(job, Scope.PARTICIPANTS, 2, transport=options, pause=no_wait)
+    # Act
+    await collect(
+        job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=options, pause=no_wait
+    )
+    attempts = await collect(
+        job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.CONTINUE, transport=options, pause=no_wait
+    )
 
+    # Assert
     endpoint = "data-api.polymarket.com/v2/trades"
     filters = {"condition": CONDITION, "taker_only": "false"}
     assert (attempts, requests) == (
@@ -181,26 +201,35 @@ async def test_resume_uses_the_cumulative_cap_and_the_saved_cursor(tmp_path: Pat
     )
 
 
-async def test_resume_with_cap_below_prior_spending_refuses_new_attempts(tmp_path: Path) -> None:
-    job = Study(tmp_path, CONDITION, START, END)
+async def test_resume_with_cap_below_prior_spending_refuses_new_attempts(
+    job: Study, seal: Seal
+) -> None:
+    # Arrange
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(200, json=page(trade(START, 1)))
+    )
+    await collect(
+        job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=transport, pause=no_wait
+    )
 
-    def serve(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=page(trade(START, 1)))
-
-    transport = httpx.MockTransport(serve)
-    await collect(job, Scope.PARTICIPANTS, 2, transport=transport, pause=no_wait)
-    await collect(job, Scope.VOLUME, 2, transport=transport, pause=no_wait)
-
-    with pytest.raises(CaptureStopped, match="cap exhausted"):
-        await collect(job, Scope.WALLETS, 1, transport=transport, pause=no_wait)
+    # Act / Assert
+    with pytest.raises(CaptureStopped, match="remaining budget of 299"):
+        await collect(
+            job,
+            Scope.VOLUME,
+            300,
+            seal=seal,
+            mode=Mode.CONTINUE,
+            transport=transport,
+            pause=no_wait,
+        )
 
 
 @pytest.mark.parametrize("status", [302, 429, 503])
 async def test_failed_attempt_is_charged_without_redirect_or_retry(
-    tmp_path: Path, status: int
+    job: Study, seal: Seal, status: int
 ) -> None:
-    job = Study(tmp_path, CONDITION, START, END)
-
+    # Arrange
     hosts: list[str] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
@@ -209,52 +238,81 @@ async def test_failed_attempt_is_charged_without_redirect_or_retry(
             status, headers={"Location": "https://example.invalid", "Retry-After": "7"}
         )
 
-    transport = httpx.MockTransport(serve)
-    with suppress(CaptureStopped):
-        await collect(job, Scope.PARTICIPANTS, 1, transport=transport, pause=no_wait)
+    # Act
+    with pytest.raises(CaptureStopped, match=f"HTTP {status}"):
+        await collect(
+            job,
+            Scope.PARTICIPANTS,
+            1,
+            seal=seal,
+            mode=Mode.PILOT,
+            transport=httpx.MockTransport(serve),
+            pause=no_wait,
+        )
 
-    outcome = "capture continued"
-    try:
-        await collect(job, Scope.VOLUME, 1, transport=transport, pause=no_wait)
-    except CaptureStopped as stopped:
-        outcome = str(stopped)
+    # Assert
+    with sqlite3.connect(job.folder / "requests.sqlite3") as db:
+        assert (db.execute("SELECT COUNT(*) FROM attempts").fetchone(), hosts) == (
+            (1,),
+            ["data-api.polymarket.com"],
+        )
 
-    assert (outcome, hosts) == ("cumulative request cap exhausted", ["data-api.polymarket.com"])
 
-
-async def test_wallet_scope_caps_each_history_and_uses_the_study_end(tmp_path: Path) -> None:
-    job = Study(tmp_path, CONDITION, START, END)
-    record_market(tmp_path, [trade(START, 1), trade(START, 2, wallet=OTHER, size=1999)], [])
+async def test_wallet_scope_caps_each_history_and_uses_the_study_end(
+    job: Study, seal: Seal
+) -> None:
+    # Arrange
+    early, late = trade(START, 1), trade(START + 1, 2, wallet=OTHER, size=1999)
+    participant = httpx.MockTransport(lambda _request: httpx.Response(200, json=page(early, late)))
+    await collect(
+        job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=participant, pause=no_wait
+    )
     requests: list[dict[str, str]] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
         params = dict(request.url.params)
         requests.append(params)
         next_cursor = f"more{params.get('cursor', '')}"
-        return httpx.Response(200, json=page(trade(START, 1), cursor=next_cursor))
+        return httpx.Response(200, json=page(cursor=next_cursor))
 
-    await collect(job, Scope.WALLETS, 10, transport=httpx.MockTransport(serve), pause=no_wait)
+    # Act
+    await collect(
+        job,
+        Scope.WALLETS,
+        10,
+        seal=seal,
+        mode=Mode.CONTINUE,
+        transport=httpx.MockTransport(serve),
+        pause=no_wait,
+    )
 
-    filters = {"user": WALLET, "taker_only": "false", "start": "1", "end": str(END - 1)}
+    # Assert
+    filters = {"taker_only": "false", "start": "1"}
     assert requests == [
-        {**filters, "limit": "1000"},
-        {**filters, "cursor": "more"},
-        {**filters, "cursor": "moremore"},
+        {**filters, "user": wallet, "end": str(second), **pagination}
+        for wallet, second in [(WALLET, START), (OTHER, START + 1)]
+        for pagination in [{"limit": "1000"}, {"cursor": "more"}, {"cursor": "moremore"}]
     ]
 
 
-async def test_wallet_scope_does_not_extend_an_already_longer_walk(tmp_path: Path) -> None:
-    job = Study(tmp_path, CONDITION, START, END)
+async def test_wallet_scope_does_not_extend_an_already_longer_walk(job: Study, seal: Seal) -> None:
+    # Arrange
     evaluated = trade(START, 1)
-    record_market(tmp_path, [evaluated], [])
-    walk = Walk(tmp_path, Query("user", WALLET, end=END - 1))
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200, json=page(evaluated)))
+    await collect(
+        job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=transport, pause=no_wait
+    )
+    walk = Walk(job.folder, Query("user", WALLET, end=START))
     for index in range(4):
         walk.save(page(evaluated, cursor=f"cursor{index}"))
 
-    transport = httpx.MockTransport(lambda _request: httpx.Response(200, json=page()))
-    attempts = await collect(job, Scope.WALLETS, 1, transport=transport, pause=no_wait)
+    # Act
+    attempts = await collect(
+        job, Scope.WALLETS, 1, seal=seal, mode=Mode.CONTINUE, transport=transport, pause=no_wait
+    )
 
-    assert attempts == 0
+    # Assert
+    assert attempts == 1
 
 
 def test_recording_omits_profile_fields(tmp_path: Path) -> None:
@@ -308,26 +366,25 @@ def test_fetch_cli_without_cap_never_creates_capture(tmp_path: Path) -> None:
     )
 
 
-def test_replay_cli_prints_research_disclaimer(tmp_path: Path) -> None:
-    record_market(tmp_path, [], [])
+def test_replay_cli_prints_research_disclaimer(
+    job: Study,
+    seal: Seal,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Arrange
+    monkeypatch.setattr(protocol, "load_merged_seal", lambda: seal)
+    with ledger(job.folder, seal.fingerprint, Mode.PILOT):
+        pass
+    for market in [seal.target, *(entry.market for entry in seal.controls)]:
+        Walk(job.folder, Query("condition", market.condition)).save(page())
+        Walk(job.folder, Query("condition", market.condition, taker_only=True)).save(page())
 
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "scripts.pit455.replay",
-            f"--folder={tmp_path}",
-            f"--condition={CONDITION}",
-            f"--start={START}",
-            f"--end={END}",
-        ],
-        cwd=REPOSITORY,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    # Act
+    _print_report(job)
 
-    assert json.loads(result.stdout)["disclaimer"] == "Suspicious timing is not proof."
+    # Assert
+    assert json.loads(capsys.readouterr().out)["disclaimer"] == "Suspicious timing is not proof."
 
 
 def test_importing_replay_helpers_leaves_process_cli_state_alone() -> None:

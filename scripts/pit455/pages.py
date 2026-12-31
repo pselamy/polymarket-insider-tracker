@@ -9,7 +9,6 @@ from pathlib import Path
 from time import time
 from typing import Literal
 
-from polymarket_insider_tracker.detector.fresh_wallet import DEFAULT_MIN_TRADE_SIZE
 from polymarket_insider_tracker.ingestor.trade_row_v2 import parse_v2_trade_row
 from polymarket_insider_tracker.ingestor.trade_rows import InvalidRow, TradeObservation
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT, V2PageRequest, parse_v2_page
@@ -145,14 +144,16 @@ class Walk:
         return trade.identity, trade
 
 
-def candidate_wallets(rows: list[TradeObservation]) -> list[str]:
-    return sorted(
-        {
-            row.event.wallet_address.lower()
-            for row in rows
-            if row.event.notional_value >= DEFAULT_MIN_TRADE_SIZE
-        }
-    )
+def wallet_anchors(rows: list[TradeObservation]) -> dict[str, TradeObservation]:
+    """Use each wallet's first study fill as its point-in-time history cutoff."""
+    anchors: dict[str, TradeObservation] = {}
+    for row in rows:
+        anchors.setdefault(row.event.wallet_address.lower(), row)
+    return anchors
+
+
+def wallet_query(wallet: str, anchor: TradeObservation) -> Query:
+    return Query("user", wallet, end=anchor.provider_timestamp)
 
 
 def study_trades(walk: Walk, start: int, end: int) -> list[TradeObservation]:

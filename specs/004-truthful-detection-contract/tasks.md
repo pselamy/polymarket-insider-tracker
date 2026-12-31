@@ -437,6 +437,7 @@ each names its task, test file, and evidence receipt.
 
 - [x] Add an offline cursor recording contract and detector replay with invented fixtures under
   [the pre-registration proposal](evidence/455-replay-plan.md).
-- [ ] Owner review of comparison inputs, storage rights, and request budget before capture.
+- [x] Record the December 31 owner approval and its trade-only request envelope in the protocol.
+- [ ] Obtain and commit the comparison catalog and confirm storage rights before capture.
 - [ ] Run and adjudicate the case and controls, then record results and address the linked issues
   in their own scopes.

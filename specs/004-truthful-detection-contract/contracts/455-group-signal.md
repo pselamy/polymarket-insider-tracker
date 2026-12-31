@@ -4,9 +4,8 @@ This proposal serves [#455](https://github.com/pselamy/polymarket-insider-tracke
 “New” means a proxy address whose first observed trade on Polymarket was no more than 48
 hours earlier, under the [replay’s coverage rules](../evidence/455-replay-plan.md). The 48-hour
 limit matches the individual detector’s age horizon for comparison. Missing histories remain
-unknown and are counted separately. Testing this proposal requires a separately approved budget
-for histories below the individual replay’s $1,000 cutoff and a contemporaneous outcome-token
-mapping.
+unknown and are counted separately. Evaluate below-minimum trades only when their address
+histories fit the approved shared budget, and use the sealed outcome-token mapping.
 
 For a binary market, group by condition and directional side. BUY Yes and SELL No point
 toward Yes. BUY No and SELL Yes point toward No. Calculate each newly trading address’s net
@@ -17,11 +16,11 @@ and expose their count. When opposite rows have different prices, netting cash n
 an approximation of direction and should be checked against net exposure in shares.
 
 Evaluate whole-second batches over a sliding **60-minute** window ending at that second,
-including both endpoints. Count at least **10** distinct newly trading addresses with at least
-**$2,500 total positive net notional**, with **no per-address notional minimum**. Sixty minutes
-tests the concentration described in #455. Ten requires a crowd beyond a few repeat traders.
-$2,500 allows ten $250 participants while filtering very small aggregate exposure. These are
-fixed initial research parameters, not measured operating thresholds. Report the first
+including both endpoints, within the study interval. Judge freshness and expiry at the window
+end. Count at least **10** distinct newly trading addresses with at least
+**$2,500 total positive net notional**, with **no per-address notional minimum**. The source in #455 says 43 accounts bet within an hour of being opened. It does
+not put those accounts in a common one-hour window. The window, account count, and notional
+cutoff were drawn from this same case. Cuba alone provides no independent test of the rule. Report the first
 crossing and one episode until the condition clears, then let a later crossing open a new
 episode. Document coverage and apply the comparison limit in the replay plan before considering
 a production threshold.
@@ -36,4 +35,4 @@ control, intent, or access to nonpublic information. Suspicious timing is not pr
 
 The former [SniperDetector](https://github.com/pselamy/polymarket-insider-tracker/pull/255)
 clustered repeated early entries relative to market creation across markets. This rule
-addresses a single directional burst and remains a specification.
+addresses a single directional burst and is evaluated only in the offline replay.
