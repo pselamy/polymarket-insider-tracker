@@ -46,6 +46,7 @@ from polymarket_insider_tracker.ingestor._attempt_budget import (
 from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, MAX_WALK_ROWS
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 from polymarket_insider_tracker.profiler import funding as funding_module
+from tests.hidden_markdown import HIDDEN_ON_GITHUB, hide
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_PATH = REPO_ROOT / "README.md"
@@ -96,6 +97,12 @@ APPROVED_HEADLINE = (
     " and wallet observations."
 )
 README_GOAL = "**Goal: detect informed money before the market moves.**"
+README_STATUS = (
+    "A free, open-source monitor that scores unusually large bets on Polymarket and can alert you"
+    " on Discord or Telegram. For researchers, journalists and traders who want to see the evidence."
+    " Today: a research preview; by default [no alert can fire yet](#what-it-detects)."
+)
+README_OPENING = f"# Polymarket Insider Tracker\n\n{README_GOAL}\n\n{README_STATUS}\n\n"
 PROHIBITED_CLAIMS: tuple[str, ...] = (
     "before the market moves",
     "informed money",
@@ -256,16 +263,9 @@ def _tables_by_heading(markdown_text: str) -> dict[str, list[dict[str, str]]]:
     return tables
 
 
-def _opening_paragraphs(markdown_text: str) -> tuple[Token, Token]:
-    tokens = _parse_markdown(markdown_text)
-    first, second, *_ = (
-        tokens[idx + 1] for idx, token in enumerate(tokens) if token.type == "paragraph_open"
-    )
-    return first, second
-
-
-def _visible_text(paragraph: Token) -> str:
-    return "".join(child.content for child in paragraph.children or [] if child.type == "text")
+def _opens_in_plain_sight(readme_text: str) -> bool:
+    """Whether the page begins with the opening itself, so that nothing can hide it."""
+    return readme_text.startswith(README_OPENING)
 
 
 def _link_targets(paragraph: Token) -> list[str]:
@@ -701,48 +701,51 @@ def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     assert line_three == README_GOAL
 
 
-def test_readme_shows_the_goal_as_its_first_visible_paragraph() -> None:
+def test_readme_opens_with_the_goal_and_the_status_in_plain_sight() -> None:
     # Arrange
     readme_text = _read_text(README_PATH)
 
     # Act
-    first, _ = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert _visible_text(first) == README_GOAL.strip("*")
+    assert shown
 
 
-def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+@pytest.mark.parametrize("way", HIDDEN_ON_GITHUB)
+@pytest.mark.parametrize("line", [README_GOAL, README_STATUS], ids=["goal", "status"])
+def test_the_opening_check_fails_when_github_hides_a_line(line: str, way: str) -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    readme_text = _read_text(README_PATH).replace(line, hide(line, way), 1)
 
     # Act
-    _, second = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert "by default no alert can fire yet" in _visible_text(second)
+    assert not shown
 
 
-def test_readme_status_under_the_goal_links_to_what_it_detects() -> None:
+def test_the_opening_check_fails_when_an_invisible_formula_holds_the_words() -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    words = "Today: a research preview; by default"
+    readme_text = _read_text(README_PATH).replace(words, f"$\\phantom{{{words}}}$", 1)
 
     # Act
-    _, second = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert _link_targets(second) == ["#what-it-detects"]
+    assert not shown
 
 
-def test_opening_paragraphs_leave_out_a_commented_line() -> None:
+def test_the_opening_check_fails_when_the_whole_page_is_folded() -> None:
     # Arrange
-    markdown_text = "# T\n\nGoal\n\n<!-- Status -->\n\nStory\n"
+    readme_text = hide(_read_text(README_PATH), "collapsed block")
 
     # Act
-    opening = [_visible_text(paragraph) for paragraph in _opening_paragraphs(markdown_text)]
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert opening == ["Goal", "Story"]
+    assert not shown
 
 
 def test_pyproject_description_matches_approved_headline() -> None:

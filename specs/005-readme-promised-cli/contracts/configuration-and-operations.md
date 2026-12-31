@@ -161,3 +161,11 @@ tracing claims. The goal and default alert status, capability row, sample text a
 images and Markdown fences keep their README witnesses. Help/version/banner bytes, CLI properties,
 port uniqueness and actual service behavior keep their existing witnesses. The CLI and custom proxy
 migration paths and the Adminer and PostgreSQL migration notes live in [Migration notes](../../../docs/migration-notes.md).
+
+The page must show its opening and both pictures, not only contain them
+([#494](https://github.com/pselamy/polymarket-insider-tracker/issues/494)). The opening check asks
+that the file begins with the title, the goal and the status, word for word, so nothing can stand
+before or around them. It replaces four narrower tests: goal first, status under the goal, status link
+and commented-out line. The picture check asks for a paragraph of its own and allows no HTML besides
+the folded text copy of the sample. `tests/hidden_markdown.py` lists the ways GitHub hides content;
+each one has a failing example for the goal, the status and both pictures.
