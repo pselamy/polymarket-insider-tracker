@@ -60,11 +60,17 @@ class Query:
         )
 
 
-def _trade_fields(raw: object) -> dict[str, object]:
+def _trade_fields(raw: object) -> dict[str, object] | None:
     row = string_keyed(raw)
     if row is None:
-        raise ValueError("invalid trade row")
-    return {key: row[key] for key in TRADE_FIELDS if key in row}
+        return None
+    return {key: row[key] for key in TRADE_FIELDS if isinstance(row.get(key), (str, int, float))}
+
+
+@dataclass(frozen=True)
+class TradeRows:
+    valid: dict[str, TradeObservation]
+    malformed: int
 
 
 @dataclass
@@ -85,6 +91,8 @@ class Walk:
             raise ValueError("page after end of cursor walk")
         request = V2PageRequest(self.query.taker_only, 0, self.query.end, self.cursor)
         page = parse_v2_page(request, body, received_at=0)
+        if len(page.rows) > V2_PAGE_LIMIT:
+            raise ValueError("recorded page exceeds the trade row limit")
         cursor = page.pagination.next_cursor
         rows = [_trade_fields(row) for row in page.rows]
         self._remember_cursor(cursor)
@@ -127,21 +135,38 @@ class Walk:
         self._accept(record.get("body"))
 
     def trades(self) -> dict[str, TradeObservation]:
-        """Parse and deduplicate through the same trade identity as live ingestion."""
-        now = int(time())
-        return dict(self._trade(raw, now) for raw in self.rows)
+        return self.trade_rows().valid
 
-    def _trade(self, raw: object, now: int) -> tuple[str, TradeObservation]:
+    def trade_rows(self) -> TradeRows:
+        """Use live trade identity and count malformed observations before deduplication."""
+        now = int(time())
+        valid: dict[str, TradeObservation] = {}
+        malformed = 0
+        for raw in self.rows:
+            trade = self._trade(raw, now)
+            if trade is None:
+                malformed += 1
+            else:
+                valid[trade.identity] = trade
+        return TradeRows(valid, malformed)
+
+    def _trade(self, raw: object, now: int) -> TradeObservation | None:
         trade = parse_v2_trade_row(raw, now=now)
         if isinstance(trade, InvalidRow):
-            raise ValueError(f"invalid trade in recorded page: {trade.field}")
-        hex_id(trade.event.wallet_address, 40)
-        condition = hex_id(trade.event.market_id, 64)
+            return None
+        try:
+            hex_id(trade.event.wallet_address, 40)
+            condition = hex_id(trade.event.market_id, 64)
+        except ValueError:
+            return None
+        self._check_scope(trade, condition)
+        return trade
+
+    def _check_scope(self, trade: TradeObservation, condition: str) -> None:
         if self.query.kind == "condition" and condition != self.query.value:
             raise ValueError("recorded trade belongs to a different condition")
         if self.query.kind == "user" and trade.provider_timestamp > self.query.end:
             raise ValueError("recorded trade exceeds the user query cutoff")
-        return trade.identity, trade
 
 
 def wallet_anchors(rows: list[TradeObservation]) -> dict[str, TradeObservation]:
@@ -156,8 +181,8 @@ def wallet_query(wallet: str, anchor: TradeObservation) -> Query:
     return Query("user", wallet, end=anchor.provider_timestamp)
 
 
-def study_trades(walk: Walk, start: int, end: int) -> list[TradeObservation]:
+def study_trades(trades: TradeRows, start: int, end: int) -> list[TradeObservation]:
     return sorted(
-        (row for row in walk.trades().values() if start <= row.provider_timestamp < end),
+        (row for row in trades.valid.values() if start <= row.provider_timestamp < end),
         key=lambda row: (row.provider_timestamp, row.identity),
     )

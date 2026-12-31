@@ -8,8 +8,6 @@ import re
 import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -23,7 +21,17 @@ if TYPE_CHECKING:
 APPROVAL = (
     "https://github.com/pselamy/polymarket-insider-tracker/issues/455#issuecomment-8239268863"
 )
+CATALOG_APPROVAL: str | None = None
+CATALOG_TAG_ID: int | None = None
+PARTIAL_REPLAY_APPROVAL: str | None = None
 MAX_ATTEMPTS = 300
+CATALOG_LIMIT = 5
+CATALOG_PAGE_SIZE = 100
+CATALOG_URL = "https://gamma-api.polymarket.com/events/keyset"
+CONTROL_DRAW = "PIT #455 comparison market draw v1:"
+WALLET_DRAW = "PIT #455 wallet history order v1:"
+TARGET_QUESTION = "US strike on Cuba by December 31?"
+COMPARISON_LABEL = "comparison"
 PILOT_LIMIT = 2
 WALLET_PAGE_LIMIT = 3
 WALLET_MAX_AGE_SECONDS = int(DEFAULT_MAX_AGE_HOURS * 3600)
@@ -46,10 +54,8 @@ class Market:
     condition: str
     question: str
     event_slug: str
-    protocol_version: str
-    us_cuba_related: bool
+    topic_tag_id: int
     deadline: int
-    turnover: Fraction
     yes_token: str
     no_token: str
 
@@ -66,55 +72,59 @@ class Seal:
     controls: tuple[Selection, ...]
     fingerprint: str
 
+    @property
+    def markets(self) -> tuple[Market, ...]:
+        return (self.target, *(row.market for row in self.controls))
+
     def authorize(self, study: Study) -> None:
-        conditions = {self.target.condition, *(row.market.condition for row in self.controls)}
+        conditions = {row.condition for row in self.markets}
         if (study.start, study.end) != (START, END) or study.condition not in conditions:
             raise ValueError("use a sealed condition and the registered study interval")
 
 
-def _text(record: dict[str, object], key: str) -> str:
+def required_text(record: dict[str, object], key: str) -> str:
     value = record.get(key)
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"market seal requires {key}")
     return value
 
 
-def _positive_number(record: dict[str, object], key: str) -> Fraction:
-    value = Decimal(_text(record, key))
-    if not value.is_finite() or value <= 0:
-        raise ValueError(f"market seal requires positive {key}")
-    return Fraction(value)
-
-
 def _token(record: dict[str, object], key: str) -> str:
-    token = _text(record, key)
+    token = required_text(record, key)
     if re.fullmatch(r"[1-9][0-9]{0,77}", token) is None:
         raise ValueError("market seal requires numeric outcome tokens")
     return token
 
 
-def _market(raw: object) -> Market:
-    row = string_keyed(raw)
-    if row is None:
-        raise ValueError("market seal requires market records")
-    deadline = datetime.fromisoformat(_text(row, "deadline_utc"))
+def _deadline(row: dict[str, object]) -> int:
+    deadline = datetime.fromisoformat(required_text(row, "deadline_utc"))
     if deadline.tzinfo is None:
         raise ValueError("market seal requires a timezone on deadlines")
+    return int(deadline.timestamp())
+
+
+def _market_identity(row: dict[str, object]) -> tuple[int, str, str]:
+    version = required_text(row, "protocol_version")
+    tag = row.get("topic_tag_id")
+    if version not in {"v1", "v2"} or type(tag) is not int or tag <= 0:
+        raise ValueError("market seal requires a protocol version and numeric topic tag")
     yes, no = _token(row, "yes_token"), _token(row, "no_token")
     if yes == no:
         raise ValueError("market seal requires distinct Yes and No tokens")
-    version = _text(row, "protocol_version")
-    related = row.get("us_cuba_related")
-    if version not in {"v1", "v2"} or not isinstance(related, bool):
-        raise ValueError("market seal requires a protocol version and US–Cuba classification")
+    return tag, yes, no
+
+
+def parse_market(raw: object) -> Market:
+    row = string_keyed(raw)
+    if row is None:
+        raise ValueError("market seal requires market records")
+    tag, yes, no = _market_identity(row)
     return Market(
-        hex_id(_text(row, "condition_id"), 64),
-        _text(row, "question"),
-        _text(row, "event_slug").casefold(),
-        version,
-        related,
-        int(deadline.timestamp()),
-        _positive_number(row, "turnover_usd"),
+        hex_id(required_text(row, "condition_id"), 64),
+        required_text(row, "question"),
+        required_text(row, "event_slug").casefold(),
+        tag,
+        _deadline(row),
         yes,
         no,
     )
@@ -122,71 +132,57 @@ def _market(raw: object) -> Market:
 
 def eligible_market(target: Market, candidate: Market) -> bool:
     subject = f"{candidate.question} {candidate.event_slug}".casefold()
-    cuba = re.search(r"\bcuba(?:n)?\b", subject)
+    cuba = re.search(r"\b(?:cuba(?:n)?|havana)\b", subject)
     return (
-        candidate.condition != target.condition
-        and candidate.event_slug != target.event_slug
-        and candidate.protocol_version == target.protocol_version
-        and not candidate.us_cuba_related
+        candidate.event_slug != target.event_slug
+        and candidate.topic_tag_id == target.topic_tag_id
         and cuba is None
         and abs(candidate.deadline - target.deadline) <= DAY_SECONDS
-        and target.turnover / 2 <= candidate.turnover <= target.turnover * 2
     )
 
 
-def _distance(target: Market, candidate: Market) -> tuple[Fraction, str]:
-    ratio = candidate.turnover / target.turnover
-    return max(ratio, 1 / ratio), candidate.condition
+def draw_key(phrase: str, identifier: str) -> tuple[str, str]:
+    return hashlib.sha256(f"{phrase}{identifier}".encode()).hexdigest(), identifier
 
 
-def _choose(target: Market, candidates: list[Market]) -> tuple[Market, ...]:
-    if len({row.condition for row in candidates}) != len(candidates):
+def choose_controls(target: Market, candidates: list[Market]) -> tuple[Market, ...]:
+    conditions = {target.condition, *(row.condition for row in candidates)}
+    if len(conditions) != len(candidates) + 1:
         raise ValueError("duplicate candidate in market seal")
-    eligible = (row for row in candidates if eligible_market(target, row))
-    return tuple(sorted(eligible, key=lambda row: _distance(target, row))[:CONTROL_COUNT])
+    eligible = filter(lambda row: eligible_market(target, row), candidates)
+    events: dict[str, Market] = {}
+    for market in sorted(eligible, key=lambda row: draw_key(CONTROL_DRAW, row.condition)):
+        events.setdefault(market.event_slug, market)
+    return tuple(events.values())[:CONTROL_COUNT]
 
 
-def _list(document: dict[str, object], key: str) -> list[object]:
+def required_list(document: dict[str, object], key: str) -> list[object]:
     values = object_list(document.get(key))
     if values is None:
         raise ValueError(f"market seal requires a {key} list")
     return values
 
 
-def _selection(raw: object) -> tuple[str, str]:
-    entry = string_keyed(raw)
-    if entry is None:
-        raise ValueError("market seal requires control records")
-    label = _text(entry, "label")
-    if label not in {"no_identified_event", "independent_event", "insufficient_evidence"}:
-        raise ValueError("market seal requires a blinded event label")
-    return hex_id(_text(entry, "condition_id"), 64), label
-
-
 def parse_seal(content: bytes) -> Seal:
     document = string_keyed(json.loads(content))
     if document is None or document.get("target") is None:
         raise ValueError("the market catalog is still pending")
-    _text(document, "snapshot_provenance")
-    if document.get("as_of_utc") != datetime.fromtimestamp(START, UTC).isoformat():
-        raise ValueError("market seal requires the registered turnover snapshot")
-    target = _market(document["target"])
-    if not target.us_cuba_related:
-        raise ValueError("market seal must classify the Cuba target as US–Cuba related")
+    required_text(document, "catalog_provenance")
+    target = parse_market(document["target"])
+    if target.question.casefold() != TARGET_QUESTION.casefold():
+        raise ValueError("market seal must identify the registered Cuba target question")
     controls = _controls(document, target)
     return Seal(target, controls, hashlib.sha256(content).hexdigest())
 
 
 def _controls(document: dict[str, object], target: Market) -> tuple[Selection, ...]:
-    markets = _choose(target, [_market(raw) for raw in _list(document, "candidates")])
-    labels = [_selection(raw) for raw in _list(document, "controls")]
-    if len(markets) != CONTROL_COUNT or [row.condition for row in markets] != [
-        a for a, _ in labels
-    ]:
-        raise ValueError("market seal must name exactly the five eligible controls in ranked order")
-    return tuple(
-        Selection(market, label) for market, (_, label) in zip(markets, labels, strict=True)
+    markets = choose_controls(
+        target, [parse_market(raw) for raw in required_list(document, "candidates")]
     )
+    ids = required_list(document, "controls")
+    if len(markets) != CONTROL_COUNT or [row.condition for row in markets] != ids:
+        raise ValueError("market seal must name exactly the five eligible controls in ranked order")
+    return tuple(Selection(market, COMPARISON_LABEL) for market in markets)
 
 
 def load_merged_seal() -> Seal:

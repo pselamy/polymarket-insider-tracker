@@ -6,7 +6,6 @@ import subprocess
 from dataclasses import replace
 from datetime import timedelta
 from email.utils import formatdate
-from fractions import Fraction
 from typing import TYPE_CHECKING
 
 import httpx
@@ -350,19 +349,16 @@ def test_strike_band_edges(offset: int) -> None:
     assert period(second) == expected
 
 
-def test_seal_excludes_other_cuba_questions_and_breaks_ties_by_condition(
+def test_seal_excludes_cuba_and_other_markets_from_the_same_event(
     catalog: dict[str, object],
-    candidates: list[dict[str, str | bool]],
+    candidates: list[dict[str, str | int]],
 ) -> None:
     # Arrange
-    closest_sibling = {
-        **candidates[0],
-        "condition_id": "0x" + "0" * 64,
-        "question": "US strikes Havana again?",
-        "us_cuba_related": True,
-    }
-    catalog["candidates"] = [closest_sibling, *reversed(candidates)]
-    expected = tuple(f"0x{i:064x}" for i in range(1, 6))
+    cuba = {**candidates[0], "condition_id": f"0x{0:064x}", "question": "US strikes Havana again?"}
+    sibling = {**candidates[0], "condition_id": f"0x{6:064x}"}
+    catalog["candidates"] = [cuba, sibling, *reversed(candidates)]
+    expected = tuple(f"0x{i:064x}" for i in (6, 5, 2, 3, 4))
+    catalog["controls"] = list(expected)
 
     # Act
     result = parse_seal(json.dumps(catalog).encode())
@@ -372,27 +368,25 @@ def test_seal_excludes_other_cuba_questions_and_breaks_ties_by_condition(
 
 
 @pytest.mark.parametrize(
-    ("question", "deadline_offset", "turnover", "eligible"),
+    ("question", "deadline_offset", "tag", "eligible"),
     [
-        ("Candidate", 86_400, 1_000, True),
-        ("Candidate", -86_400, 1_000, True),
-        ("Candidate", 86_401, 1_000, False),
-        ("Candidate", 0, 499, False),
-        ("Candidate", 0, 500, True),
-        ("Candidate", 0, 2_000, True),
-        ("Candidate", 0, 2_001, False),
-        ("Cuban military action?", 0, 1_000, False),
+        ("Candidate", 86_400, 123, True),
+        ("Candidate", -86_400, 123, True),
+        ("Candidate", 86_401, 123, False),
+        ("Candidate", -86_401, 123, False),
+        ("Candidate", 0, 124, False),
+        ("Cuban military action?", 0, 123, False),
     ],
 )
-def test_matching_uses_the_registered_turnover_and_deadline_bands(
-    seal: Seal, question: str, deadline_offset: int, turnover: int, eligible: bool
+def test_matching_uses_the_registered_topic_and_deadline_bands(
+    seal: Seal, question: str, deadline_offset: int, tag: int, eligible: bool
 ) -> None:
     # Arrange
     candidate = replace(
         seal.controls[0].market,
         question=question,
         deadline=seal.target.deadline + deadline_offset,
-        turnover=Fraction(turnover),
+        topic_tag_id=tag,
     )
 
     # Act / Assert

@@ -16,7 +16,7 @@ from polymarket_insider_tracker.detector.scorer import (
     quantize_score_value,
 )
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
-from scripts.pit455.pages import Query, Walk, study_trades, wallet_anchors, wallet_query
+from scripts.pit455.pages import Query, TradeRows, Walk, study_trades, wallet_anchors, wallet_query
 from scripts.pit455.protocol import DAY_SECONDS, WALLET_MAX_AGE_SECONDS
 from scripts.spec004_evidence.real_scoring import UNKNOWN_AGE_CONFIDENCE, two_group_score
 
@@ -42,16 +42,23 @@ class MarketVolume:
 
     @classmethod
     def from_walk(cls, walk: Walk) -> MarketVolume:
+        return cls.from_trades(walk.trade_rows())
+
+    @classmethod
+    def from_trades(cls, trades: TradeRows) -> MarketVolume:
         timestamps: list[int] = []
         totals = [Decimal(0)]
-        for row in sorted(walk.trades().values(), key=lambda row: row.provider_timestamp):
+        for row in sorted(trades.valid.values(), key=lambda row: row.provider_timestamp):
             timestamps.append(row.provider_timestamp)
             totals.append(totals[-1] + row.event.notional_value)
         return cls(timestamps, totals)
 
     def before(self, second: int) -> Decimal:
-        start = bisect_left(self.timestamps, second - DAY_SECONDS)
-        end = bisect_left(self.timestamps, second)
+        return self.between(second - DAY_SECONDS, second)
+
+    def between(self, first: int, last: int) -> Decimal:
+        start = bisect_left(self.timestamps, first)
+        end = bisect_left(self.timestamps, last)
         return self.totals[end] - self.totals[start]
 
 
@@ -61,15 +68,23 @@ class WalletHistory:
     walk: Walk
 
     @cached_property
+    def trades(self) -> TradeRows:
+        return self.walk.trade_rows()
+
+    @cached_property
     def matching_trades(self) -> dict[str, TradeObservation]:
         return {
             key: row
-            for key, row in self.walk.trades().items()
+            for key, row in self.trades.valid.items()
             if row.event.wallet_address.lower() == self.address
         }
 
     def anchor_age(self, anchor: TradeObservation) -> int | None:
-        if not self.walk.complete or anchor.identity not in self.matching_trades:
+        if (
+            not self.walk.complete
+            or self.trades.malformed
+            or anchor.identity not in self.matching_trades
+        ):
             return None
         return anchor.provider_timestamp - self.first_second
 
@@ -121,34 +136,63 @@ def _wallet_eligible(row: TradeObservation, age: int | None) -> bool:
     )
 
 
-def _first_trade(folder: Path, wallet: str, anchor: TradeObservation) -> int | None:
+@dataclass(frozen=True)
+class WalletEvidence:
+    first_second: int | None
+    malformed_rows: int
+
+
+def _wallet_evidence(folder: Path, wallet: str, anchor: TradeObservation) -> WalletEvidence:
     walk = Walk(folder, wallet_query(wallet, anchor)).load()
-    age = WalletHistory(wallet, walk).anchor_age(anchor)
-    return None if age is None else anchor.provider_timestamp - age
+    history = WalletHistory(wallet, walk)
+    age = history.anchor_age(anchor)
+    first = None if age is None else anchor.provider_timestamp - age
+    return WalletEvidence(first, history.trades.malformed)
+
+
+@dataclass(frozen=True)
+class MarketReplay:
+    rows: list[Assessment]
+    turnover: Decimal
+    malformed_participants: int
+    malformed_takers: int
+    malformed_wallet_rows: int
 
 
 async def replay(folder: Path, condition: str, start: int, end: int) -> list[Assessment]:
+    return (await replay_market(folder, condition, start, end)).rows
+
+
+async def replay_market(folder: Path, condition: str, start: int, end: int) -> MarketReplay:
     participants = Walk(folder, Query("condition", condition)).load()
     takers = Walk(folder, Query("condition", condition, taker_only=True)).load()
     if not participants.complete or not takers.complete:
         raise ValueError("replay requires both complete market walks")
-    rows = study_trades(participants, start, end)
-    volume = MarketVolume.from_walk(takers)
-    first_trades = {
-        wallet: _first_trade(folder, wallet, anchor)
+    participant_trades, taker_trades = participants.trade_rows(), takers.trade_rows()
+    rows = study_trades(participant_trades, start, end)
+    volume = MarketVolume.from_trades(taker_trades)
+    histories = {
+        wallet: _wallet_evidence(folder, wallet, anchor)
         for wallet, anchor in wallet_anchors(rows).items()
     }
     scoring = ReplayScoring()
-    return [await _evaluate(row, first_trades, volume, scoring) for row in rows]
+    assessments = [await _evaluate(row, histories, volume, scoring) for row in rows]
+    return MarketReplay(
+        assessments,
+        volume.between(start, end),
+        participant_trades.malformed,
+        taker_trades.malformed,
+        sum(history.malformed_rows for history in histories.values()),
+    )
 
 
 async def _evaluate(
     row: TradeObservation,
-    first_trades: dict[str, int | None],
+    histories: dict[str, WalletEvidence],
     volume: MarketVolume,
     scoring: ReplayScoring,
 ) -> Assessment:
-    first = first_trades[row.event.wallet_address.lower()]
+    first = histories[row.event.wallet_address.lower()].first_second
     age = None if first is None else row.provider_timestamp - first
     return await scoring.assess(row, volume.before(row.provider_timestamp), age)
 
@@ -156,18 +200,17 @@ async def _evaluate(
 def publish_study(job: Study) -> None:
     import asyncio
     import json
-    import logging
 
     from polymarket_insider_tracker.ingestor.v2_page import V2SourceError
     from scripts.pit455.budget import CaptureStopped, Mode, ledger
     from scripts.pit455.protocol import load_merged_seal
     from scripts.pit455.report import study_report
 
-    logging.getLogger("polymarket_insider_tracker").setLevel(logging.ERROR)
     try:
         seal = load_merged_seal()
-        with ledger(job.folder, seal.fingerprint, Mode.ESTIMATE):
+        with ledger(job.folder, seal.fingerprint, Mode.ESTIMATE) as budget:
             report = asyncio.run(study_report(job, seal))
+            report["collection_attempts_used"] = budget.used()
         print(json.dumps(report))
     except OSError as exc:
         raise ValueError(f"could not read capture: {type(exc).__name__}") from None
@@ -176,10 +219,13 @@ def publish_study(job: Study) -> None:
 
 
 def main() -> None:
+    import logging
+
     from absl import flags
 
     from scripts.pit455 import cli
 
+    logging.getLogger("polymarket_insider_tracker").setLevel(logging.ERROR)
     settings = cli.StudyFlags.define()
     flags.adopt_module_key_flags(cli)
     cli.run(settings, publish_study)

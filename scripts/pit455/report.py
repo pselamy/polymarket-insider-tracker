@@ -10,8 +10,15 @@ from typing import TYPE_CHECKING
 
 from polymarket_insider_tracker.detector.scorer import DEFAULT_ALERT_THRESHOLD, quantize_score_value
 from scripts.pit455 import group
-from scripts.pit455.protocol import CONTROL_COUNT, STRIKE, STRIKE_SOURCE, UNCERTAINTY, period
-from scripts.pit455.replay import DISCLAIMER, Assessment, replay
+from scripts.pit455.protocol import (
+    COMPARISON_LABEL,
+    CONTROL_COUNT,
+    STRIKE,
+    STRIKE_SOURCE,
+    UNCERTAINTY,
+    period,
+)
+from scripts.pit455.replay import DISCLAIMER, Assessment, replay_market
 
 if TYPE_CHECKING:
     from scripts.pit455.cli import Study
@@ -96,6 +103,12 @@ class Coverage:
             sum(row.age is None for row in rows),
         )
 
+    def rates(self, count: int) -> dict[str, float | None]:
+        return {
+            "per_1000_trades": round(1000 * count / self.trades, 6) if self.trades else None,
+            "per_account": round(count / self.accounts, 6) if self.accounts else None,
+        }
+
     def counts(self, matches: list[Assessment]) -> dict[str, int]:
         return {
             "flagged_accounts": len({_address(row) for row in matches}),
@@ -107,6 +120,7 @@ class Coverage:
     def totals(self) -> dict[str, int]:
         return {
             "accounts": self.accounts,
+            "known_age_accounts": self.accounts - self.unknown_age_accounts,
             "trades": self.trades,
             "unknown_age_accounts": self.unknown_age_accounts,
             "unknown_age_trades": self.unknown_age_trades,
@@ -173,17 +187,44 @@ class PeriodReport:
     def summary(self) -> dict[str, object]:
         accounts = _accounts(self.rows)
         coverage = Coverage.from_rows(self.rows, accounts)
+        at_threshold = _thresholds(self.rows, coverage)
+        near_misses = _near_misses(self.rows, accounts, coverage)
         return {
             "coverage": coverage.totals(),
             "ranked_accounts": _ranked(accounts),
-            "at_threshold": _thresholds(self.rows, coverage),
-            "near_misses": _near_misses(self.rows, accounts, coverage),
+            "at_threshold": at_threshold,
+            "near_misses": near_misses,
+            "rates": self._rates(coverage, at_threshold, near_misses),
             "group": {
                 "yes_episodes": self.group_episodes["yes"],
                 "no_episodes": self.group_episodes["no"],
                 "unmapped_trades": sum(not group.mapped(row, self.market) for row in self.rows),
                 "unknown_age_accounts": coverage.unknown_age_accounts,
                 "unknown_age_trades": coverage.unknown_age_trades,
+            },
+        }
+
+    def _rates(
+        self,
+        coverage: Coverage,
+        thresholds: dict[str, dict[str, dict[str, int]]],
+        near: dict[str, dict[str, int]],
+    ) -> dict[str, object]:
+        return {
+            "at_threshold": {
+                threshold: {
+                    posture: coverage.rates(counts["flagged_trades"])
+                    for posture, counts in postures.items()
+                }
+                for threshold, postures in thresholds.items()
+            },
+            "near_misses": {
+                posture: coverage.rates(counts["near_miss_trades"])
+                for posture, counts in near.items()
+            },
+            "group_episodes": {
+                direction: coverage.rates(self.group_episodes[direction])
+                for direction in ("yes", "no")
             },
         }
 
@@ -195,6 +236,10 @@ class MarketReport:
     rows: list[Assessment]
     market: Market
     end: int
+    turnover: Decimal = Decimal(0)
+    malformed_participants: int = 0
+    malformed_takers: int = 0
+    malformed_wallet_rows: int = 0
 
     @cached_property
     def periods(self) -> dict[str, PeriodReport]:
@@ -213,6 +258,10 @@ class MarketReport:
         return {
             "market": self.name,
             "classification": self.label,
+            "observed_turnover_usd": str(self.turnover),
+            "malformed_participant_rows": self.malformed_participants,
+            "malformed_taker_rows": self.malformed_takers,
+            "malformed_wallet_rows": self.malformed_wallet_rows,
             "periods": {name: section.summary() for name, section in self.periods.items()},
         }
 
@@ -224,6 +273,7 @@ class ControlEvidence:
     group_flag: bool
     unknown_age: bool
     incomplete_group: bool
+    incomplete_market: bool
 
     @classmethod
     def from_report(cls, control: MarketReport) -> ControlEvidence:
@@ -235,39 +285,74 @@ class ControlEvidence:
             bool(control.periods["all"].group_episodes),
             unknown,
             unknown or unmapped,
+            control.malformed_participants + control.malformed_takers > 0,
         )
 
 
 def comparison_decision(controls: list[MarketReport]) -> dict[str, object]:
-    if len(controls) != CONTROL_COUNT or any(c.label != "no_identified_event" for c in controls):
+    if len(controls) != CONTROL_COUNT or any(c.label != COMPARISON_LABEL for c in controls):
         return {"status": "insufficient_controls"}
     return _nuisance_counts([ControlEvidence.from_report(report) for report in controls])
+
+
+@dataclass(frozen=True)
+class ComparisonCoverage:
+    market_gaps: int
+    wallet_gaps: int
+    group_gaps: int
+
+    @classmethod
+    def from_controls(cls, controls: list[ControlEvidence]) -> ComparisonCoverage:
+        return cls(
+            sum(control.incomplete_market for control in controls),
+            sum(control.unknown_age for control in controls),
+            sum(control.incomplete_group for control in controls),
+        )
 
 
 def _nuisance_counts(controls: list[ControlEvidence]) -> dict[str, object]:
     baseline = sum(control.default_flag for control in controls)
     proxy = sum(control.proxy_flag for control in controls)
     episodes = sum(control.group_flag for control in controls)
+    gaps = ComparisonCoverage.from_controls(controls)
     return {
-        "status": "complete_market_walks",
-        "control_markets": CONTROL_COUNT,
-        "controls_with_unknown_age_accounts": sum(control.unknown_age for control in controls),
-        "controls_with_incomplete_group_inputs": sum(
-            control.incomplete_group for control in controls
+        "status": (
+            "partial_inputs" if gaps.market_gaps + gaps.group_gaps else "complete_market_walks"
         ),
+        "control_markets": CONTROL_COUNT,
+        "controls_with_unknown_age_accounts": gaps.wallet_gaps,
+        "controls_with_incomplete_group_inputs": gaps.group_gaps,
         "default_research_flagged_controls": baseline,
         "wallet_proxy_research_flagged_controls": proxy,
         "group_flagged_controls": episodes,
         "nuisance_limit": NUISANCE_LIMIT,
-        "default_research_exceeds_limit": baseline >= NUISANCE_LIMIT,
-        "wallet_proxy_exceeds_limit_on_known_histories": proxy >= NUISANCE_LIMIT,
-        "group_exceeds_limit_on_observed_inputs": episodes >= NUISANCE_LIMIT,
+        "default_research_exceeds_limit": _decision_value(baseline, gaps.market_gaps),
+        "wallet_proxy_exceeds_limit_on_known_histories": _decision_value(
+            proxy, gaps.market_gaps + gaps.wallet_gaps
+        ),
+        "group_exceeds_limit_on_observed_inputs": _decision_value(
+            episodes, gaps.market_gaps + gaps.group_gaps
+        ),
     }
 
 
+def _decision_value(count: int, incomplete: int) -> bool | None:
+    return None if incomplete else count >= NUISANCE_LIMIT
+
+
 async def _market_report(job: Study, market: Market, name: str, label: str) -> MarketReport:
-    rows = await replay(job.folder, market.condition, job.start, job.end)
-    return MarketReport(name, label, rows, market, job.end)
+    observed = await replay_market(job.folder, market.condition, job.start, job.end)
+    return MarketReport(
+        name,
+        label,
+        observed.rows,
+        market,
+        job.end,
+        observed.turnover,
+        observed.malformed_participants,
+        observed.malformed_takers,
+        observed.malformed_wallet_rows,
+    )
 
 
 async def study_report(job: Study, seal: Seal) -> dict[str, object]:
@@ -279,6 +364,17 @@ async def study_report(job: Study, seal: Seal) -> dict[str, object]:
     ]
     return {
         "disclaimer": DISCLAIMER,
+        "score_ceilings": {"default": str(DEFAULT_RESEARCH), "wallet_proxy": str(WALLET_RESEARCH)},
+        "production_threshold_note": (
+            f"The production threshold of {THRESHOLDS[-1]} cannot be reached in this replay."
+        ),
+        "comparison_caveat": (
+            "Market size can vary. Rates use observed participant fills and accounts. "
+            "The mechanically drawn comparisons have no independent event labels."
+        ),
+        "wallet_coverage_caveat": (
+            "Wallet and group figures describe observed inputs. Partial histories cannot establish absence."
+        ),
         "group_caveat": group.GROUP_CAVEAT,
         "strike_reference_utc": STRIKE.isoformat(),
         "strike_uncertainty_minutes_each_side": int(UNCERTAINTY.total_seconds()) // 60,

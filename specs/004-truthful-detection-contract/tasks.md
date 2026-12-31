@@ -438,6 +438,8 @@ each names its task, test file, and evidence receipt.
 - [x] Add an offline cursor recording contract and detector replay with invented fixtures under
   [the pre-registration proposal](evidence/455-replay-plan.md).
 - [x] Record the December 31 owner approval and its trade-only request envelope in the protocol.
-- [ ] Obtain and commit the comparison catalog and confirm storage rights before capture.
+- [ ] Record separate owner approval for the shared catalog budget and the target topic tag.
+- [ ] Confirm provider collection and retention permission, then obtain and commit the comparison seal.
+- [ ] If the pilot estimate exceeds 300 attempts, record approval for the fixed partial wallet run.
 - [ ] Run and adjudicate the case and controls, then record results and address the linked issues
   in their own scopes.

@@ -39,40 +39,45 @@ the on-chain detector or establish anyone's account creation time.
 
 ## Comparison seal and catalog decision
 
-Use a catalog frozen as of the start of the study window. The catalog curator applies the nominal
-market rules without exposure to replay outcomes. The candidate universe is other binary markets
-on whether a named state carries out a kinetic military action by a fixed deadline. Exclude every
-other US–Cuba market and any sibling from the target's event. Require the same protocol version,
-prior-24-hour USD turnover between 0.5× and 2× the target's and a scheduled deadline within
-24 hours of the target's. Select the five nearest by absolute log turnover ratio and break ties
-by ascending lowercase condition ID. Before reading any trades, commit the source provenance,
-target, candidate set and ordered five selections in the [market seal][seal]. Record each
-condition ID, question, event slug, protocol version, US–Cuba classification, deadline in UTC,
-turnover as a decimal string and the Yes/No token mapping. Each selected entry also includes its condition ID and one
-of three blinded labels. An independent reviewer using timestamped public sources, blinded to
-scores and trade data, labels each control `no_identified_event`, `independent_event`, or
-`insufficient_evidence`. Keep all labels even when they prevent the five-market nuisance
-comparison. Use the same calendar observation window and replay method for every market.
+Freeze a projected catalog before the first trade request. The study target is the question
+“US strike on Cuba by December 31?” from #455. Use a single numeric topic tag shared with
+that target. The owner must record the tag ID and its provenance in the approval before the
+list request. This is the one topic judgment. Prefer the already proposed Geopolitics tag
+if independently established for the target. A matching market has a UTC scheduled end
+within 24 hours of the target, inclusive, and distinct Yes/No outcome identifiers. Exclude
+the target's event and any market whose question or event slug contains the whole words
+Cuba, Cuban or Havana, case-insensitively. This deliberately excludes all such references.
+Aliases absent from those fields cannot be detected by the rule.
 
-**Can the current approval supply the catalog? No.** The [documented trades feed][trade API] is
-a cursor walk over fills. It does not expose a complete candidate universe, questions, scheduled
-deadlines, or historical catalog turnover. A condition walk already requires its ID. Reading
-unfiltered trades to discover IDs would read study data before sealing and still leave fields
-missing. The repository's [Gamma receipt][gamma receipt] documents field shape from a separate
-December 18 sample. It has no usable December 21 snapshot. A current rolling turnover field from
-Gamma also cannot reproduce that snapshot.
+Sort by the hexadecimal SHA-256 digest of the UTF-8 bytes of
+`PIT #455 comparison market draw v1:` followed immediately by the lowercase condition ID.
+Break a digest tie by condition ID. Keep the first market per event slug, then the first
+five distinct events. Derive the designation `comparison` mechanically. No event or outcome
+is adjudicated, so comparison flags describe nuisance frequency in this sample, without an
+estimate of false alarms against externally verified negatives. A current list can differ
+from the universe that existed at the start of the study. The draw needs no turnover archive.
+Markets may be very different sizes. Report observed USD turnover from deduplicated taker
+trades after the draw, plus counts per 1,000 participant fills and per account, alongside
+plain counts and denominators.
 
-**Separate yes-or-no request for market metadata.** Allow one anonymous GET attempt to
-`gamma-api.polymarket.com/events/keyset` with
-`limit=100&order=id&ascending=true&tag_slug=geopolitics&closed=any&end_date_min=2026-12-30T00:00:00Z&end_date_max=2027-01-02T00:00:00Z&version=v1&version=v2`,
-without retries, redirects, or cursor follow-up. Read event identity and nested-market condition
-IDs, questions, scheduled dates, protocol and Yes/No token mapping. A fixed projection drops
-lifecycle state, results, current and cumulative turnover, prices and other trading fields before a
-chooser sees the list. The chooser receives the projection sorted by condition ID and independently
-archived turnover for the registered snapshot. Stop if the page is incomplete, the target or five
-controls cannot be identified, or the pre-window archive cannot establish turnover and catalog
-coverage beyond the event-date and tag filters. No trade pages are part of this metadata request.
-See the [keyset documentation][markets] and [provider SDK].
+The [documented trades feed][trade API] cannot supply the comparison catalog. Separate owner
+approval is required for up to five anonymous GET attempts at
+`https://gamma-api.polymarket.com/events/keyset`, within the same 300-attempt ledger. The
+[provider's List Events documentation][markets] names `limit`,
+numeric `tag_id`, `after_cursor` (from `next_cursor`), and repeated `version=v1&version=v2`
+(to include both protocols). The list uses `limit=100` within the published
+[1–500 event page range][event page size]. Omitting `closed` includes open and closed events.
+Apply the scheduled date rule locally to each nested market. The five-page limit can
+stop the draw if the tag returns more than the verified page size allows.
+
+After approval lands, run `uv run python -m scripts.pit455.catalog` on the single collection
+machine. The command refuses while its approved reference and tag are pending. It saves only
+condition IDs, questions, event slugs, the tag ID, scheduled end, protocol and the Yes/No
+mapping (see [Market Details][market details]). A private checkpoint includes the opaque next
+cursor. The command emits only the attempt total and writes a proposed seal locally. It
+keeps no raw response, price, turnover, result or lifecycle state. A nonterminal fifth attempt,
+missing target or fewer than five eligible events stops sealing. The maintainer verifies the
+target, provenance and projected input, then commits the [seal] for owner review before trades.
 
 ## Frozen report and acceptance measures
 
@@ -88,10 +93,12 @@ proxy. For an account use its maximum score in the relevant bucket.
 
 The current default and proxy ceilings are 0.450 and 0.780. Neither reaches the production
 default of 0.800. Include that threshold for context. At the two research thresholds, one or
-more flags in **at least two of five** fully covered, no-identified-event controls exceeds the
-study nuisance limit. Apply the same control count rule to observed group episodes and show
-their direction totals, unmapped trade counts, and unknown wallet-age counts. An incomplete
-observed group count cannot establish absence. The [group signal][group spec] parameters were
+more flags in **at least two of five** comparison markets exceeds the study nuisance limit for the observed inputs.
+Show group direction totals, unmapped trades, malformed rows by market walk, and unknown
+wallet-age counts. With partial wallet coverage, report observed proxy flags and group
+episodes as descriptive counts, suppress the yes/no decisions for those two postures, and
+make no absence or full-population claim. Observed group episodes can change in either
+direction when additional wallet histories are incorporated. The [group signal][group spec] parameters were
 drawn from this case. Cuba provides no independent evidence for them.
 
 Publish only aggregate counts, scores/ranks by shortened address, and coarse time buckets.
@@ -120,26 +127,64 @@ uv run python -m scripts.pit455.fetch --folder="$CAPTURE" --condition="$ID" --st
 uv run python -m scripts.pit455.replay --folder="$CAPTURE" --condition="$TARGET" --start="$START" --end="$END"
 ```
 
-Pilot exits after one or two pages and prints an estimate. Use `--cap=1` for one page. It never
-switches to a different walk automatically. The estimate repeats offline with `--mode=estimate`,
-uses the target participant page count, cursor state, oldest observed day and observed address
-density, and extrapolates across six markets. A nonterminal keyset page supplies no total and
-the estimated attempt count is not a completeness guarantee. Stop for owner review if no
-usable page is available or the estimate exceeds the total approval. To continue, supply a
-second command and a cap no larger than the attempts left. Use the same command with
-`--scope=volume` and then `--scope=wallets` for each sealed condition. The local ledger binds
-the approval and seal, charges each physical attempt before sending, and retains provider
-`Retry-After` across invocations. Keep the single fixed directory and its ledger on one collection machine. Requests
-are spaced serially and use the same connection/read configuration and overall deadline
-([#484]). There are no redirects or automatic retries.
+Pilot exits after one or two pages and prints an estimate. Use `--cap=1` for one page. If the
+first attempt yielded no usable page, one additional pilot attempt is available, subject to
+a provider wait. After any usable page, use offline estimate and a separate continuation.
+The forecast extrapolates the target account count across the six markets. For a terminal
+one-page target pilot, budget 12 one-page market walks plus 1.2 requests for each projected
+market-account history, rounded up, plus up to five catalog attempts. The catalog component
+of the resumed estimate is the number actually spent.
 
-The [global Terms of Use][terms] limit automated extraction and redistribution. Confirm
-permission for collection and local retention before recording real responses, including the
-approved retention period. The owner's request limit does not establish retention or
-publication rights. Keep approved capture data out of Git. The tests use invented data only.
-The decisions in [#437], [#438], [#443], [#325] and [#305] require real evidence. The
-[pre-registration safeguards][#487] and [comparison requirement][#459] remain distinct from
-approval to acquire a catalog.
+| Accounts seen on the target | Projected histories across six markets | Trades only | With all five list attempts |
+| ---: | ---: | ---: | ---: |
+| 40 | 240 | 300 | 305 |
+| 61 | 366 | 452 | 457 |
+| 150 | 900 | 1092 | 1097 |
+
+A nonterminal pilot has no total and can cost more. The current trade approval requires a
+stop for owner review if the estimate exceeds 300. Before any such continuation the owner
+must separately approve the pre-registered partial protocol within the same cap. Complete
+the participant and taker walks for all six conditions first. If the 300 is exhausted before
+those walks finish, record coverage and the stop and issue no comparative scores.
+
+To use the remaining budget for wallet histories, use one `--scope=wallets` continuation with
+the target condition. The command creates one queue across all six markets. Order by SHA-256
+of UTF-8 `PIT #455 wallet history order v1:` plus the lowercase wallet address and then by
+address and cutoff second. Use each market-account's first study fill as its cutoff. Reuse an
+identical wallet/cutoff query. Each history gets up to three saved pages before advancing.
+Resume the same prefix at the next unsaved cursor. The hash order is independent of observed
+size, price, scores and market assignment. Variable page cost and API coverage still limit
+the sample. A stopped history stays unknown unless terminal and matched. Report known and
+unknown coverage by market, including histories with missing or incomplete records. Interpret all wallet-based
+counts in the context of observed coverage.
+
+Each invocation supplies an additional cap within the remaining budget. The ledger records
+approval, seal and limits and charges each attempt before sending. It refuses to open when
+fewer attempts remain recorded than pages on disk. Keep the single fixed directory and ledger
+on one collection machine. Never delete or restore them from an earlier copy. Record the
+running total on #455 after each command, including failures, before proceeding. A different
+machine or Unix account would have a separate count. Requests are serial, at least two
+seconds apart, with the same connection/read configuration and overall deadline ([#484]).
+Provider waits survive restarts. No redirects or automatic retries.
+
+To inspect the count after a failed command, open `requests.sqlite3` read-only and run
+`SELECT COUNT(*) FROM attempts`.
+
+## Provider terms and preflight
+
+The [global Terms of Use][terms], effective August 11, 2026, §4.2 prohibits tools that
+“scrape or otherwise remove data” and manual monitoring or copying “without our prior
+written consent”. That section restricts access and commercial distribution to specified
+capital-market clients and distributors, subject to written agreement. The license section
+describes permission “to use, copy, and distribute in connection with such use” the site,
+interfaces and features, subject to the terms.
+
+Before any request, record the owner’s catalog approval and numeric tag, the provider’s
+written collection and retention permission and retention period, and the required CI and
+merged pre-registration. Before trades, the selected catalog and resulting seal must be on
+upstream main. Before partial continuation above the forecast limit, record the separate
+owner decision. Keep captures out of Git. The tests use invented data only. Linked decisions
+in [#437], [#438], [#443], [#325] and [#305] require real evidence. See [#487] and [#459].
 
 ## After the first replay — Standing detector evaluation
 
@@ -162,8 +207,8 @@ after the first replay under the [owner’s evaluation proposal].
 [CBS News]: https://www.cbsnews.com/news/cuba-us-strike-respond-forcefully-further-strikes/
 [trade API]: https://docs.polymarket.com/api-reference/feeds/list-trades
 [markets]: https://docs.polymarket.com/market-data/discover-markets
-[provider SDK]: https://github.com/Polymarket/py-sdk/blob/main/src/polymarket/clients/async_secure.py
-[gamma receipt]: t018-gamma-schema-receipt.md
+[event page size]: https://github.com/geenes/polymarket-clob-api-guide/blob/main/API_REFERENCE.md#get-eventskeyset
+[market details]: https://docs.polymarket.com/market-data/market-details
 [terms]: https://polymarket.com/tos
 [group spec]: ../contracts/455-group-signal.md
 [#484]: https://github.com/pselamy/polymarket-insider-tracker/issues/484

@@ -267,6 +267,7 @@ async def test_wallet_scope_caps_each_history_and_uses_the_study_end(
     await collect(
         job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=participant, pause=no_wait
     )
+    save_other_market_walks(job, seal)
     requests: list[dict[str, str]] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
@@ -290,9 +291,23 @@ async def test_wallet_scope_caps_each_history_and_uses_the_study_end(
     filters = {"taker_only": "false", "start": "1"}
     assert requests == [
         {**filters, "user": wallet, "end": str(second), **pagination}
-        for wallet, second in [(WALLET, START), (OTHER, START + 1)]
+        for wallet, second in [(OTHER, START + 1), (WALLET, START)]
         for pagination in [{"limit": "1000"}, {"cursor": "more"}, {"cursor": "moremore"}]
     ]
+
+
+def save_other_market_walks(
+    job: Study, seal: Seal, sample: dict[str, list[dict[str, object]]] | None = None
+) -> None:
+    participants = sample or {}
+    with ledger(job.folder, seal.fingerprint, Mode.CONTINUE) as opened:
+        for index, market in enumerate(seal.markets):
+            if index:
+                opened.charge(300)
+                rows = participants.get(market.condition, [])
+                Walk(job.folder, Query("condition", market.condition)).save(page(*rows))
+            opened.charge(300)
+            Walk(job.folder, Query("condition", market.condition, taker_only=True)).save(page())
 
 
 async def test_wallet_scope_does_not_extend_an_already_longer_walk(job: Study, seal: Seal) -> None:
@@ -302,9 +317,12 @@ async def test_wallet_scope_does_not_extend_an_already_longer_walk(job: Study, s
     await collect(
         job, Scope.PARTICIPANTS, 1, seal=seal, mode=Mode.PILOT, transport=transport, pause=no_wait
     )
+    save_other_market_walks(job, seal)
     walk = Walk(job.folder, Query("user", WALLET, end=START))
-    for index in range(4):
-        walk.save(page(evaluated, cursor=f"cursor{index}"))
+    with ledger(job.folder, seal.fingerprint, Mode.CONTINUE) as opened:
+        for index in range(4):
+            opened.charge(300)
+            walk.save(page(evaluated, cursor=f"cursor{index}"))
 
     # Act
     attempts = await collect(
@@ -312,7 +330,7 @@ async def test_wallet_scope_does_not_extend_an_already_longer_walk(job: Study, s
     )
 
     # Assert
-    assert attempts == 1
+    assert attempts == 16
 
 
 def test_recording_omits_profile_fields(tmp_path: Path) -> None:
@@ -374,11 +392,10 @@ def test_replay_cli_prints_research_disclaimer(
 ) -> None:
     # Arrange
     monkeypatch.setattr(protocol, "load_merged_seal", lambda: seal)
-    with ledger(job.folder, seal.fingerprint, Mode.PILOT):
-        pass
-    for market in [seal.target, *(entry.market for entry in seal.controls)]:
-        Walk(job.folder, Query("condition", market.condition)).save(page())
-        Walk(job.folder, Query("condition", market.condition, taker_only=True)).save(page())
+    with ledger(job.folder, seal.fingerprint, Mode.PILOT) as opened:
+        opened.charge(300)
+        Walk(job.folder, Query("condition", seal.target.condition)).save(page())
+    save_other_market_walks(job, seal)
 
     # Act
     publish_study(job)

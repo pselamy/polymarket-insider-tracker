@@ -4,7 +4,6 @@ import json
 from collections import Counter
 from dataclasses import replace
 from decimal import Decimal
-from fractions import Fraction
 from typing import TYPE_CHECKING
 
 import pytest
@@ -23,6 +22,7 @@ from tests.pit455.test_replay import OTHER, START, WALLET, page, trade
 
 from polymarket_insider_tracker.ingestor.trade_row_v2 import parse_v2_trade_row
 from polymarket_insider_tracker.ingestor.trade_rows import TradeObservation
+from polymarket_insider_tracker.shapes import string_keyed
 
 if TYPE_CHECKING:
 
@@ -129,7 +129,7 @@ def test_a_wallets_opposing_fill_nets_before_the_batch_can_flag(target: Market) 
 def test_group_reports_one_episode_until_the_window_clears(count: int) -> None:
     # Arrange
 
-    market = Market("invented", "invented", "invented", "v1", False, 0, Fraction(1), "123", "456")
+    market = Market("invented", "invented", "invented", 123, 0, "123", "456")
     rows = [assessment(START + step, index) for step in (0, 1, 3_603) for index in range(count)]
 
     # Act / Assert
@@ -257,12 +257,12 @@ def test_scores_rank_each_account_once_with_deterministic_ties(target: Market) -
 @pytest.mark.parametrize(
     ("flagged", "first_label", "expected"),
     [
-        (1, "no_identified_event", (False, False, False)),
-        (2, "no_identified_event", (True, True, True)),
+        (1, "comparison", (False, False, False)),
+        (2, "comparison", (True, True, True)),
         (2, "independent_event", (None, None, None)),
     ],
 )
-def test_the_nuisance_rule_uses_two_of_five_blinded_controls(
+def test_the_nuisance_rule_uses_two_of_five_comparisons(
     seal: Seal, flagged: int, first_label: str, expected: tuple[bool | None, ...]
 ) -> None:
     # Arrange
@@ -315,6 +315,7 @@ async def test_report_compares_all_six_markets_and_only_exposes_shortened_addres
         "ranked_accounts",
         "Cuba case",
         "unknown_age_accounts",
+        "The production threshold of 0.800 cannot be reached in this replay.",
     )
     forbidden = (WALLET, OTHER, str(strike - 901), str(strike + 901), "price", "outcome_token")
 
@@ -323,3 +324,45 @@ async def test_report_compares_all_six_markets_and_only_exposes_shortened_addres
         [value for value in required if value not in publication],
         [value for value in forbidden if value in publication],
     ) == ([], [])
+
+
+@pytest.mark.parametrize(("trade_count", "expected"), [(0, None), (2, 500.0), (4, 250.0)])
+def test_flag_rates_use_the_observed_participant_denominator(
+    target: Market, trade_count: int, expected: float | None
+) -> None:
+    # Arrange
+    rows = [
+        assessment(START, index, score="0.450" if index == 0 else "0.400")
+        for index in range(trade_count)
+    ]
+
+    # Act
+    summary = PeriodReport(rows, Counter(), target).summary()
+
+    # Assert
+    rates = string_keyed(summary["rates"]) or {}
+    thresholds = string_keyed(rates.get("at_threshold")) or {}
+    at_default = string_keyed(thresholds.get("0.450")) or {}
+    assert at_default.get("default") == {
+        "per_1000_trades": expected,
+        "per_account": None if expected is None else expected / 1000,
+    }
+
+
+def test_partial_history_does_not_make_a_wallet_or_group_nuisance_decision(seal: Seal) -> None:
+    # Arrange
+    controls = [
+        MarketReport("control", selection.label, [], selection.market, START + 1)
+        for selection in seal.controls
+    ]
+    controls[0] = replace(controls[0], rows=[assessment(START, 0, age=None)])
+
+    # Act
+    result = comparison_decision(controls)
+
+    # Assert
+    assert (
+        result["status"],
+        result["wallet_proxy_exceeds_limit_on_known_histories"],
+        result["group_exceeds_limit_on_observed_inputs"],
+    ) == ("partial_inputs", None, None)

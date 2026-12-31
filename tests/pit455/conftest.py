@@ -1,7 +1,6 @@
 """Invented catalog and fixed state directory for offline replay tests."""
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -12,24 +11,21 @@ from scripts.pit455.protocol import Seal, parse_seal
 CONDITION = "0x" + "ab" * 32
 
 
-def market(
-    condition: str, question: str, event: str, *, related: bool = False
-) -> dict[str, str | bool]:
+def market(condition: str, question: str, event: str) -> dict[str, str | int]:
     return {
         "condition_id": condition,
         "question": question,
         "event_slug": event,
         "protocol_version": "v1",
-        "us_cuba_related": related,
+        "topic_tag_id": 123,
         "deadline_utc": "2026-12-31T23:59:59+00:00",
-        "turnover_usd": "1000",
         "yes_token": "123",
         "no_token": "456",
     }
 
 
 @pytest.fixture
-def candidates() -> list[dict[str, str | bool]]:
+def candidates() -> list[dict[str, str | int]]:
     return [
         market(f"0x{index:064x}", f"Invented control {index}", f"synthetic-{index}")
         for index in range(1, 6)
@@ -37,16 +33,12 @@ def candidates() -> list[dict[str, str | bool]]:
 
 
 @pytest.fixture
-def catalog(candidates: list[dict[str, str | bool]]) -> dict[str, object]:
+def catalog(candidates: list[dict[str, str | int]]) -> dict[str, object]:
     return {
-        "snapshot_provenance": "Invented catalog",
-        "as_of_utc": datetime.fromtimestamp(protocol.START, UTC).isoformat(),
-        "target": market(CONDITION, "Invented Cuba target", "synthetic-cuba", related=True),
+        "catalog_provenance": "Invented catalog",
+        "target": market(CONDITION, protocol.TARGET_QUESTION, "synthetic-cuba"),
         "candidates": candidates,
-        "controls": [
-            {"condition_id": entry["condition_id"], "label": "no_identified_event"}
-            for entry in candidates
-        ],
+        "controls": [f"0x{index:064x}" for index in (1, 5, 2, 3, 4)],
     }
 
 
