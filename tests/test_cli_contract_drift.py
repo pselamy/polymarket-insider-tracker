@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import html
 import importlib.metadata
 import io
 import os
@@ -12,12 +13,14 @@ import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypeGuard
 from urllib.parse import urlsplit
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from pydantic_settings import BaseSettings
@@ -508,7 +511,11 @@ def _imported_module_names(source_path: Path) -> set[str]:
 
 _INLINE_BREAK_TYPES: frozenset[str] = frozenset({"softbreak", "hardbreak"})
 _HTML_BREAK_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_HTML_TAG_RE = re.compile(r"<(?:[^<>\"']|\"[^\"]*\"|'[^']*')+>")
+_HTML_TEXT_ATTR_RE = re.compile(
+    r"""(?<=\s)(?:alt|title|aria-label)\s*=\s*(?:"([^"]*)"|'([^']*)')""",
+    re.IGNORECASE,
+)
 
 
 def _html_inline_visible_text(content: str) -> str:
@@ -539,10 +546,47 @@ def _block_token_visible_text(token: Token) -> str:
     return ""
 
 
-def _visible_markdown_text(text: str) -> str:
+def _matched_attr_value(match: re.Match[str]) -> str:
+    raw = match.group(1) or match.group(2) or ""
+    return _normalize_wrapped_text(html.unescape(raw))
+
+
+def _single_tag_attribute_texts(tag: str) -> list[str]:
+    if tag.startswith("<!--"):
+        return []
+    values = (_matched_attr_value(match) for match in _HTML_TEXT_ATTR_RE.finditer(tag))
+    return [value for value in values if value]
+
+
+def _html_tag_attribute_texts(html_text: str) -> list[str]:
+    return [
+        value
+        for match in _HTML_TAG_RE.finditer(html_text)
+        for value in _single_tag_attribute_texts(match.group(0))
+    ]
+
+
+def _token_title_text(token: Token) -> list[str]:
+    title = token.attrs.get("title")
+    if isinstance(title, str) and title:
+        return [_normalize_wrapped_text(title)]
+    return []
+
+
+def _token_attribute_texts(token: Token) -> list[str]:
+    parts = _token_title_text(token)
+    if token.type in {"html_inline", "html_block"}:
+        parts.extend(_html_tag_attribute_texts(token.content))
+    for child in token.children or ():
+        parts.extend(_token_attribute_texts(child))
+    return parts
+
+
+def _markdown_surface_segments(text: str) -> list[str]:
     tokens = MarkdownIt("commonmark").enable("table").enable("strikethrough").parse(text)
-    parts = [_block_token_visible_text(token) for token in tokens]
-    return _normalize_wrapped_text(" ".join(parts))
+    visible = _normalize_wrapped_text(" ".join(_block_token_visible_text(t) for t in tokens))
+    attributes = [value for token in tokens for value in _token_attribute_texts(token)]
+    return [visible, *attributes]
 
 
 def _svg_node_visible_text(element: ET.Element) -> str:
@@ -552,19 +596,33 @@ def _svg_node_visible_text(element: ET.Element) -> str:
     return " ".join(pieces)
 
 
-def _visible_svg_text(svg_text: str) -> str:
-    return _normalize_wrapped_text(_svg_node_visible_text(ET.fromstring(svg_text)))
+def _svg_aria_labels(root: ET.Element) -> list[str]:
+    return [
+        _normalize_wrapped_text(label)
+        for element in root.iter()
+        if (label := element.attrib.get("aria-label"))
+    ]
 
 
-def _visible_surface_text(surface: str, text: str) -> str:
+def _svg_surface_segments(svg_text: str) -> list[str]:
+    root = ET.fromstring(svg_text)
+    visible = _normalize_wrapped_text(_svg_node_visible_text(root))
+    return [visible, *_svg_aria_labels(root)]
+
+
+def _surface_text_segments(surface: str, text: str) -> list[str]:
     if surface.endswith(".svg"):
-        return _visible_svg_text(text)
-    return _visible_markdown_text(text)
+        return _svg_surface_segments(text)
+    return _markdown_surface_segments(text)
+
+
+def _claim_in_segments(segments: Sequence[str], claim: str) -> bool:
+    return any(claim in segment for segment in segments)
 
 
 def _claims_in_surface(surface: str, text: str) -> list[tuple[str, str]]:
-    visible = _visible_surface_text(surface, text).lower()
-    return [(surface, claim) for claim in PROHIBITED_CLAIMS if claim in visible]
+    segments = [segment.lower() for segment in _surface_text_segments(surface, text)]
+    return [(surface, claim) for claim in PROHIBITED_CLAIMS if _claim_in_segments(segments, claim)]
 
 
 def _prohibited_claim_hits(surfaces: dict[str, str]) -> list[tuple[str, str]]:
@@ -921,6 +979,130 @@ def test_prohibited_claim_check_catches_wrapped_emphasized_and_svg_forms(
 
     # Assert
     assert (surface, expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    ("surface", "text", "expected_claim"),
+    [
+        (
+            "README.md",
+            '<img src="docs/images/example-alert.svg" alt="informed money">',
+            "informed money",
+        ),
+        (
+            "README.md",
+            'See <img src="docs/images/example-alert.svg" alt="before the\nmarket moves" /> here.',
+            "before the market moves",
+        ),
+        (
+            "README.md",
+            '[overview](docs/scoring.md "before the market moves")',
+            "before the market moves",
+        ),
+        (
+            "README.md",
+            '[overview][ref]\n\n[ref]: docs/scoring.md "informed money"',
+            "informed money",
+        ),
+        (
+            "README.md",
+            '<a href="docs/scoring.md" title="detect insider activity">overview</a>',
+            "detect insider",
+        ),
+        (
+            "docs/images/example-alert.svg",
+            '<svg aria-label="detect insider activity"><text>safe</text></svg>',
+            "detect insider",
+        ),
+        (
+            "docs/images/example-alert.svg",
+            '<svg><g aria-label="informed\nmoney"><text>safe</text></g></svg>',
+            "informed money",
+        ),
+    ],
+    ids=[
+        "html-img-alt-block",
+        "html-img-alt-inline-wrapped",
+        "markdown-link-title",
+        "markdown-ref-link-title",
+        "html-link-title",
+        "svg-root-aria-label",
+        "svg-nested-aria-label-wrapped",
+    ],
+)
+def test_prohibited_claim_check_catches_hidden_attribute_text(
+    surface: str, text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surfaces = {surface: text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, expected_claim) in hits
+
+
+_HIDDEN_ATTR_TEMPLATES: tuple[tuple[str, str], ...] = (
+    ("README.md", '<img src="docs/images/example-alert.svg" alt="{payload}">'),
+    ("README.md", '[overview](docs/scoring.md "{payload}")'),
+    ("docs/images/example-alert.svg", '<svg aria-label="{payload}"><text>safe</text></svg>'),
+)
+_CASE_TRANSFORMS: tuple[Callable[[str], str], ...] = (str.lower, str.upper, str.title)
+_SAFE_ATTR_WORDS = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ", max_size=12)
+
+
+@given(
+    target=st.sampled_from(_HIDDEN_ATTR_TEMPLATES),
+    claim=st.sampled_from(PROHIBITED_CLAIMS),
+    separator=st.sampled_from([" ", "\n", "  \t "]),
+    transform=st.sampled_from(_CASE_TRANSFORMS),
+    prefix=_SAFE_ATTR_WORDS,
+    suffix=_SAFE_ATTR_WORDS,
+)
+def test_prohibited_claim_check_property_catches_any_hidden_attribute_variant(
+    target: tuple[str, str],
+    claim: str,
+    separator: str,
+    transform: Callable[[str], str],
+    prefix: str,
+    suffix: str,
+) -> None:
+    # Arrange
+    surface, template = target
+    payload = f"{prefix} {transform(separator.join(claim.split()))} {suffix}"
+    surfaces = {surface: template.format(payload=payload)}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, claim) in hits
+
+
+@pytest.mark.parametrize(
+    ("surface", "text"),
+    [
+        ("README.md", 'before [the](docs/scoring.md "note") market moves'),
+        ("README.md", 'before <a href="docs/scoring.md" title="note">the</a> market moves'),
+        (
+            "docs/images/example-alert.svg",
+            '<svg><text>before the <tspan aria-label="note">market</tspan> moves</text></svg>',
+        ),
+    ],
+    ids=["markdown-link-title", "html-link-title", "svg-tspan-aria-label"],
+)
+def test_benign_hidden_attribute_does_not_mask_visible_prohibited_claim(
+    surface: str, text: str
+) -> None:
+    # Arrange
+    surfaces = {surface: text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, "before the market moves") in hits
 
 
 @pytest.mark.parametrize(
