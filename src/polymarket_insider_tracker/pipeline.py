@@ -182,6 +182,7 @@ class Pipeline:
         self._redis: Redis | None = None
         self._db_manager: DatabaseManager | None = None
         self._owns_connections = True
+        self._terminal_error: str | None = None
         self._polygon_auth_error: str | None = None
         self._metadata_start_error: str | None = None
         self._components_installed = False
@@ -254,25 +255,46 @@ class Pipeline:
         self._health_monitor.set_component_checker("ingestion", self._check_ingestion)
         self._health_monitor.set_last_error_provider(self._current_health_error)
 
-    def _current_polygon_auth_error(self) -> str | None:
-        if self._polygon_auth_error is not None:
-            return self._polygon_auth_error
+    def _current_terminal_error(self) -> str | None:
+        if self._state == PipelineState.ERROR:
+            return self._terminal_error or self._stats.last_error
+        return None
+
+    def _current_metadata_error(self) -> str | None:
+        if self._installed is None:
+            return None
+        metadata_error = self._installed.current.metadata_sync.stats.last_error
+        return f"Market metadata sync: {metadata_error}" if metadata_error is not None else None
+
+    def _current_provider_auth_error(self) -> str | None:
         if self._installed is None:
             return None
         client = self._installed.current.polygon_client
         return client.provider_auth_error if client is not None else None
 
-    def _current_health_error(self) -> str | None:
-        polygon_error = self._current_polygon_auth_error()
-        if polygon_error is not None:
-            return polygon_error
-        if self._installed is not None:
-            metadata_error = self._installed.current.metadata_sync.stats.last_error
-            if metadata_error is not None:
-                return f"Market metadata sync: {metadata_error}"
+    def _current_processing_error(self) -> str | None:
         if self._stats.last_error == self._metadata_start_error:
             return None
         return self._stats.last_error
+
+    def _current_health_error(self) -> str | None:
+        """Return the highest-priority active fault for `/health` `last_error`.
+
+        Order of precedence (highest to lowest):
+        1. Terminal pipeline failure (`PipelineState.ERROR`).
+        2. Terminal Polygon RPC auth failure (all endpoints rejected).
+        3. Active CLOB market metadata crawl failure (clears on completion).
+        4. Single Polygon RPC endpoint auth failure while fallback serves.
+        5. Recoverable pipeline processing or detector error.
+        """
+        candidates = (
+            self._current_terminal_error(),
+            self._polygon_auth_error,
+            self._current_metadata_error(),
+            self._current_provider_auth_error(),
+            self._current_processing_error(),
+        )
+        return next((error for error in candidates if error is not None), None)
 
     async def _check_database(self) -> ComponentStatus:
         if not self._db_manager:
@@ -365,6 +387,7 @@ class Pipeline:
         except Exception as e:
             self._state = PipelineState.ERROR
             self._stats.last_error = redact_exception_message(e)
+            self._terminal_error = self._stats.last_error
             logger.error("Failed to start pipeline: %s", self._stats.last_error)
             await self._cleanup()
             raise
@@ -475,6 +498,7 @@ class Pipeline:
     def enter_terminal_state(self) -> None:
         """Move to ERROR; bookkeeping lives in terminal_errors."""
         self._state = PipelineState.ERROR
+        self._terminal_error = self._terminal_error or self._stats.last_error
 
     async def _drain_terminal_writes(self) -> None:
         """Await retained failure writes across stop/shutdown. Never raises."""

@@ -111,16 +111,24 @@ The HTTP health server is exposed on `0.0.0.0:<port>`, where `<port>` defaults t
   }
   ```
 
-The top-level `last_error` reports the pipeline's most recent worker or per-trade processing
-error (null when none has occurred). Per-trade processing failures are counted and surfaced
-here without failing `/ready` on their own; see the pipeline-lifecycle contract for their
-acknowledgment semantics.
+The top-level `last_error` holds a single string (or `null` when no fault is active) and
+reports the highest-severity active fault in this fixed order:
 
-An active CLOB metadata crawl failure is also reported in `last_error`. The metadata error
-clears after a completed listing, and early cached pages remain available during recovery.
+1. Terminal pipeline failure (`PipelineState.ERROR`, e.g. startup or terminal worker failure).
+2. Terminal Polygon RPC authentication failure (all configured endpoints returned HTTP 401 or
+   403; wallet profiling disabled until restart).
+3. Active CLOB market metadata crawl failure (clears automatically after a completed listing;
+   early cached pages remain available during recovery).
+4. Single Polygon RPC endpoint authentication failure while another configured endpoint still
+   serves wallet reads (names the setting and HTTP status; remains visible until restart once
+   higher-priority faults are absent or cleared).
+5. Most recent recoverable pipeline processing or detector error (counted and surfaced here
+   without failing `/ready` on its own; see the pipeline-lifecycle contract for acknowledgment
+   semantics).
 
-A Polygon RPC authentication refusal remains visible in `last_error` until restart, including
-while another endpoint serves wallet reads. The error names the setting and HTTP status.
+When a self-clearing fault (such as an active CLOB metadata crawl failure) recovers, it
+disappears automatically and reveals the next highest-priority active fault, or `null` when
+none remains.
 
 Component and overall degradation semantics:
 

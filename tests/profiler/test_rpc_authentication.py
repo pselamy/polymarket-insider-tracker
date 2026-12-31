@@ -1,13 +1,16 @@
 """Offline regression coverage for rejected Polygon credentials (issue #437)."""
 
 import asyncio
+import itertools
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
+from dataclasses import dataclass
 from decimal import Decimal
 
+import httpx
 import pytest
-from aiohttp import ClientResponseError, RequestInfo, web
+from aiohttp import ClientResponseError, ClientSession, RequestInfo, web
 from aiohttp.test_utils import TestServer
 from eth_typing import ChecksumAddress
 from fakeredis import FakeAsyncRedis
@@ -20,6 +23,8 @@ from web3.providers import AsyncHTTPProvider
 from yarl import URL
 
 from polymarket_insider_tracker import pipeline_components
+from polymarket_insider_tracker.ingestor import clob_client as clob_client_module
+from polymarket_insider_tracker.ingestor.metadata_sync import MetadataSyncError
 from polymarket_insider_tracker.pipeline import Pipeline
 from polymarket_insider_tracker.profiler import chain
 from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
@@ -28,9 +33,13 @@ from polymarket_insider_tracker.profiler.chain import (
     RPCAuthenticationError,
     RPCError,
 )
+from polymarket_insider_tracker.terminal_errors import record_terminal_failure
 from tests.fakes import make_test_settings
+from tests.fakes.clob import FakeBaseClobClient
 from tests.fakes.health_http import served
+from tests.fakes.pipeline import WiredPipeline, wire_pipeline
 from tests.fakes.web3 import FakeAsyncWeb3, FakeEth
+from tests.integration._journey_harness import make_sample_trade_event
 
 
 @pytest.fixture
@@ -194,12 +203,230 @@ async def test_health_reports_rejected_primary_while_fallback_serves(
     polygon = built.funding_tracer.polygon_client
 
     # Act
-    await polygon.get_transaction_count("0x0000000000000000000000000000000000000001")
+    nonce = await polygon.get_transaction_count("0x0000000000000000000000000000000000000001")
     async with served(pipeline.health_monitor) as session, session.get("/health") as response:
         body = await response.json()
 
     # Assert
-    assert body["last_error"] == f"POLYGON_RPC_URL authentication failed (HTTP {rejection})"
+    assert (nonce, body["last_error"]) == (
+        137,
+        f"POLYGON_RPC_URL authentication failed (HTTP {rejection})",
+    )
+
+
+@pytest.mark.parametrize(
+    ("rpc_servers", "rejection"), [((401, None), 401), ((403, None), 403)], indirect=["rpc_servers"]
+)
+async def test_health_shows_metadata_failure_over_rejected_primary_until_recovery(
+    rpc_servers: tuple[TestServer, list[str]],
+    async_engine: AsyncEngine,
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+    rejection: int,
+) -> None:
+    # Arrange
+    server, _ = rpc_servers
+    config = make_test_settings(persist_assessments=False)
+    config.polygon.rpc_url = str(server.make_url("/primary").with_query(key="fixture-key"))
+    config.polygon.fallback_rpc_url = str(server.make_url("/fallback"))
+    clob_sdk = FakeBaseClobClient()
+
+    def redis_from_url(_url: str) -> FakeAsyncRedis:
+        return fake_redis
+
+    def empty_gamma(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[])
+
+    monkeypatch.setattr(Redis, "from_url", redis_from_url)
+    pipeline = Pipeline(config, dry_run=True)
+    gamma_transport = httpx.MockTransport(empty_gamma)
+    async with httpx.AsyncClient(base_url="http://gamma.invalid", transport=gamma_transport) as gm:
+        built = await pipeline_components.build_components(
+            config,
+            dry_run=True,
+            on_trade=pipeline.process_trade,
+            on_ingestion_state=pipeline.on_ingestion_state,
+            injections=pipeline_components.ClientInjections(
+                clob=_fake_clob_client(clob_sdk),
+                gamma=gm,
+            ),
+        )
+        if built.db_manager is None or built.funding_tracer is None:
+            pytest.fail("The production builder did not install the database and Polygon tracer")
+        built.db_manager.attach_async_engine(async_engine)
+        pipeline.install_components(built)
+        polygon = built.funding_tracer.polygon_client
+
+        # Act
+        nonce = await polygon.get_transaction_count("0x0000000000000000000000000000000000000001")
+        clob_sdk.markets_error = RuntimeError("listing unavailable")
+        with suppress(MetadataSyncError, clob_client_module.RetryError):
+            await built.metadata_sync.force_sync()
+        async with served(pipeline.health_monitor) as session:
+            async with session.get("/health") as response:
+                during_metadata_failure = (await response.json())["last_error"]
+            clob_sdk.markets_error = None
+            await built.metadata_sync.force_sync()
+            async with session.get("/health") as response:
+                after_metadata_recovery = (await response.json())["last_error"]
+        second_nonce = await polygon.get_transaction_count(
+            "0x0000000000000000000000000000000000000002"
+        )
+
+    # Assert
+    assert (nonce, second_nonce, during_metadata_failure, after_metadata_recovery) == (
+        137,
+        137,
+        "Market metadata sync: All 1 attempts failed for get_markets_page",
+        f"POLYGON_RPC_URL authentication failed (HTTP {rejection})",
+    )
+
+
+def _fake_clob_client(sdk: FakeBaseClobClient) -> clob_client_module.ClobClient:
+    def build(_host: str) -> FakeBaseClobClient:
+        return sdk
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(clob_client_module, "BaseClobClient", build)
+        return clob_client_module.ClobClient(max_retries=0, requests_per_second=10_000)
+
+
+_HEALTH_FAULT_ORDER: tuple[str, ...] = (
+    "terminal_pipeline",
+    "polygon_auth_disabled",
+    "metadata_sync",
+    "polygon_provider_auth",
+    "processing_error",
+)
+_HEALTH_FAULT_PAIRS: tuple[tuple[str, str], ...] = tuple(
+    itertools.combinations(_HEALTH_FAULT_ORDER, 2)
+)
+
+
+@dataclass
+class _FaultHarness:
+    pipeline: WiredPipeline
+    clob: FakeBaseClobClient
+
+
+async def _activate_terminal_pipeline(harness: _FaultHarness) -> str:
+    record_terminal_failure(harness.pipeline, "poller crashed terminally", "trade_poller")
+    return "poller crashed terminally"
+
+
+async def _activate_polygon_auth_disabled(harness: _FaultHarness) -> str:
+    await harness.pipeline.process_trade(make_sample_trade_event())
+    return (
+        "POLYGON_RPC_URL authentication failed (HTTP 401); "
+        "wallet profiling disabled; wallet age unknown"
+    )
+
+
+async def _activate_metadata_sync(harness: _FaultHarness) -> str:
+    sync = harness.pipeline.metadata_sync
+    if sync is None:
+        pytest.fail("The test pipeline did not install a metadata synchronizer")
+    harness.clob.markets_error = RuntimeError("listing unavailable")
+    with suppress(MetadataSyncError, clob_client_module.RetryError):
+        await sync.force_sync()
+    return "Market metadata sync: All 1 attempts failed for get_markets_page"
+
+
+async def _activate_polygon_provider_auth(harness: _FaultHarness) -> str:
+    await harness.pipeline.process_trade(make_sample_trade_event())
+    return "POLYGON_RPC_URL authentication failed (HTTP 401)"
+
+
+async def _activate_processing_error(harness: _FaultHarness) -> str:
+    harness.pipeline.record_processing_error("recoverable trade error")
+    return "recoverable trade error"
+
+
+_FAULT_ACTIVATORS: dict[str, Callable[[_FaultHarness], Awaitable[str]]] = {
+    "terminal_pipeline": _activate_terminal_pipeline,
+    "polygon_auth_disabled": _activate_polygon_auth_disabled,
+    "metadata_sync": _activate_metadata_sync,
+    "polygon_provider_auth": _activate_polygon_provider_auth,
+    "processing_error": _activate_processing_error,
+}
+
+
+async def _build_fault_harness(
+    fake_redis: FakeAsyncRedis, faults: tuple[str, str]
+) -> _FaultHarness:
+    config = make_test_settings(persist_assessments=False).model_copy(
+        update={"health_host": "127.0.0.1", "health_port": 0}
+    )
+    fallback_eth: FakeEth | None = None
+    if "polygon_provider_auth" in faults and "polygon_auth_disabled" not in faults:
+        config.polygon.fallback_rpc_url = "https://fallback.example.invalid"
+        fallback_eth = FakeEth()
+    clob = FakeBaseClobClient()
+    pipeline = await wire_pipeline(
+        config,
+        redis=fake_redis,
+        eth=RejectingEth(401),
+        fallback_eth=fallback_eth,
+        clob=clob,
+        clob_max_retries=0,
+    )
+    return _FaultHarness(pipeline=pipeline, clob=clob)
+
+
+@pytest.mark.parametrize(("higher", "lower"), _HEALTH_FAULT_PAIRS)
+@pytest.mark.parametrize("activate_higher_first", [False, True])
+async def test_health_fault_order_prevents_lower_fault_hiding_higher(
+    fake_redis: FakeAsyncRedis,
+    higher: str,
+    lower: str,
+    activate_higher_first: bool,
+) -> None:
+    # Arrange
+    harness = await _build_fault_harness(fake_redis, (higher, lower))
+    order = (higher, lower) if activate_higher_first else (lower, higher)
+
+    # Act
+    await harness.pipeline.start()
+    try:
+        activated = {name: await _FAULT_ACTIVATORS[name](harness) for name in order}
+        port = harness.pipeline.health_monitor.http_addresses[0][1]
+        async with (
+            ClientSession() as session,
+            session.get(f"http://127.0.0.1:{port}/health") as resp,
+        ):
+            reported = (await resp.json())["last_error"]
+    finally:
+        await harness.pipeline.stop()
+
+    # Assert
+    assert reported == activated[higher]
+
+
+@pytest.mark.parametrize("lower", [None, "polygon_provider_auth", "processing_error"])
+async def test_recovered_metadata_fault_clears_and_reveals_remaining_fault(
+    fake_redis: FakeAsyncRedis,
+    lower: str | None,
+) -> None:
+    # Arrange
+    pair = ("metadata_sync", lower or "metadata_sync")
+    harness = await _build_fault_harness(fake_redis, pair)
+    expected_after = await _FAULT_ACTIVATORS[lower](harness) if lower is not None else None
+    expected_during = await _activate_metadata_sync(harness)
+    sync = harness.pipeline.metadata_sync
+    if sync is None:
+        pytest.fail("The test pipeline did not install a metadata synchronizer")
+
+    # Act
+    async with served(harness.pipeline.health_monitor) as session:
+        async with session.get("/health") as resp:
+            during = (await resp.json())["last_error"]
+        harness.clob.markets_error = None
+        await sync.force_sync()
+        async with session.get("/health") as resp:
+            after = (await resp.json())["last_error"]
+
+    # Assert
+    assert (during, after) == (expected_during, expected_after)
 
 
 @pytest.fixture

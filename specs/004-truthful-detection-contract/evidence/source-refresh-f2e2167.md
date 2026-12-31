@@ -337,7 +337,10 @@ clears the active metadata error after a successful retry.
 ## PR #478 refresh for Polygon fallback diagnostics
 
 The `pipeline.py` pin covers both CLOB metadata recovery from #479 and Polygon authentication
-refusals reported in `/health` during failover. The `profiler/models.py` pin covers the distinction
-between an observed zero and an unknown balance after exhausted retries. Verify the current pins
-with `python -m scripts.spec004_evidence.check_source_hashes`. The historical replay receipt
-continues to describe its original checkout.
+refusals reported in `/health` during failover. Issue #496 splits terminal and single-provider
+Polygon authentication errors and documents the `/health` `last_error` fault priority order so
+a rejected endpoint with a healthy fallback does not hide active CLOB metadata crawl failures or
+terminal pipeline failures. The `profiler/models.py` pin covers the distinction between an
+observed zero and an unknown balance after exhausted retries. Verify the current pins with
+`python -m scripts.spec004_evidence.check_source_hashes`. The historical replay receipt continues
+to describe its original checkout.
