@@ -61,8 +61,8 @@ The CLOB crawl caches each page as it arrives and saves the cursor in Redis with
 After an interruption, the next sync resumes from that cursor if it is still available. Markets
 outside the cached pages can still be fetched individually for detection. Because `/health`
 exposes a single `last_error` string, active faults follow a fixed severity order: (1) all Polygon
-RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl or unexpected
-Gamma volume refresh failure (clears automatically after recovery), (3) single Polygon RPC endpoint
+RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl or Gamma
+volume refresh failure (clears automatically after recovery), (3) single Polygon RPC endpoint
 rejected while a fallback serves wallet reads, and (4) most recent pipeline worker, persistence,
 detector, or trade error.
 
