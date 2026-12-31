@@ -16,3 +16,8 @@ Near-real-time monitoring of suspicious Polymarket trading patterns (size anomal
 Size confidence is `min(ratio / threshold, 3) / 3 * 0.5`, so by default it stops growing at 6% of 24-hour volume.
 
 Risk scoring combines signals with the algorithm's immutable default weights (`fresh_wallet: 0.40`, `size_anomaly: 0.35`, `niche_market: 0.25`). The two-group `1.2x` multi-signal bonus is applicable only post-T027 when both signal groups score; the unreachable `3+` signal bonus branch is removed while `multi_signal_bonus_3` stays in `scoring_config` as a neutral compatibility key (`FR-011`). In the default pre-T027 posture only the size group scores, so the maximum attainable score is **0.450** (`0.75 * (0.35 + 0.25)`), below the default `0.80` alert threshold (`DETECTOR_ALERT_THRESHOLD`). The runtime discloses `default alert path unreachable` on the startup log, `--config-check` (`Alert Path:`), and `/health` (`alert_path`). Every persisted assessment records `scoring_algorithm_version = "004.1"` and a `004.1` evidence envelope; rows with a failed size detector record the failure without evaluation evidence; rows created before versioning existed are labeled `legacy-unversioned`. Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice (`FR-017`).
+
+For the canonical evidence schema and threshold settings, see the
+[scoring configuration contract](../specs/004-truthful-detection-contract/contracts/scoring-config.md),
+the [truthful detection contract specification](../specs/004-truthful-detection-contract/spec.md),
+and [CLI and environment variables](configuration.md).
