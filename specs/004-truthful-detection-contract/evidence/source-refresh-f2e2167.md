@@ -350,3 +350,10 @@ to describe its original checkout.
 `pipeline.py` reads the combined CLOB and Gamma error for `/health` within the fixed fault
 priority order from #478/#496. The current-source hash records this combined change. The
 historical replay stays the receipt for its original checkout.
+
+## Issue #471 refresh for alert-channel health reporting
+
+`pipeline.py` binds the installed `AlertDispatcher` to `AlertPathHealthMonitor` so `/health`
+reports per-channel circuit breaker states under `alert_channels` and marks health degraded while
+a channel circuit is open. No scoring behavior changes; the historical replay stays the receipt
+for its original checkout.
