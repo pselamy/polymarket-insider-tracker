@@ -177,6 +177,19 @@ def _heading_texts(text: str) -> list[str]:
     ]
 
 
+def _block_shape(block: Token) -> tuple[str, int, str, str]:
+    return block.type, block.level, block.info, block.content
+
+
+def _without_folded_sample(blocks: list[Token]) -> list[Token]:
+    """The page's blocks without the folded sample, when the page renders it as written."""
+    page = [_block_shape(block) for block in blocks]
+    sample = [_block_shape(block) for block in MarkdownIt("commonmark").parse(FOLDED_SAMPLE)]
+    size = len(sample)
+    start = next((i for i in range(len(page)) if page[i : i + size] == sample), len(page))
+    return blocks[:start] + blocks[start + size :]
+
+
 def _has_raw_html(blocks: list[Token]) -> bool:
     children = itertools.chain.from_iterable(block.children or [] for block in blocks)
     return any(token.type.startswith("html_") for token in itertools.chain(blocks, children))
@@ -196,8 +209,9 @@ def _visible_pictures(text: str) -> list[str]:
     """Sources of the pictures a reader sees: an existing file with alternative text.
 
     Raw HTML can hide what follows it, so the folded sample is the only HTML the page may have.
+    The whole page is parsed first: without the sample's text, the lines around it read differently.
     """
-    blocks = MarkdownIt("commonmark").parse(text.replace(FOLDED_SAMPLE, "", 1))
+    blocks = _without_folded_sample(MarkdownIt("commonmark").parse(text))
     if _has_raw_html(blocks):
         return []
     pictures = itertools.chain.from_iterable(map(_lone_picture, blocks))
@@ -275,6 +289,25 @@ def test_the_picture_check_fails_when_not_every_reader_sees_it(
     # Arrange
     picture = _picture_markdown(_readme_text(), image)
     text = _readme_text().replace(picture, replacement.format(image), 1)
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert image not in pictures
+
+
+@pytest.mark.parametrize("line", range(1, len(FOLDED_SAMPLE.splitlines()) + 1))
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_picture_check_fails_right_below_any_line_of_the_folded_sample(
+    image: str, line: int
+) -> None:
+    # Arrange
+    picture = _picture_markdown(_readme_text(), image)
+    sample = FOLDED_SAMPLE.splitlines()
+    sample.insert(line, picture)
+    page = _readme_text().replace(picture, "", 1)
+    text = page.replace(FOLDED_SAMPLE, "\n".join(sample) + "\n", 1)
 
     # Act
     pictures = _visible_pictures(text)

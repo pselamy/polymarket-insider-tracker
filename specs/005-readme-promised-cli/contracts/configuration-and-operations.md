@@ -167,5 +167,7 @@ The page must show its opening and both pictures, not only contain them
 that the file begins with the title, the goal and the status, word for word, so nothing can stand
 before or around them. It replaces four narrower tests: goal first, status under the goal, status link
 and commented-out line. The picture check asks for a paragraph of its own and allows no HTML besides
-the folded text copy of the sample. `tests/hidden_markdown.py` lists the ways GitHub hides content;
+the folded text copy of the sample. It reads the whole page first and only then sets the sample's
+blocks aside, so a picture that touches the sample counts as GitHub shows it: as plain text, code or
+folded content, not as a picture. `tests/hidden_markdown.py` lists the ways GitHub hides content;
 each one has a failing example for the goal, the status and both pictures.
