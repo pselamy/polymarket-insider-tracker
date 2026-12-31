@@ -116,6 +116,9 @@ error (null when none has occurred). Per-trade processing failures are counted a
 here without failing `/ready` on their own; see the pipeline-lifecycle contract for their
 acknowledgment semantics.
 
+An active CLOB metadata crawl failure is also reported in `last_error`. The metadata error
+clears after a completed listing, and early cached pages remain available during recovery.
+
 Component and overall degradation semantics:
 
 - A `degraded` component (recoverable acquisition failure or possible-data-loss) carries its

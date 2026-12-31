@@ -233,7 +233,8 @@ python -m polymarket_insider_tracker [OPTIONS]
 | `143` | Terminated by `SIGTERM` (second `SIGTERM` during shutdown, or `SIGTERM` before signal handlers are installed) |
 | `128+N` | Other unhandled OS signal `N` (standard POSIX termination status) |
 
-In detail: `1` covers a crash of the trade poller; a failed market-metadata sync is logged and the tracker keeps running.
+Exit `1` covers a crash of the trade poller. If the CLOB metadata crawl fails, the tracker logs the
+error, keeps polling for trades, and retries the crawl in the background.
 `141` applies to `--help`, `--version` and `--config-check`. A first `SIGINT` or `SIGTERM` during a normal run ends with `0`,
 or with `1` if the shutdown times out;
 the second signal decides between `130` and `143`.
@@ -250,7 +251,11 @@ When running, the tracker serves HTTP health and metrics endpoints on `--health-
 
 - **`/live`**: HTTP 200 `{"live": true}` while the event loop runs.
 - **`/ready`**: JSON includes `ready`, component names and statuses when checks are registered, and a `reason` on failure. HTTP 200 `{"ready": true, "components": {...}}` when PostgreSQL, Redis, and trade acquisition can make progress; HTTP 503 when a required dependency is unavailable, ingestion has terminally failed, or the trade source has no recent successful acquisition (a source that never connected — or whose last completed fetch is older than the staleness threshold — is `down`, not ready). A recoverable `degraded` or `possible-data-loss` source with fresh successful acquisitions stays ready but is reported as `"degraded"` in the components summary with its error in `/health`.
-- **`/health`**: HTTP 503 when `status` is `unhealthy`, otherwise 200. JSON includes `status`, `uptime_seconds`, `last_acquisition_time`, `last_trade_time`, `acquisition_freshness_seconds`, `trade_freshness_seconds`, `total_events_received`, `total_events_per_second`, `components` (status, latency and last error), `streams` (status, event count, rate, last event time and last error), `last_error`, `timestamp`, and the pipeline `alert_path` (`status`, `threshold`, `ceiling`, `wallet_group_status`, `wallet_age_source`). Detailed JSON report with component statuses (`up`, `down`, `degraded`), probe latencies, successful-acquisition timestamps, quiet-period indicators, and a top-level `last_error` carrying the most recent worker or per-trade processing error (`null` when none); a Polygon authentication error, once seen, stays there until restart. URLs and error text are centrally redacted to keep credentials out of health output and logs.
+- **`/health`**: HTTP 503 when `status` is `unhealthy`, otherwise 200. JSON includes `status`, `uptime_seconds`, `last_acquisition_time`, `last_trade_time`, `acquisition_freshness_seconds`, `trade_freshness_seconds`, `total_events_received`, `total_events_per_second`, `components` (status, latency and last error), `streams` (status, event count, rate, last event time and last error), `last_error`, `timestamp`, and the pipeline `alert_path` (`status`, `threshold`, `ceiling`, `wallet_group_status`, `wallet_age_source`). It reports component statuses (`up`, `down`, `degraded`), probe latencies, successful-acquisition timestamps, and quiet-period indicators.
+  A Polygon authentication error takes priority in the top-level `last_error` and stays until
+  restart. Otherwise `last_error` shows an active CLOB metadata crawl error until a listing
+  completes, or the most recent worker or per-trade processing error (`null` when none). URLs and
+  error text are centrally redacted to keep credentials out of health output and logs.
 - **`/metrics`**: Prometheus default process, Python and platform metrics plus registered application metrics: `polymarket_events_total`, `polymarket_events_per_second`, `polymarket_stream_status`, `polymarket_last_event_timestamp`, `polymarket_event_latency_seconds`, `polymarket_health_status`, `polymarket_ingest_state`, `polymarket_ingest_requests_total`, `polymarket_ingest_rows_total`, `polymarket_ingest_boundary_timestamp_seconds`, `polymarket_ingest_provider_lag_seconds`, `polymarket_ingest_page_span_seconds`, `polymarket_ingest_loss_events_total`, and `polymarket_ingest_request_duration_seconds` (with Prometheus histogram and counter series). The overall-health gauge is computed from the same combined snapshot as `/health`, so the two can never disagree about the same state.
 
 ### Safe Alert Delivery & Deduplication
@@ -373,6 +378,11 @@ up to 20 cursor pages of 1,000 rows (20,000 raw observations total), so the wall
 depends on live trade rate, and an outage or high-volume burst can open a `possible-data-loss` gap before it
 is 10 minutes old. The loss event itself is recorded only once the boundary is older than the horizon. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
 missing outcomes and enriches detection.
+
+The CLOB crawl caches each page as it arrives and saves the cursor in Redis with the cache lifetime.
+After an interruption, the next sync resumes from that cursor if it is still available. Markets
+outside the cached pages can still be fetched individually for detection. An active crawl error
+appears in `/health` under `last_error` unless a Polygon authentication error takes priority.
 
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`); `last_error` exists in both, and the one in `/health` is the pipeline's. The snapshot exposes the lifecycle state (`stopped`, `starting`, `running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and

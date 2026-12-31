@@ -42,6 +42,12 @@ class FakeClobClient(ClobClient):
             raise self._raise_error
         return list(self._markets)
 
+    def get_markets_page(
+        self, cursor: str | None, active_only: bool = True
+    ) -> tuple[list[Market], str | None]:
+        del cursor
+        return self.get_markets(active_only), None
+
     def get_market(self, condition_id: str) -> Market:
         if self._raise_error is not None:
             raise self._raise_error
