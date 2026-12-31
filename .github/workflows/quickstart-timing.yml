@@ -35,8 +35,8 @@ jobs:
           test ! -e .venv
           uv python install 3.13
           docker compose pull postgres redis
-          printf '%s\n' '0.0.0.0 polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com discord.com discordapp.com api.telegram.org' | sudo tee -a /etc/hosts >/dev/null
-          for host in polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com discord.com discordapp.com api.telegram.org; do
+          printf '%s\n' '0.0.0.0 polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com polygon-bor-rpc.publicnode.com polygon.gateway.tenderly.co discord.com discordapp.com api.telegram.org' | sudo tee -a /etc/hosts >/dev/null
+          for host in polymarket.com data-api.polymarket.com clob.polymarket.com gamma-api.polymarket.com polygon-rpc.com polygon-bor.publicnode.com polygon-bor-rpc.publicnode.com polygon.gateway.tenderly.co discord.com discordapp.com api.telegram.org; do
             test "$(getent ahostsv4 "$host" | awk 'NR == 1 {print $1}')" = 0.0.0.0
           done
           cache_dir=$(uv cache dir)
