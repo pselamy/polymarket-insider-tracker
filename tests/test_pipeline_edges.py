@@ -12,14 +12,16 @@ import dataclasses
 import logging
 import socket
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 
+import httpx
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from polymarket_insider_tracker.alerter.models import FormattedAlert
+from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
 from polymarket_insider_tracker.ingestor.health import ComponentStatus
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
@@ -37,6 +39,7 @@ from tests.fakes import (
     run_until,
     wire_pipeline,
 )
+from tests.fakes import pipeline as pipeline_fakes
 from tests.fakes.database import UNUSED_DATABASE_URL, FailingSessionDatabase
 from tests.integration._journey_harness import (
     make_sample_trade_event,
@@ -319,6 +322,57 @@ async def test_failed_metadata_crawl_is_counted_and_ingestion_keeps_running(
 
     # Assert
     assert {"running": check_running, "error": check_error}[check]
+
+
+async def test_trade_polling_continues_while_gamma_waits_for_a_page(
+    fake_redis: FakeAsyncRedis,
+    unused_tcp_port: int,
+    trade: TradeEvent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    blocked = asyncio.Event()
+    clock = FakeClock(POLL_START)
+    server = seeded_server(clock)
+
+    async def gamma_response(request: httpx.Request) -> httpx.Response:
+        if "after_cursor" not in request.url.params:
+            return httpx.Response(
+                200, json={"markets": [{"conditionId": "first"}], "next_cursor": "next"}
+            )
+        blocked.set()
+        await asyncio.Event().wait()
+        return httpx.Response(200, json={"markets": []})
+
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=httpx.MockTransport(gamma_response)
+    ) as http:
+        monkeypatch.setattr(
+            pipeline_fakes, "FakeGammaClient", lambda: GammaClient(http_client=http, page_limit=1)
+        )
+        pipeline = await wire_pipeline(
+            make_test_settings(health_port=unused_tcp_port),
+            redis=fake_redis,
+            eth=FakeEth(transaction_count=100),
+            trades=server,
+            poll_clock=clock,
+        )
+        poller = cast(TradePoller, pipeline.poller)
+
+        # Act
+        await pipeline.start()
+        try:
+            await asyncio.wait_for(blocked.wait(), timeout=5)
+            row = pipeline_row(trade, clock)
+            expected = datetime.fromtimestamp(cast(int, row["timestamp"]), UTC)
+            await publish_after_first_poll(server, row)
+            await run_until(lambda: poller.status.last_trade_at == expected)
+            observed = poller.status.last_trade_at
+        finally:
+            await pipeline.stop()
+
+    # Assert
+    assert observed == expected
 
 
 @pytest.mark.parametrize("check", ["state", "errors", "idle"])

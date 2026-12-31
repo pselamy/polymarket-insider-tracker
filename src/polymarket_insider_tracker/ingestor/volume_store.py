@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_VOLUME_KEY_PREFIX = "polymarket:volume:"
 VOLUME_RECORD_TTL_SECONDS = 1200
 CRAWL_STATUS_KEY = "_crawl"
+CURSOR_KEY = "_cursor:keyset-open-v1"
 
 CrawlOutcome = Literal["ok", "truncated", "failed"]
 # P1 reason for a market with no volume record, by the outcome of the last crawl.
@@ -76,6 +77,10 @@ def crawl_outcome(crawl: GammaCrawl | None) -> CrawlOutcome:
     return "truncated" if crawl.truncated else "ok"
 
 
+class VolumePageWriteError(RuntimeError):
+    """The observations and checkpoint could not be saved for this page."""
+
+
 class VolumeStore:
     """Reads and writes the per-market volume records and the last-crawl status."""
 
@@ -103,19 +108,43 @@ class VolumeStore:
             return False
         return True
 
-    async def write_crawl(self, crawl: GammaCrawl | None, finished: datetime) -> int:
-        """Store every observation of ``crawl`` and the crawl outcome; return records written.
+    async def read_cursor(self) -> str | None:
+        raw = await self._redis.get(self._prefix + CURSOR_KEY)
+        if isinstance(raw, bytes):
+            return raw.decode()
+        return raw if isinstance(raw, str) else None
 
-        A failed crawl (``None``) writes no record, so it never refreshes an older observation.
-        """
+    async def clear_cursor(self) -> None:
+        await self._redis.delete(self._prefix + CURSOR_KEY)
+
+    async def _write_observations(self, stats: dict[str, GammaMarketStats]) -> int:
         written = 0
-        if crawl is not None:
-            for stats in crawl.stats.values():
-                written += await self._write_one(stats)
+        for observation in stats.values():
+            written += await self._write_one(observation)
+        return written
+
+    async def write_page(self, stats: dict[str, GammaMarketStats], next_cursor: str | None) -> None:
+        """Save all observations before advancing the checkpoint so a stop can replay the page."""
+        if await self._write_observations(stats) != len(stats):
+            raise VolumePageWriteError("some observations could not be saved")
+        try:
+            if next_cursor is None:
+                await self.clear_cursor()
+                return
+            await self._redis.setex(self._prefix + CURSOR_KEY, self._ttl, next_cursor)
+        except Exception as exc:
+            raise VolumePageWriteError(redact_exception_message(exc)) from exc
+
+    async def write_crawl_status(self, crawl: GammaCrawl | None, finished: datetime) -> None:
         status = json.dumps(
             {"outcome": crawl_outcome(crawl), "finished_at": finished.astimezone(UTC).isoformat()}
         )
         await self._redis.setex(self._prefix + CRAWL_STATUS_KEY, self._ttl, status)
+
+    async def write_crawl(self, crawl: GammaCrawl | None, finished: datetime) -> int:
+        """Store a complete result supplied by a caller and return the number of records written."""
+        written = await self._write_observations(crawl.stats) if crawl is not None else 0
+        await self.write_crawl_status(crawl, finished)
         return written
 
     async def _unavailable_reason(self) -> str:

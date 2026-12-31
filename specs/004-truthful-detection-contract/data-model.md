@@ -115,7 +115,7 @@ removed (`"30"`, `"599.999999"`, `"-0.000001"`). The P7/P8 comparisons use that 
 
 | # | State | Condition (evaluated top to bottom) | `volume_reason` values | Representation |
 |---|---|---|---|---|
-| P1 | `unavailable` | No observation exists for this market at evaluation time, or an explicit `daily_volume` argument was not given and no volume record can be read | `gamma_fetch_failed` (whole Gamma fetch failed), `absent_from_complete_crawl` (crawl completed, market not returned — outside the top-5,000 window or not active), `crawl_truncated` (a page failed, so absence cannot be told from truncation), `clob_miss_path` (metadata came from the CLOB cache-miss path, no Gamma data), `no_volume_record` (volume record expired or never written), `metadata_lookup_failed` (minimal metadata, no volume lookup possible) | `present=false`, raw null, `acquired_at` null, `source` null, `daily_volume` null |
+| P1 | `unavailable` | No observation exists for this market at evaluation time, or an explicit `daily_volume` argument was not given and no volume record can be read | `gamma_fetch_failed` (whole Gamma fetch failed), `absent_from_complete_crawl` (listing reached its end, market not returned), `crawl_truncated` (a page failed or the page budget was reached with a cursor remaining), `clob_miss_path` (metadata came from the CLOB cache-miss path, no Gamma data), `no_volume_record` (volume record expired or never written), `metadata_lookup_failed` (minimal metadata, no volume lookup possible) | `present=false`, raw null, `acquired_at` null, `source` null, `daily_volume` null |
 | P2 | `unqualified` | An observation exists but its `daily_volume_source` is not in the qualified set | `unknown_source` (id not qualified), `no_provenance` (legacy pre-004 record: value possibly present, no source/stamp) | fields as stored; value is **not interpreted** (not parsed, not called invalid) |
 | P3 | `missing` | Qualified observation; `volume24hr_present` is false or the raw value is JSON `null` | `null_or_absent` | `present` false/true, raw null |
 | P4 | `invalid` | Raw present and non-null but not a finite number: a string that is not a numeric string (§1.1b; including the empty string and the strings `"NaN"`/`"Infinity"`), boolean, array, object, or a bare non-finite float (`NaN`, `±Infinity` tokens, or a number token that overflows to `inf` on decode); **or** a finite positive value outside the §1.1c bound | `not_a_finite_number`, `out_of_range` (§1.1c) | raw stored by the §1.1a rule: verbatim when it qualifies; a bare non-finite float as the `$nonfinite` tag; an oversize, reserved-key or nested-non-finite value as the truncation marker |
@@ -155,10 +155,44 @@ can never be mistaken for Gamma data. The live pipeline never passes it.
   arithmetic: the current coupled loop makes the worst-case entry age `2D + w + S - g`
   (D = CLOB crawl duration, w = batch write, S = sleep 300 s, g = Gamma stamp offset), which exceeds 600 s
   whenever `2D + w - g > 300`; the decoupled loop makes it `S_g + 2g + w_g`.
-- `GammaClient` page results carry `(page_index, acquired_at, items)` through aggregation; a duplicate
-  condition id keeps the observation with the later `acquired_at` (ties: lower page index). The crawl
-  result also reports `pages_ok`, `pages_failed`, `truncated` and start/finish times so P1 reasons can be
-  assigned. A failed or partial fetch never refreshes an older observation's time.
+- `GammaClient` stamps each page at body receipt. Within a crawl a duplicate condition id keeps the
+  observation with the later `acquired_at` (ties keep the earlier page). The crawl result reports
+  `pages_ok`, `pages_failed`, `truncated`, and start/finish times so P1 reasons can be assigned.
+  A failed or partial fetch leaves observations from unfetched pages at their original timestamps.
+
+#### Gamma keyset listing (#443)
+
+The [List markets (keyset pagination) reference](https://docs.polymarket.com/api-reference/markets/list-markets-keyset-pagination)
+was checked on 2026-12-31. It calls `after_cursor` an “Opaque cursor token from a previous response's
+next_cursor” and says the response cursor is “Omitted on the last page.” The client reads the
+`markets` envelope, requests `limit=100&closed=false`, and passes `next_cursor` through unchanged
+via `after_cursor`. The documented market objects carry `conditionId` and `volume24hr`, which keep
+this listing on the existing Gamma volume observation contract. The [discovery guide](https://docs.polymarket.com/market-data/discover-markets)
+shows the same continuation and describes the default protocol selection as CTF markets (v1).
+
+The existing 50-page budget allows up to 5,000 rows per refresh at the documented maximum page size.
+Each successful page is written to Redis before its next cursor, with the same 1,200-second TTL as
+volume records. After a stop, transient request failure, or exhausted budget, the next refresh can
+resume from that checkpoint. A terminal page clears it. A repeated cursor or HTTP 422 on a
+continuation ends the crawl and clears the checkpoint so the next refresh starts at the head. Market
+refresh runs on the background metadata path while the trade poller runs independently.
+
+The reference leaves cursor lifetime, the old `order=volume24hr` sort, and the old `active=true`
+query filter unspecified for this route. The client uses the documented listing and its default
+order. The exact outstanding checks would require owner authorization for these anonymous GETs,
+with redirects and retries disabled:
+
+- `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false`, then
+  `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&after_cursor=<encoded next_cursor>`
+  after 180 seconds, to sample whether a token survives one refresh interval. This would establish
+  an observed result at that delay only.
+- `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&order=volume24hr&ascending=false`
+  and `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&active=true`, to
+  check whether the two legacy options are accepted separately and inspect the returned fields.
+
+The offset limit of about 2,100 markets comes from #443. Offline tests exercise 2,500 synthetic
+markets and check continuation, truncation, and restart independently. The current live market count
+and full-collection freshness remain unmeasured.
 
 ## 2. Wallet Evaluation Evidence (immutable snapshot)
 

@@ -36,7 +36,6 @@ def _client(max_pages: int = 3, clock: Callable[[], datetime] | None = None) -> 
     return GammaClient(
         page_limit=2,
         max_pages=max_pages,
-        page_concurrency=1,
         max_retries=1,
         retry_base_delay_seconds=0.0,
         clock=clock or StepClock(),
@@ -45,11 +44,14 @@ def _client(max_pages: int = 3, clock: Callable[[], datetime] | None = None) -> 
 
 def _serve(pages: dict[int, object]) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
-        index = int(request.url.params["offset"]) // 2
+        index = int(request.url.params.get("after_cursor", "0"))
         body = pages.get(index)
         if body is None:
             return httpx.Response(500, json={})
-        return httpx.Response(200, content=json.dumps(body).encode())
+        page = {"markets": body}
+        if index < max(pages):
+            page["next_cursor"] = str(index + 1)
+        return httpx.Response(200, content=json.dumps(page).encode())
 
     return httpx.MockTransport(handler)
 
@@ -96,7 +98,7 @@ async def test_crawl_reports_pages_and_start_finish(patch_async_client: PatchAsy
     [
         ({1: [], 2: []}, 0, 1),
         ({0: [_market("0xa")], 2: []}, 1, 1),
-        ({0: [_market("0xa")], 1: []}, 2, 1),
+        ({0: [_market("0xa")], 1: [], 2: None}, 2, 1),
     ],
 )
 async def test_a_failed_page_marks_the_crawl_truncated(
@@ -105,10 +107,13 @@ async def test_a_failed_page_marks_the_crawl_truncated(
     pages_ok: int,
     pages_failed: int,
 ) -> None:
+    # Arrange
     patch_async_client(_serve(served))
 
+    # Act
     crawl = await _client().crawl_active_markets()
 
+    # Assert
     assert (crawl.pages_ok, crawl.pages_failed, crawl.truncated) == (pages_ok, pages_failed, True)
 
 
@@ -153,24 +158,27 @@ async def test_absent_key_is_distinct_from_null(patch_async_client: PatchAsyncCl
 async def test_non_finite_tokens_decode_to_floats_kept_as_received(
     patch_async_client: PatchAsyncClient,
 ) -> None:
+    # Arrange
     patch_async_client(
         httpx.MockTransport(
-            lambda request: httpx.Response(
+            lambda _: httpx.Response(
                 200,
                 content=(
-                    b'[{"conditionId":"0xn","volume24hr":NaN},'
-                    b'{"conditionId":"0xi","volume24hr":-Infinity}]'
-                    if request.url.params["offset"] == "0"
-                    else b"[]"
+                    b'{"markets":[{"conditionId":"0xn","volume24hr":NaN},'
+                    b'{"conditionId":"0xi","volume24hr":-Infinity}]}'
                 ),
             )
         )
     )
 
+    # Act
     stats = (await _client().crawl_active_markets()).stats
 
-    assert str(stats["0xn"].volume24hr_raw) == "nan"
-    assert stats["0xi"].volume24hr_raw == float("-inf")
+    # Assert
+    assert (str(stats["0xn"].volume24hr_raw), stats["0xi"].volume24hr_raw) == (
+        "nan",
+        float("-inf"),
+    )
 
 
 @pytest.mark.asyncio
@@ -217,19 +225,21 @@ async def test_duplicate_id_with_equal_stamps_keeps_the_lower_page(
 
 
 @pytest.mark.asyncio
-async def test_page_waiting_for_a_slot_is_skipped_once_an_earlier_page_failed(
+async def test_no_successor_request_is_made_when_first_page_fails(
     patch_async_client: PatchAsyncClient,
 ) -> None:
-    served: list[int] = []
+    # Arrange
+    served: list[str | None] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        served.append(int(request.url.params["offset"]) // 2)
+        served.append(request.url.params.get("after_cursor"))
         await asyncio.sleep(0)
         return httpx.Response(500, json={})
 
     patch_async_client(httpx.MockTransport(handler))
 
+    # Act
     crawl = await _client().crawl_active_markets()
 
-    assert served == [0]
-    assert (crawl.pages_ok, crawl.pages_failed, crawl.truncated) == (0, 1, True)
+    # Assert
+    assert (served, crawl.pages_ok, crawl.pages_failed, crawl.truncated) == ([None], 0, 1, True)

@@ -14,11 +14,15 @@ from fakeredis import FakeAsyncRedis
 from redis.typing import EncodableT, ExpiryT, KeyT
 
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
-from polymarket_insider_tracker.ingestor.gamma_client import GammaCrawl
+from polymarket_insider_tracker.ingestor.gamma_client import GammaCrawl, PageWriter
 from polymarket_insider_tracker.ingestor.gamma_volume_refresh import GammaVolumeRefresh
 from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync, MetadataSyncError
 from polymarket_insider_tracker.ingestor.models import Market, TradeEvent
-from polymarket_insider_tracker.ingestor.volume_store import VolumeStore
+from polymarket_insider_tracker.ingestor.volume_store import (
+    CRAWL_STATUS_KEY,
+    DEFAULT_VOLUME_KEY_PREFIX,
+    VolumeStore,
+)
 from tests.fakes import FakeGammaClient
 from tests.ingestor.test_metadata_sync import FakeClobClient
 from tests.ingestor.test_volume_store import CID, MARKET, MARKET_METADATA, volume_stats
@@ -29,9 +33,11 @@ class CountingGamma(FakeGammaClient):
         super().__init__({CID: volume_stats()})
         self.crawls = 0
 
-    async def crawl_active_markets(self) -> GammaCrawl:
+    async def crawl_active_markets(
+        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+    ) -> GammaCrawl:
         self.crawls += 1
-        return await super().crawl_active_markets()
+        return await super().crawl_active_markets(after_cursor=after_cursor, write_page=write_page)
 
 
 class SlowCountingClob(FakeClobClient):
@@ -46,12 +52,6 @@ class SlowCountingClob(FakeClobClient):
         self.calls += 1
         time.sleep(self._seconds)
         return super().get_markets(active_only)
-
-
-class BrokenRedis(FakeAsyncRedis):
-    async def setex(self, name: KeyT, time: ExpiryT, value: EncodableT) -> bool:
-        _ = (name, time, value)
-        raise ConnectionError("redis is down")
 
 
 @pytest.mark.asyncio
@@ -106,14 +106,29 @@ async def test_a_gamma_failure_records_the_outcome_and_does_not_raise(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("fail_on", [CID, CRAWL_STATUS_KEY], ids=["volume", "status"])
 async def test_a_store_failure_is_logged_and_never_raised(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    fail_on: str,
 ) -> None:
-    refresh = GammaVolumeRefresh(CountingGamma(), VolumeStore(BrokenRedis()))
+    # Arrange
+    write = fake_redis.setex
 
+    async def fail_selected_write(name: KeyT, time: ExpiryT, value: EncodableT) -> bool:
+        if name == DEFAULT_VOLUME_KEY_PREFIX + fail_on:
+            raise ConnectionError("redis write failed")
+        return bool(await write(name, time, value))
+
+    monkeypatch.setattr(fake_redis, "setex", fail_selected_write)
+    refresh = GammaVolumeRefresh(CountingGamma(), VolumeStore(fake_redis))
+
+    # Act
     with caplog.at_level(logging.WARNING):
         await refresh.refresh_once()
 
+    # Assert
     assert "gamma volume store failed" in caplog.text
 
 
@@ -198,13 +213,20 @@ class ClockedGamma(FakeGammaClient):
     def set_failing(self, err: Exception) -> None:
         self._failing = err
 
-    async def crawl_active_markets(self) -> GammaCrawl:
+    async def crawl_active_markets(
+        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+    ) -> GammaCrawl:
+        if after_cursor is not None:
+            raise ValueError("a single-page Gamma fake has no continuation")
         self.crawls += 1
         if self._failing is not None:
             raise self._failing
         now = self._sim_clock.now()
+        stats = {CID: volume_stats(acquired_at=now)}
+        if write_page is not None:
+            await write_page(stats, None)
         return GammaCrawl(
-            stats={CID: volume_stats(acquired_at=now)},
+            stats=stats,
             pages_ok=1,
             pages_failed=0,
             truncated=False,

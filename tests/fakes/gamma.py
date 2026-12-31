@@ -8,6 +8,7 @@ from polymarket_insider_tracker.ingestor.gamma_client import (
     GammaClient,
     GammaCrawl,
     GammaMarketStats,
+    PageWriter,
 )
 
 CRAWL_INSTANT = datetime(2026, 10, 19, 12, 0, tzinfo=UTC)
@@ -30,9 +31,16 @@ class FakeGammaClient(GammaClient):
             raise self._raise_error
         return dict(self._stats)
 
-    async def crawl_active_markets(self) -> GammaCrawl:
+    async def crawl_active_markets(
+        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+    ) -> GammaCrawl:
+        if after_cursor is not None:
+            raise ValueError("a single-page Gamma fake has no continuation")
+        stats = await self.get_active_market_stats()
+        if write_page is not None:
+            await write_page(stats, None)
         return GammaCrawl(
-            stats=await self.get_active_market_stats(),
+            stats=stats,
             pages_ok=1,
             pages_failed=0,
             truncated=False,

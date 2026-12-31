@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime
 
 from polymarket_insider_tracker.ingestor.gamma_client import (
     Clock,
@@ -16,7 +17,11 @@ from polymarket_insider_tracker.ingestor.gamma_client import (
     GammaCrawl,
     utc_now,
 )
-from polymarket_insider_tracker.ingestor.volume_store import VolumeStore, crawl_outcome
+from polymarket_insider_tracker.ingestor.volume_store import (
+    VolumePageWriteError,
+    VolumeStore,
+    crawl_outcome,
+)
 from polymarket_insider_tracker.redaction import redact_exception_message
 
 logger = logging.getLogger(__name__)
@@ -40,10 +45,15 @@ class GammaVolumeRefresh:
         self._interval = interval_seconds
         self._clock = clock
         self._task: asyncio.Task[None] | None = None
+        self._refresh_lock = asyncio.Lock()
 
-    async def _crawl(self) -> GammaCrawl | None:
+    async def _crawl(self, cursor: str | None) -> GammaCrawl | None:
         try:
-            return await self._gamma.crawl_active_markets()
+            return await self._gamma.crawl_active_markets(
+                after_cursor=cursor, write_page=self._store.write_page
+            )
+        except VolumePageWriteError:
+            raise
         except Exception as e:
             logger.warning(
                 "gamma stats fetch failed (continuing without volume): %s",
@@ -52,15 +62,30 @@ class GammaVolumeRefresh:
             return None
 
     async def refresh_once(self) -> None:
-        """One crawl and store; never raises, so a degraded Gamma never stops the CLOB sync."""
-        crawl = await self._crawl()
-        finished = crawl.finished if crawl is not None else self._clock()
+        """Resume the last crawl or start at the head; leave the last committed page on stop."""
+        async with self._refresh_lock:
+            await self._refresh_locked()
+
+    async def _refresh_locked(self) -> None:
         try:
-            written = await self._store.write_crawl(crawl, finished)
+            cursor = await self._store.read_cursor()
+            crawl = await self._crawl(cursor)
+            if crawl is not None and crawl.restart_required:
+                await self._store.clear_cursor()
         except Exception as e:
             logger.warning("gamma volume store failed: %s", redact_exception_message(e))
             return
-        logger.info("gamma volume refresh: %s, %d records stored", crawl_outcome(crawl), written)
+        finished = crawl.finished if crawl is not None else self._clock()
+        await self._record_outcome(crawl, finished)
+
+    async def _record_outcome(self, crawl: GammaCrawl | None, finished: datetime) -> None:
+        try:
+            await self._store.write_crawl_status(crawl, finished)
+        except Exception as e:
+            logger.warning("gamma volume store failed: %s", redact_exception_message(e))
+            return
+        markets = len(crawl.stats) if crawl is not None else 0
+        logger.info("gamma volume refresh: %s, %d markets read", crawl_outcome(crawl), markets)
 
     async def _loop(self) -> None:
         while True:
