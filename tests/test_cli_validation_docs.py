@@ -17,7 +17,7 @@ import pytest
     ],
 )
 @pytest.mark.parametrize("args", [(), ("--config-check",)])
-@pytest.mark.parametrize("document", ["README.md", ".env.example"])
+@pytest.mark.parametrize("document", ["docs/configuration.md", ".env.example"])
 def test_documented_validation_message_matches_cli(
     tmp_path: Path, field: str, value: str, args: tuple[str, ...], document: str
 ) -> None:

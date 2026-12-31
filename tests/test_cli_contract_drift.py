@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TypeGuard
 from urllib.parse import urlsplit
 
+import pytest
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from pydantic_settings import BaseSettings
@@ -45,9 +46,23 @@ from polymarket_insider_tracker.ingestor._attempt_budget import (
 from polymarket_insider_tracker.ingestor.v2_cursor_walk import MAX_WALK_PAGES, MAX_WALK_ROWS
 from polymarket_insider_tracker.ingestor.v2_page import V2_PAGE_LIMIT
 from polymarket_insider_tracker.profiler import funding as funding_module
+from tests.hidden_markdown import HIDDEN_ON_GITHUB, hide
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_PATH = REPO_ROOT / "README.md"
+CONFIGURATION_PATH = REPO_ROOT / "docs/configuration.md"
+INGESTION_PATH = REPO_ROOT / "docs/trade-ingestion.md"
+TROUBLESHOOTING_PATH = REPO_ROOT / "docs/troubleshooting.md"
+ALERT_DATA_PATH = REPO_ROOT / "docs/alert-data.md"
+MOVED_DOCS = (
+    ALERT_DATA_PATH,
+    CONFIGURATION_PATH,
+    REPO_ROOT / "docs/migration-notes.md",
+    REPO_ROOT / "docs/service-checks.md",
+    INGESTION_PATH,
+    TROUBLESHOOTING_PATH,
+    REPO_ROOT / "docs/walkthrough.md",
+)
 ENV_EXAMPLE_PATH = REPO_ROOT / ".env.example"
 AGENTS_PATH = REPO_ROOT / "AGENTS.md"
 CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
@@ -57,7 +72,7 @@ CLI_CONTRACT_PATH = REPO_ROOT / "specs" / "005-readme-promised-cli" / "contracts
 MAIN_MODULE_PATH = REPO_ROOT / "src" / "polymarket_insider_tracker" / "__main__.py"
 SCRIPT_NAME = "polymarket-insider-tracker"
 
-STALE_V1_README_STRINGS: tuple[str, ...] = (
+STALE_V1_PUBLIC_DOC_STRINGS: tuple[str, ...] = (
     "10,000-row page",
     "offset=10000",
     "five to seven minutes",
@@ -82,6 +97,12 @@ APPROVED_HEADLINE = (
     " and wallet observations."
 )
 README_GOAL = "**Goal: detect informed money before the market moves.**"
+README_STATUS = (
+    "A free, open-source monitor that scores unusually large bets on Polymarket and can alert you"
+    " on Discord or Telegram. For researchers, journalists and traders who want to see the evidence."
+    " Today: a research preview; by default [no alert can fire yet](#what-it-detects)."
+)
+README_OPENING = f"# Polymarket Insider Tracker\n\n{README_GOAL}\n\n{README_STATUS}\n\n"
 PROHIBITED_CLAIMS: tuple[str, ...] = (
     "before the market moves",
     "informed money",
@@ -242,16 +263,9 @@ def _tables_by_heading(markdown_text: str) -> dict[str, list[dict[str, str]]]:
     return tables
 
 
-def _opening_paragraphs(markdown_text: str) -> tuple[Token, Token]:
-    tokens = _parse_markdown(markdown_text)
-    first, second, *_ = (
-        tokens[idx + 1] for idx, token in enumerate(tokens) if token.type == "paragraph_open"
-    )
-    return first, second
-
-
-def _visible_text(paragraph: Token) -> str:
-    return "".join(child.content for child in paragraph.children or [] if child.type == "text")
+def _opens_in_plain_sight(readme_text: str) -> bool:
+    """Whether the page begins with the opening itself, so that nothing can hide it."""
+    return readme_text.startswith(README_OPENING)
 
 
 def _link_targets(paragraph: Token) -> list[str]:
@@ -395,8 +409,8 @@ def _parse_help_exit_entries(help_text: str) -> tuple[tuple[str, str], ...]:
     return tuple((code, _normalize_wrapped_text(" ".join(parts))) for code, parts in entries)
 
 
-def _readme_cli_option_specs() -> list[tuple[str, str, str]]:
-    rows = _tables_by_heading(_read_text(README_PATH))["CLI Options"]
+def _documented_cli_option_specs() -> list[tuple[str, str, str]]:
+    rows = _tables_by_heading(_read_text(CONFIGURATION_PATH))["CLI Options"]
     return [
         (
             _normalize_option_spelling(row["Option"]),
@@ -423,8 +437,8 @@ def _contract_help_option_specs() -> list[tuple[str, str, str]]:
     return _parse_help_option_specs(_extract_contract_block("cli-help").decode("utf-8"))
 
 
-def _readme_exit_entries() -> tuple[tuple[str, str], ...]:
-    rows = _tables_by_heading(_read_text(README_PATH))["Exit Codes"]
+def _documented_exit_entries() -> tuple[tuple[str, str], ...]:
+    rows = _tables_by_heading(_read_text(CONFIGURATION_PATH))["Exit Codes"]
     return tuple(
         (_normalize_exit_code_cell(row["Code"]), _normalize_markdown_text(row["Meaning"]))
         for row in rows
@@ -460,8 +474,8 @@ def _env_defaults_from_specs(specs: Sequence[tuple[str, str, str]]) -> dict[str,
     return {env: default for _, env, default in specs if env != "none"}
 
 
-def _readme_env_table_defaults() -> dict[str, str]:
-    rows = _tables_by_heading(_read_text(README_PATH))["Environment Variables"]
+def _documented_env_table_defaults() -> dict[str, str]:
+    rows = _tables_by_heading(_read_text(CONFIGURATION_PATH))["Environment Variables"]
     return {
         _strip_markdown_code(row["Variable"]): _normalize_default_cell(row["Default"])
         for row in rows
@@ -662,6 +676,20 @@ def test_print_banner_matches_contract_exact_bytes() -> None:
     assert actual == expected
 
 
+@pytest.mark.parametrize("document", MOVED_DOCS)
+def test_readme_links_each_reference_once(document: Path) -> None:
+    # Arrange
+    target = document.relative_to(REPO_ROOT).as_posix()
+
+    # Act
+    links = [
+        link for token in _parse_markdown(_read_text(README_PATH)) for link in _link_targets(token)
+    ]
+
+    # Assert
+    assert links.count(target) == 1
+
+
 def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     # Arrange
     lines = _read_text(README_PATH).splitlines()
@@ -673,48 +701,51 @@ def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     assert line_three == README_GOAL
 
 
-def test_readme_shows_the_goal_as_its_first_visible_paragraph() -> None:
+def test_readme_opens_with_the_goal_and_the_status_in_plain_sight() -> None:
     # Arrange
     readme_text = _read_text(README_PATH)
 
     # Act
-    first, _ = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert _visible_text(first) == README_GOAL.strip("*")
+    assert shown
 
 
-def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+@pytest.mark.parametrize("way", HIDDEN_ON_GITHUB)
+@pytest.mark.parametrize("line", [README_GOAL, README_STATUS], ids=["goal", "status"])
+def test_the_opening_check_fails_when_github_hides_a_line(line: str, way: str) -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    readme_text = _read_text(README_PATH).replace(line, hide(line, way), 1)
 
     # Act
-    _, second = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert "by default no alert can fire yet" in _visible_text(second)
+    assert not shown
 
 
-def test_readme_status_under_the_goal_links_to_what_it_detects() -> None:
+def test_the_opening_check_fails_when_an_invisible_formula_holds_the_words() -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    words = "Today: a research preview; by default"
+    readme_text = _read_text(README_PATH).replace(words, f"$\\phantom{{{words}}}$", 1)
 
     # Act
-    _, second = _opening_paragraphs(readme_text)
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert _link_targets(second) == ["#what-it-detects"]
+    assert not shown
 
 
-def test_opening_paragraphs_leave_out_a_commented_line() -> None:
+def test_the_opening_check_fails_when_the_whole_page_is_folded() -> None:
     # Arrange
-    markdown_text = "# T\n\nGoal\n\n<!-- Status -->\n\nStory\n"
+    readme_text = hide(_read_text(README_PATH), "collapsed block")
 
     # Act
-    opening = [_visible_text(paragraph) for paragraph in _opening_paragraphs(markdown_text)]
+    shown = _opens_in_plain_sight(readme_text)
 
     # Assert
-    assert opening == ["Goal", "Story"]
+    assert not shown
 
 
 def test_pyproject_description_matches_approved_headline() -> None:
@@ -769,6 +800,7 @@ def test_public_surfaces_contain_no_prohibited_claims_outside_the_readme_goal() 
         "pyproject.toml": str(project.get("description", "")),
         "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
         "--help": render_help_text(),
+        **{path.name: _read_text(path) for path in MOVED_DOCS},
     }
 
     # Act
@@ -797,52 +829,52 @@ def _union_flags(specs: Sequence[tuple[str, str, str]]) -> frozenset[str]:
     return frozenset(flag for option, _, _ in specs for flag in _option_flag_names(option))
 
 
-def test_readme_cli_option_flags_match_registered_flags_help_and_contract() -> None:
+def test_documented_cli_option_flags_match_registered_flags_help_and_contract() -> None:
     # Arrange
     registered = registered_flag_names()
 
     # Act
-    readme_flags = _union_flags(_readme_cli_option_specs())
+    documented_flags = _union_flags(_documented_cli_option_specs())
     help_flags = _union_flags(_parse_help_option_specs(render_help_text()))
     contract_flags = _union_flags(_contract_cli_option_specs())
 
     # Assert
-    assert (readme_flags, help_flags, contract_flags) == (registered, registered, registered)
+    assert (documented_flags, help_flags, contract_flags) == (registered, registered, registered)
 
 
-def test_readme_cli_option_specs_match_help_and_contract() -> None:
+def test_documented_cli_option_specs_match_help_and_contract() -> None:
     # Arrange
     contract_help_specs = _contract_help_option_specs()
 
     # Act
-    readme_specs = _readme_cli_option_specs()
+    documented_specs = _documented_cli_option_specs()
     help_specs = _parse_help_option_specs(render_help_text())
     contract_table_specs = _contract_cli_option_specs()
 
     # Assert
-    assert (readme_specs, help_specs, contract_table_specs) == (
+    assert (documented_specs, help_specs, contract_table_specs) == (
         contract_help_specs,
         contract_help_specs,
         contract_help_specs,
     )
 
 
-def test_cli_configurable_defaults_match_settings_and_readme_env_table() -> None:
+def test_cli_configurable_defaults_match_settings_and_env_table() -> None:
     # Arrange
     settings_defaults = _settings_cli_defaults()
 
     # Act
-    readme_cli_defaults = _env_defaults_from_specs(_readme_cli_option_specs())
+    documented_cli_defaults = _env_defaults_from_specs(_documented_cli_option_specs())
     help_defaults = _env_defaults_from_specs(_parse_help_option_specs(render_help_text()))
     contract_defaults = _env_defaults_from_specs(_contract_cli_option_specs())
-    readme_env_defaults = _readme_env_table_defaults()
+    documented_env_defaults = _documented_env_table_defaults()
 
     # Assert
     assert (
-        readme_cli_defaults,
+        documented_cli_defaults,
         help_defaults,
         contract_defaults,
-        readme_env_defaults,
+        documented_env_defaults,
     ) == (
         settings_defaults,
         settings_defaults,
@@ -851,9 +883,9 @@ def test_cli_configurable_defaults_match_settings_and_readme_env_table() -> None
     )
 
 
-def test_readme_precedence_rule_matches_help_and_contract() -> None:
+def test_documented_precedence_rule_matches_help_and_contract() -> None:
     # Arrange
-    readme_cli_section = _section_text(_read_text(README_PATH), "CLI Options")
+    documented_cli_section = _section_text(_read_text(CONFIGURATION_PATH), "CLI Options")
     help_text = render_help_text()
     contract_precedence = _section_text(
         _read_text(CLI_CONTRACT_PATH),
@@ -863,7 +895,7 @@ def test_readme_precedence_rule_matches_help_and_contract() -> None:
     # Act
     normalized_contract = " ".join(contract_precedence.split())
     presence = (
-        PRECEDENCE_FORMULA in readme_cli_section,
+        PRECEDENCE_FORMULA in documented_cli_section,
         PRECEDENCE_FORMULA in help_text,
         "CLI flag > environment variable (process environment > .env file) > built-in default"
         in normalized_contract,
@@ -873,19 +905,19 @@ def test_readme_precedence_rule_matches_help_and_contract() -> None:
     assert presence == (True, True, True)
 
 
-def test_readme_exit_codes_match_help_and_contract() -> None:
+def test_documented_exit_codes_match_help_and_contract() -> None:
     # Arrange
     contract_help_entries = _contract_help_exit_entries()
     expected_codes = EXPECTED_EXIT_CODES
 
     # Act
-    readme_entries = _readme_exit_entries()
+    documented_entries = _documented_exit_entries()
     help_entries = _parse_help_exit_entries(render_help_text())
     contract_table_codes = _contract_exit_codes()
 
     # Assert
     assert (
-        readme_entries,
+        documented_entries,
         help_entries,
         tuple(code for code, _ in contract_help_entries),
         contract_table_codes,
@@ -897,7 +929,7 @@ def test_readme_exit_codes_match_help_and_contract() -> None:
     )
 
 
-def test_main_exit_code_constants_match_contract_and_readme() -> None:
+def test_main_exit_code_constants_match_contract_and_configuration_docs() -> None:
     # Arrange
     runtime_codes = (
         EXIT_SUCCESS,
@@ -909,10 +941,10 @@ def test_main_exit_code_constants_match_contract_and_readme() -> None:
     runtime_code_strs = {str(code) for code in runtime_codes}
 
     # Act
-    readme_codes = {code for code, _ in _readme_exit_entries()}
+    documented_codes = {code for code, _ in _documented_exit_entries()}
     documented_match = (
         runtime_codes == (0, 1, 2, 130, 141)
-        and runtime_code_strs.issubset(readme_codes)
+        and runtime_code_strs.issubset(documented_codes)
         and runtime_code_strs.issubset(set(_contract_exit_codes()))
     )
 
@@ -989,31 +1021,33 @@ def _spec_fr_section(spec_text: str, fr_id: str) -> str:
     return _normalize_wrapped_text(spec_text[start:end])
 
 
-def test_readme_rejects_stale_v1_ingestion_strings() -> None:
+@pytest.mark.parametrize("document", [README_PATH, *MOVED_DOCS])
+def test_public_docs_reject_stale_v1_ingestion_strings(document: Path) -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    text = _read_text(document)
 
     # Act
-    hits = _matching_substrings(readme_text, STALE_V1_README_STRINGS)
+    hits = _matching_substrings(text, STALE_V1_PUBLIC_DOC_STRINGS)
 
     # Assert
     assert hits == []
 
 
-def test_readme_rejects_exactly_once_delivery_claim() -> None:
+@pytest.mark.parametrize("document", [README_PATH, *MOVED_DOCS])
+def test_public_docs_reject_exactly_once_delivery_claim(document: Path) -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    text = _read_text(document)
 
     # Act
-    hits = _matching_substrings(readme_text, ("exactly once", "exactly-once"))
+    hits = _matching_substrings(text, ("exactly once", "exactly-once"))
 
     # Assert
     assert hits == []
 
 
-def test_readme_trade_ingestion_documents_v2_cursor_walk_mechanics() -> None:
+def test_trade_ingestion_documents_v2_cursor_walk_mechanics() -> None:
     # Arrange
-    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    section = _normalize_wrapped_text(_section_text(_read_text(INGESTION_PATH), "Trade Ingestion"))
     required = (
         f"{V2_PAGE_LIMIT:,}",
         str(MAX_WALK_PAGES),
@@ -1031,9 +1065,9 @@ def test_readme_trade_ingestion_documents_v2_cursor_walk_mechanics() -> None:
     assert missing == []
 
 
-def test_readme_trade_ingestion_documents_v2_rate_budget_figures() -> None:
+def test_trade_ingestion_documents_v2_rate_budget_figures() -> None:
     # Arrange
-    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Trade Ingestion"))
+    section = _normalize_wrapped_text(_section_text(_read_text(INGESTION_PATH), "Trade Ingestion"))
     required = (
         str(DEFAULT_MAX_ATTEMPTS),
         str(int(DEFAULT_WINDOW_SECONDS)),
@@ -1049,20 +1083,18 @@ def test_readme_trade_ingestion_documents_v2_rate_budget_figures() -> None:
     assert missing == []
 
 
-def test_readme_troubleshooting_documents_v2_walk_limit() -> None:
+def test_troubleshooting_points_to_the_v2_walk_limit() -> None:
     # Arrange
-    section = _normalize_wrapped_text(_section_text(_read_text(README_PATH), "Troubleshooting"))
-    required = (
-        str(MAX_WALK_PAGES),
-        f"{V2_PAGE_LIMIT:,}",
-        f"{MAX_WALK_ROWS:,}",
-    )
+    section = _section_text(_read_text(TROUBLESHOOTING_PATH), "Troubleshooting")
+    ingestion = _section_text(_read_text(INGESTION_PATH), "Trade Ingestion")
+    required = (str(MAX_WALK_PAGES), f"{V2_PAGE_LIMIT:,}", f"{MAX_WALK_ROWS:,}")
 
     # Act
-    missing = _missing_substrings(section, required)
+    links_to_limit = "](trade-ingestion.md#trade-ingestion)" in section
+    missing = _missing_substrings(_normalize_wrapped_text(ingestion), required)
 
     # Assert
-    assert missing == []
+    assert (links_to_limit, missing) == (True, [])
 
 
 def test_config_poll_interval_description_matches_v2_rate_budget() -> None:
@@ -1183,19 +1215,20 @@ def _funding_chains_description(readme_text: str) -> str:
     raise ValueError("Missing Funding Chains row in What It Detects table")
 
 
-def _outbound_alert_table_headers(readme_text: str) -> tuple[str, ...]:
-    rows = _tables_by_heading(readme_text)["Outbound Alert Data"]
+def _outbound_alert_table_headers(alert_data: str) -> tuple[str, ...]:
+    rows = _tables_by_heading(alert_data)["Outbound Alert Data"]
     if not rows:
         return ()
     return tuple(rows[0].keys())
 
 
-def test_readme_rejects_matic_transfer_tracing_claim() -> None:
+@pytest.mark.parametrize("document", [README_PATH, *MOVED_DOCS])
+def test_public_docs_reject_matic_transfer_tracing_claim(document: Path) -> None:
     # Arrange
-    readme_text = _read_text(README_PATH)
+    text = _read_text(document)
 
     # Act
-    hits = _matching_substrings(readme_text, STALE_MATIC_TRACING_STRINGS)
+    hits = _matching_substrings(text, STALE_MATIC_TRACING_STRINGS)
 
     # Assert
     assert hits == []
@@ -1228,7 +1261,7 @@ def test_funding_module_docstring_documents_erc20_usdc_only_tracing() -> None:
     assert issues == ([], [])
 
 
-def test_readme_outbound_alert_data_table_lists_discord_and_telegram_columns() -> None:
+def test_outbound_alert_data_table_lists_discord_and_telegram_columns() -> None:
     # Arrange
     expected = (
         "Category",
@@ -1237,15 +1270,15 @@ def test_readme_outbound_alert_data_table_lists_discord_and_telegram_columns() -
     )
 
     # Act
-    actual = _outbound_alert_table_headers(_read_text(README_PATH))
+    actual = _outbound_alert_table_headers(_read_text(ALERT_DATA_PATH))
 
     # Assert
     assert actual == expected
 
 
-def test_readme_outbound_alert_data_discloses_hosts_and_transmitted_fields() -> None:
+def test_outbound_alert_data_discloses_hosts_and_transmitted_fields() -> None:
     # Arrange
-    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    section = _section_text(_read_text(ALERT_DATA_PATH), "Outbound Alert Data")
     telegram_host = urlsplit(TELEGRAM_API_BASE).hostname or ""
     polygonscan_prefix = POLYGONSCAN_ADDRESS_URL.split("{", 1)[0]
     polymarket_prefix = POLYMARKET_MARKET_URL.split("{", 1)[0]
@@ -1271,9 +1304,9 @@ def test_readme_outbound_alert_data_discloses_hosts_and_transmitted_fields() -> 
     assert missing == []
 
 
-def test_readme_outbound_alert_data_discloses_never_sent_fields() -> None:
+def test_outbound_alert_data_discloses_never_sent_fields() -> None:
     # Arrange
-    section = _section_text(_read_text(README_PATH), "Outbound Alert Data")
+    section = _section_text(_read_text(ALERT_DATA_PATH), "Outbound Alert Data")
     required = (
         "never sent",
         "database_url",
@@ -1309,9 +1342,9 @@ def _model_aliases(model: type[BaseSettings]) -> set[str]:
     return {field.alias for field in model.model_fields.values() if field.alias}
 
 
-def test_runtime_settings_aliases_are_in_readme_environment_table() -> None:
+def test_runtime_settings_aliases_are_in_environment_table() -> None:
     aliases = _runtime_settings_aliases()
-    rows = _tables_by_heading(_read_text(README_PATH))["Environment Variables"]
+    rows = _tables_by_heading(_read_text(CONFIGURATION_PATH))["Environment Variables"]
     documented = {_strip_markdown_code(row["Variable"]) for row in rows}
     assert aliases <= documented
 

@@ -55,6 +55,14 @@ Under Constitution Principle V (`.specify/memory/constitution.md:L76-L78`), the 
 - **#4 `create_parser()` concrete return type (`argparse.ArgumentParser`)**: **BREAK APPROVED and moot** because `#3` removes `create_parser()` completely. No `argparse` compatibility shim, no `CliParser` adapter, no second parser, and no `import argparse` in `__main__.py`.
 - **#5 Out-of-range `--health-port` diagnostic message**: **PRESERVED (keep today's message).** When no CLI usage error or eager `--help`/`-h` or `--version` fires, keep `health_port: Port must be between 1 and 65535, got <N>` unchanged on `stderr` (exit `2`), which echoes the supplied integer `<N>` and is pinned by existing tests (`tests/stories/test_cli_lifecycle.py:243-251`, `tests/test_main.py:337-349`).
 
+## Public documentation locations
+
+[#456](https://github.com/pselamy/polymarket-insider-tracker/issues/456) keeps the goal, capability
+labels, alert status and exact sample alert in the [README](../../README.md). The README links to
+seven reference pages. The [documentation contract](contracts/configuration-and-operations.md#7-readme-and-reference-page-protections)
+assigns the detailed requirements and their executable witnesses to those pages. References to
+the README at `4380f24` below preserve the original audit evidence.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A newcomer installs the tool and verifies a real alert path (Priority: P1)
@@ -180,7 +188,7 @@ break and supplies a migration path.
    as `python -m polymarket_insider_tracker` with no sub-commands, while
    `scripts/runtime_services.py`, `scripts/trades_smoke.py`, and `scripts/verify.py` remain
    separate repository scripts.
-2. **Given** the tool's help output, **When** compared against the README and interface contract,
+2. **Given** the tool's help output, **When** compared against the [CLI reference](../../docs/configuration.md) and interface contract,
    **Then** all three list the exact same options, defaults, environment fallbacks, precedence rules,
    and exit codes.
 3. **Given** a CLI invocation or programmatic helper call that worked before feature 005, **When**
@@ -189,7 +197,8 @@ break and supplies a migration path.
    except for the explicitly authorized breaks (`#1` treating abbreviated long-flag prefixes as unknown
    flags — exiting `2` whenever no eager `--help`/`-h` or `--version` fires — and `#3`/`#4` replacing
    `create_parser()` / `argparse.Namespace` helpers with the `cli_flags` API)
-   whose migration paths are documented in `FR-058`, `contracts/cli.md`, `README.md`, and
+   whose migration paths are documented in `FR-058`, `contracts/cli.md`,
+   [Migration notes](../../docs/migration-notes.md#cli-parser-migration), and
    `CHANGELOG.md`.
 
 ### Edge Cases
@@ -639,8 +648,8 @@ default, accepted range, and behavior:
   integer in `[1, 2**53 - 1]`.
 
 - **FR-030** *(`DETECTOR_SIZE_VOLUME_THRESHOLD`)*: Optional, default `0.02`, strict `>` comparison
-  for trade-notional / 24-hour-volume ratio. The accepted range in `README.md` (`(0.0, 1.0]`) and
-  `.env.example` MUST match the validated runtime range.
+  for trade-notional / 24-hour-volume ratio. The accepted range in [the environment table](../../docs/configuration.md#environment-variables)
+  and `.env.example` MUST match the validated runtime range.
   Source: `README:L137`. INV: FR-10. State: OPEN; `config.py` intentionally allows any finite
   non-boolean float `> 0.0` (including ratios above `1.0`, pinned by `tests/test_config.py:690-696`),
   while `README:L137` and `.env.example:51` state `(0.0, 1.0]`
@@ -670,9 +679,10 @@ default, accepted range, and behavior:
 
 - **FR-033** *(Polling cadence, page acquisition, recovery fetch, and default request-rate budget)*:
   The tracker acquires public trades by near-real-time polling with a strictly increasing `end`
-  cutoff per cycle so shared provider caches do not serve stale pages. `README.md`'s description of
-  page size, recovery requests, reachable page depth, and default 5-second request-rate budget MUST
-  match what runs on the default `/v2/trades` endpoint.
+  cutoff per cycle so shared provider caches do not serve stale pages. [Trade ingestion](../../docs/trade-ingestion.md)
+  describes
+  page size, recovery requests, reachable page depth, and the default 5-second request-rate budget.
+  Those details MUST match what runs on the default `/v2/trades` endpoint.
   Source: `README:L148-L151, L159-L160, L164-L166`. INV: FR-06, NFR-01. State: OPEN; `README`
   describes v1 mechanics (one 10,000-row page, single recovery page at `offset=10000`, two
   10,000-row pages reachable depth, and "about 1% of 200 requests per 10 seconds"), whereas the
@@ -687,7 +697,7 @@ default, accepted range, and behavior:
 
 - **FR-033a** *(One-second polling minimum 5% request-rate budget claim)*: `README:L149-L150`
   claims that **"the configurable 1-second minimum stays at 5%"** of the published 200 requests per
-  10 seconds limit (assuming one request per cycle). `README.md` and the runtime request budget MUST
+  10 seconds limit (assuming one request per cycle). [Trade ingestion](../../docs/trade-ingestion.md) and the runtime request budget MUST
   agree for the default `/v2/trades` path at the 1-second minimum interval.
   Source: `README:L149-L150`. INV: NFR-01. State: OPEN; on the default `/v2/trades` endpoint a
   single cycle can walk up to `20` cursor pages
@@ -1068,8 +1078,8 @@ are NOT promises currently made by `README.md`.*
 - **FR-056** *(Documented CLI exit codes)*: The CLI MUST exit with stable codes for success (`0`),
   runtime/pipeline error (`1`), configuration or CLI usage error (`2`), user interruption (`130`),
   broken output pipe (`141`), `SIGTERM` termination (`143`), and the standard POSIX `128 + N` rule
-  for other unhandled OS signals, and CLI `--help`, `README.md`, and the CLI interface contract MUST
-  all document every defined exit code and its meaning identically.
+  for other unhandled OS signals, and CLI `--help`, [the CLI reference](../../docs/configuration.md#exit-codes), and the CLI interface
+  contract MUST all document every defined exit code and its meaning identically.
   Source: New in feature 005 (codes implemented in code, undocumented in `README.md`). INV: FR-24.
   State: OPEN; exit codes `0`, `1`, `2`, `130` (and `128 + SIGINT` / `128 + SIGTERM` on second
   signal) are defined and returned at
@@ -1079,8 +1089,8 @@ are NOT promises currently made by `README.md`.*
 
 - **FR-057** *(Complete option defaults, environment fallbacks, and precedence in help)*: The CLI's
   `--help` output MUST state every option's default value, corresponding environment-variable
-  fallback, and CLI-over-environment precedence rule, and MUST match `README.md` and the interface
-  contract.
+  fallback, and CLI-over-environment precedence rule, and MUST match [the CLI reference](../../docs/configuration.md#cli-options)
+  and the interface contract.
   Source: New in feature 005 (current `README:L90-L99` and `--help` omit environment fallbacks,
   defaults, and precedence). State: OPEN;
   `src/polymarket_insider_tracker/__main__.py:72-104` prints `"default: from settings"` without
@@ -1104,7 +1114,8 @@ are NOT promises currently made by `README.md`.*
     or `--version` fires (for example `--he --help` or `--help --he`), they are deferred as unknown
     flags and the eager action prints help/version and exits `0`. **Migration path**: pass full
     canonical flag names (`--dry-run`, `--config-check`, `--version`, `--log-level`,
-    `--health-port`, `--help`, or `-h`), documented in `README.md`, `CHANGELOG.md`, and
+    `--health-port`, `--help`, or `-h`), documented in [Migration notes](../../docs/migration-notes.md#cli-parser-migration),
+    `CHANGELOG.md`, and
     `contracts/cli.md`.
   - **Authorized Break #3 — Python CLI helpers (`create_parser()` / `apply_cli_overrides()`) and
     parser defaults** & **Authorized Break #4 — `create_parser()` concrete return type (moot under
@@ -1120,7 +1131,8 @@ are NOT promises currently made by `README.md`.*
     `registered_flag_names()`, and callers of `apply_cli_overrides(settings, namespace)` pass
     `ParsedCliFlags`; in-repo tests (`tests/test_main.py`,
     `tests/detector/test_capability_consistency.py`) migrate without weakening assertions, and the
-    migration note is published in `README.md`, `CHANGELOG.md`, and `contracts/cli.md`.
+    migration note is published in [Migration notes](../../docs/migration-notes.md#cli-parser-migration),
+    `CHANGELOG.md`, and `contracts/cli.md`.
   - **Preserved Behavior #2 — Eager `--help` / `--version` ordering**: Left-to-right eager execution
     of `--help`/`-h` and `--version` with deferred unknown flags (including neutralized standalone
     `--flagfile`/`--undefok` directives — with zero files ever opened or read — and former
@@ -1147,8 +1159,8 @@ are NOT promises currently made by `README.md`.*
        value-free Class 3 unknown-flag message (higher-precedence Stage 2 known-flag or
        banned-directive errors report their own exit-`2` diagnostic first, while invocations where
        eager help/version fires, such as `--he --help` and `--help --he`, defer them as unknown
-       flags, print help/version, and exit `0`), and `README.md`, `CHANGELOG.md`, and
-       `contracts/cli.md` document the migration to full flag names.
+       flags, print help/version, and exit `0`), and [Migration notes](../../docs/migration-notes.md#cli-parser-migration),
+       `CHANGELOG.md`, and `contracts/cli.md` document the migration to full flag names.
     3. `create_parser()` and `import argparse` do not exist in `__main__.py`; `cli_flags` exposes
        `parse_cli_flags`, `ParsedCliFlags` (`dry_run: bool | None = None`), and
        `registered_flag_names`; `apply_cli_overrides(settings, parsed)` accepts `ParsedCliFlags`;
@@ -1164,8 +1176,8 @@ are NOT promises currently made by `README.md`.*
   and `tests/stories/test_cli_lifecycle.py:243-251`), *verified*.
 
 - **FR-059** *(Every runtime configuration key documented)*: Every environment variable read by
-  runtime configuration MUST be documented in `README.md` and `.env.example` with its default,
-  accepted range, and behavior.
+  runtime configuration MUST be documented in [the environment table](../../docs/configuration.md#environment-variables)
+  and `.env.example` with its default, accepted range, and behavior.
   Source: New in feature 005; Constitution Principle II (`.specify/memory/constitution.md:L52-L54`).
   INV: FR-20. State: OPEN; `DETECTOR_DEDUP_WINDOW_SECONDS` (default `3600`, `ge=0`) is read at
   `src/polymarket_insider_tracker/config.py:400-405` and wired at
@@ -1359,13 +1371,13 @@ as promises in `README.md`.*
 
 - **NFR-012** *(Security — health server bind interface disclosure or configurability)*: The network
   interface the unauthenticated health HTTP server binds MUST be either configurable (defaulting
-  safely) or explicitly documented in `README.md`.
+  safely) or explicitly documented in [Service checks](../../docs/service-checks.md#health-and-observability-endpoints).
   Source: New in feature 005 (exposure gap identified in audit). INV: NFR-09. State: OPEN;
   `src/polymarket_insider_tracker/ingestor/health.py:746` binds `0.0.0.0` unconditionally with no
   authentication and `README:L103-L108` does not state the bind address, *verified*.
 
-- **NFR-013** *(Privacy — outbound alert payload disclosure)*: `README.md` MUST state which fields
-  leave the host when Discord or Telegram alerts are enabled (wallet address, Polygonscan link,
+- **NFR-013** *(Privacy — outbound alert payload disclosure)*:
+  [Alert delivery and data](../../docs/alert-data.md#outbound-alert-data) MUST state which fields leave the host when Discord or Telegram alerts are enabled (wallet address, Polygonscan link,
   market title/link, trade side/outcome/price/notional, volume comparison, and risk score).
   Source: New in feature 005 (privacy gap identified in audit). INV: NFR-10. State: OPEN;
   `AlertFormatter` constructs Discord embed and Telegram MarkdownV2 payloads carrying those fields at
@@ -1379,12 +1391,13 @@ as promises in `README.md`.*
   the tracker and its Docker Compose services MUST NOT collide.
   Source: New in feature 005 (usability gap). INV: NFR-20. Originally OPEN because both defaulted to
   `8080`; resolved by #295: `HEALTH_PORT` remains `8080` (`config.py:468-471`) and Compose Adminer
-  defaults to `8081` (`docker-compose.yml:42`, `.env.example:17`, `README.md:385`), with parity and
+  defaults to `8081` (`docker-compose.yml:42`, `.env.example:17`,
+  [Service checks](../../docs/service-checks.md#docker-services)), with parity and
   pairwise-distinct coverage in `tests/test_default_ports.py:22-59`.
 
 - **NFR-015** *(Interface stability — automated drift gate)*: An automated verification check MUST
-  enforce that the CLI help output, `README.md` CLI documentation, and the CLI interface contract
-  agree on every option, default, environment fallback, precedence rule, and exit code.
+  enforce that the CLI help output, [the CLI reference](../../docs/configuration.md), and the CLI
+  interface contract agree on every option, default, environment fallback, precedence rule, and exit code.
   Source: New in feature 005. State: OPEN; no such check exists in `scripts/_verify_policy.py:10-165`
   or `tests/test_readme_sample.py:122-163`, *verified*.
 

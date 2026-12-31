@@ -13,11 +13,11 @@ See the [story harness](../testing/story-matrix.md) for its scope.
 
 ## Journey 1: Install and first run
 
-### Scene 1.1: Know which surface README 'Status' means
+### Scene 1.1: Know which surface the trade ingestion status describes
 
 Story: `OPEN-01`.
 
-The viewer sees: README identifies ingestion status as the Python snapshot, not top-level health fields.
+The viewer sees: Trade ingestion docs identify ingestion status as the Python snapshot, not top-level health fields.
 
 Witness tests:
 
@@ -192,7 +192,7 @@ Witness tests:
 
 Story: `OPEN-03`.
 
-The viewer sees: README documents the components in the /ready success response.
+The viewer sees: Service checks document the components in the /ready success response.
 
 Witness tests:
 

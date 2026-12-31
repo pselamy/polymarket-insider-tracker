@@ -238,3 +238,13 @@ two of which also survived the whole pre-existing suite, are in
 
 Local evidence: hermetic gate passed (89 collected, 89 executed). The `services` run of the new
 stories happens only in the CI `services` job and was not executed locally.
+
+
+### README reference move ([#456](https://github.com/pselamy/polymarket-insider-tracker/issues/456))
+
+The verification path for G-013a is now linked from [Service checks](../../docs/service-checks.md).
+The v2 source and recovery explanations for G-002, G-005 and G-006 now live in
+[Trade ingestion](../../docs/trade-ingestion.md). G-024 keeps the default alert status in the README
+and puts detailed configuration receipts in the [walkthrough](../../docs/walkthrough.md). The
+[Feature 005 contract](../005-readme-promised-cli/contracts/configuration-and-operations.md#7-readme-and-reference-page-protections)
+records the moved witnesses. These locations supplement the earlier receipts and gap dispositions.
