@@ -43,6 +43,9 @@ from tests.integration.test_postgres_journey import (
 from tests.integration.test_postgres_journey import (
     test_earlier_rows_read_back_unchanged_in_disposable_postgres as test_earlier_rows_read_back_unchanged_in_disposable_postgres,
 )
+from tests.integration.test_services_redis_isolation import (
+    test_services_restart_journey_preserves_existing_tracker_checkpoint as test_services_restart_journey_preserves_existing_tracker_checkpoint,
+)
 from tests.integration.test_v2_default_journey_services import connect_redis
 from tests.integration.test_v2_default_journey_services import (
     test_a_real_redis_volume_record_reads_available_then_stale_then_expires as test_a_real_redis_volume_record_reads_available_then_stale_then_expires,
