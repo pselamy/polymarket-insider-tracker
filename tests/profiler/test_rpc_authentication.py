@@ -1,8 +1,9 @@
-"""Offline regression coverage for rejected Polygon credentials (issue #437)."""
+"""Offline regression coverage for Polygon RPC auth rejection and failover (#437, #468)."""
 
 import asyncio
 import itertools
 import logging
+import socket
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
-from aiohttp import ClientResponseError, ClientSession, RequestInfo, web
+from aiohttp import ClientResponseError, ClientSession, ClientTimeout, RequestInfo, web
 from aiohttp.test_utils import TestServer
 from eth_typing import ChecksumAddress
 from fakeredis import FakeAsyncRedis
@@ -60,7 +61,8 @@ async def rpc_servers(
         if fallback_status is not None:
             return web.Response(status=fallback_status)
         body = await rpc.json()
-        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": "0x89"})
+        result = f"0x{100:064x}" if body["method"] == "eth_call" else "0x89"
+        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": result})
 
     app = web.Application()
     app.router.add_post("/primary", primary)
@@ -87,9 +89,17 @@ async def closed_providers(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Non
 
 @pytest.mark.parametrize(
     ("rpc_servers", "primary_attempts"),
-    [((401, None), 1), ((403, None), 1), ((503, None), 5)],
+    [
+        ((401, None), 1),
+        ((403, None), 1),
+        ((429, None), 5),
+        ((500, None), 5),
+        ((502, None), 5),
+        ((503, None), 5),
+        ((504, None), 5),
+    ],
     indirect=["rpc_servers"],
-    ids=["rpc_servers0", "rpc_servers1", "rpc_servers2"],
+    ids=["401", "403", "429", "500", "502", "503", "504"],
 )
 async def test_loopback_failure_uses_fallback(
     rpc_servers: tuple[TestServer, list[str]], primary_attempts: int
@@ -106,6 +116,172 @@ async def test_loopback_failure_uses_fallback(
     assert (reachable, attempts) == (
         (True, True),
         ["/primary"] * primary_attempts + ["/fallback", "/fallback"],
+    )
+
+
+def _closed_loopback_url() -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+    return f"http://127.0.0.1:{port}/primary"
+
+
+@pytest.fixture
+async def slow_rpc_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[tuple[TestServer, list[str]]]:
+    """Loopback endpoints where ``/primary`` stalls past the client timeout."""
+    attempts: list[str] = []
+    release = asyncio.Event()
+    providers: list[AsyncHTTPProvider] = []
+
+    def connect(url: str, *, request_kwargs: dict[str, object]) -> AsyncHTTPProvider:
+        provider = AsyncHTTPProvider(
+            url, request_kwargs={**request_kwargs, "timeout": ClientTimeout(total=0.05)}
+        )
+        providers.append(provider)
+        return provider
+
+    async def primary(rpc: web.Request) -> web.Response:
+        attempts.append(rpc.path)
+        await release.wait()
+        return web.Response(status=204)
+
+    async def fallback(rpc: web.Request) -> web.Response:
+        attempts.append(rpc.path)
+        body = await rpc.json()
+        result = f"0x{100:064x}" if body["method"] == "eth_call" else "0x89"
+        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": result})
+
+    monkeypatch.setattr(chain, "AsyncHTTPProvider", connect)
+    app = web.Application()
+    app.router.add_post("/primary", primary)
+    app.router.add_post("/fallback", fallback)
+    server = TestServer(app)
+    async with server:
+        try:
+            yield server, attempts
+        finally:
+            release.set()
+            for provider in providers:
+                await provider.disconnect()
+
+
+@pytest.mark.parametrize("rpc_servers", [(503, None)], indirect=["rpc_servers"])
+async def test_refused_primary_connection_uses_fallback(
+    rpc_servers: tuple[TestServer, list[str]],
+) -> None:
+    # Arrange
+    server, attempts = rpc_servers
+    client = PolygonClient(
+        _closed_loopback_url(),
+        fallback_rpc_url=str(server.make_url("/fallback")),
+        max_retries=1,
+    )
+
+    # Act
+    nonces = (
+        await client.get_transaction_count("0x" + "ab" * 20),
+        await client.get_transaction_count("0x" + "cd" * 20),
+    )
+
+    # Assert
+    assert (nonces, attempts) == ((137, 137), ["/fallback", "/fallback"])
+
+
+async def test_timed_out_primary_uses_fallback(
+    slow_rpc_server: tuple[TestServer, list[str]],
+) -> None:
+    # Arrange
+    server, attempts = slow_rpc_server
+    client = PolygonClient(
+        str(server.make_url("/primary")),
+        fallback_rpc_url=str(server.make_url("/fallback")),
+        max_retries=1,
+    )
+
+    # Act
+    nonces = (
+        await client.get_transaction_count("0x" + "ab" * 20),
+        await client.get_transaction_count("0x" + "cd" * 20),
+    )
+
+    # Assert
+    assert (nonces, attempts) == ((137, 137), ["/primary"] * 5 + ["/fallback", "/fallback"])
+
+
+@pytest.mark.parametrize(
+    ("rpc_servers", "primary_attempts"),
+    [
+        ((429, None), 5),
+        ((500, None), 5),
+        ((502, None), 5),
+        ((503, None), 5),
+        ((504, None), 5),
+    ],
+    indirect=["rpc_servers"],
+    ids=["429", "500", "502", "503", "504"],
+)
+async def test_token_balance_uses_fallback_after_primary_http_error(
+    rpc_servers: tuple[TestServer, list[str]], primary_attempts: int
+) -> None:
+    # Arrange
+    server, attempts = rpc_servers
+    client = PolygonClient(
+        str(server.make_url("/primary")),
+        fallback_rpc_url=str(server.make_url("/fallback")),
+        max_retries=1,
+    )
+
+    # Act
+    balance = await client.get_token_balance("0x" + "ab" * 20, "0x" + "cd" * 20)
+
+    # Assert
+    assert (balance, attempts.count("/primary"), "/fallback" in attempts) == (
+        Decimal(100),
+        primary_attempts,
+        True,
+    )
+
+
+@pytest.mark.parametrize("rpc_servers", [(503, None)], indirect=["rpc_servers"])
+async def test_token_balance_uses_fallback_after_refused_primary_connection(
+    rpc_servers: tuple[TestServer, list[str]],
+) -> None:
+    # Arrange
+    server, attempts = rpc_servers
+    client = PolygonClient(
+        _closed_loopback_url(),
+        fallback_rpc_url=str(server.make_url("/fallback")),
+        max_retries=1,
+    )
+
+    # Act
+    balance = await client.get_token_balance("0x" + "ab" * 20, "0x" + "cd" * 20)
+
+    # Assert
+    assert (balance, "/fallback" in attempts) == (Decimal(100), True)
+
+
+async def test_token_balance_uses_fallback_after_primary_timeout(
+    slow_rpc_server: tuple[TestServer, list[str]],
+) -> None:
+    # Arrange
+    server, attempts = slow_rpc_server
+    client = PolygonClient(
+        str(server.make_url("/primary")),
+        fallback_rpc_url=str(server.make_url("/fallback")),
+        max_retries=1,
+    )
+
+    # Act
+    balance = await client.get_token_balance("0x" + "ab" * 20, "0x" + "cd" * 20)
+
+    # Assert
+    assert (balance, attempts.count("/primary"), "/fallback" in attempts) == (
+        Decimal(100),
+        5,
+        True,
     )
 
 
