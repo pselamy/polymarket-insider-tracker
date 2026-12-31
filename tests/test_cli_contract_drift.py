@@ -81,6 +81,7 @@ APPROVED_HEADLINE = (
     "Monitor public Polymarket trades for size anomalies, niche-market context,"
     " and wallet observations."
 )
+README_GOAL = "**Goal: detect informed money before the market moves.**"
 PROHIBITED_CLAIMS: tuple[str, ...] = (
     "before the market moves",
     "informed money",
@@ -239,6 +240,24 @@ def _tables_by_heading(markdown_text: str) -> dict[str, list[dict[str, str]]]:
             idx = end_idx
         idx += 1
     return tables
+
+
+def _opening_paragraphs(markdown_text: str) -> tuple[Token, Token]:
+    tokens = _parse_markdown(markdown_text)
+    first, second, *_ = (
+        tokens[idx + 1] for idx, token in enumerate(tokens) if token.type == "paragraph_open"
+    )
+    return first, second
+
+
+def _visible_text(paragraph: Token) -> str:
+    return "".join(child.content for child in paragraph.children or [] if child.type == "text")
+
+
+def _link_targets(paragraph: Token) -> list[str]:
+    return [
+        str(child.attrs["href"]) for child in paragraph.children or [] if child.type == "link_open"
+    ]
 
 
 def _heading_level(token: Token) -> int:
@@ -643,7 +662,7 @@ def test_print_banner_matches_contract_exact_bytes() -> None:
     assert actual == expected
 
 
-def test_readme_line_three_matches_approved_headline() -> None:
+def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     # Arrange
     lines = _read_text(README_PATH).splitlines()
 
@@ -651,7 +670,51 @@ def test_readme_line_three_matches_approved_headline() -> None:
     line_three = lines[2]
 
     # Assert
-    assert line_three == f"**{APPROVED_HEADLINE}**"
+    assert line_three == README_GOAL
+
+
+def test_readme_shows_the_goal_as_its_first_visible_paragraph() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    first, _ = _opening_paragraphs(readme_text)
+
+    # Assert
+    assert _visible_text(first) == README_GOAL.strip("*")
+
+
+def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    _, second = _opening_paragraphs(readme_text)
+
+    # Assert
+    assert "by default no alert can fire yet" in _visible_text(second)
+
+
+def test_readme_status_under_the_goal_links_to_what_it_detects() -> None:
+    # Arrange
+    readme_text = _read_text(README_PATH)
+
+    # Act
+    _, second = _opening_paragraphs(readme_text)
+
+    # Assert
+    assert _link_targets(second) == ["#what-it-detects"]
+
+
+def test_opening_paragraphs_leave_out_a_commented_line() -> None:
+    # Arrange
+    markdown_text = "# T\n\nGoal\n\n<!-- Status -->\n\nStory\n"
+
+    # Act
+    opening = [_visible_text(paragraph) for paragraph in _opening_paragraphs(markdown_text)]
+
+    # Assert
+    assert opening == ["Goal", "Story"]
 
 
 def test_pyproject_description_matches_approved_headline() -> None:
@@ -698,11 +761,11 @@ def test_help_short_description_matches_approved_headline() -> None:
     assert short_description == APPROVED_HEADLINE
 
 
-def test_public_surfaces_contain_no_prohibited_claims() -> None:
+def test_public_surfaces_contain_no_prohibited_claims_outside_the_readme_goal() -> None:
     # Arrange
     project = _load_pyproject_project_table()
     surfaces = {
-        "README.md": _read_text(README_PATH),
+        "README.md": _read_text(README_PATH).replace(README_GOAL, "", 1),
         "pyproject.toml": str(project.get("description", "")),
         "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
         "--help": render_help_text(),
