@@ -334,7 +334,19 @@ this change. The historical replay remains the receipt for its original checkout
 Issue #481 restores the initial crawl error in pipeline statistics while the health response
 clears the active metadata error after a successful retry.
 
+## PR #478 refresh for Polygon fallback diagnostics
+
+The `pipeline.py` pin covers both CLOB metadata recovery from #479 and Polygon authentication
+refusals reported in `/health` during failover. Issue #496 splits terminal and single-provider
+Polygon authentication errors and documents the `/health` `last_error` fault priority order so
+a rejected endpoint with a healthy fallback does not hide active CLOB metadata crawl failures.
+The `profiler/models.py` pin covers the distinction between an observed zero and an unknown
+balance after exhausted retries. Verify the current pins with
+`python -m scripts.spec004_evidence.check_source_hashes`. The historical replay receipt continues
+to describe its original checkout.
+
 ## Issue #499 refresh for Gamma health reporting
 
-`pipeline.py` reads the combined CLOB and Gamma error for `/health`. The current-source hash
-records this change. The historical replay stays the receipt for its original checkout.
+`pipeline.py` reads the combined CLOB and Gamma error for `/health` within the fixed fault
+priority order from #478/#496. The current-source hash records this combined change. The
+historical replay stays the receipt for its original checkout.

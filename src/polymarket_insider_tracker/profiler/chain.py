@@ -12,12 +12,13 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 
-from aiohttp import ClientResponseError
+from aiohttp import ClientError, ClientResponse, ClientResponseError
 from eth_typing import ABI
 from redis.asyncio import Redis
 from web3 import AsyncWeb3
@@ -55,6 +56,21 @@ class RPCError(PolygonClientError):
 
 class RPCAuthenticationError(RPCError):
     """The configured Polygon provider rejected its credentials."""
+
+
+class _HTTPAuthenticationRejected(Exception):
+    """Stop Web3 transport retries on an HTTP authentication rejection."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(status)
+        self.status = status
+
+
+async def _check_rpc_authentication(response: ClientResponse) -> None:
+    if response.status in (401, 403):
+        response.release()
+        raise _HTTPAuthenticationRejected(response.status)
+    response.raise_for_status()
 
 
 class RateLimitError(PolygonClientError):
@@ -114,7 +130,7 @@ class PolygonClient:
         redis = Redis.from_url("redis://localhost:6379")
         client = PolygonClient(
             rpc_url="https://polygon-rpc.com",
-            fallback_rpc_url="https://polygon-bor.publicnode.com",
+            fallback_rpc_url="https://backup.example.invalid",
             redis=redis,
         )
 
@@ -156,13 +172,14 @@ class PolygonClient:
         self._cache_ttl = cache_ttl_seconds
         self._max_retries = max_retries
         self._retry_delay = retry_delay_seconds
-        self._auth_error: str | None = None
+        self._primary_auth_error: str | None = None
+        self._fallback_auth_error: str | None = None
 
         # Create web3 instances
-        self._w3: Web3Handle = web3 or AsyncWeb3(AsyncHTTPProvider(rpc_url))
+        self._w3: Web3Handle = web3 or self._http_web3(rpc_url)
         self._w3_fallback: Web3Handle | None = fallback_web3
         if fallback_web3 is None and fallback_rpc_url:
-            self._w3_fallback = AsyncWeb3(AsyncHTTPProvider(fallback_rpc_url))
+            self._w3_fallback = self._http_web3(fallback_rpc_url)
 
         # Rate limiter
         self._rate_limiter = rate_limiter or RateLimiter.create(max_requests_per_second)
@@ -174,6 +191,13 @@ class PolygonClient:
 
         # Cache key prefix
         self._cache_prefix = "polygon:"
+
+    @staticmethod
+    def _http_web3(url: str) -> Web3Handle:
+        # Keep Web3's bounded transport retries and let auth failures bypass them.
+        return AsyncWeb3(
+            AsyncHTTPProvider(url, request_kwargs={"raise_for_status": _check_rpc_authentication})
+        )
 
     def _cache_key(self, key_type: str, address: str) -> str:
         """Generate a cache key."""
@@ -203,6 +227,8 @@ class PolygonClient:
 
     def _should_try_primary(self) -> bool:
         """Check if we should try the primary RPC."""
+        if self._primary_auth_error is not None:
+            return False
         if self._primary_healthy:
             return True
         # Periodically retry primary
@@ -218,7 +244,12 @@ class PolygonClient:
 
     def select_web3(self) -> Web3Handle:
         """Return the currently healthy primary or fallback Web3 client."""
+        auth_error = self._terminal_auth_error()
+        if auth_error is not None:
+            raise auth_error
         if self._primary_healthy:
+            return self._w3
+        if self._fallback_auth_error is not None:
             return self._w3
         return self._w3_fallback or self._w3
 
@@ -234,6 +265,14 @@ class PolygonClient:
         provider_name: str,
         func_name: str,
         call: RpcCall[T],
+    ) -> T | RpcFailure:
+        try:
+            return await self._retry_web3(w3, provider_name, func_name, call)
+        except (RPCAuthenticationError, ClientError, TimeoutError) as exc:
+            return RpcFailure(exc)
+
+    async def _retry_web3(
+        self, w3: Web3Handle, provider_name: str, func_name: str, call: RpcCall[T]
     ) -> T | RpcFailure:
         delay = self._retry_delay
         last_error: Exception | None = None
@@ -256,24 +295,55 @@ class PolygonClient:
     async def _call_provider(self, w3: Web3Handle, call: RpcCall[T]) -> T:
         try:
             return await call(w3.eth)
+        except _HTTPAuthenticationRejected as exc:
+            raise self._reject_provider(w3, exc.status) from None
         except ClientResponseError as exc:
             if exc.status not in (401, 403):
                 raise
-            self._auth_error = f"POLYGON_RPC_URL authentication failed (HTTP {exc.status}); wallet profiling disabled"
-            raise RPCAuthenticationError(self._auth_error) from None
+            raise self._reject_provider(w3, exc.status) from None
+
+    def _reject_provider(self, w3: Web3Handle, status: int) -> RPCAuthenticationError:
+        primary = w3 is self._w3
+        setting = "POLYGON_RPC_URL" if primary else "POLYGON_FALLBACK_RPC_URL"
+        message = f"{setting} authentication failed (HTTP {status})"
+        if primary:
+            previous = self._primary_auth_error
+            self._primary_auth_error = message
+            self._primary_healthy = False
+        else:
+            previous = self._fallback_auth_error
+            self._fallback_auth_error = message
+        if previous is None:
+            logger.error("%s; endpoint disabled until restart; wallet age unknown", message)
+        return RPCAuthenticationError(message)
+
+    @property
+    def provider_auth_error(self) -> str | None:
+        """Report a rejected endpoint even when the other provider is usable."""
+        return self._primary_auth_error or self._fallback_auth_error
+
+    def _terminal_auth_error(self) -> RPCAuthenticationError | None:
+        if self._primary_auth_error is None:
+            return None
+        if self._w3_fallback is not None and self._fallback_auth_error is None:
+            return None
+        detail = self._primary_auth_error
+        if self._fallback_auth_error is not None:
+            detail += f"; {self._fallback_auth_error}"
+        return RPCAuthenticationError(f"{detail}; wallet profiling disabled; wallet age unknown")
 
     async def _try_primary_rpc(self, func_name: str, call: RpcCall[T]) -> T | RpcFailure:
         if not self._should_try_primary():
             return RpcFailure(None)
         res = await self._try_rpc_provider(self._w3, "Primary", func_name, call)
-        self._primary_healthy = not isinstance(res, RpcFailure)
+        self._primary_healthy = not isinstance(res, RpcFailure) and self._primary_auth_error is None
         if self._primary_healthy:
             return res
         self._last_primary_check = time.monotonic()
         return res
 
     async def _try_fallback_rpc(self, func_name: str, call: RpcCall[T]) -> T | RpcFailure:
-        if not self._w3_fallback:
+        if not self._w3_fallback or self._fallback_auth_error is not None:
             return RpcFailure(None)
         res = await self._try_rpc_provider(self._w3_fallback, "Fallback", func_name, call)
         if not isinstance(res, RpcFailure):
@@ -293,8 +363,9 @@ class PolygonClient:
         Raises:
             RPCError: If all retries and failover fail.
         """
-        if self._auth_error is not None:
-            raise RPCAuthenticationError(self._auth_error)
+        auth_error = self._terminal_auth_error()
+        if auth_error is not None:
+            raise auth_error
         await self._rate_limiter.acquire()
         res = await self._try_primary_rpc(func_name, call)
         if not isinstance(res, RpcFailure):
@@ -304,12 +375,24 @@ class PolygonClient:
         if not isinstance(fallback_res, RpcFailure):
             return fallback_res
 
-        last_error = fallback_res.error or res.error
+        raise self._unavailable_error(func_name, res, fallback_res)
+
+    def _unavailable_error(
+        self, func_name: str, primary: RpcFailure, fallback: RpcFailure
+    ) -> Exception:
+        auth_error = self._terminal_auth_error()
+        if auth_error is not None:
+            return auth_error
+        last_error = fallback.error or primary.error
+        if isinstance(last_error, (ClientError, TimeoutError)):
+            return last_error
         # The upstream message may embed the credential-bearing RPC endpoint or
         # carry it inside non-string arguments; compose the raised text through
         # the fail-closed exception renderer, not only at log sinks.
         detail = redact_exception_message(last_error) if last_error is not None else "None"
-        raise RPCError(f"RPC call {func_name} failed after all retries: {detail}")
+        return RPCError(
+            f"RPC call {func_name} failed after all retries: {detail}; wallet age unknown"
+        )
 
     async def get_transaction_count(self, address: str) -> int:
         """Get wallet transaction count (nonce).
@@ -461,14 +544,40 @@ class PolygonClient:
         return Decimal(balance)
 
     async def _token_balance(self, address: str, token_address: str, abi: ABI) -> int:
-        if self._auth_error is not None:
-            raise RPCAuthenticationError(self._auth_error)
-        await self._rate_limiter.acquire()
-        w3 = self._w3 if self._primary_healthy else (self._w3_fallback or self._w3)
+        first = self.select_web3()
+        call = partial(erc20_balance_of, token=token_address, holder=address, abi=abi)
         try:
-            return await self._call_provider(
-                w3, lambda _eth: erc20_balance_of(w3, token_address, address, abi)
-            )
+            return await self._read_token_balance(first, call)
+        except (RPCAuthenticationError, ClientError, TimeoutError) as exc:
+            return await self._retry_token_on_other_provider(first, call, exc)
+
+    async def _retry_token_on_other_provider(
+        self,
+        first: Web3Handle,
+        call: Callable[[Web3Handle], Awaitable[int]],
+        first_error: Exception,
+    ) -> int:
+        other = self._other_usable_provider(first)
+        if other is None:
+            raise self._terminal_auth_error() or first_error from None
+        try:
+            return await self._read_token_balance(other, call)
+        except RPCAuthenticationError:
+            raise self._terminal_auth_error() or first_error from None
+
+    def _other_usable_provider(self, first: Web3Handle) -> Web3Handle | None:
+        if first is self._w3 and self._fallback_auth_error is None:
+            return self._w3_fallback
+        if first is self._w3_fallback and self._primary_auth_error is None:
+            return self._w3
+        return None
+
+    async def _read_token_balance(
+        self, w3: Web3Handle, call: Callable[[Web3Handle], Awaitable[int]]
+    ) -> int:
+        await self._rate_limiter.acquire()
+        try:
+            return await self._call_provider(w3, lambda _eth: call(w3))
         except Web3Exception as exc:
             raise RPCError(f"Failed to get token balance: {redact_exception_message(exc)}") from exc
 
@@ -561,7 +670,11 @@ class PolygonClient:
         balance_task = self.get_balance(address)
         first_tx_task = self.get_first_transaction(address)
 
-        nonce, balance, first_tx = await asyncio.gather(nonce_task, balance_task, first_tx_task)
+        try:
+            nonce, balance, first_tx = await asyncio.gather(nonce_task, balance_task, first_tx_task)
+        except (ClientError, TimeoutError) as exc:
+            detail = redact_exception_message(exc)
+            raise RPCError(f"Polygon RPC unavailable; wallet age unknown: {detail}") from None
 
         return WalletInfo(
             address=address.lower(),
@@ -579,5 +692,5 @@ class PolygonClient:
         try:
             await self._execute_with_retry("get_block_number", lambda eth: eth.get_block_number())
             return True
-        except RPCError:
+        except (RPCError, ClientError, TimeoutError):
             return False

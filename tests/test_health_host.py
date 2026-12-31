@@ -92,13 +92,18 @@ async def test_pipeline_binds_configured_host() -> None:
         await pipeline.health_monitor.stop()
 
 
-def test_readme_discloses_health_host() -> None:
+def test_service_checks_disclose_health_host() -> None:
     from pathlib import Path
 
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
-    assert all(
-        item in readme for item in ("HEALTH_HOST", "0.0.0.0", "127.0.0.1", "unauthenticated")
-    )
+    # Arrange
+    path = Path(__file__).resolve().parents[1] / "docs/service-checks.md"
+    required = ("HEALTH_HOST", "0.0.0.0", "127.0.0.1", "unauthenticated")
+
+    # Act
+    services = path.read_text(encoding="utf-8")
+
+    # Assert
+    assert all(item in services for item in required)
 
 
 def test_example_documents_health_host() -> None:

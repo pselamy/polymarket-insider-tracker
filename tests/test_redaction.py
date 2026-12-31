@@ -710,10 +710,12 @@ class TestUpstreamSinkRedaction:
             caplog.clear()
             profile = await analyzer.analyze("0x" + "ab" * 20, force_refresh=True)
 
-        assert profile.usdc_balance == 0
-        assert secret not in caplog.text
-        assert "***" in caplog.text
-        assert "Failed to get USDC balance" in caplog.text
+        assert (
+            profile.usdc_balance,
+            secret in caplog.text,
+            "***" in caplog.text,
+            "Failed to get USDC balance" in caplog.text,
+        ) == (None, False, True, True)
 
     @pytest.mark.asyncio
     async def test_analyzer_profile_cache_failures_are_redacted(

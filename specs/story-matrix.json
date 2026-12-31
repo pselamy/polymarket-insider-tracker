@@ -85,7 +85,7 @@
       "actor": "Orchestrator",
       "goal": "Route work only to a ready monitor",
       "sources": [
-        "README.md:106",
+        "docs/service-checks.md#health-and-observability-endpoints",
         "specs/003-safe-observable-operation/spec.md US1 AS1"
       ],
       "requirements": [
@@ -117,7 +117,7 @@
       "actor": "Orchestrator",
       "goal": "Stop routing when a dependency is down, resume when it recovers",
       "sources": [
-        "README.md:106",
+        "docs/service-checks.md#health-and-observability-endpoints",
         "specs/003-safe-observable-operation/spec.md FR-002",
         "src/polymarket_insider_tracker/ingestor/health.py HealthMonitor.first_failure_reason"
       ],
@@ -249,7 +249,7 @@
       "actor": "Orchestrator",
       "goal": "Not trust a source that never connected or went stale",
       "sources": [
-        "README.md:106",
+        "docs/service-checks.md#health-and-observability-endpoints",
         "specs/003-safe-observable-operation/contracts/health-endpoints.md"
       ],
       "requirements": [
@@ -298,7 +298,7 @@
       "actor": "Operator",
       "goal": "See recoverable trouble without losing readiness",
       "sources": [
-        "README.md:106",
+        "docs/service-checks.md#health-and-observability-endpoints",
         "specs/003-safe-observable-operation/spec.md US1 AS3"
       ],
       "requirements": [
@@ -1942,9 +1942,9 @@
     {
       "id": "OPEN-01",
       "actor": "Operator",
-      "goal": "Know which surface README 'Status' means",
+      "goal": "Know which surface the trade ingestion status describes",
       "sources": [
-        "README.md:169-171",
+        "docs/trade-ingestion.md",
         "pr256 story-coverage OPEN-1",
         "docs/requirements/REGISTER.md: PIT-FR-084"
       ],
@@ -1954,7 +1954,7 @@
       "clauses": [
         {
           "id": "OPEN-01.AC-1",
-          "statement": "README identifies ingestion status as the Python snapshot, not top-level health fields",
+          "statement": "Trade ingestion docs identify ingestion status as the Python snapshot, not top-level health fields",
           "status": "active",
           "witnesses": [
             {
@@ -2018,7 +2018,7 @@
       "actor": "Orchestrator",
       "goal": "Read the documented /ready success body",
       "sources": [
-        "README.md:106",
+        "docs/service-checks.md#health-and-observability-endpoints",
         "pr256 story-coverage OPEN-3",
         "docs/requirements/REGISTER.md: PIT-FR-143"
       ],
@@ -2028,7 +2028,7 @@
       "clauses": [
         {
           "id": "OPEN-03.AC-1",
-          "statement": "README documents the components in the /ready success response",
+          "statement": "Service checks document the components in the /ready success response",
           "status": "active",
           "witnesses": [
             {
