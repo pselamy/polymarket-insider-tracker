@@ -441,6 +441,7 @@ class Pipeline:
         self._detector_config = components.detector_config
         self._trade_poller = components.trade_poller
         self._health_monitor.bind_scorer(components.risk_scorer, logger)
+        self._health_monitor.bind_dispatcher(components.alert_dispatcher)
         self._components_installed = True
         return self._installed
 
