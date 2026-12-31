@@ -14,6 +14,8 @@ from markdown_it.token import Token
 
 from quality.support_files import authored
 
+LINE_FRAGMENT = re.compile(r"^L(?P<start>[1-9][0-9]*)(?:-L(?P<end>[1-9][0-9]*))?$")
+
 
 @dataclass(frozen=True)
 class Document:
@@ -64,22 +66,59 @@ def document(text: str) -> Document:
     return Document(anchors, links)
 
 
+def directory_has_authored(target: Path, files: set[Path]) -> bool:
+    """Only existing directories containing authored files are valid local targets."""
+    return target.is_dir() and any(path.is_relative_to(target) for path in files)
+
+
 def local_target(root: Path, source: Path, path: str, files: set[Path]) -> Path:
     """Resolve an authored local path without allowing escapes or missing files."""
     target = source if not path else (source.parent / unquote(path)).resolve()
-    if not target.is_relative_to(root) or target not in files:
+    if not target.is_relative_to(root):
         raise ValueError(f"local documentation target is missing: {path}")
-    return target
+    if target in files or directory_has_authored(target, files):
+        return target
+    raise ValueError(f"local documentation target is missing: {path}")
+
+
+def parse_line_fragment(fragment: str) -> tuple[int, int] | None:
+    """Parse a GitHub line anchor (`L<n>` or `L<n>-L<m>`), or return None."""
+    match = LINE_FRAGMENT.fullmatch(fragment)
+    if match is None:
+        return None
+    start = int(match.group("start"))
+    end_text = match.group("end")
+    return start, start if end_text is None else int(end_text)
+
+
+def verify_line_range(target: Path, bounds: tuple[int, int], href: str) -> None:
+    """Require a GitHub line anchor to reference existing lines of a real file."""
+    if target.is_dir():
+        raise ValueError(f"line fragment requires file target: {href}")
+    start, end = bounds
+    line_count = len(target.read_text(encoding="utf-8").splitlines())
+    if end < start or end > line_count:
+        raise ValueError(f"local documentation line range is out of bounds: {href}")
+
+
+def verify_heading(target: Path, decoded: str, href: str) -> None:
+    """Require a non-line fragment to match a Markdown heading slug."""
+    if target.is_dir() or target.suffix.lower() not in {".md"}:
+        raise ValueError("heading fragment requires Markdown target")
+    if decoded not in document(target.read_text(encoding="utf-8")).anchors:
+        raise ValueError(f"local documentation heading is missing: {href}")
 
 
 def verify_fragment(target: Path, fragment: str, href: str) -> None:
-    """A local heading fragment must be present in a Markdown target."""
+    """Validate either a GitHub line anchor or a Markdown heading fragment."""
     if not fragment:
         return
-    if target.suffix.lower() not in {".md"}:
-        raise ValueError("heading fragment requires Markdown target")
-    if unquote(fragment) not in document(target.read_text(encoding="utf-8")).anchors:
-        raise ValueError(f"local documentation heading is missing: {href}")
+    decoded = unquote(fragment)
+    bounds = parse_line_fragment(decoded)
+    if bounds is not None:
+        verify_line_range(target, bounds, href)
+        return
+    verify_heading(target, decoded, href)
 
 
 def checked_target(root: Path, source: Path, href: str, files: set[Path]) -> str | None:
