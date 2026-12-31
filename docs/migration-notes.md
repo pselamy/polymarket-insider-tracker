@@ -20,6 +20,12 @@ To retain port `8080`, set `ADMINER_PORT=8080` in `.env` and set `HEALTH_PORT` (
 
 ## PostgreSQL driver
 
+New configurations use one Psycopg 3 URL for the application and Alembic:
+
+```text
+postgresql+psycopg://tracker:dev_password@localhost:5432/polymarket_tracker
+```
+
 Bare `postgresql://` and legacy
 `postgresql+asyncpg://` values are temporarily normalized with a deprecation warning; migrate them to
 the canonical Psycopg spelling. Driver-specific asyncpg query options are rejected before connection.

@@ -76,7 +76,8 @@ lower the threshold. New-wallet activity is recorded when a working Polygon endp
 score yet. The tracker never places a trade.
 
 24-hour volume is refreshed only for roughly the top 2,100 markets ([#443](https://github.com/pselamy/polymarket-insider-tracker/issues/443)); wallet data needs a working
-Polygon endpoint, and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
+Polygon endpoint (`POLYGON_RPC_URL` in `.env`), and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
+No signal looks at many new accounts taking the same side of one market ([#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455)).
 There is no backtest yet. The [scoring contract](docs/scoring.md) has the exact rules and limits.
 
 ## Run it on live data
@@ -103,8 +104,8 @@ uv run --env-file .env polymarket-insider-tracker
 
 The config check runs offline. The last command monitors live data from Polymarket and Polygon
 until you press Ctrl+C. To get alerts, set `DISCORD_WEBHOOK_URL` or both `TELEGRAM_BOT_TOKEN` and
-`TELEGRAM_CHAT_ID` in `.env`, and set `DETECTOR_ALERT_THRESHOLD` to 0.45 or less.
-Both commands also accept `python -m polymarket_insider_tracker` in place of `polymarket-insider-tracker`.
+`TELEGRAM_CHAT_ID` in `.env`, and set `DETECTOR_ALERT_THRESHOLD` to 0.45 or less. Add `--dry-run` to send nothing.
+The last two commands also accept `python -m polymarket_insider_tracker` in place of `polymarket-insider-tracker`.
 
 ## Documentation
 
@@ -132,7 +133,7 @@ Public trades query ──> Ingestor ──┬──> Size detection ───�
 |--------|---------|
 | `ingestor/` | Near-real-time trade poller (strict rows, durable Redis boundary, loss detection), CLOB and Gamma market-data clients, metadata sync and the health server |
 | `profiler/` | On-chain Polygon wallet analysis, entity data, and best-effort funding-chain enrichment (research context only; does not affect live risk scores) |
-| `detector/` | Size anomaly detection and risk scoring (operational) and pre-T027 low-activity proxy-wallet observation (`FreshWalletDetector`) |
+| `detector/` | Size anomaly detection and risk scoring (operational) and observation of low-activity proxy wallets, which does not count towards the score yet (`FreshWalletDetector`) |
 | `alerter/` | Multi-channel dispatch (Discord webhooks, Telegram bot) with dedup |
 | `storage/` | SQLAlchemy ORM + Alembic migrations (PostgreSQL) |
 | `pipeline.py` | Orchestrator wiring all components together |
