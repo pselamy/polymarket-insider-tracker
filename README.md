@@ -1,64 +1,39 @@
 # Polymarket Insider Tracker
 
-**Monitor public Polymarket trades for size anomalies, niche-market context, and wallet observations.**
+**Goal: detect informed money before the market moves.**
 
-[![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
-[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Today: a research preview. It scores unusually large public trades, but by default [no alert can fire yet](#what-it-detects).
 
-It polls public trades, scores bets that are large for their market, and can send an alert to Discord or Telegram.
-It never places a trade.
+## A bet 70 minutes before the strike
 
-> **Status: research preview. With default settings, no alert can fire.** The best possible score today is 0.450 and
-> the default threshold is 0.80. New-wallet activity is recorded when a working Polygon
-> endpoint is set, but does not count towards the score yet.
-> You can lower the threshold; [what works today](#what-it-detects) has the details.
+At 12:58 a.m. ET on December 28, 2026, a Polymarket account placed its first bet: that the US would strike Cuba.
+The market put the chance at roughly 11%. About 70 minutes later the operation began. The account had bet $1,127 and
+collected $9,951 ([AP](https://www.click2houston.com/business/2026/12/30/suspicious-polymarket-bets-hit-big-just-before-the-us-strike-on-cuba/)).
+It was not alone: the analytics firm BETINT counted 61 new accounts with around $17,000 on the strike, and 43 placed their
+first bet within an hour of opening
+([Euronews](https://www.euronews.com/2026/12/30/prediction-market-bets-on-us-attack-on-cuba-draw-scrutiny-over-possible-leaks)).
+Timing is not proof, and neither report knows who is behind the accounts.
 
-## The kind of case it is for
-
-Before the US strike on Cuba on December 28, 2026, new Polymarket accounts bet that it would happen.
-[Euronews](https://www.euronews.com/2026/12/30/prediction-market-bets-on-us-attack-on-cuba-draw-scrutiny-over-possible-leaks),
-citing the analytics firm BETINT, reported 61 new accounts with bets worth about $17,000; 43 of them placed their first bet
-within an hour of opening. [AP](https://www.click2houston.com/business/2026/12/30/suspicious-polymarket-bets-hit-big-just-before-the-us-strike-on-cuba/)
-described one account that bet about $5,000 on December 23 and sold for $51,670 after the attack.
-These are other people's findings, not ours, and timing is not proof. With default settings, this tracker would not have
-raised an alert; [#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455) lists why and what has to change.
+The bets were public when they were made, yet both reports came out two days after the strike: one small bet says little
+until someone sets it beside the others. This project wants to do that while the market is still open. Today it would
+have missed this case; [here is what is missing](https://github.com/pselamy/polymarket-insider-tracker/issues/455).
 
 ## See an example alert
 
-No keys, no accounts, no Docker. You need Git and [uv](https://docs.astral.sh/uv/) 0.11:
-
-```bash
-git clone https://github.com/pselamy/polymarket-insider-tracker.git
-cd polymarket-insider-tracker
-uv sync --locked --all-extras
-LOG_LEVEL=ERROR uv run pytest tests/integration/test_newcomer_walkthrough.py -qs
-```
-
-The last command runs the real detector, scorer and formatter on one invented trade, with the threshold lowered to 0.40.
-It contacts no outside service and prints this alert among the test output:
-
 ![Example alert for an invented trade: a $3,250 bet, 32.50% of the market's 24-hour volume of $10,000, with a risk score of 0.45 (LOW) at an alert threshold of 0.400](docs/images/example-alert.svg)
 
-## What It Detects
+Print it yourself. No keys, no accounts, no Docker; you need Git and [uv](https://docs.astral.sh/uv/) 0.11:
 
-| Capability | Today | Description |
-|------------|-------|-------------|
-| **Unusual size** | Counts towards the score | A trade above 2% of the market's 24-hour volume |
-| **Niche market** | Raises the size score; alone, it adds only a little | A market with less than $50,000 of 24-hour volume |
-| **New or quiet wallets** | Recorded, does not count yet | A wallet with fewer than 5 Polygon transactions trading $1,000 or more |
-| **Funding chains** | Recorded as context, never scored | Where the wallet's money came from: ERC20 USDC transfers only (bridged `USDC.e` and native USDC, `profiler/funding.py`); native MATIC transfers are not traced |
+```bash
+git clone https://github.com/pselamy/polymarket-insider-tracker.git && cd polymarket-insider-tracker
+LOG_LEVEL=ERROR uv run --locked --all-extras pytest tests/integration/test_newcomer_walkthrough.py -qs
+```
 
-Known gaps: no signal looks at many new accounts taking the same side of one market
-([#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455)); 24-hour volume is refreshed only for roughly
-the top 2,100 markets ([#443](https://github.com/pselamy/polymarket-insider-tracker/issues/443)); wallet data needs a working
-Polygon endpoint, and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
-There is no backtest yet. The [scoring contract](docs/scoring.md) has the exact rules and limits.
+The second command installs the dependencies, then runs the real detector, scorer and formatter on one invented trade, with
+the threshold lowered to 0.40. The run itself contacts no outside service, and the alert appears among the test output.
 
-### Sample Alert
-
-**Example, not a real trade.** This is the same alert as text: the real plain-text output of `AlertFormatter` for an
-invented trade. `tests/test_readme_sample.py` pins it.
+<details>
+<summary>The same alert as text</summary>
 
 <!-- sample-alert:start -->
 ```text
@@ -77,6 +52,29 @@ Wallet: https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f9
 Note: Heuristic research signals are evidence for investigation, not proof of illegal activity or financial advice.
 ```
 <!-- sample-alert:end -->
+
+</details>
+
+## What It Detects
+
+![From a trade to an alert: a public trade is compared with its market's 24-hour volume and scored from 0 to 1; if the score reaches your threshold, an alert goes to Discord or Telegram. The wallet's history is recorded but does not count yet.](docs/images/trade-to-alert.svg)
+
+| Capability | Today | Description |
+|------------|-------|-------------|
+| **Unusual size** | Counts towards the score | A trade above 2% of the market's 24-hour volume |
+| **Niche market** | Raises the size score; alone, it adds only a little | A market with less than $50,000 of 24-hour volume |
+| **New or quiet wallets** | Recorded, does not count yet | A wallet with fewer than 5 Polygon transactions trading $1,000 or more |
+| **Funding chains** | Recorded as context, never scored | Where the wallet's money came from: ERC20 USDC transfers only (bridged `USDC.e` and native USDC, `profiler/funding.py`); native MATIC transfers are not traced |
+
+**With default settings, no alert can fire.** The best possible score today is 0.450 and the default threshold is 0.80; you can
+lower the threshold. New-wallet activity is recorded when a working Polygon endpoint is set, but does not count towards the
+score yet. The tracker never places a trade.
+
+Known gaps: no signal looks at many new accounts taking the same side of one market
+([#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455)); 24-hour volume is refreshed only for roughly
+the top 2,100 markets ([#443](https://github.com/pselamy/polymarket-insider-tracker/issues/443)); wallet data needs a working
+Polygon endpoint, and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
+There is no backtest yet. The [scoring contract](docs/scoring.md) has the exact rules and limits.
 
 ---
 
@@ -185,7 +183,7 @@ uv run pytest tests/integration/test_newcomer_walkthrough.py::test_newcomer_walk
 ```
 
 It runs a fake public trade source and fake notification channels with the real detector,
-formatter and local test database. It prints the [sample alert](#sample-alert), persists the
+formatter and local test database. It prints the [sample alert](#see-an-example-alert), persists the
 assessment as `dry_run`, and verifies no notification or alert deduplication/ambiguity key is
 written. Persistence in the application is conditional on `DETECTOR_PERSIST_ASSESSMENTS=true`.
 The test uses the 0.40 threshold; the application default stays 0.80.
@@ -418,6 +416,10 @@ Public trades query ──> Ingestor ──> Profiler ──> Detector ──> A
 ---
 
 ## Development
+
+[![CI](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/pselamy/polymarket-insider-tracker/actions/workflows/ci.yml)
+[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests, and pull requests.
 

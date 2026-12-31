@@ -81,6 +81,7 @@ APPROVED_HEADLINE = (
     "Monitor public Polymarket trades for size anomalies, niche-market context,"
     " and wallet observations."
 )
+README_GOAL = "**Goal: detect informed money before the market moves.**"
 PROHIBITED_CLAIMS: tuple[str, ...] = (
     "before the market moves",
     "informed money",
@@ -643,7 +644,7 @@ def test_print_banner_matches_contract_exact_bytes() -> None:
     assert actual == expected
 
 
-def test_readme_line_three_matches_approved_headline() -> None:
+def test_readme_line_three_states_the_promise_as_a_goal() -> None:
     # Arrange
     lines = _read_text(README_PATH).splitlines()
 
@@ -651,7 +652,18 @@ def test_readme_line_three_matches_approved_headline() -> None:
     line_three = lines[2]
 
     # Assert
-    assert line_three == f"**{APPROVED_HEADLINE}**"
+    assert line_three == README_GOAL
+
+
+def test_readme_says_under_the_goal_that_no_default_alert_can_fire() -> None:
+    # Arrange
+    lines = _read_text(README_PATH).splitlines()
+
+    # Act
+    today = lines[4]
+
+    # Assert
+    assert "by default [no alert can fire yet](#what-it-detects)" in today
 
 
 def test_pyproject_description_matches_approved_headline() -> None:
@@ -698,11 +710,11 @@ def test_help_short_description_matches_approved_headline() -> None:
     assert short_description == APPROVED_HEADLINE
 
 
-def test_public_surfaces_contain_no_prohibited_claims() -> None:
+def test_public_surfaces_contain_no_prohibited_claims_outside_the_readme_goal() -> None:
     # Arrange
     project = _load_pyproject_project_table()
     surfaces = {
-        "README.md": _read_text(README_PATH),
+        "README.md": _read_text(README_PATH).replace(README_GOAL, "", 1),
         "pyproject.toml": str(project.get("description", "")),
         "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
         "--help": render_help_text(),

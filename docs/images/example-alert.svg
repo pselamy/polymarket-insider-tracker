@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="740" height="338" viewBox="0 0 740 338" role="img" aria-labelledby="label">
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="262" viewBox="0 0 740 262" role="img" aria-labelledby="label">
   <title id="label">Example alert for an invented trade</title>
   <style>
     text { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace; fill: #1f2328; white-space: pre; }
     .title { font-weight: bold; fill: #b42318; }
     .label { font-weight: bold; fill: #7a4d00; }
   </style>
-  <rect x="0.5" y="0.5" width="739" height="337" rx="8" fill="#ffffff" stroke="#d0d7de"/>
-  <path d="M0.5 44 V8.5 a8 8 0 0 1 8 -8 H731.5 a8 8 0 0 1 8 8 V44 Z" fill="#fff8e1" stroke="#d0d7de"/>
-  <text class="label" x="24" y="28">EXAMPLE: invented trade, alert threshold lowered to 0.40</text>
-  <text class="alert title" x="24" y="78">SUSPICIOUS ACTIVITY DETECTED</text>
-  <text class="alert" x="24" y="98">==============================</text>
-  <text class="alert" x="24" y="128">Wallet: 0x7a3c...f91d</text>
-  <text class="alert" x="24" y="148">Risk Score: 0.45 (LOW); alert threshold 0.400</text>
-  <text class="alert" x="24" y="168">Market: Will X announce Y by March 2026?</text>
-  <text class="alert" x="24" y="188">Trade: BUY Yes @ $0.650 | $3,250.00</text>
-  <text class="alert" x="24" y="208">Size vs 24h volume: 32.50% of $10,000</text>
-  <text class="alert" x="24" y="228">Signals: Large Position, Niche Market</text>
-  <text class="alert" x="24" y="258">Wallet: https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d</text>
-  <text class="alert" x="24" y="288">Note: Heuristic research signals are evidence for investigation, <tspan x="24" dy="20">not proof of illegal activity or financial advice.</tspan></text>
+  <rect x="0.5" y="0.5" width="739" height="261" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <path d="M0.5 34 V8.5 a8 8 0 0 1 8 -8 H731.5 a8 8 0 0 1 8 8 V34 Z" fill="#fff8e1" stroke="#d0d7de"/>
+  <text class="label" x="24" y="22">EXAMPLE: invented trade, alert threshold lowered to 0.40</text>
+  <text class="alert title" x="24" y="56">SUSPICIOUS ACTIVITY DETECTED</text>
+  <text class="alert" x="24" y="72">==============================</text>
+  <text class="alert" x="24" y="94">Wallet: 0x7a3c...f91d</text>
+  <text class="alert" x="24" y="111">Risk Score: 0.45 (LOW); alert threshold 0.400</text>
+  <text class="alert" x="24" y="128">Market: Will X announce Y by March 2026?</text>
+  <text class="alert" x="24" y="145">Trade: BUY Yes @ $0.650 | $3,250.00</text>
+  <text class="alert" x="24" y="162">Size vs 24h volume: 32.50% of $10,000</text>
+  <text class="alert" x="24" y="179">Signals: Large Position, Niche Market</text>
+  <text class="alert" x="24" y="202">Wallet: https://polygonscan.com/address/0x7a3c9e2f0d4b8a61c5e7f3b2d9a0c4e8f1a2f91d</text>
+  <text class="alert" x="24" y="226">Note: Heuristic research signals are evidence for investigation, <tspan x="24" dy="17">not proof of illegal activity or financial advice.</tspan></text>
 </svg>

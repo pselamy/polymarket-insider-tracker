@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
 
+import pytest
 from markdown_it import MarkdownIt
 
 from polymarket_insider_tracker.alerter.formatter import RESEARCH_DISCLAIMER, AlertFormatter
@@ -31,6 +32,7 @@ SAMPLE_BLOCK = re.compile(
     re.DOTALL,
 )
 EXAMPLE_IMAGE = "docs/images/example-alert.svg"
+FLOW_IMAGE = "docs/images/trade-to-alert.svg"
 THRESHOLD_LABEL = "alert threshold"
 SVG_TEXT = "{http://www.w3.org/2000/svg}text"
 SAMPLE_END_MARKER = "<!-- sample-alert:end -->"
@@ -170,9 +172,10 @@ def test_readme_example_picture_shows_the_formatter_output() -> None:
     assert picture == expected
 
 
-def test_the_readme_shows_the_example_picture() -> None:
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_readme_shows_the_picture(image: str) -> None:
     # Arrange
-    link = f"]({EXAMPLE_IMAGE})"
+    link = f"]({image})"
 
     # Act
     text = _readme_text()
