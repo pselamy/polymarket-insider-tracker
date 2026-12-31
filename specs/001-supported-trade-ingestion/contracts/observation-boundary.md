@@ -96,11 +96,14 @@ rates; that produces the possible-data-loss path above, not a silent skip.
 - If the identity write to Redis fails, the callback is not invoked, the cycle degrades, and the next
   cycle retries without delivering that observation twice.
 - A crash or stop between an identity write and its callback completing loses at most that one
-  in-flight observation on restart, upholding at-most-once delivery (`PIT-DEC-008`). Subsequent
-  observations in the page were not yet recorded and are still delivered on restart because the
-  checkpoint has not advanced. *(Updated for #473 per `PIT-DEC-008`: delivery to the downstream trade
-  callback is strictly at-most-once; when the callback raises an exception, the poller logs it,
-  increments `callback_errors`, and advances the boundary without retrying that trade.)*
+  in-flight observation on restart, upholding at-most-once delivery (`PIT-DEC-008`) for a single
+  running tracker instance per Redis boundary namespace. Subsequent observations in the page were
+  not yet recorded and are still delivered on restart because the checkpoint has not advanced.
+  *(Updated for #473 per `PIT-DEC-008`: for a single tracker instance per Redis namespace, delivery
+  to the downstream trade callback is strictly at-most-once; running multiple tracker processes
+  against the same Redis boundary namespace without coordination can deliver the same trade more
+  than once. When the callback raises an exception, the poller logs it, increments
+  `callback_errors`, and advances the boundary without retrying that trade.)*
 - A crash between identity writes and the checkpoint write leaves `T` at its previous value; the next
   proof still holds because the identities were retained, and the already-recorded candidates are
   suppressed as duplicates.

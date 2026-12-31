@@ -138,7 +138,10 @@ Component and overall degradation semantics:
 - An open alert-channel circuit breaker is reported in `alert_channels` (per channel: `is_open`,
   `failure_count`, `half_open_attempts`, `last_failure`, `next_retry_at`) and degrades overall
   `status` from `"healthy"` to `"degraded"` (HTTP `200`, reflected in `/metrics`) without failing
-  `/ready`; it clears automatically when a periodic recovery attempt succeeds.
+  `/ready`. Recovery probes are alert-driven (attempted on the next qualifying alert once the
+  cooldown elapses, not on a background timer), so in a quiet market `/health` stays `"degraded"`
+  and `next_retry_at` (the earliest eligible retry timestamp) can lie in the past until a
+  qualifying alert arrives and succeeds.
 - A `down` component makes the overall `status` `"unhealthy"` (`503`).
 - Stream staleness is based on the freshest evidence of source progress — a received trade
   **or** a successful acquisition — so a quiet market with current acquisitions stays
