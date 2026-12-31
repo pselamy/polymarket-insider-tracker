@@ -154,7 +154,7 @@ can never be mistaken for Gamma data. The live pipeline never passes it.
 - The Gamma refresh runs on its own cadence, decoupled from the CLOB crawl. See research R02a for the
   arithmetic: the current coupled loop makes the worst-case entry age `2D + w + S - g`
   (D = CLOB crawl duration, w = batch write, S = sleep 300 s, g = Gamma stamp offset), which exceeds 600 s
-  whenever `2D + w - g > 300`; the decoupled loop makes it `S_g + 2g + w_g`.
+  whenever `2D + w - g > 300`; the decoupled loop makes it `S_g + 2g + w_g` for the volume-ranked window.
 - `GammaClient` stamps each page at body receipt. Within a crawl a duplicate condition id keeps the
   observation with the later `acquired_at` (ties keep the earlier page). The crawl result reports
   `pages_ok`, `pages_failed`, `truncated`, and start/finish times so P1 reasons can be assigned.
@@ -170,29 +170,41 @@ via `after_cursor`. The documented market objects carry `conditionId` and `volum
 this listing on the existing Gamma volume observation contract. The [discovery guide](https://docs.polymarket.com/market-data/discover-markets)
 shows the same continuation and describes the default protocol selection as CTF markets (v1).
 
-The existing 50-page budget allows up to 5,000 rows per refresh at the documented maximum page size.
-Each successful page is written to Redis before its next cursor, with the same 1,200-second TTL as
-volume records. After a stop, transient request failure, or exhausted budget, the next refresh can
-resume from that checkpoint. A terminal page clears it. A repeated cursor or HTTP 422 on a
-continuation ends the crawl and clears the checkpoint so the next refresh starts at the head. Market
-refresh runs on the background metadata path while the trade poller runs independently.
+Every round starts with the legacy `GET /markets?limit=100&active=true&closed=false&order=volume24hr&ascending=false`
+listing. It requests offsets 0 through 2,000 with up to five pages in flight. These 21 pages cover
+the top 2,100 active markets within the observed offset limit (#443, #495). The round's 50-page
+budget leaves up to 29 sequential keyset pages (2,900 rows). They use the existing 180-second
+pause after the ranked refresh. At the end of the pause, an unfinished keyset request is cancelled
+so the next ranked refresh can start. Rows in both listings use the same per-market key. The keyset
+crawl preserves observations that the ranked query successfully saved in that round.
 
-The reference leaves cursor lifetime, the old `order=volume24hr` sort, and the old `active=true`
-query filter unspecified for this route. The client uses the documented listing and its default
-order. The exact outstanding checks would require owner authorization for these anonymous GETs,
-with redirects and retries disabled:
+Each successful keyset page is written to Redis before its next cursor, with the same 1,200-second
+TTL as volume records. A stop, timeout, transient request failure or page-budget limit leaves the last
+committed cursor available for the next round. A terminal page clears it. A repeated cursor or
+HTTP 422 on a continuation clears the checkpoint so the next round starts at the head. The trade
+poller continues independently of metadata refresh.
 
-- `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false`, then
-  `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&after_cursor=<encoded next_cursor>`
-  after 180 seconds, to sample whether a token survives one refresh interval. This would establish
-  an observed result at that delay only.
-- `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&order=volume24hr&ascending=false`
-  and `GET https://gamma-api.polymarket.com/markets/keyset?limit=100&closed=false&active=true`, to
-  check whether the two legacy options are accepted separately and inspect the returned fields.
+The keyset reference documents an `order` option and gives `volume_num` as an example. Support for
+the legacy `volume24hr` value and `active=true` filter on that route, and the lifetime of a cursor,
+remain unverified. The rotation uses the provider's default order, whose tie-break is unspecified. Markets outside the default
+CTF (v1) selection, closed markets, and rows without a condition ID are outside this rotation.
+A market inserted behind the cursor waits until the next pass. If resumed cursors are consistently
+rejected or expire during the pause, markets beyond the first segment may never be reached. The
+ranked query still runs every round. A terminal response confirms that the cursor reached the end
+of the listing. Records from earlier segments may already have expired.
 
-The offset limit of about 2,100 markets comes from #443. Offline tests exercise 2,500 synthetic
-markets and check continuation, truncation, and restart independently. The current live market count
-and full-collection freshness remain unmeasured.
+The offline model uses one second per page, five concurrent ranked requests, and immediate Redis
+writes. It starts with an empty cache and a stable catalog. Two different times matter:
+
+| Synthetic open markets | Busiest volume fresh after first acquisition | Start to end of first keyset pass | Time between visits to the same keyset page |
+| ---: | :---: | ---: | ---: |
+| 2,000 | Yes | 0.42 min | 3.08 min |
+| 15,000 | Yes | 15.58 min | 18.50 min |
+| 60,000 | Yes | 62.08 min | 64.75 min |
+
+The model revisits ranked rows every 185 seconds. Keyset rows can exceed the 600-second freshness
+limit or expire after 1,200 seconds before the next visit. The current live market count, cursor
+lifetime and full-pass duration remain unmeasured.
 
 ## 2. Wallet Evaluation Evidence (immutable snapshot)
 

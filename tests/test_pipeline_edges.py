@@ -336,6 +336,8 @@ async def test_trade_polling_continues_while_gamma_waits_for_a_page(
     server = seeded_server(clock)
 
     async def gamma_response(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/markets":
+            return httpx.Response(200, json=[])
         if "after_cursor" not in request.url.params:
             return httpx.Response(
                 200, json={"markets": [{"conditionId": "first"}], "next_cursor": "next"}

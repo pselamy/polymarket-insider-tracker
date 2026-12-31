@@ -31,11 +31,18 @@ class FakeGammaClient(GammaClient):
             raise self._raise_error
         return dict(self._stats)
 
+    async def get_ranked_market_stats(self) -> dict[str, GammaMarketStats]:
+        return {}
+
     async def crawl_active_markets(
-        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+        self,
+        *,
+        after_cursor: str | None = None,
+        write_page: PageWriter | None = None,
+        page_budget: int | None = None,
     ) -> GammaCrawl:
-        if after_cursor is not None:
-            raise ValueError("a single-page Gamma fake has no continuation")
+        if after_cursor is not None or page_budget == 0:
+            raise ValueError("a single-page Gamma fake requires the head and a page budget")
         stats = await self.get_active_market_stats()
         if write_page is not None:
             await write_page(stats, None)

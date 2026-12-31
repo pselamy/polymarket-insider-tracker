@@ -1,8 +1,8 @@
 """Gamma volume refresh on its own cadence, decoupled from the CLOB crawl.
 
 Contract: ``specs/004-truthful-detection-contract/data-model.md`` section 1.4 and research R02a.
-The CLOB crawl duration no longer delays volume freshness: the oldest stamp a reader can see is
-``interval + 2 * crawl_offset + write_time`` (default interval 180 s against the 600 s rule).
+Run the volume-ranked window on the legacy cadence. The resumable keyset crawl uses the
+pause between ranked refreshes, and stores its checkpoint after each successful page.
 """
 
 from __future__ import annotations
@@ -12,9 +12,11 @@ import logging
 from datetime import datetime
 
 from polymarket_insider_tracker.ingestor.gamma_client import (
+    KEYSET_REFRESH_PAGE_BUDGET,
     Clock,
     GammaClient,
     GammaCrawl,
+    GammaMarketStats,
     utc_now,
 )
 from polymarket_insider_tracker.ingestor.volume_store import (
@@ -46,11 +48,20 @@ class GammaVolumeRefresh:
         self._clock = clock
         self._task: asyncio.Task[None] | None = None
         self._refresh_lock = asyncio.Lock()
+        self._next_ranked_at: float | None = None
 
-    async def _crawl(self, cursor: str | None) -> GammaCrawl | None:
+    async def _crawl(self, cursor: str | None, ranked_ids: set[str]) -> GammaCrawl | None:
+        async def write_keyset_page(
+            stats: dict[str, GammaMarketStats], next_cursor: str | None
+        ) -> None:
+            unranked = {key: row for key, row in stats.items() if key not in ranked_ids}
+            await self._store.write_page(unranked, next_cursor)
+
         try:
             return await self._gamma.crawl_active_markets(
-                after_cursor=cursor, write_page=self._store.write_page
+                after_cursor=cursor,
+                write_page=write_keyset_page,
+                page_budget=KEYSET_REFRESH_PAGE_BUDGET,
             )
         except VolumePageWriteError:
             raise
@@ -62,14 +73,25 @@ class GammaVolumeRefresh:
             return None
 
     async def refresh_once(self) -> None:
-        """Resume the last crawl or start at the head; leave the last committed page on stop."""
+        """Refresh the ranked window first, then resume keyset in the interval before the next."""
         async with self._refresh_lock:
-            await self._refresh_locked()
+            ranked = await self._gamma.get_ranked_market_stats()
+            ranked_ids = await self._store.write_observations(ranked)
+            self._next_ranked_at = asyncio.get_running_loop().time() + self._interval
+            await self._refresh_keyset_before_next_ranked(ranked_ids)
 
-    async def _refresh_locked(self) -> None:
+    async def _refresh_keyset_before_next_ranked(self, ranked_ids: set[str]) -> None:
+        deadline = self._next_ranked_at if self._interval > 0 else None
+        try:
+            async with asyncio.timeout_at(deadline):
+                await self._refresh_keyset(ranked_ids)
+        except TimeoutError:
+            logger.info("gamma keyset refresh paused for ranked refresh")
+
+    async def _refresh_keyset(self, ranked_ids: set[str]) -> None:
         try:
             cursor = await self._store.read_cursor()
-            crawl = await self._crawl(cursor)
+            crawl = await self._crawl(cursor, ranked_ids)
             if crawl is not None and crawl.restart_required:
                 await self._store.clear_cursor()
         except Exception as e:
@@ -88,8 +110,11 @@ class GammaVolumeRefresh:
         logger.info("gamma volume refresh: %s, %d markets read", crawl_outcome(crawl), markets)
 
     async def _loop(self) -> None:
+        loop = asyncio.get_running_loop()
         while True:
-            await asyncio.sleep(self._interval)
+            deadline = self._next_ranked_at
+            delay = self._interval if deadline is None else max(0.0, deadline - loop.time())
+            await asyncio.sleep(delay)
             await self.refresh_once()
 
     def start(self) -> None:

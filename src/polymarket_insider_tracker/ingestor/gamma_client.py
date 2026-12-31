@@ -31,7 +31,11 @@ DEFAULT_HOST = "https://gamma-api.polymarket.com"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_PAGE_LIMIT = 100  # Published maximum for /markets/keyset.
 DEFAULT_MAX_PAGES = 50
-DEFAULT_PAGE_CONCURRENCY = 5  # Legacy constructor default; keyset pages are sequential.
+DEFAULT_PAGE_CONCURRENCY = 5
+RANKED_MAX_OFFSET = 2000  # Last offset accepted by the legacy listing (#443).
+RANKED_PAGE_COUNT = RANKED_MAX_OFFSET // DEFAULT_PAGE_LIMIT + 1
+KEYSET_REFRESH_PAGE_BUDGET = DEFAULT_MAX_PAGES - RANKED_PAGE_COUNT
+MARKETS_PATH = "/markets"
 MARKETS_KEYSET_PATH = "/markets/keyset"
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_RETRY_BASE_DELAY_SECONDS = 1.0
@@ -168,10 +172,10 @@ def _accept_page(
 
 
 class GammaClient:
-    """Read open markets from Gamma by keyset, with a bounded number of pages per crawl.
+    """Read the legacy volume-ranked window and bounded keyset pages from Gamma.
 
     An injected HTTP client must have a base URL and remains owned by the caller.
-    The legacy ``page_concurrency`` keyword is accepted for callers migrating from offset paging.
+    Only the ranked listing uses concurrent page requests.
     """
 
     def __init__(
@@ -193,18 +197,31 @@ class GammaClient:
         self._timeout = timeout_seconds
         self._page_limit = min(page_limit, DEFAULT_PAGE_LIMIT)
         self._max_pages = max_pages
+        self._page_concurrency = min(page_concurrency, DEFAULT_PAGE_CONCURRENCY)
         self._max_retries = max_retries
         self._retry_base = retry_base_delay_seconds
         self._clock = clock
         self._http_client = http_client
 
     async def _fetch_page_payload(
-        self, client: httpx.AsyncClient, params: dict[str, str | int]
+        self, client: httpx.AsyncClient, path: str, params: dict[str, str | int]
     ) -> _GammaPage:
-        resp = await client.get(MARKETS_KEYSET_PATH, params=params)
+        resp = await client.get(path, params=params)
         acquired_at = self._clock().astimezone(UTC)
         resp.raise_for_status()
         payload: JsonValue = resp.json()
+        if path == MARKETS_PATH:
+            return self._ranked_payload(payload, acquired_at)
+        return self._keyset_payload(payload, acquired_at)
+
+    @staticmethod
+    def _ranked_payload(payload: JsonValue, acquired_at: datetime) -> _GammaPage:
+        if not isinstance(payload, list):
+            raise GammaClientError("Unexpected gamma ranked markets response shape")
+        return _GammaPage(payload, acquired_at, None)
+
+    @staticmethod
+    def _keyset_payload(payload: JsonValue, acquired_at: datetime) -> _GammaPage:
         markets = payload.get("markets") if isinstance(payload, dict) else None
         if not isinstance(payload, dict) or not isinstance(markets, list):
             raise GammaClientError("Unexpected gamma markets page response shape")
@@ -218,12 +235,12 @@ class GammaClient:
         return delay
 
     async def _get_with_retry(
-        self, client: httpx.AsyncClient, params: dict[str, str | int]
+        self, client: httpx.AsyncClient, path: str, params: dict[str, str | int]
     ) -> _GammaPage:
         delay = self._retry_base
         for attempt in range(self._max_retries):
             try:
-                return await self._fetch_page_payload(client, params)
+                return await self._fetch_page_payload(client, path, params)
             except (httpx.HTTPError, ValueError) as exc:
                 _raise_on_client_error(exc)
                 logger.warning(
@@ -241,7 +258,7 @@ class GammaClient:
         params: dict[str, str | int] = {"limit": self._page_limit, "closed": "false"}
         if cursor is not None:
             params["after_cursor"] = cursor
-        page = await self._get_with_retry(client, params)
+        page = await self._get_with_retry(client, MARKETS_KEYSET_PATH, params)
         if page.next_cursor is not None and page.next_cursor in seen:
             raise _GammaCursorError("gamma listing returned a repeated cursor")
         return page
@@ -271,10 +288,11 @@ class GammaClient:
         cursor: str | None,
         write_page: PageWriter | None,
         started: datetime,
+        page_budget: int,
     ) -> GammaCrawl:
         results: dict[str, GammaMarketStats] = {}
         seen = {cursor}
-        for index in range(self._max_pages):
+        for index in range(page_budget):
             try:
                 page = await self._fetch_page(client, cursor, seen)
             except GammaClientError as exc:
@@ -287,7 +305,7 @@ class GammaClient:
                     results, index + 1, 0, False, started, self._clock().astimezone(UTC)
                 )
             seen.add(cursor)
-        return GammaCrawl(results, self._max_pages, 0, True, started, self._clock().astimezone(UTC))
+        return GammaCrawl(results, page_budget, 0, True, started, self._clock().astimezone(UTC))
 
     @staticmethod
     async def _publish_page(
@@ -298,22 +316,65 @@ class GammaClient:
         if write_page is not None:
             await write_page(observations, cursor)
 
-    async def crawl_active_markets(
-        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
-    ) -> GammaCrawl:
-        """Walk up to ``max_pages``, stamping each page when its body arrives."""
-        started = self._clock().astimezone(UTC)
-        client_context = (
-            nullcontext(self._http_client)
-            if self._http_client is not None
-            else httpx.AsyncClient(
-                base_url=self._host,
-                timeout=self._timeout,
-                headers={"User-Agent": "polymarket-insider-tracker/0.1"},
-            )
+    def _client_context(self) -> nullcontext[httpx.AsyncClient] | httpx.AsyncClient:
+        if self._http_client is not None:
+            return nullcontext(self._http_client)
+        return httpx.AsyncClient(
+            base_url=self._host,
+            timeout=self._timeout,
+            headers={"User-Agent": "polymarket-insider-tracker/0.1"},
         )
-        async with client_context as client:
-            return await self._walk(client, after_cursor, write_page, started)
+
+    async def _fetch_ranked_page(
+        self, client: httpx.AsyncClient, offset: int, slots: asyncio.Semaphore, stop: asyncio.Event
+    ) -> _GammaPage | None:
+        params: dict[str, str | int] = {
+            "limit": DEFAULT_PAGE_LIMIT,
+            "offset": offset,
+            "active": "true",
+            "closed": "false",
+            "order": "volume24hr",
+            "ascending": "false",
+        }
+        async with slots:
+            if stop.is_set():
+                return None
+            try:
+                return await self._get_with_retry(client, MARKETS_PATH, params)
+            except GammaClientError as exc:
+                logger.warning("gamma ranked listing stopped at offset %d: %s", offset, exc)
+                stop.set()
+                return None
+
+    async def get_ranked_market_stats(self) -> dict[str, GammaMarketStats]:
+        """Read the same volume-ranked active window as the legacy refresh."""
+        slots = asyncio.Semaphore(self._page_concurrency)
+        stop = asyncio.Event()
+        async with self._client_context() as client:
+            pages = await asyncio.gather(
+                *(
+                    self._fetch_ranked_page(client, index * DEFAULT_PAGE_LIMIT, slots, stop)
+                    for index in range(RANKED_PAGE_COUNT)
+                )
+            )
+        results: dict[str, GammaMarketStats] = {}
+        for page in pages:
+            if page is not None:
+                _accept_page(page, results)
+        return results
+
+    async def crawl_active_markets(
+        self,
+        *,
+        after_cursor: str | None = None,
+        write_page: PageWriter | None = None,
+        page_budget: int | None = None,
+    ) -> GammaCrawl:
+        """Walk up to the configured page limit, optionally reduced by the caller."""
+        started = self._clock().astimezone(UTC)
+        budget = self._max_pages if page_budget is None else min(page_budget, self._max_pages)
+        async with self._client_context() as client:
+            return await self._walk(client, after_cursor, write_page, started, budget)
 
     async def get_active_market_stats(self) -> dict[str, GammaMarketStats]:
         """Fetch the available market statistics within one crawl's page budget."""

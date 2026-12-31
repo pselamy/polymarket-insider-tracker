@@ -1,6 +1,7 @@
 """Gamma refresh checkpoints exercised with offline HTTP and Redis boundaries."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import httpx
 import pytest
@@ -26,6 +27,17 @@ def _page(condition_id: str, next_cursor: str | None = None) -> httpx.Response:
     return httpx.Response(200, json=payload)
 
 
+def _keyset_transport(
+    handler: Callable[[httpx.Request], Awaitable[httpx.Response]],
+) -> httpx.MockTransport:
+    async def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/markets":
+            return httpx.Response(200, json=[])
+        return await handler(request)
+
+    return httpx.MockTransport(respond)
+
+
 async def test_stop_saves_completed_pages_and_a_new_refresher_resumes(
     fake_redis: FakeAsyncRedis,
 ) -> None:
@@ -45,7 +57,7 @@ async def test_stop_saves_completed_pages_and_a_new_refresher_resumes(
 
     store = VolumeStore(fake_redis)
     async with httpx.AsyncClient(
-        base_url="https://test.invalid", transport=httpx.MockTransport(handler)
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
     ) as http:
         running = GammaVolumeRefresh(
             GammaClient(http_client=http, page_limit=1), store, interval_seconds=0
@@ -78,7 +90,7 @@ async def test_resume_after_a_cut_short_refresh(fake_redis: FakeAsyncRedis, budg
     recovered = asyncio.Event()
     requests: list[str | None] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx.Request) -> httpx.Response:
         cursor = request.url.params.get("after_cursor")
         requests.append(cursor)
         if cursor is None:
@@ -90,7 +102,7 @@ async def test_resume_after_a_cut_short_refresh(fake_redis: FakeAsyncRedis, budg
     store = VolumeStore(fake_redis)
     expected = [None, *([CURSOR] * budget)]
     async with httpx.AsyncClient(
-        base_url="https://test.invalid", transport=httpx.MockTransport(handler)
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
     ) as http:
         gamma = GammaClient(http_client=http, page_limit=1, max_pages=budget, max_retries=1)
         refresh = GammaVolumeRefresh(gamma, store)
@@ -119,7 +131,7 @@ async def test_unusable_cursor_restarts_at_the_head_next_refresh(
     await store.write_page({}, CURSOR)
     requests: list[str | None] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx.Request) -> httpx.Response:
         cursor = request.url.params.get("after_cursor")
         requests.append(cursor)
         if cursor is None:
@@ -127,7 +139,7 @@ async def test_unusable_cursor_restarts_at_the_head_next_refresh(
         return httpx.Response(422) if status == 422 else _page("loop", CURSOR)
 
     async with httpx.AsyncClient(
-        base_url="https://test.invalid", transport=httpx.MockTransport(handler)
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
     ) as http:
         refresh = GammaVolumeRefresh(GammaClient(http_client=http, page_limit=1), store)
 
@@ -154,7 +166,11 @@ async def test_volume_write_failure_does_not_checkpoint_the_page(
         return bool(await write(name, time, value))
 
     monkeypatch.setattr(fake_redis, "setex", write_except_for_failure)
-    transport = httpx.MockTransport(lambda _: _page("second", "next-after-second"))
+
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return _page("second", "next-after-second")
+
+    transport = _keyset_transport(handler)
     async with httpx.AsyncClient(base_url="https://test.invalid", transport=transport) as http:
         refresh = GammaVolumeRefresh(
             GammaClient(http_client=http, page_limit=1, max_pages=1), store

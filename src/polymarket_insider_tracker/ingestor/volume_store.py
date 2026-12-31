@@ -117,15 +117,17 @@ class VolumeStore:
     async def clear_cursor(self) -> None:
         await self._redis.delete(self._prefix + CURSOR_KEY)
 
-    async def _write_observations(self, stats: dict[str, GammaMarketStats]) -> int:
-        written = 0
+    async def write_observations(self, stats: dict[str, GammaMarketStats]) -> set[str]:
+        """Store observations and return the condition IDs successfully saved."""
+        written: set[str] = set()
         for observation in stats.values():
-            written += await self._write_one(observation)
+            if await self._write_one(observation):
+                written.add(observation.condition_id)
         return written
 
     async def write_page(self, stats: dict[str, GammaMarketStats], next_cursor: str | None) -> None:
         """Save all observations before advancing the checkpoint so a stop can replay the page."""
-        if await self._write_observations(stats) != len(stats):
+        if len(await self.write_observations(stats)) != len(stats):
             raise VolumePageWriteError("some observations could not be saved")
         try:
             if next_cursor is None:
@@ -143,7 +145,7 @@ class VolumeStore:
 
     async def write_crawl(self, crawl: GammaCrawl | None, finished: datetime) -> int:
         """Store a complete result supplied by a caller and return the number of records written."""
-        written = await self._write_observations(crawl.stats) if crawl is not None else 0
+        written = len(await self.write_observations(crawl.stats)) if crawl is not None else 0
         await self.write_crawl_status(crawl, finished)
         return written
 

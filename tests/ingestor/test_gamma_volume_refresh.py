@@ -34,10 +34,16 @@ class CountingGamma(FakeGammaClient):
         self.crawls = 0
 
     async def crawl_active_markets(
-        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+        self,
+        *,
+        after_cursor: str | None = None,
+        write_page: PageWriter | None = None,
+        page_budget: int | None = None,
     ) -> GammaCrawl:
         self.crawls += 1
-        return await super().crawl_active_markets(after_cursor=after_cursor, write_page=write_page)
+        return await super().crawl_active_markets(
+            after_cursor=after_cursor, write_page=write_page, page_budget=page_budget
+        )
 
 
 class SlowCountingClob(FakeClobClient):
@@ -214,10 +220,14 @@ class ClockedGamma(FakeGammaClient):
         self._failing = err
 
     async def crawl_active_markets(
-        self, *, after_cursor: str | None = None, write_page: PageWriter | None = None
+        self,
+        *,
+        after_cursor: str | None = None,
+        write_page: PageWriter | None = None,
+        page_budget: int | None = None,
     ) -> GammaCrawl:
-        if after_cursor is not None:
-            raise ValueError("a single-page Gamma fake has no continuation")
+        if after_cursor is not None or page_budget == 0:
+            raise ValueError("a single-page Gamma fake requires the head and a page budget")
         self.crawls += 1
         if self._failing is not None:
             raise self._failing
