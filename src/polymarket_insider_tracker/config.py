@@ -287,7 +287,7 @@ class PolymarketSettings(BaseSettings):
     trades_url: Annotated[HttpEndpointUrl, AfterValidator(reject_v1_trades_url)] = Field(
         default=OFFICIAL_V2_TRADES_URL,
         alias="POLYMARKET_TRADES_URL",
-        description="Documented anonymous public trades query (official v2; v1 retired 2026-10-24)",
+        description="Documented anonymous public trades query (official v2; v1 retired 2026-11-02)",
     )
     trades_coverage: TradesCoverage = Field(
         default=TradesCoverage.ALL,

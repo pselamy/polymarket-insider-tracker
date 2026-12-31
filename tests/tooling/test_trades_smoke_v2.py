@@ -264,6 +264,6 @@ def test_configured_official_v1_url_is_a_usage_error(
 
     out_err = capsys.readouterr().err
     assert code == smoke.EXIT_USAGE
-    assert "2026-10-24" in out_err
+    assert "2026-11-02" in out_err
     assert OFFICIAL_V2_TRADES_URL in out_err
     assert "checkpoint" in out_err

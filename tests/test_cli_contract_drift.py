@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeGuard
@@ -63,6 +64,12 @@ MOVED_DOCS = (
     TROUBLESHOOTING_PATH,
     REPO_ROOT / "docs/walkthrough.md",
 )
+ADDITIONAL_MOVED_DOCS = (
+    REPO_ROOT / "docs/scoring.md",
+    REPO_ROOT / "docs/supported-runtime.md",
+    REPO_ROOT / "docs/verification-profiles.md",
+)
+README_IMAGES_DIR = REPO_ROOT / "docs/images"
 ENV_EXAMPLE_PATH = REPO_ROOT / ".env.example"
 AGENTS_PATH = REPO_ROOT / "AGENTS.md"
 CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
@@ -499,13 +506,88 @@ def _imported_module_names(source_path: Path) -> set[str]:
     return names
 
 
+_INLINE_BREAK_TYPES: frozenset[str] = frozenset({"softbreak", "hardbreak"})
+_HTML_BREAK_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _html_inline_visible_text(content: str) -> str:
+    return " " if _HTML_BREAK_TAG_RE.fullmatch(content) else ""
+
+
+def _inline_leaf_visible_text(token: Token) -> str:
+    if token.type in _INLINE_BREAK_TYPES:
+        return " "
+    if token.type == "html_inline":
+        return _html_inline_visible_text(token.content)
+    return token.content
+
+
+def _inline_token_visible_text(token: Token) -> str:
+    if not token.children:
+        return _inline_leaf_visible_text(token)
+    return "".join(map(_inline_token_visible_text, token.children))
+
+
+def _block_token_visible_text(token: Token) -> str:
+    if token.type == "inline":
+        return _inline_token_visible_text(token)
+    if token.type in {"fence", "code_block"}:
+        return token.content
+    if token.type == "html_block":
+        return _HTML_TAG_RE.sub(" ", token.content)
+    return ""
+
+
+def _visible_markdown_text(text: str) -> str:
+    tokens = MarkdownIt("commonmark").enable("table").enable("strikethrough").parse(text)
+    parts = [_block_token_visible_text(token) for token in tokens]
+    return _normalize_wrapped_text(" ".join(parts))
+
+
+def _svg_node_visible_text(element: ET.Element) -> str:
+    if element.tag.rsplit("}", 1)[-1] == "style":
+        return ""
+    pieces = [element.text or "", *map(_svg_node_visible_text, element), element.tail or ""]
+    return " ".join(pieces)
+
+
+def _visible_svg_text(svg_text: str) -> str:
+    return _normalize_wrapped_text(_svg_node_visible_text(ET.fromstring(svg_text)))
+
+
+def _visible_surface_text(surface: str, text: str) -> str:
+    if surface.endswith(".svg"):
+        return _visible_svg_text(text)
+    return _visible_markdown_text(text)
+
+
+def _claims_in_surface(surface: str, text: str) -> list[tuple[str, str]]:
+    visible = _visible_surface_text(surface, text).lower()
+    return [(surface, claim) for claim in PROHIBITED_CLAIMS if claim in visible]
+
+
 def _prohibited_claim_hits(surfaces: dict[str, str]) -> list[tuple[str, str]]:
-    return [
-        (surface, claim)
-        for surface, text in surfaces.items()
-        for claim in PROHIBITED_CLAIMS
-        if claim in text.lower()
-    ]
+    return [hit for surface, text in surfaces.items() for hit in _claims_in_surface(surface, text)]
+
+
+def _readme_without_goal_line(readme_text: str) -> str:
+    lines = readme_text.splitlines()
+    if len(lines) > 2 and lines[2] == README_GOAL:
+        lines[2] = ""
+    return "\n".join(lines)
+
+
+def _public_claim_surfaces() -> dict[str, str]:
+    project = _load_pyproject_project_table()
+    docs = (*MOVED_DOCS, *ADDITIONAL_MOVED_DOCS, *sorted(README_IMAGES_DIR.glob("*.svg")))
+    return {
+        "README.md": _readme_without_goal_line(_read_text(README_PATH)),
+        "pyproject.toml": str(project.get("description", "")),
+        "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
+        "--help": render_help_text(),
+        **{path.relative_to(REPO_ROOT).as_posix(): _read_text(path) for path in docs},
+    }
 
 
 def test_contract_help_block_has_exact_expected_geometry() -> None:
@@ -794,20 +876,83 @@ def test_help_short_description_matches_approved_headline() -> None:
 
 def test_public_surfaces_contain_no_prohibited_claims_outside_the_readme_goal() -> None:
     # Arrange
-    project = _load_pyproject_project_table()
-    surfaces = {
-        "README.md": _read_text(README_PATH).replace(README_GOAL, "", 1),
-        "pyproject.toml": str(project.get("description", "")),
-        "__init__.py": str(polymarket_insider_tracker.__doc__ or ""),
-        "--help": render_help_text(),
-        **{path.name: _read_text(path) for path in MOVED_DOCS},
-    }
+    surfaces = _public_claim_surfaces()
 
     # Act
     hits = _prohibited_claim_hits(surfaces)
 
     # Assert
     assert hits == []
+
+
+@pytest.mark.parametrize(
+    ("surface", "text", "expected_claim"),
+    [
+        ("README.md", "before the\nmarket moves", "before the market moves"),
+        ("README.md", "before the **market** moves", "before the market moves"),
+        ("README.md", "*informed* money", "informed money"),
+        ("README.md", "detect _insider_ activity", "detect insider"),
+        ("README.md", "before the `market` moves", "before the market moves"),
+        ("README.md", "before the <em>market</em> moves", "before the market moves"),
+        (
+            "docs/images/example-alert.svg",
+            "<svg><text>before the <tspan>market</tspan>\nmoves</text></svg>",
+            "before the market moves",
+        ),
+    ],
+    ids=[
+        "wrapped-line-break",
+        "strong-emphasis",
+        "italic-emphasis",
+        "underscore-emphasis",
+        "inline-code",
+        "inline-html",
+        "svg-tspan-wrapped",
+    ],
+)
+def test_prohibited_claim_check_catches_wrapped_emphasized_and_svg_forms(
+    surface: str, text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surfaces = {surface: text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    "surface",
+    [
+        "docs/scoring.md",
+        "docs/supported-runtime.md",
+        "docs/verification-profiles.md",
+        "docs/images/example-alert.svg",
+        "docs/images/trade-to-alert.svg",
+    ],
+)
+def test_public_claim_surfaces_include_moved_docs_and_images(surface: str) -> None:
+    # Arrange / Act
+    surfaces = _public_claim_surfaces()
+
+    # Assert
+    assert surface in surfaces
+
+
+def test_readme_goal_exception_applies_only_to_line_three() -> None:
+    # Arrange
+    readme_text = f"# Title\n\nIntro line.\n\n{README_GOAL}\n"
+
+    # Act
+    hits = _prohibited_claim_hits({"README.md": _readme_without_goal_line(readme_text)})
+
+    # Assert
+    assert hits == [
+        ("README.md", "before the market moves"),
+        ("README.md", "informed money"),
+    ]
 
 
 def test_pyproject_mit_license_metadata_matches_contract() -> None:
