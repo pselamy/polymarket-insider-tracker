@@ -307,7 +307,7 @@ class ObservationBoundary:
         return self._checkpoint.boundary_time
 
     async def record_identity(self, identity: str, timestamp: int) -> None:
-        """Retain one delivered observation immediately, after its callback returned."""
+        """Retain one observation immediately, before invoking its callback."""
         await self._redis.zadd(self.identities_key, {identity: float(timestamp)})
         self._window[identity] = timestamp
 

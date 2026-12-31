@@ -13,8 +13,10 @@ identity, and delivers each new observation to the detection pipeline **at most 
 (`PIT-DEC-008`): exact repeats are suppressed, while a trade whose downstream callback fails is logged,
 counted in `callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
 `Pipeline.process_trade`), recorded as observed, and is not retried without stalling the boundary.
-One exception: if the process stops or Redis fails before a delivered trade is saved, that trade can be delivered again
-([#473](https://github.com/pselamy/polymarket-insider-tracker/issues/473)).
+Each observation's identity is saved to Redis before the callback is invoked, so a failed Redis write
+degrades the cycle and retries on the next cycle without delivering the trade twice; if the process
+stops between saving the identity and completing the callback, at most that one in-flight observation
+is lost on restart rather than delivered again.
 Coverage defaults to all public participant observations (`taker_only=false`); several wallet rows per
 transaction are legitimate and distinct, while exact repeats are suppressed.
 

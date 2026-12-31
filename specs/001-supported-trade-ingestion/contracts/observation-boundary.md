@@ -55,8 +55,9 @@ durable `T` is a complete-through claim, not a newest-seen watermark.
   `timestamp >= max(newest_accepted - horizon, emission_floor)`; older rows are `padding`.
 - `emission_floor` is set to the newest timestamp on first start and re-anchor and is preserved on
   normal proven advances. It therefore cannot drift when a sparse identity window is trimmed.
-- A candidate whose identity is in `W` is a `duplicate`; otherwise it is emitted oldest-first through
-  the trade callback, then its identity is added to `W` and to the pending pipeline write.
+- A candidate whose identity is in `W` is a `duplicate`; otherwise its identity is persisted to Redis
+  and added to `W` before it is emitted oldest-first through the trade callback, and included in the
+  pending pipeline write.
 - Multiple rows sharing a transaction hash are distinct observations unless their full identity tuple is
   equal; exact repeats within one page are suppressed once and counted as duplicates.
 
@@ -89,18 +90,20 @@ rates; that produces the possible-data-loss path above, not a silent skip.
 
 ## Crash Semantics
 
-- The identity of an observation is written after its callback returns, in the order of emission.
+- The identity of an observation is written to Redis before its callback is invoked, in the order of
+  emission.
 - The checkpoint advances after the whole proven page is delivered.
-- A crash between a callback and its identity write re-delivers at most that one observation on
-  restart; no observation is lost silently. The scorer's existing deduplication window is the second
-  guard for that single case. *(Amended 2026-12-14 per `PIT-DEC-008`: supersedes any reading of
-  guaranteed or exactly-once callback delivery — delivery to the downstream trade callback is
-  at-most-once on callback failure; when the callback raises an exception, the poller logs it,
-  increments `callback_errors`, records the observation identity, and advances the boundary without
-  retrying that trade.)*
+- If the identity write to Redis fails, the callback is not invoked, the cycle degrades, and the next
+  cycle retries without delivering that observation twice.
+- A crash or stop between an identity write and its callback completing loses at most that one
+  in-flight observation on restart, upholding at-most-once delivery (`PIT-DEC-008`). Subsequent
+  observations in the page were not yet recorded and are still delivered on restart because the
+  checkpoint has not advanced. *(Updated for #473 per `PIT-DEC-008`: delivery to the downstream trade
+  callback is strictly at-most-once; when the callback raises an exception, the poller logs it,
+  increments `callback_errors`, and advances the boundary without retrying that trade.)*
 - A crash between identity writes and the checkpoint write leaves `T` at its previous value; the next
-  proof still holds because the identities were retained, and the candidates are suppressed as
-  duplicates.
+  proof still holds because the identities were retained, and the already-recorded candidates are
+  suppressed as duplicates.
 
 ## Loss Event
 
