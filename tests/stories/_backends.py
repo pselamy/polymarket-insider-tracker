@@ -21,7 +21,7 @@ from fakeredis import FakeAsyncRedis, FakeServer
 from redis.asyncio import Redis
 from scripts._service_safety import validate_loopback_redis_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from tests.fakes.redis_await import ping_ok, redis_factory, settled
+from tests.fakes.redis_await import key_count, ping_ok, redis_factory, settled
 from tests.integration.test_postgres_journey import disposable_database
 
 from polymarket_insider_tracker.storage.database import DatabaseManager
@@ -110,11 +110,24 @@ async def _flush(client: _Flusher) -> None:
     await settled(client.flushdb())
 
 
-async def _require_redis(url: str) -> None:
+async def _require_empty_redis(url: str) -> None:
+    """Fail before anything is written or deleted when the story database already holds keys."""
     client = redis_factory().from_url(url)
     try:
         if not await ping_ok(client):
             pytest.fail("the configured Redis did not answer PING")
+        if await key_count(client) != 0:
+            pytest.fail(
+                f"Redis database {STORY_REDIS_DB} is not empty and the service stories would erase "
+                "it; nothing was changed. Move or delete its keys, or use another Redis."
+            )
+    finally:
+        await client.aclose()
+
+
+async def _clear_redis(url: str) -> None:
+    client = redis_factory().from_url(url)
+    try:
         await _flush(client)
     finally:
         await client.aclose()
@@ -131,9 +144,9 @@ async def service_backends(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[St
     """A disposable migrated PostgreSQL database and the dedicated loopback Redis database."""
     redis_url = story_redis_url(required_service_url("REDIS_URL"))
     required_service_url("DATABASE_URL")
-    await _require_redis(redis_url)
+    await _require_empty_redis(redis_url)
     with _migrated_database(monkeypatch) as database_url:
         try:
             yield StoryBackends("services", database_url, redis_url, None, None)
         finally:
-            await _require_redis(redis_url)
+            await _clear_redis(redis_url)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from contextlib import AbstractContextManager, nullcontext
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from tests.fakes.redis_await import key_count, read_hash, read_list, scored_members
 from tests.integration import test_v2_default_journey_services as service_journeys
 from tests.integration.test_v2_default_journey_services import DEFAULT_COVERAGE
+from tests.stories import _backends as story_backends
 
 from polymarket_insider_tracker.endpoints import OFFICIAL_V2_TRADES_URL
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
@@ -217,3 +219,49 @@ async def test_disposable_redis_selects_distinct_empty_db_for_any_configured_db(
 
     # Assert
     assert (configured_db not in used_dbs, survived) == (True, b"intact")
+
+
+def _no_postgres(_monkeypatch: pytest.MonkeyPatch) -> AbstractContextManager[str]:
+    return nullcontext("unused")
+
+
+@pytest.fixture
+def story_redis(monkeypatch: pytest.MonkeyPatch) -> FakeAsyncRedis:
+    """The story gate's Redis database, with the gate's PostgreSQL step replaced."""
+    server = FakeServer()
+    monkeypatch.setenv("REDIS_URL", BASE_REDIS_URL)
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://tracker:unused@127.0.0.1:1/stories")
+    monkeypatch.setattr(story_backends, "redis_factory", lambda: _MultiDbFakeRedisFactory(server))
+    monkeypatch.setattr(story_backends, "disposable_database", _no_postgres)
+    return FakeAsyncRedis(server=server, db=story_backends.STORY_REDIS_DB)
+
+
+async def test_service_stories_refuse_a_story_database_that_holds_keys(
+    story_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    await story_redis.set("tracker:existing", "keep-me")
+
+    # Act
+    with pytest.raises(pytest.fail.Exception, match="database 13 is not empty"):
+        async with story_backends.service_backends(monkeypatch):
+            pass
+    survived = await story_redis.get("tracker:existing")
+
+    # Assert
+    assert survived == b"keep-me"
+
+
+async def test_service_stories_leave_their_empty_database_empty(
+    story_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    story_key = "story:temp"
+
+    # Act
+    async with story_backends.service_backends(monkeypatch):
+        await story_redis.set(story_key, "ephemeral")
+    remaining = await key_count(story_redis)
+
+    # Assert
+    assert remaining == 0

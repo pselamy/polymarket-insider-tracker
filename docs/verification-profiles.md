@@ -59,4 +59,4 @@ The static profile also runs Ruff C901 with a maximum per-function cyclomatic co
 
 The `compatibility` profile checks the lock, locked imports, the deterministic test suite and the hermetic story gate. The `services`
 profile performs real local probes and the disposable migration cycle, and runs the Redis contract tests and the services story gate.
-`--help` lists the individual commands. See [#472](https://github.com/pselamy/polymarket-insider-tracker/issues/472) before running the `services` profile against a Redis you want to keep.
+`--help` lists the individual commands. Before running the `services` profile against a Redis you want to keep, read [which Redis databases it uses](service-checks.md#verify-services-and-migrations-safely).
