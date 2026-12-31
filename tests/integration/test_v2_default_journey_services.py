@@ -23,9 +23,11 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import pytest
 from redis.asyncio import Redis
@@ -41,6 +43,7 @@ from tests.fakes import (
     wire_pipeline,
 )
 from tests.fakes.redis_await import (
+    key_count,
     ping_ok,
     read_hash,
     redis_factory,
@@ -83,6 +86,7 @@ from polymarket_insider_tracker.pipeline import Pipeline
 from polymarket_insider_tracker.storage.database import DatabaseManager
 
 DEFAULT_COVERAGE = "all"
+DEFAULT_REDIS_DATABASES = 16
 FIRST_TX = 9
 RESTART_TX = 77
 
@@ -116,8 +120,68 @@ def _boundary_keys(coverage: str) -> tuple[str, str, str]:
     return (f"{prefix}checkpoint", f"{prefix}identities", f"{prefix}loss-events")
 
 
-async def _scan_keys(redis: Redis) -> set[bytes]:
-    return set(await scanned_keys(redis, "*"))
+def _configured_redis_db(url: str) -> int:
+    parsed = urlsplit(url)
+    for key, value in parse_qsl(parsed.query, keep_blank_values=True):
+        if key == "db":
+            return int(value)
+    segment = parsed.path.strip("/")
+    return int(segment) if segment else 0
+
+
+def _redis_url_for_db(url: str, db: int) -> str:
+    parsed = urlsplit(url)
+    kept_query = [
+        (key, value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if key != "db"
+    ]
+    return urlunsplit(
+        (parsed.scheme, parsed.netloc, f"/{db}", urlencode(kept_query), parsed.fragment)
+    )
+
+
+async def _try_claim_empty_db(redis_url: str, db: int) -> Redis | None:
+    client = await connect_redis(_redis_url_for_db(redis_url, db))
+    if await key_count(client) != 0:
+        await client.aclose()
+        return None
+    lock_key = f"pit-test:db-lock:{uuid.uuid4().hex}"
+    acquired = bool(await settled(client.set(lock_key, "1", nx=True, ex=300)))
+    if acquired and await key_count(client) == 1:
+        return client
+    if acquired:
+        await settled(client.delete(lock_key))
+    await client.aclose()
+    return None
+
+
+async def _claim_disposable_redis(redis_url: str, max_databases: int) -> Redis:
+    configured = _configured_redis_db(redis_url)
+    for db in range(max_databases - 1, -1, -1):
+        if db == configured:
+            continue
+        client = await _try_claim_empty_db(redis_url, db)
+        if client is not None:
+            return client
+    raise RuntimeError(
+        "no empty disposable Redis database available; refusing to touch the configured database"
+    )
+
+
+@asynccontextmanager
+async def disposable_redis_database(
+    redis_url: str, *, max_databases: int = DEFAULT_REDIS_DATABASES
+) -> AsyncGenerator[Redis]:
+    """Claim an empty non-configured Redis database and delete its keys on exit."""
+    client = await _claim_disposable_redis(redis_url, max_databases)
+    try:
+        yield client
+    finally:
+        keys = await scanned_keys(client, "*")
+        if keys:
+            await settled(client.delete(*keys))
+        await client.aclose()
 
 
 async def _assert_boundary_checkpoint(redis: Redis, coverage: str) -> None:
@@ -125,18 +189,6 @@ async def _assert_boundary_checkpoint(redis: Redis, coverage: str) -> None:
     raw = await read_hash(redis, _boundary_keys(coverage)[0])
     assert raw, "the observation boundary checkpoint was not written to real Redis"
     assert Checkpoint.from_mapping(raw).coverage == coverage
-
-
-async def _delete_keys_created_since(redis: Redis, baseline: set[bytes]) -> None:
-    created = await _scan_keys(redis) - baseline
-    if created:
-        await redis.delete(*created)
-
-
-async def _clear_boundary_and_snapshot(redis: Redis) -> set[bytes]:
-    """Start from a fresh boundary and return the keys that already existed."""
-    await redis.delete(*_boundary_keys(DEFAULT_COVERAGE))
-    return await _scan_keys(redis)
 
 
 async def _serve_volume_through_real_redis(redis: Redis, market: MarketMetadata) -> MarketMetadata:
@@ -181,35 +233,30 @@ async def _run_real_journey(
     sample_trade: TradeEvent,
     market: MarketMetadata,
 ) -> None:
-    redis = await connect_redis(redis_url)
     engine = create_async_engine(database_url)
     manager = DatabaseManager(database_url, async_mode=True)
-    baseline: set[bytes] | None = None
     try:
-        baseline = await _clear_boundary_and_snapshot(redis)
-        metadata = await _serve_volume_through_real_redis(redis, market)
-        settings = make_test_settings(
-            dry_run=True, alert_threshold=0.4, health_port=health_port, trades_url=None
-        )
-        assert settings.polymarket.trades_url == OFFICIAL_V2_TRADES_URL
-        clock = FakeClock(POLL_START)
-        environment = JourneyEnvironment(
-            health_port=health_port, redis=redis, db_manager=manager, engine=engine
-        )
-        assessment = await run_dry_run_journey(
-            environment, settings, seeded_v2_server(clock), clock, sample_trade, metadata
-        )
-        # T025: the stamped volume read back from the real Redis record scores 0.450.
-        size = member(evidence_of(read_row(assessment)), "size")
-        assert (size["volume_state"], size["daily_volume"]) == ("available", "10000")
-        assert str(assessment.weighted_score) == "0.450"
-        await _assert_boundary_checkpoint(redis, DEFAULT_COVERAGE)
+        async with disposable_redis_database(redis_url) as redis:
+            metadata = await _serve_volume_through_real_redis(redis, market)
+            settings = make_test_settings(
+                dry_run=True, alert_threshold=0.4, health_port=health_port, trades_url=None
+            )
+            assert settings.polymarket.trades_url == OFFICIAL_V2_TRADES_URL
+            clock = FakeClock(POLL_START)
+            environment = JourneyEnvironment(
+                health_port=health_port, redis=redis, db_manager=manager, engine=engine
+            )
+            assessment = await run_dry_run_journey(
+                environment, settings, seeded_v2_server(clock), clock, sample_trade, metadata
+            )
+            # T025: the stamped volume read back from the real Redis record scores 0.450.
+            size = member(evidence_of(read_row(assessment)), "size")
+            assert (size["volume_state"], size["daily_volume"]) == ("available", "10000")
+            assert str(assessment.weighted_score) == "0.450"
+            await _assert_boundary_checkpoint(redis, DEFAULT_COVERAGE)
     finally:
-        if baseline is not None:
-            await _delete_keys_created_since(redis, baseline)
         await engine.dispose()
         await manager.dispose_async()
-        await redis.aclose()
 
 
 async def _wired_pipeline(
@@ -337,10 +384,7 @@ async def test_v2_default_restart_resumes_the_boundary_and_deduplicates_replay(
     """Restart on the v2 default against real Redis resumes the checkpoint and dedups a replay."""
     monkeypatch.delenv("POLYMARKET_TRADES_URL", raising=False)
     redis_url = _required_redis_url()
-    redis = await connect_redis(redis_url)
-    baseline: set[bytes] | None = None
-    try:
-        baseline = await _clear_boundary_and_snapshot(redis)
+    async with disposable_redis_database(redis_url) as redis:
         await _restart_journey(
             redis,
             health_port=unused_tcp_port,
@@ -349,10 +393,6 @@ async def test_v2_default_restart_resumes_the_boundary_and_deduplicates_replay(
             sample_trade=sample_trade_event,
             market=niche_market,
         )
-    finally:
-        if baseline is not None:
-            await _delete_keys_created_since(redis, baseline)
-        await redis.aclose()
 
 
 @pytest.mark.asyncio

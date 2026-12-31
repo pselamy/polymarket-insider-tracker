@@ -23,8 +23,15 @@ The [`services` profile](verification-profiles.md) also runs the shared Redis be
 (`tests/integration/test_redis_contract.py`), service-backed journeys and the story gate. The Redis
 contract compares `fakeredis`, used by unit tests, with the real service for the operations it covers.
 
-**Do not run the `services` profile against a Redis whose tracker state you want to keep.** Its journeys delete the
-saved checkpoint of the default trade source ([#472](https://github.com/pselamy/polymarket-insider-tracker/issues/472)).
+The service-backed journeys run against a disposable empty Redis database (leaving the configured
+Redis database and any saved tracker checkpoint untouched) and delete their temporary keys on exit.
+The story gate uses Redis database 13. It stops without changing anything if that database already
+holds keys, and empties it after each story.
+
+Both check for keys only before they start: anything another program writes to one of these databases during
+the run is deleted. Do not start a tracker or another program on an unused database of the same
+Redis, or on database 13, while the profile runs. A run that is killed can leave its test keys behind;
+if the story gate then refuses to start, delete them from database 13 yourself.
 
 ## Health and observability endpoints
 

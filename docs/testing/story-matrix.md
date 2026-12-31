@@ -40,7 +40,7 @@ printed as a `BLOCKED` line on every run.
 | Config | Backends | Where it runs |
 |---|---|---|
 | `hermetic` | file SQLite and `fakeredis`; `RUN_SERVICE_TESTS` must be unset | `verify.py --profile compatibility` (`stories` gate, scrubbed environment) |
-| `services` | disposable migrated PostgreSQL database and loopback Redis logical DB 13, flushed before and after | `verify.py --profile services` (`services-stories` gate), CI `services` job |
+| `services` | disposable migrated PostgreSQL database and loopback Redis logical DB 13, which must be empty at the start and is flushed after each story | `verify.py --profile services` (`services-stories` gate), CI `services` job |
 
 When `RUN_SERVICE_TESTS=1` is set, a missing `DATABASE_URL` or `REDIS_URL` fails the run. The suite
 never falls back to SQLite or `fakeredis`. The gate exits 2 when its prerequisites are missing.
