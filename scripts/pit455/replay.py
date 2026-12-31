@@ -153,7 +153,7 @@ async def _evaluate(
     return await scoring.assess(row, volume.before(row.provider_timestamp), age)
 
 
-def _print_report(job: Study) -> None:
+def publish_study(job: Study) -> None:
     import asyncio
     import json
     import logging
@@ -182,7 +182,7 @@ def main() -> None:
 
     settings = cli.StudyFlags.define()
     flags.adopt_module_key_flags(cli)
-    cli.run(settings, _print_report)
+    cli.run(settings, publish_study)
 
 
 if __name__ == "__main__":

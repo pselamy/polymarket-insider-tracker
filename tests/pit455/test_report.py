@@ -12,7 +12,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 from scripts.pit455.group import episodes
 from scripts.pit455.replay import Assessment
-from scripts.pit455.report import MarketReport, PeriodReport, _decision, short_address, study_report
+from scripts.pit455.report import (
+    MarketReport,
+    PeriodReport,
+    comparison_decision,
+    short_address,
+    study_report,
+)
 from tests.pit455.test_replay import OTHER, START, WALLET, page, trade
 
 from polymarket_insider_tracker.ingestor.trade_row_v2 import parse_v2_trade_row
@@ -274,7 +280,7 @@ def test_the_nuisance_rule_uses_two_of_five_blinded_controls(
     controls[0] = replace(controls[0], label=first_label)
 
     # Act
-    result = _decision(controls)
+    result = comparison_decision(controls)
 
     # Assert
     assert (

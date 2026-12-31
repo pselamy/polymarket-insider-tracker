@@ -29,11 +29,15 @@ def market(
 
 
 @pytest.fixture
-def catalog() -> dict[str, object]:
-    candidates = [
+def candidates() -> list[dict[str, str | bool]]:
+    return [
         market(f"0x{index:064x}", f"Invented control {index}", f"synthetic-{index}")
         for index in range(1, 6)
     ]
+
+
+@pytest.fixture
+def catalog(candidates: list[dict[str, str | bool]]) -> dict[str, object]:
     return {
         "snapshot_provenance": "Invented catalog",
         "as_of_utc": datetime.fromtimestamp(protocol.START, UTC).isoformat(),

@@ -19,7 +19,7 @@ from scripts.pit455.cli import Study
 from scripts.pit455.fetch import Scope, collect
 from scripts.pit455.pages import Query, Walk
 from scripts.pit455.protocol import Seal
-from scripts.pit455.replay import MarketVolume, _print_report, replay
+from scripts.pit455.replay import MarketVolume, publish_study, replay
 from scripts.pit455.report import short_address
 
 if TYPE_CHECKING:
@@ -381,7 +381,7 @@ def test_replay_cli_prints_research_disclaimer(
         Walk(job.folder, Query("condition", market.condition, taker_only=True)).save(page())
 
     # Act
-    _print_report(job)
+    publish_study(job)
 
     # Assert
     assert json.loads(capsys.readouterr().out)["disclaimer"] == "Suspicious timing is not proof."

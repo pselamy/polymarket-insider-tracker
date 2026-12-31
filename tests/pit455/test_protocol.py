@@ -17,7 +17,14 @@ from scripts.pit455 import budget, fetch, protocol
 from scripts.pit455.budget import CaptureStopped, Mode
 from scripts.pit455.fetch import Scope, collect, estimate
 from scripts.pit455.pages import Query, Walk
-from scripts.pit455.protocol import APPROVAL, Seal, _eligible, load_merged_seal, parse_seal, period
+from scripts.pit455.protocol import (
+    APPROVAL,
+    Seal,
+    eligible_market,
+    load_merged_seal,
+    parse_seal,
+    period,
+)
 from tests.pit455.test_replay import no_wait, page, trade
 
 if TYPE_CHECKING:
@@ -345,10 +352,9 @@ def test_strike_band_edges(offset: int) -> None:
 
 def test_seal_excludes_other_cuba_questions_and_breaks_ties_by_condition(
     catalog: dict[str, object],
+    candidates: list[dict[str, str | bool]],
 ) -> None:
     # Arrange
-    candidates = catalog["candidates"]
-    assert isinstance(candidates, list)
     closest_sibling = {
         **candidates[0],
         "condition_id": "0x" + "0" * 64,
@@ -390,7 +396,7 @@ def test_matching_uses_the_registered_turnover_and_deadline_bands(
     )
 
     # Act / Assert
-    assert _eligible(seal.target, candidate) is eligible
+    assert eligible_market(seal.target, candidate) is eligible
 
 
 @pytest.mark.parametrize("matching", [False, True])

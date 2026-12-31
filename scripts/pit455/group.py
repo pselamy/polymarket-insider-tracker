@@ -34,7 +34,7 @@ class Change:
 
 @dataclass
 class Window:
-    wallet_net: dict[str, Decimal] = field(default_factory=dict)
+    wallet_net: dict[str, Decimal] = field(default_factory=dict[str, Decimal])
     counts: Counter[int] = field(default_factory=Counter[int])
     totals: dict[int, Decimal] = field(default_factory=lambda: {-1: Decimal(0), 1: Decimal(0)})
 

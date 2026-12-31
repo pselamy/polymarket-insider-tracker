@@ -238,7 +238,7 @@ class ControlEvidence:
         )
 
 
-def _decision(controls: list[MarketReport]) -> dict[str, object]:
+def comparison_decision(controls: list[MarketReport]) -> dict[str, object]:
     if len(controls) != CONTROL_COUNT or any(c.label != "no_identified_event" for c in controls):
         return {"status": "insufficient_controls"}
     return _nuisance_counts([ControlEvidence.from_report(report) for report in controls])
@@ -284,5 +284,5 @@ async def study_report(job: Study, seal: Seal) -> dict[str, object]:
         "strike_uncertainty_minutes_each_side": int(UNCERTAINTY.total_seconds()) // 60,
         "strike_source": STRIKE_SOURCE,
         "markets": [market.summary() for market in [target, *controls]],
-        "comparison": _decision(controls),
+        "comparison": comparison_decision(controls),
     }

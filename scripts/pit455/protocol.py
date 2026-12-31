@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from polymarket_insider_tracker.detector.fresh_wallet import DEFAULT_MAX_AGE_HOURS
-from polymarket_insider_tracker.shapes import string_keyed
+from polymarket_insider_tracker.shapes import object_list, string_keyed
 from scripts.pit455.pages import hex_id
 
 if TYPE_CHECKING:
@@ -120,7 +120,7 @@ def _market(raw: object) -> Market:
     )
 
 
-def _eligible(target: Market, candidate: Market) -> bool:
+def eligible_market(target: Market, candidate: Market) -> bool:
     subject = f"{candidate.question} {candidate.event_slug}".casefold()
     cuba = re.search(r"\bcuba(?:n)?\b", subject)
     return (
@@ -142,15 +142,15 @@ def _distance(target: Market, candidate: Market) -> tuple[Fraction, str]:
 def _choose(target: Market, candidates: list[Market]) -> tuple[Market, ...]:
     if len({row.condition for row in candidates}) != len(candidates):
         raise ValueError("duplicate candidate in market seal")
-    eligible = (row for row in candidates if _eligible(target, row))
+    eligible = (row for row in candidates if eligible_market(target, row))
     return tuple(sorted(eligible, key=lambda row: _distance(target, row))[:CONTROL_COUNT])
 
 
 def _list(document: dict[str, object], key: str) -> list[object]:
-    value = document.get(key)
-    if not isinstance(value, list):
+    values = object_list(document.get(key))
+    if values is None:
         raise ValueError(f"market seal requires a {key} list")
-    return value
+    return values
 
 
 def _selection(raw: object) -> tuple[str, str]:
