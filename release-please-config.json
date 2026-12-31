@@ -1,0 +1,33 @@
+{
+  "bootstrap-sha": "1cc68ed79216b86f690740c39e1b5083fccffa38",
+  "release-type": "python",
+  "bump-minor-pre-major": true,
+  "changelog-sections": [
+    {
+      "type": "feat",
+      "section": "Features"
+    },
+    {
+      "type": "fix",
+      "section": "Bug Fixes"
+    },
+    {
+      "type": "perf",
+      "section": "Performance"
+    },
+    {
+      "type": "revert",
+      "section": "Reverts"
+    }
+  ],
+  "packages": {
+    ".": {}
+  },
+  "extra-files": [
+    {
+      "type": "toml",
+      "path": "uv.lock",
+      "jsonpath": "$.package[?(@.name.value=='polymarket-insider-tracker')].version"
+    }
+  ]
+}

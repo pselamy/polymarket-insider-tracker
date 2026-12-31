@@ -18,6 +18,7 @@ import yaml
 WORKFLOW_DIRECTORY = Path(__file__).parents[2] / ".github" / "workflows"
 WORKFLOW_FILES = ("ci.yml", "relentless-ci.yml", "mutation.yml")
 MANUAL_ONLY_WORKFLOW_FILES = ("quickstart-timing.yml",)
+SPECIAL_WORKFLOW_FILES = ("release-please.yml", "pr-title.yml")
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -33,7 +34,9 @@ def _load(name: str) -> dict[str, Any]:
 
 def test_every_workflow_file_is_covered_by_the_merge_group_contract() -> None:
     present = {path.name for path in WORKFLOW_DIRECTORY.glob("*.yml")}
-    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES)
+    assert present == set(WORKFLOW_FILES) | set(MANUAL_ONLY_WORKFLOW_FILES) | set(
+        SPECIAL_WORKFLOW_FILES
+    )
 
 
 @pytest.mark.parametrize("name", MANUAL_ONLY_WORKFLOW_FILES)
@@ -67,3 +70,21 @@ def test_push_runs_only_on_main(name: str) -> None:
     # A push to a pull-request branch would otherwise start a second, uncancellable run next to
     # the pull_request run for the same commit.
     assert _load(name)["on"]["push"] == {"branches": ["main"]}
+
+
+def test_release_workflow_runs_only_on_main_push() -> None:
+    # Arrange
+    workflow = _load("release-please.yml")
+    # Act
+    triggers = workflow["on"]
+    # Assert
+    assert triggers == {"push": {"branches": ["main"]}}
+
+
+def test_title_workflow_runs_for_pull_request_updates() -> None:
+    # Arrange
+    workflow = _load("pr-title.yml")
+    # Act
+    triggers = workflow["on"]
+    # Assert
+    assert triggers == {"pull_request": {"types": ["opened", "edited", "synchronize", "reopened"]}}

@@ -66,7 +66,7 @@ def requirement_ids() -> set[str]:
 def test_every_requirement_is_reconciled_both_ways() -> None:
     requirements = requirement_ids()
 
-    assert len(requirements) == 204
+    assert len(requirements) == 205
     assert set(MATRIX.requirement_ids) == requirements
     assert reconciliation_problems(MATRIX, requirements) == []
     assert story_edges() == requirement_edges()
