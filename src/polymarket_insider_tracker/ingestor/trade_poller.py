@@ -3,7 +3,7 @@
 ``TradePoller`` runs one acquisition cycle per poll interval: it fetches the newest page with a
 strictly increasing cutoff, parses rows strictly, proves that the page reached the durable
 boundary, delivers new observations oldest-first through the existing trade callback, retains
-each identity after its callback returns, and advances the checkpoint only after the whole proven
+each identity before invoking its callback, and advances the checkpoint only after the whole proven
 page. Lifecycle states, the status snapshot, and Prometheus metrics follow
 ``contracts/status-and-config.md``; boundary semantics follow ``contracts/observation-boundary.md``.
 """
@@ -762,6 +762,7 @@ class TradePoller:
         return delivered
 
     async def _deliver_one(self, observation: TradeObservation) -> None:
+        await self.boundary.record_identity(observation.identity, observation.provider_timestamp)
         started = self._clock()
         try:
             await self._on_trade(observation.event)
@@ -773,7 +774,6 @@ class TradePoller:
             )
             self._tallies.counts["callback_errors"] += 1
         self._tallies.processing_lag += max(0.0, self._clock() - started)
-        await self.boundary.record_identity(observation.identity, observation.provider_timestamp)
         self._tallies.last_trade_at = max(
             observation.provider_timestamp, self._tallies.last_trade_at or 0
         )
