@@ -1,34 +1,44 @@
 {
   "schema_version": "1.1",
   "meta": {
-    "revision": 35,
+    "revision": 36,
     "created_at": "2026-12-14",
-    "updated_at": "2026-12-20",
-    "command": "backlog-catchup-dec20",
+    "updated_at": "2026-12-30",
+    "command": "backlog-holotype-457",
     "changed": [
       "meta",
+      "project",
+      "coverage",
+      "evidence",
+      "intent",
+      "priority_scheme",
+      "claims",
+      "brief",
+      "inventory",
       "epics",
       "stories",
-      "tasks"
+      "tasks",
+      "story_review"
     ]
   },
   "project": {
     "name": "polymarket-insider-tracker",
     "repository": "pselamy/polymarket-insider-tracker",
-    "revision": "7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c",
+    "revision": "051765839775296614d00ae53038bc6b68a9acde",
     "default_branch": "main",
-    "collected_at": "2026-12-15"
+    "collected_at": "2026-12-30"
   },
   "coverage": {
     "complete": false,
     "gaps": [
-      "Owner has not yet recorded formal backlog confirmation or story_review acceptance (story_review remains pending_review); open owner questions D2 (T027 Part B wallet gate), D15 (wallet_relationships), and D16 (PRD target users and roadmap order) remain open.",
-      "Live GitHub tracker snapshot covers all active open issues, published epics #268, #270-#271, and #240 (plus closed epic #269), published stories #272-#308, bug #311, prek story #315, open PRs, and merged records/Feature-005 PRs (#252, #262-#267, #309, #310, #312, #313, #314); older historical closed issues and PRs were not enumerated.",
+      "Formal owner backlog confirmation and story-review acceptance remain pending. The fresh T027 Part B verdict remains unadjudicated (#325).",
+      "The December 30 UTC GitHub snapshot covers all then-open issues and pull requests, new story issues and the directly relevant merged records. Prior snapshots are historical; older closed work was not exhaustively re-enumerated.",
       "External screenshot image linked in issue #93 (https://github.com/user-attachments/assets/592867ca-e30f-4cd8-8b4e-a680bc8b400b) was not fetched.",
       "External owner coordination notes referenced by #251 are outside the repository and were not accessed.",
       "The T018 Gamma schema probe and warm-cache clean-checkout timing receipt were recorded in PRs #377 and #378; a cold-cache timing was not measured. This backlog does not assert new Polymarket Data API, Polygon RPC, Discord, or Telegram live probes.",
       "mutmut==3.8.0 (pinned in .github/workflows/mutation.yml:84) native support for score floors, survivor exit codes, or config-level equivalent-mutant handling beyond [tool.mutmut] keys in pyproject.toml:188-267 and inline '# pragma: no mutate' noted in docs/relentless-ci-adoption.md:1295 has not yet been verified against live tool execution.",
-      "GitHub parent-issue API returned no parent for #366, #368, #369, #374, #376, and #382 as of 2026-12-18; backlog epic associations are inferred from scope, not asserted tracker hierarchy."
+      "GitHub parent-issue API returned no parent for #366, #368, #369, #374, #376, and #382 as of 2026-12-18; backlog epic associations are inferred from scope, not asserted tracker hierarchy.",
+      "The Cuba replay, matched-control results and any fresh provider measurements remain pending. The press details are attributed to the reports cited in #455."
     ]
   },
   "evidence": {
@@ -890,6 +900,197 @@
             "Closed issues excluded by read-only open-issues scope."
           ]
         }
+      },
+      {
+        "kind": "issues",
+        "items": [
+          {
+            "ref": "#93",
+            "title": "Problem with websocket and pipeline",
+            "state": "open"
+          },
+          {
+            "ref": "#240",
+            "title": "Epic: Test standard retrofit (AAA, one assertion, property-based, all mutants killed)",
+            "state": "open"
+          },
+          {
+            "ref": "#248",
+            "title": "Record T027 Part B run 1 post-run amendment: four-address re-walk",
+            "state": "open"
+          },
+          {
+            "ref": "#271",
+            "title": "Epic: Spec 004 Pre-T027 Completion, T027 Gate Adjudication, and Gated Post-T027 O6 Scoring",
+            "state": "open"
+          },
+          {
+            "ref": "#302",
+            "title": "Author reviewed Follow-up O6 per-user trade-history specification and 004.2 evidence contract",
+            "state": "open"
+          },
+          {
+            "ref": "#303",
+            "title": "Implement O6 per-user trade-history cursor-walk acquisition with fail-closed incomplete-walk boundaries (non-scoring)",
+            "state": "open"
+          },
+          {
+            "ref": "#304",
+            "title": "Add backward-compatible 004.2 assessment schema reader/writer and O6 reachability helpers (runtime stays 004.1)",
+            "state": "open"
+          },
+          {
+            "ref": "#305",
+            "title": "Open post-T027 two-group scoring gate (004.2) atomically with post-T027 journey and contract evidence",
+            "state": "open"
+          },
+          {
+            "ref": "#325",
+            "title": "Fresh pre-registered T027 Part B wallet qualification run",
+            "state": "open"
+          },
+          {
+            "ref": "#425",
+            "title": "Live end-to-end smoke run: ingest, score and alert on public data (after T027)",
+            "state": "open"
+          },
+          {
+            "ref": "#436",
+            "title": "Epic: open-source repository hygiene and a recording for every user story",
+            "state": "open"
+          },
+          {
+            "ref": "#437",
+            "title": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+            "state": "open"
+          },
+          {
+            "ref": "#438",
+            "title": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata",
+            "state": "open"
+          },
+          {
+            "ref": "#443",
+            "title": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination",
+            "state": "open"
+          },
+          {
+            "ref": "#444",
+            "title": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)",
+            "state": "open"
+          },
+          {
+            "ref": "#447",
+            "title": "Automate GitHub releases with release-please (0.x, GitHub releases only) and a PR title check",
+            "state": "open"
+          },
+          {
+            "ref": "#451",
+            "title": "Standalone document checks (links, spelling, style) fail on existing content and are not enrolled",
+            "state": "open"
+          },
+          {
+            "ref": "#455",
+            "title": "Missed case: new accounts betting on the US strike on Cuba (December 2026)",
+            "state": "open"
+          },
+          {
+            "ref": "#456",
+            "title": "README: bring back the opening that explained the project",
+            "state": "open"
+          },
+          {
+            "ref": "#457",
+            "title": "Backlog: capture the Cuba case, the README findings and the new order",
+            "state": "open"
+          },
+          {
+            "ref": "#458",
+            "title": "fix: Polygon HTTP 503 escapes configured RPC failover",
+            "state": "open"
+          },
+          {
+            "ref": "#459",
+            "title": "feat: Measure false alarms on comparison markets",
+            "state": "open"
+          },
+          {
+            "ref": "#460",
+            "title": "feat: Specify a same-side new-account group signal",
+            "state": "open"
+          },
+          {
+            "ref": "#461",
+            "title": "feat: Show an alert from a reproducible offline run",
+            "state": "open"
+          },
+          {
+            "ref": "#462",
+            "title": "feat: Move README runtime and scoring reference into docs",
+            "state": "open"
+          },
+          {
+            "ref": "#463",
+            "title": "feat: Decide dependency update automation and CODEOWNERS",
+            "state": "open"
+          },
+          {
+            "ref": "#464",
+            "title": "feat: Decide the public repository homepage",
+            "state": "open"
+          },
+          {
+            "ref": "#465",
+            "title": "feat: Finish the root repository clutter review",
+            "state": "open"
+          },
+          {
+            "ref": "#466",
+            "title": "docs: the retirement date of Data API v1 is November 2, 2026, not October 24",
+            "state": "open"
+          },
+          {
+            "ref": "#467",
+            "title": "docs: the documentation says `end` is ignored on the trades feed the tracker polls",
+            "state": "open"
+          },
+          {
+            "ref": "#468",
+            "title": "fix: the Polygon fallback endpoint is not tried when the primary answers 401 or 403",
+            "state": "open"
+          },
+          {
+            "ref": "#469",
+            "title": "docs: the README says the alert threshold is never sent, but every alert contains it",
+            "state": "open"
+          },
+          {
+            "ref": "#449",
+            "title": "Community files: CONTRIBUTING, SECURITY and issue forms",
+            "state": "closed",
+            "created_at": "2026-12-20",
+            "updated_at": "2026-12-20",
+            "closed_at": "2026-12-20",
+            "body": "#449 / PR #450 delivered CONTRIBUTING, SECURITY and issue forms. Conduct guidance still awaits an owner contact under #436. PR template work belongs to #447 / PR #448."
+          },
+          {
+            "ref": "#452",
+            "title": "Map every user story to a recorded journey and scene",
+            "state": "closed",
+            "created_at": "2026-12-20",
+            "updated_at": "2026-12-20",
+            "closed_at": "2026-12-20",
+            "body": "#452 / PR #453 delivered the story-to-journey recording map. #436 still tracks actual scripted recordings and any separately authorized live recording."
+          }
+        ],
+        "source": "GitHub public tracker snapshot for #457, including live open issues and the closed #449/#452 milestones.",
+        "collected_at": "2026-12-30",
+        "coverage": {
+          "complete": false,
+          "gaps": [
+            "All open issues included. Closed issues other than the two directly related milestones live in historical records or were outside this pass."
+          ]
+        }
       }
     ],
     "prs": [
@@ -1207,6 +1408,76 @@
             "Closed and merged PRs excluded except commit history citations on origin/main."
           ]
         }
+      },
+      {
+        "kind": "prs",
+        "items": [
+          {
+            "ref": "PR#448",
+            "title": "ci(release): automate reviewed GitHub releases",
+            "state": "open",
+            "closing_issues": [
+              "#447"
+            ],
+            "mentions": [
+              "#436"
+            ]
+          },
+          {
+            "ref": "PR#454",
+            "title": "fix(health): inject the per-component probe timeout",
+            "state": "open",
+            "closing_issues": [
+              "#444"
+            ],
+            "mentions": []
+          },
+          {
+            "ref": "PR#450",
+            "title": "docs(community): add contributor and security guidance",
+            "state": "merged",
+            "merged_at": "2026-12-20",
+            "closing_issues": [
+              "#449"
+            ],
+            "mentions": [
+              "#436"
+            ],
+            "body": "Merged at 7896b1f6ddf9512972c6a5c387fb91b709784a31."
+          },
+          {
+            "ref": "PR#453",
+            "title": "docs(recordings): map stories to recording journeys",
+            "state": "merged",
+            "merged_at": "2026-12-20",
+            "closing_issues": [
+              "#452"
+            ],
+            "mentions": [
+              "#436"
+            ],
+            "body": "Merged at 051765839775296614d00ae53038bc6b68a9acde."
+          },
+          {
+            "ref": "PR#237",
+            "title": "Record T027 Part B run 1 post-run amendment: four-address re-walk",
+            "state": "merged",
+            "merged_at": "2026-12-15",
+            "closing_issues": [],
+            "mentions": [
+              "#248"
+            ],
+            "body": "Merged at b5c12e662bdb73a2489f790cc615224e35380dcd as an amendment record. PIT-DEC-026 requires the separate fresh run #325."
+          }
+        ],
+        "source": "GitHub public pull requests and review state for #457.",
+        "collected_at": "2026-12-30",
+        "coverage": {
+          "complete": false,
+          "gaps": [
+            "All open pull requests included with directly relevant merged PRs #237, #450 and #453. Older receipts remain in historical records."
+          ]
+        }
       }
     ],
     "docs": [
@@ -1492,13 +1763,20 @@
         "source_label": "PIT-DEC-023-to-PIT-DEC-025",
         "text": "Owner decisions of 2026-12-14 (evening): (1) PIT-DEC-023 on switching the git-hook runner to prek (#315 under #268): \"file it as a story under #268 and do it after the current epic\"; (2) PIT-DEC-024 on Spec Kit (#283): \"move from 1.0.4 to 1.5.0 in its own pull request\"; (3) PIT-DEC-025 amending PIT-DEC-012 on the Claude Code Spec Kit integration (.claude/skills): \"keep the ban\", with the consequence that no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled.",
         "reason": "Owner decided the prek story scope/sequencing and answered all four Spec Kit configuration audit questions (D17-D20)."
+      },
+      {
+        "version": 11,
+        "date": "2026-12-30",
+        "source_label": "#457",
+        "text": "Owner on December 30, as quoted in #457: \"I do want you to restart the Polymarket project\".",
+        "reason": "Notice trades of the kind reported before the December 28 Cuba strike early enough for investigation."
       }
     ],
     "interpretation": {
-      "intent_version": 10,
+      "intent_version": 11,
       "beneficiary": "Public repository users/operators starring polymarket-insider-tracker (PIT-DEC-005) and the owner and maintainers supporting it (owner decision of 2026-12-14).",
-      "problem": "[Inferred from repository: docs/requirements/REQUIREMENTS.md, specs/001-005, .specify/, open issues/PRs] Requirements, product PRD, Spec Kit configuration, and GitHub issues are fragmented and out of sync with code and README promises, while 22 Feature 005 rows, Spec 004 pre/post-T027 tasks, and undelivered secret-scan outcomes remain open.",
-      "desired_outcome": "In strict owner order (owner decision of 2026-12-14): enumerate and cite every FR/NFR into a reconciled register, write a solid product PRD, and solidify Spec Kit configuration — each double-checked with Holotype before commit — then have Holotype inform the issue tracker, finalize the CLI design (PR #262), and execute right-sized implementation slices delivering every labeled README capability.",
+      "problem": "The case reported in #455 exposed an unreachable default alert path, missing wallet-age evidence and no detector for multiple new accounts taking the same side. The current README needs to show the outcome and its limits earlier (#456).",
+      "desired_outcome": "First prove that a default install can raise an evidence-backed alert before a case like the one reported in #455. Use a point-in-time case replay and preselected controls to measure missed detections and false alarms. Then lead the README with an accurate case, an example alert and an offline way to see one.",
       "constraints": [
         "Public repository under MIT; nothing private or secret (PIT-DEC-003).",
         "Read-only research tool; never trades or moves money (PIT-DEC-003).",
@@ -1507,7 +1785,8 @@
         "Nothing cut before Patrick sees the list (PIT-DEC-001).",
         "Sequence gate: requirements register, then PRD, then Spec Kit configuration — each double-checked with Holotype before commit — then Holotype informs the issue tracker, then design and execution with regular Holotype right-sizing (PIT-DEC-004, owner decision of 2026-12-14).",
         "[Inferred from repository: .specify/memory/constitution.md:54-60] Public APIs, CLI flags, environment variables, storage schema, and workflows require an approved specification and migration path before any breaking change (Principle V).",
-        "Commit backlog.json to the public repository, keep the validator and its schema/code out of the repository, and validate externally (PIT-DEC-022, superseding PIT-DEC-021); add no CI job, script, or test that runs or reimplements the validator (PIT-DEC-003)."
+        "Commit backlog.json to the public repository, keep the validator and its schema/code out of the repository, and validate externally (PIT-DEC-022, superseding PIT-DEC-021); add no CI job, script, or test that runs or reimplements the validator (PIT-DEC-003).",
+        "A replay, endpoint probe or other provider call needs prior written owner approval of its specific request budget. This pass uses public records and documentation only (#455, #457)."
       ],
       "explicit_exclusions": [
         "No trading or moving money (PIT-DEC-003).",
@@ -1526,15 +1805,17 @@
         "Reject argparse prefix abbreviations; keep eager --help/--version ordering; replace Python helpers create_parser/apply_cli_overrides with the new API; keep the out-of-range --health-port message (PIT-DEC-007).",
         "Every FR/NFR enumerated and cited, solid PRD, solid Spec Kit configuration, each double-checked with Holotype before commit; then Holotype informs the issue tracker, then execute while right-sizing regularly against Holotype (owner decision of 2026-12-14).",
         "Owner answered D1 and D3-D14 on 2026-12-14 (PIT-DEC-008..PIT-DEC-021), kept D2 open, left wallet_relationships open (D15/IQ15), and on 2026-12-14 ruled via PIT-DEC-022 (superseding PIT-DEC-021) to commit backlog.json only while keeping the validator out of the repository and validating externally.",
-        "Owner decisions of 2026-12-14 (evening) recorded as PIT-DEC-023..PIT-DEC-025: switch the git-hook runner to prek as story #315 under #268 after the current epic #270 (\"file it as a story under #268 and do it after the current epic\"); upgrade Spec Kit from 1.0.4 to 1.5.0 for the existing Codex integration in its own pull request #283 (\"move from 1.0.4 to 1.5.0 in its own pull request\"); and on Claude Code's .claude/skills integration \"keep the ban\", amending PIT-DEC-012 so no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled."
+        "Owner decisions of 2026-12-14 (evening) recorded as PIT-DEC-023..PIT-DEC-025: switch the git-hook runner to prek as story #315 under #268 after the current epic #270 (\"file it as a story under #268 and do it after the current epic\"); upgrade Spec Kit from 1.0.4 to 1.5.0 for the existing Codex integration in its own pull request #283 (\"move from 1.0.4 to 1.5.0 in its own pull request\"); and on Claude Code's .claude/skills integration \"keep the ban\", amending PIT-DEC-012 so no further Spec Kit agent integration is installed, Codex's integration remains the single owner of the shared skill files, and the Gemini CLI integration stays uninstalled.",
+        "Issue #457 quotes the owner on December 30: “I do want you to restart the Polymarket project”."
       ],
       "inferred_from_repo": [
         "Feature 005 design PR #262 (b2c555f, closing #284), console script/MIT/absl-py PR #309 (78fcd67, closing #285), isolated absl-py parser PR #310 (4b71a19, closing #286), CLI-over-invalid-env precedence and exit hygiene PR #313 (1b16e20, closing #287), and truthful headline/CLI reference/drift and property tests PR #314 (7b47760, closing #288) have all merged on main with CPython 3.11-3.13 CI passing, completing and closing Epic #269 (E2).",
         "Current security gate (quality/security_gate.py + quality/gitleaks.toml + mise.toml gitleaks 8.30.1) renders PR #129 and PR #137 implementation vehicles obsolete (targeting absent files or 10 homemade scripts/_secret_*.py modules), but does NOT yet demonstrate namespaced-credential negative controls (#249) or gitleaks Git source-binding/report-recovery (#246/#250).",
         "Issue #93 (2026-04-13) is an image-only report that Patrick explicitly instructed on 2026-11-22 (#93#issuecomment-7085260867) to keep open as a low-priority support report pending a reproducible current supported-version failure, even though websocket.py was subsequently deleted in PR #255 (2026-12-10).",
-        "docs/relentless-ci-adoption.md:1284-1325 records 17 enrolled mutation modules (1,451 mutants, 0 survived) and measured baselines for unenrolled candidates including storage/database_url.py (69 mutants, 68 killed, 1 proven equivalent) and ingestor/trade_rows.py (331 mutants, 11 killable + 1 proven equivalent)."
+        "docs/relentless-ci-adoption.md:1284-1325 records 17 enrolled mutation modules (1,451 mutants, 0 survived) and measured baselines for unenrolled candidates including storage/database_url.py (69 mutants, 68 killed, 1 proven equivalent) and ingestor/trade_rows.py (331 mutants, 11 killable + 1 proven equivalent).",
+        "The #455 replay and controls rank alert blockers first; #456 supplies the reader-facing outcome. The star-rate comparison is a correlation (C44)."
       ],
-      "updated_at": "2026-12-15"
+      "updated_at": "2026-12-30"
     },
     "interview": {
       "questions": [
@@ -2021,19 +2302,18 @@
     },
     "confirmation": {
       "status": "unconfirmed",
-      "intent_version": 10,
+      "intent_version": 11,
       "by_role": "owner",
       "source": {
-        "ref": "docs/decisions/README.md (PIT-DEC-008..PIT-DEC-025)",
-        "date": "2026-12-14"
+        "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/457",
+        "date": "2026-12-30"
       },
-      "note": "On 2026-12-14, the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\", authorized running tracker operations in backlog order, decided PIT-DEC-022 (commit backlog.json only, keep the validator outside the repository), and in the evening decided PIT-DEC-023 (prek story #315 under #268 after #270), PIT-DEC-024 (Spec Kit 1.0.4 to 1.5.0 in its own PR, resolving D20), and PIT-DEC-025 (amending PIT-DEC-012, resolving D17-D19). No separate formal backlog confirmation or story_review acceptance was stated by the owner; D2 (T027 wallet gate), D15 (wallet_relationships), and D16 (PRD target users and roadmap order) remain open."
+      "note": "Issue #457 records the restart instruction. Formal backlog confirmation and formal story-review acceptance remain pending."
     }
   },
   "priority_scheme": {
-    "source": "playbook-default",
-    "evidence": "GitHub repository labels mix priority:high, priority:medium, priority:p2, and priority:p3 with no priority:p0 or priority:p1 labels.",
-    "override_reason": "Repository priority labels are inconsistent and incomplete; playbook-default P0..P3 is used until labels are normalized.",
+    "source": "repository",
+    "evidence": "GitHub has priority:p0 through priority:p3. Per #457, P0 is the path to a true default alert (case replay, control markets, qualifying signals and gating dependencies). P1 follows with the product page and alert-input repairs as replay evidence warrants. Older test and document chores follow at P2/P3.",
     "levels": [
       "P0",
       "P1",
@@ -2850,24 +3130,287 @@
           "date": "2026-12-15"
         }
       ]
+    },
+    {
+      "id": "C39",
+      "statement": "The owner said on December 30, “I do want you to restart the Polymarket project”. The backlog pass puts detection before the event first, using the reported Cuba bets as the case to investigate.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/457",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/455",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C40",
+      "statement": "The shipped 004.1 default alert path is unreachable. The wallet group contributes zero before qualification, the best attainable score is 0.450 and the configured threshold is 0.800. The December 20 smoke run captured five alerts at a 0.400 override. The fresh T027 run's automated verdict is INCONCLUSIVE pending independent reproduction and owner adjudication.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/README.md#foundation-quick-start-under-5-minutes",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/specs/004-truthful-detection-contract/evidence/reachability.md",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7877475129",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/305",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C41",
+      "statement": "In the December 20 smoke run the default Polygon RPC returned HTTP 401 on all 1,251 attempts and wallet age was unavailable. PR #441 stops repeated requests following authentication failure and reports degraded profiling. #437 still needs a decision on the default or explicit configuration, and #458 and #468 track HTTP 503 and authentication fallback behavior, respectively.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/437",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/441",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/458",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/468",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C42",
+      "statement": "Issue #455 cites reporting of 61 new accounts staking about $17,000 before the December 28 strike. About $280 per account is an aggregate average, below the $1,000 per-trade fresh-wallet screen. It does not show the size of every trade or how many would be missed. The shipped detector evaluates per trade and has no same-side new-account group signal. The old SniperDetector was removed in PR #255. Suspicious timing is evidence for investigation, not proof of inside information.",
+      "status": "inferred",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/455",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/src/polymarket_insider_tracker/detector/fresh_wallet.py#L31",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/src/polymarket_insider_tracker/detector/evaluation.py",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/255",
+          "date": "2026-12-10"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C43",
+      "statement": "The early README used a one-line promise, a case, a signal table, a flow diagram and a sample alert. PR #105 removed the case, quote, signal table and sample; PR #314 changed the headline. Today's opening gives a monitoring summary then supported runtime and verification before it shows an alert. The old quote links to a profile rather than its exact post.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/456",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/32656b2f2/README.md",
+          "date": "2026-01-04"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/105",
+          "date": "2026-06-14"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/314",
+          "date": "2026-12-15"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/README.md",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C44",
+      "statement": "Issue #456 reports 146 stars in 161 days before June 14 and 69 in 199 days from June 14 (about 0.91 vs 0.35 per day). The December 30 UTC GitHub stargazer snapshot reproduces that day split. In UTC the day before (June 13) and after (June 15) each show one still-present star, with cumulative timestamp counts of 146 and 149 at those day ends. Using the actual PR #105 merge time (18:24:54 UTC on June 14) gives 147 before and 68 after. These are timestamps of stars still present at collection and show correlation only. They do not reconstruct removed stars or establish that the README caused the change.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/456",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/105",
+          "date": "2026-06-14"
+        },
+        {
+          "ref": "https://api.github.com/repos/pselamy/polymarket-insider-tracker/stargazers",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://docs.github.com/en/rest/activity/starring#list-stargazers",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C45",
+      "statement": "The provider documents a cursor-only trade feed with market and user filters. Condition queries ignore start/end and use a fixed three-year window. #455 proposes a point-in-time replay with preselected comparison markets. Time since first observed trade is a trading-age proxy and historical order book depth is unavailable to this replay. Market history size and replay outcomes are unverified.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://docs.polymarket.com/api-reference/feeds/list-trades.md",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/455#issuecomment-8237130009",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C46",
+      "statement": "The December 20 smoke run hit the 300-call CLOB cap and fell back to minimal market metadata. Gamma's offset limit left approximately the top 2,100 markets in coverage; PR #442 stopped retries of non-transient client errors while #443 tracks keyset coverage. #438's subsequent bounded probe observed 2,820 closed rows in the first 3,000 rows of the simplified market list.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/438#issuecomment-7979890544",
+          "date": "2026-12-23"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/443",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/442",
+          "date": "2026-12-20"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C47",
+      "statement": "PR #450 delivered the community files specified in #449, with conduct guidance awaiting an owner contact and the PR template tracked by #447. PR #453 closed #452 for the recording map; its recording guide identifies actual recordings as a follow-up. PR #448 addresses #447 and is held for owner decisions about Action permissions and required checks on generated release PRs. #451 separately tracks the standalone document checks that are outside the enrolled gate.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/449",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/450",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/452",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/453",
+          "date": "2026-12-20"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/448",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/451",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C48",
+      "statement": "PR #237 merged the run-one amendment. PIT-DEC-026 records it as evidence and requires the separate fresh run in #325. The amendment's tracking issue #248 can close without changing the open qualification gate.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/237",
+          "date": "2026-12-15"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/docs/decisions/README.md#pit-dec-026--t027-part-b-wallet-gate",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7877475129",
+          "date": "2026-12-20"
+        }
+      ],
+      "intent_version": 11
+    },
+    {
+      "id": "C49",
+      "statement": "PR #454 reports reproducing the timeout in #444 and proposes keeping the production 90 ms probe budget while giving the database test a deterministic injected bound. Both were open in the tracker snapshot.",
+      "status": "observed",
+      "sources": [
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/444",
+          "date": "2026-12-30"
+        },
+        {
+          "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/454",
+          "date": "2026-12-30"
+        }
+      ],
+      "intent_version": 11
     }
   ],
   "brief": {
     "vision": [
+      "C39",
       "C01",
       "C02"
     ],
     "strategic_choice": [
+      "C39",
+      "C40",
       "C07",
       "C15",
       "C19",
       "C34"
     ],
     "desired_outcome": [
+      "C39",
+      "C40",
       "C06",
       "C23"
     ],
     "opportunity": [
+      "C42",
+      "C43",
       "C03",
       "C08",
       "C09",
@@ -2876,9 +3419,14 @@
       "C14"
     ],
     "hypothesis": [
+      "C42",
+      "C45",
       "C23"
     ],
     "learning": [
+      "C41",
+      "C44",
+      "C46",
       "C04",
       "C05",
       "C10",
@@ -2917,7 +3465,7 @@
         "ref": "#311",
         "kind": "issue",
         "title": "Intermittent failure: degraded-ingestion readiness test on Python 3.11 full analysis",
-        "state": "open",
+        "state": "closed",
         "parent": "#240",
         "labels": [
           "bug",
@@ -2925,21 +3473,19 @@
           "priority:p2"
         ],
         "mapped_to": "S5.4",
-        "proposed_action": "keep",
-        "note": "Filed 2026-12-15 under Epic #240 (E5) after intermittent Python 3.11 full-analysis failure of test_degraded_ingestion_keeps_readiness_but_is_reported."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "#268",
         "kind": "issue",
         "title": "Epic: Product Records, Spec Kit Governance, and Repository Hygiene",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "epic",
           "priority:p0"
         ],
-        "mapped_to": "E1",
-        "proposed_action": "keep"
+        "mapped_to": "E1"
       },
       {
         "ref": "#269",
@@ -2959,14 +3505,13 @@
         "ref": "#270",
         "kind": "issue",
         "title": "Epic: Truthful Trade Ingestion, Alert Framing, Operational Safety, and Quick-Start Evidence (Feature 005)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "bug",
           "epic",
           "priority:p1"
         ],
-        "mapped_to": "E3",
-        "proposed_action": "keep"
+        "mapped_to": "E3"
       },
       {
         "ref": "#271",
@@ -2979,7 +3524,8 @@
           "priority:p1"
         ],
         "mapped_to": "E4",
-        "proposed_action": "keep"
+        "proposed_action": "keep",
+        "note": "T027 and O6 prerequisite epic. Its gate-opening story S4.5b also serves the case epic."
       },
       {
         "ref": "#272",
@@ -3063,81 +3609,75 @@
         "ref": "#278",
         "kind": "issue",
         "title": "Reconcile historical slice task ledgers, gap register, and DEAD-CODE.md triage (docs-only)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S1.6",
-        "proposed_action": "keep",
         "parent": "#268"
       },
       {
         "ref": "#279",
         "kind": "issue",
         "title": "Reconcile OPEN-01..OPEN-03 HTTP docs (PIT-DEC-017) and inventory, refresh, and merge PR #256 (PIT-DEC-018)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S1.7a",
-        "proposed_action": "keep",
         "parent": "#268"
       },
       {
         "ref": "#280",
         "kind": "issue",
         "title": "Align executable specs/story-matrix.json canonical IDs with docs/requirements/REGISTER.md",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "component:infrastructure",
           "priority:p1"
         ],
         "mapped_to": "S1.7b",
-        "proposed_action": "keep",
         "parent": "#268"
       },
       {
         "ref": "#281",
         "kind": "issue",
         "title": "Inventory PR #129/#249 and PR #137/#246/#250 outcomes and author security-gate test design note",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "component:infrastructure",
           "priority:p2"
         ],
         "mapped_to": "S1.8a",
-        "proposed_action": "keep",
         "parent": "#268"
       },
       {
         "ref": "#282",
         "kind": "issue",
         "title": "Apply post-merge records-milestone documentation fixes (specs/README.md rule 9 clause and Spec Kit audit)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S1.9",
-        "proposed_action": "keep",
         "parent": "#268"
       },
       {
         "ref": "#283",
         "kind": "issue",
         "title": "Upgrade Spec Kit v1.0.4 to v1.5.0 and apply PIT-DEC-012 integration decisions (blocked on owner answers)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p2"
         ],
         "mapped_to": "S1.10",
-        "proposed_action": "keep",
         "parent": "#268",
-        "note": "Unblocked by PIT-DEC-024 (D20) and narrowed by PIT-DEC-025 (D17-D19) to upgrading Spec Kit v1.0.4 to v1.5.0 for the existing Codex integration only in its own PR."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "#284",
@@ -3209,179 +3749,166 @@
         "ref": "#289",
         "kind": "issue",
         "title": "Route every accepted custom POLYMARKET_TRADES_URL through Data API v2 and fail closed on v1 arrays",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "bug",
           "component:ingestor",
           "priority:p1"
         ],
         "mapped_to": "S3.1",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#290",
         "kind": "issue",
         "title": "Align README, config, .env.example, and contributor docs with Data API v2 mechanics and at-most-once delivery",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "component:ingestor",
           "priority:p1"
         ],
         "mapped_to": "S3.2",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#291",
         "kind": "issue",
         "title": "Render research-only disclaimer on every formatted alert surface and keep README sample alert in sync",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:alerter",
           "priority:p1"
         ],
         "mapped_to": "S3.3",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#292",
         "kind": "issue",
         "title": "Publish outbound Discord/Telegram payload privacy disclosure and correct ERC20 USDC funding-chain wording",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "component:alerter",
           "priority:p1"
         ],
         "mapped_to": "S3.4",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#293",
         "kind": "issue",
         "title": "Close configuration documentation gaps (DETECTOR_DEDUP_WINDOW_SECONDS, volume threshold range, dry-run persistence)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S3.5",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#294",
         "kind": "issue",
         "title": "Add configurable HEALTH_HOST bind interface and disclose unauthenticated 0.0.0.0 exposure",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:infrastructure",
           "priority:p1"
         ],
         "mapped_to": "S3.6",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#295",
         "kind": "issue",
         "title": "Eliminate default local port 8080 collision by changing Compose ADMINER_PORT default to 8081",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "bug",
           "component:infrastructure",
           "priority:p1"
         ],
         "mapped_to": "S3.7",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#296",
         "kind": "issue",
         "title": "Publish newcomer walkthrough (default 0.80 disclosure + 0.40 --dry-run) with deterministic offline test",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S3.8",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#297",
         "kind": "issue",
         "title": "Execute and record clean-checkout <5-minute foundation quick-start timing receipt",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "component:infrastructure",
           "priority:p1"
         ],
         "mapped_to": "S3.9",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#298",
         "kind": "issue",
         "title": "Close cross-slice operational, /metrics, .env.example, static-gate, and developer-doc gaps from REGISTER.md",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p1"
         ],
         "mapped_to": "S3.10",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#299",
         "kind": "issue",
         "title": "Remove unused redis and key_prefix parameters from RiskScorer (PIT-DEC-014)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:detector",
           "priority:p2"
         ],
         "mapped_to": "S3.11a",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#300",
         "kind": "issue",
         "title": "Remove legacy v1 TradesSourceClient after custom-URL v2 alignment (PIT-DEC-014)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:ingestor",
           "priority:p2"
         ],
         "mapped_to": "S3.11b",
-        "proposed_action": "keep",
         "parent": "#270"
       },
       {
         "ref": "#301",
         "kind": "issue",
         "title": "Record authorized live Gamma schema qualification receipt (T018) and real PostgreSQL/Redis parity receipt (T020)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "component:detector",
           "priority:p1"
         ],
         "mapped_to": "S4.1b",
-        "proposed_action": "keep",
         "parent": "#271"
       },
       {
@@ -3396,7 +3923,8 @@
         ],
         "mapped_to": "S4.3",
         "proposed_action": "keep",
-        "parent": "#271"
+        "parent": "#271",
+        "note": "O6 specification after an owner-adjudicated PASS in #325."
       },
       {
         "ref": "#303",
@@ -3410,7 +3938,8 @@
         ],
         "mapped_to": "S4.4",
         "proposed_action": "keep",
-        "parent": "#271"
+        "parent": "#271",
+        "note": "O6 acquisition prerequisite for #305."
       },
       {
         "ref": "#304",
@@ -3424,7 +3953,8 @@
         ],
         "mapped_to": "S4.5a",
         "proposed_action": "keep",
-        "parent": "#271"
+        "parent": "#271",
+        "note": "004.2 schema/reachability prerequisite for #305."
       },
       {
         "ref": "#305",
@@ -3438,47 +3968,45 @@
         ],
         "mapped_to": "S4.5b",
         "proposed_action": "keep",
-        "parent": "#271"
+        "parent": "#271",
+        "note": "Atomic default-path scoring and journey evidence after T027. Replay confirms whether the path is sufficient."
       },
       {
         "ref": "#306",
         "kind": "issue",
         "title": "Align quality docs with #240 test standard and author Mutation Retrofit Design Note (PIT-DEC-015)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "documentation",
           "priority:p2"
         ],
         "mapped_to": "S5.1",
-        "proposed_action": "keep",
         "parent": "#240"
       },
       {
         "ref": "#307",
         "kind": "issue",
         "title": "Retrofit storage/database_url.py tests to AAA, single assertion, Hypothesis properties, and 100% non-equivalent mutation score",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:storage",
           "priority:p2"
         ],
         "mapped_to": "S5.2",
-        "proposed_action": "keep",
         "parent": "#240"
       },
       {
         "ref": "#308",
         "kind": "issue",
         "title": "Retrofit ingestor/trade_rows.py tests and queue remaining per-module sub-issues under #240",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "enhancement",
           "component:ingestor",
           "priority:p2"
         ],
         "mapped_to": "S5.3",
-        "proposed_action": "keep",
         "parent": "#240"
       },
       {
@@ -3530,40 +4058,37 @@
         "ref": "#251",
         "kind": "issue",
         "title": "Decision: Revive public tracker, distil to core features, requirements first (PIT-DEC-001)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "decision"
         ],
         "mapped_to": "S1.3",
-        "proposed_action": "keep",
-        "note": "PR #252 (7bb23bb) and PR #265 (bdae9ef) merged to origin/main on 2026-12-14 completing S1.3; #251 remains open as the standing PIT-DEC-001 decision issue and will be reparented to E1 and updated with public links in S1.5b.",
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence.",
         "parent": "#268"
       },
       {
         "ref": "#250",
         "kind": "issue",
         "title": "Prepare strict native report and Git source binding",
-        "state": "open",
+        "state": "closed",
         "parent": "#246",
         "labels": [
           "priority:p3"
         ],
         "mapped_to": "S1.8a",
-        "proposed_action": "keep",
-        "note": "Parent #246, blocked_by #249. D4/PIT-DEC-010 retired Git source-binding and native report-recovery outcomes; keep open until S1.8a completes the PR #137/#250 outcome inventory and S1.8b finishes #249 negative controls and closes #246/#250."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "#249",
         "kind": "issue",
         "title": "Use exact benign key grammar so namespaced credentials still fail the fallback probe",
-        "state": "open",
+        "state": "closed",
         "parent": "#268",
         "labels": [
           "priority:p2"
         ],
         "mapped_to": "S1.8b",
-        "proposed_action": "keep",
-        "note": "Existing open GitHub issue serving directly as the tracker issue for story S1.8b (reparented from #246 to E1, relabeled priority:p3 -> priority:p2, commented with S1.8b acceptance criteria and note that PR #129 and PR #137 close after it)."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "#248",
@@ -3574,35 +4099,51 @@
           "priority:p1"
         ],
         "mapped_to": "S4.2",
-        "proposed_action": "keep",
-        "note": "Tracks PR #237; awaits Patrick decision D2 on whether four-address re-walk resolves T027 Part B gate.",
-        "parent": "#271"
+        "proposed_action": "close",
+        "note": "PR #237 merged the run-one amendment at b5c12e662bdb73a2489f790cc615224e35380dcd. PIT-DEC-026 recorded the disposition and transferred the fresh qualification to #325. #248 remains open and is proposed for closure.",
+        "parent": "#271",
+        "proposed_close": {
+          "reason": "fixed",
+          "note": "The amendment was recorded by merged PR #237 and the owner disposition is in PIT-DEC-026. #325 remains the fresh qualification issue.",
+          "sources": [
+            {
+              "ref": "https://github.com/pselamy/polymarket-insider-tracker/pull/237",
+              "date": "2026-12-15"
+            },
+            {
+              "ref": "https://github.com/pselamy/polymarket-insider-tracker/blob/051765839775296614d00ae53038bc6b68a9acde/docs/decisions/README.md#pit-dec-026--t027-part-b-wallet-gate",
+              "date": "2026-12-30"
+            },
+            {
+              "ref": "https://github.com/pselamy/polymarket-insider-tracker/issues/325#issuecomment-7877475129",
+              "date": "2026-12-20"
+            }
+          ]
+        }
       },
       {
         "ref": "#247",
         "kind": "issue",
         "title": "feat(alerter): show effective alert threshold on every alert (SC-005 display)",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "priority:p1"
         ],
         "mapped_to": "S4.1a",
-        "proposed_action": "keep",
-        "note": "Tracks PR #244 closing Spec 004 SC-005 display and unblocking T019a; coordinate with FR-060 alert disclaimer (S3.3).",
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence.",
         "parent": "#271"
       },
       {
         "ref": "#246",
         "kind": "issue",
         "title": "Epic: Prove Tracker secret-scan reporting and source binding",
-        "state": "open",
+        "state": "closed",
         "labels": [
           "epic",
           "priority:p3"
         ],
         "mapped_to": "S1.8a",
-        "proposed_action": "keep",
-        "note": "Parent of #249 and #250; keep open until S1.8a inventories every distinct outcome of PR #129/#137, S1.8b implements #249 negative controls, and Patrick decides D4 (retire vs transfer #246/#250 outcomes)."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "#240",
@@ -3615,7 +4156,7 @@
         ],
         "mapped_to": "E5",
         "proposed_action": "keep",
-        "note": "Active owner test-standard epic; add missing 'epic' label and open per-module sub-issues starting with storage/database_url.py (S5.2)."
+        "note": "Test retrofit follows default alert and README work."
       },
       {
         "ref": "#93",
@@ -3627,7 +4168,7 @@
         ],
         "mapped_to": "S1.6",
         "proposed_action": "keep",
-        "note": "Original report (2026-04-13) is image-only (external image not fetched). Owner explicitly commented 2026-11-22 (#93#issuecomment-7085260867) to keep open as a low-priority support report pending a reproducible current-version failure. Retain open per D14 with PR #255 note unless Patrick elects closure."
+        "note": "Standalone support report retained under the existing owner decision in #93. The story is the historical support disposition."
       },
       {
         "ref": "PR#262",
@@ -3642,10 +4183,9 @@
         "ref": "PR#256",
         "kind": "pull_request",
         "title": "docs(testing): audit API story-level coverage and propose suite shape",
-        "state": "open",
+        "state": "merged",
         "mapped_to": "S1.7a",
-        "proposed_action": "keep",
-        "note": "Verified live MERGEABLE (mergeStateStatus: BEHIND main). Per decided D12/PIT-DEC-018 and D11/PIT-DEC-017, complete the T1.7a.2 outcome inventory of docs/testing/story-coverage.md and docs/requirements/EXPOSED-API.md EA-52, refresh onto current main, and merge."
+        "note": "GitHub reports this item merged as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "PR#252",
@@ -3660,26 +4200,23 @@
         "ref": "PR#244",
         "kind": "pull_request",
         "title": "feat(alerter): show effective alert threshold on every alert (SC-005 display)",
-        "state": "open",
+        "state": "closed",
         "mapped_to": "S4.1a",
-        "proposed_action": "keep",
-        "note": "Tracks #247 (S4.1a, PIT-FR-039); requires rebase onto current main (b3a2303) and coordination with S3.3 (PIT-FR-038 alert disclaimer and README sample alert)."
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
       },
       {
         "ref": "PR#237",
         "kind": "pull_request",
         "title": "Record T027 Part B run 1 post-run amendment: four-address re-walk",
-        "state": "open",
+        "state": "merged",
         "mapped_to": "S4.2",
-        "proposed_action": "keep",
-        "note": "Tracks #248; awaits Patrick decision D2 on whether the 4-address re-walk amendment satisfies T027 Part B."
+        "note": "Merged December 15 as b5c12e662bdb73a2489f790cc615224e35380dcd. PIT-DEC-026 treats the amendment as a record. #325 owns the separate qualification verdict."
       },
       {
         "ref": "PR#137",
         "kind": "pull_request",
         "title": "Prepare strict native report and Git source binding",
-        "state": "open",
-        "proposed_action": "close",
+        "state": "closed",
         "proposed_close": {
           "reason": "superseded",
           "note": "Obsolete implementation vehicle (draft 2026-10-17 adding 10 homemade scripts/_secret_*.py modules over stale 523b0a3, conflicting with PIT-DEC-003 and quality/security_gate.py). Close ONLY in S1.8b after T1.8a.1 inventories every distinct outcome of PR #137/#250/#246, maps every outcome to delivered-with-citation, a durable open issue with ACs, or separate owner retirement (D4), and Patrick approves closure (D5).",
@@ -3705,8 +4242,7 @@
         "ref": "PR#129",
         "kind": "pull_request",
         "title": "Use exact benign key grammar so namespaced credentials still fail the fallback probe",
-        "state": "open",
-        "proposed_action": "close",
+        "state": "closed",
         "proposed_close": {
           "reason": "superseded",
           "note": "Obsolete implementation vehicle (2026-09-20, 14/20 checks failing, edits absent .gitleaks.toml and scripts/secret_scan.py). Close ONLY in S1.8b after T1.8a.1 inventories every distinct outcome of PR #129/#249, transfers every undelivered outcome to a durable open issue with ACs (S1.8b/#249) or records explicit owner retirement (D4), and Patrick approves closure (D5).",
@@ -3980,7 +4516,7 @@
         "ref": "#315",
         "kind": "issue",
         "title": "Switch git-hook runner from pre-commit to prek",
-        "state": "open",
+        "state": "closed",
         "parent": "#268",
         "labels": [
           "enhancement",
@@ -3988,8 +4524,324 @@
           "priority:p2"
         ],
         "mapped_to": "S1.11",
+        "note": "GitHub reports this item closed as of 2026-12-30. Earlier context remains in the historical evidence."
+      },
+      {
+        "ref": "#325",
+        "kind": "issue",
+        "title": "Fresh pre-registered T027 Part B wallet qualification run",
+        "state": "open",
+        "mapped_to": "S4.6",
         "proposed_action": "keep",
-        "note": "Filed 2026-12-15 under Epic #268 (E1) per owner decision PIT-DEC-023, sequenced after Epic #270 (E3)."
+        "note": "Fresh run completed with an INCONCLUSIVE automated verdict. Independent review and owner adjudication pending.",
+        "labels": [
+          "research",
+          "component:detector",
+          "priority:p1"
+        ]
+      },
+      {
+        "ref": "#425",
+        "kind": "issue",
+        "title": "Live end-to-end smoke run: ingest, score and alert on public data (after T027)",
+        "state": "open",
+        "mapped_to": "S3.23",
+        "proposed_action": "keep",
+        "note": "Smoke receipt shows alerts with a 0.400 override and loopback delivery. Durable receipt/disposition and proof at defaults remain separate.",
+        "labels": []
+      },
+      {
+        "ref": "#436",
+        "kind": "issue",
+        "title": "Epic: open-source repository hygiene and a recording for every user story",
+        "state": "open",
+        "mapped_to": "E6",
+        "proposed_action": "keep",
+        "note": "Hygiene and comprehensive recordings. First-screen README work moved to E8.",
+        "labels": []
+      },
+      {
+        "ref": "#437",
+        "kind": "issue",
+        "title": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+        "state": "open",
+        "mapped_to": "S3.26",
+        "proposed_action": "keep",
+        "note": "PR #441 stopped auth retries. #437 still needs the default or explicit-configuration decision. #458 tracks 503 failover and #468 tracks authentication fallback. Use replay evidence to decide which age source the default path needs.",
+        "labels": []
+      },
+      {
+        "ref": "#438",
+        "kind": "issue",
+        "title": "Initial CLOB market sync needs more than 300 requests; failure leaves every trade on minimal metadata",
+        "state": "open",
+        "mapped_to": "S3.27",
+        "proposed_action": "keep",
+        "note": "Initial CLOB sync and missing metadata remain open. #455 replay informs priority. See C46.",
+        "labels": []
+      },
+      {
+        "ref": "#443",
+        "kind": "issue",
+        "title": "Gamma crawl sees only the top ~2,100 markets: move /markets to keyset pagination",
+        "state": "open",
+        "mapped_to": "S3.30",
+        "proposed_action": "keep",
+        "note": "Gamma keyset coverage remains open. #455 replay informs priority. See C46.",
+        "labels": []
+      },
+      {
+        "ref": "#444",
+        "kind": "issue",
+        "title": "Flaky under load: test_database_health_reports_query_latency (90 ms timeout)",
+        "state": "open",
+        "mapped_to": "S5.23",
+        "proposed_action": "keep",
+        "note": "Existing test defect tracked with the open fix PR #454.",
+        "labels": []
+      },
+      {
+        "ref": "#447",
+        "kind": "issue",
+        "title": "Automate GitHub releases with release-please (0.x, GitHub releases only) and a PR title check",
+        "state": "open",
+        "mapped_to": "S6.2",
+        "proposed_action": "keep",
+        "note": "Release automation and its title/template changes remain open in PR #448.",
+        "labels": []
+      },
+      {
+        "ref": "PR#448",
+        "kind": "pull_request",
+        "title": "ci(release): automate reviewed GitHub releases",
+        "state": "open",
+        "mapped_to": "S6.2",
+        "proposed_action": "keep",
+        "note": "Implements #447. Owner decisions on Actions creating release PRs and how those PRs get required checks remain pending."
+      },
+      {
+        "ref": "#451",
+        "kind": "issue",
+        "title": "Standalone document checks (links, spelling, style) fail on existing content and are not enrolled",
+        "state": "open",
+        "mapped_to": "S6.10",
+        "proposed_action": "keep",
+        "note": "Separate document-check findings and ownership decision. See C47.",
+        "labels": []
+      },
+      {
+        "ref": "PR#454",
+        "kind": "pull_request",
+        "title": "fix(health): inject the per-component probe timeout",
+        "state": "open",
+        "mapped_to": "S5.23",
+        "proposed_action": "keep",
+        "note": "The open PR reports reproducing and addressing #444. See C49."
+      },
+      {
+        "ref": "#455",
+        "kind": "issue",
+        "title": "Missed case: new accounts betting on the US strike on Cuba (December 2026)",
+        "state": "open",
+        "mapped_to": "S7.1",
+        "proposed_action": "keep",
+        "note": "Replay and case evidence umbrella for E7. Controls and group design have their own stories.",
+        "labels": []
+      },
+      {
+        "ref": "#456",
+        "kind": "issue",
+        "title": "README: bring back the opening that explained the project",
+        "state": "open",
+        "mapped_to": "S8.1",
+        "proposed_action": "keep",
+        "note": "Opening and publication umbrella for E8. The alert visual and linked reference have their own stories.",
+        "labels": []
+      },
+      {
+        "ref": "#457",
+        "kind": "issue",
+        "title": "Backlog: capture the Cuba case, the README findings and the new order",
+        "state": "open",
+        "mapped_to": "E7",
+        "proposed_action": "keep",
+        "note": "This Holotype backlog reconciliation also defines E8 and maps the open tracker.",
+        "labels": []
+      },
+      {
+        "ref": "#458",
+        "kind": "issue",
+        "title": "fix: Polygon HTTP 503 escapes configured RPC failover",
+        "state": "open",
+        "mapped_to": "S3.26",
+        "proposed_action": "keep",
+        "note": "HTTP 503 fallback defect related to #437. Verify fallback if the approved default age path relies on it.",
+        "labels": []
+      },
+      {
+        "ref": "#459",
+        "kind": "issue",
+        "title": "feat: Measure false alarms on comparison markets",
+        "state": "open",
+        "mapped_to": "S7.2",
+        "proposed_action": "keep",
+        "note": "Comparison work from #455, tracked separately from the case capture.",
+        "labels": [
+          "research",
+          "component:detector",
+          "priority:p0"
+        ]
+      },
+      {
+        "ref": "#460",
+        "kind": "issue",
+        "title": "feat: Specify a same-side new-account group signal",
+        "state": "open",
+        "mapped_to": "S7.3",
+        "proposed_action": "keep",
+        "note": "New design proposal under #455. Prior sniper clustering was removed and this proposal has no implementation approval.",
+        "labels": [
+          "enhancement",
+          "component:detector",
+          "priority:p0"
+        ]
+      },
+      {
+        "ref": "#461",
+        "kind": "issue",
+        "title": "feat: Show an alert from a reproducible offline run",
+        "state": "open",
+        "mapped_to": "S8.2",
+        "proposed_action": "keep",
+        "note": "A single demo for #456, distinct from recording every S6.4 journey.",
+        "labels": [
+          "documentation",
+          "priority:p1"
+        ]
+      },
+      {
+        "ref": "#462",
+        "kind": "issue",
+        "title": "feat: Move README runtime and scoring reference into docs",
+        "state": "open",
+        "mapped_to": "S8.3",
+        "proposed_action": "keep",
+        "note": "Reference move from #456. Standalone checker policy stays in S6.10 (#451).",
+        "labels": [
+          "documentation",
+          "priority:p1"
+        ]
+      },
+      {
+        "ref": "#463",
+        "kind": "issue",
+        "title": "feat: Decide dependency update automation and CODEOWNERS",
+        "state": "open",
+        "mapped_to": "S6.5",
+        "proposed_action": "keep",
+        "note": "Existing #436 checklist outcome now tracked in #463.",
+        "labels": [
+          "enhancement",
+          "priority:p2"
+        ]
+      },
+      {
+        "ref": "#464",
+        "kind": "issue",
+        "title": "feat: Decide the public repository homepage",
+        "state": "open",
+        "mapped_to": "S6.8",
+        "proposed_action": "keep",
+        "note": "Existing #436 checklist outcome now tracked in #464.",
+        "labels": [
+          "documentation",
+          "priority:p2"
+        ]
+      },
+      {
+        "ref": "#465",
+        "kind": "issue",
+        "title": "feat: Finish the root repository clutter review",
+        "state": "open",
+        "mapped_to": "S6.9",
+        "proposed_action": "keep",
+        "note": "Existing #436 checklist outcome now tracked in #465.",
+        "labels": [
+          "documentation",
+          "priority:p2"
+        ]
+      },
+      {
+        "ref": "#466",
+        "kind": "issue",
+        "title": "docs: the retirement date of Data API v1 is November 2, 2026, not October 24",
+        "state": "open",
+        "mapped_to": "S8.3",
+        "proposed_action": "keep",
+        "note": "Provider retirement-date correction surfaced during #456. Keep the separately filed runtime and example-configuration changes in #466.",
+        "labels": []
+      },
+      {
+        "ref": "#467",
+        "kind": "issue",
+        "title": "docs: the documentation says `end` is ignored on the trades feed the tracker polls",
+        "state": "open",
+        "mapped_to": "S8.3",
+        "proposed_action": "keep",
+        "note": "Provider end-filter and cache-claim correction surfaced during #456. Keep the separately filed cutoff and contract verification in #467.",
+        "labels": []
+      },
+      {
+        "ref": "#468",
+        "kind": "issue",
+        "title": "fix: the Polygon fallback endpoint is not tried when the primary answers 401 or 403",
+        "state": "open",
+        "mapped_to": "S3.26",
+        "proposed_action": "keep",
+        "note": "Default-RPC decision in #437 also covers the reported 401/403 fallback behavior. #456 needs the current behavior described truthfully.",
+        "labels": []
+      },
+      {
+        "ref": "#469",
+        "kind": "issue",
+        "title": "docs: the README says the alert threshold is never sent, but every alert contains it",
+        "state": "open",
+        "mapped_to": "S8.3",
+        "proposed_action": "keep",
+        "note": "The outbound-alert disclosure in #456 needs the actual threshold field described. Verify payload parity under #469.",
+        "labels": []
+      },
+      {
+        "ref": "#449",
+        "kind": "issue",
+        "title": "Community files: CONTRIBUTING, SECURITY and issue forms",
+        "state": "closed",
+        "mapped_to": "S6.1",
+        "note": "#449 / PR #450 delivered CONTRIBUTING, SECURITY and issue forms. Conduct guidance still awaits an owner contact under #436. PR template work belongs to #447 / PR #448."
+      },
+      {
+        "ref": "PR#450",
+        "kind": "pull_request",
+        "title": "docs(community): add contributor and security guidance",
+        "state": "merged",
+        "mapped_to": "S6.1",
+        "note": "Merged at 7896b1f6ddf9512972c6a5c387fb91b709784a31. #449 / PR #450 delivered CONTRIBUTING, SECURITY and issue forms. Conduct guidance still awaits an owner contact under #436. PR template work belongs to #447 / PR #448."
+      },
+      {
+        "ref": "#452",
+        "kind": "issue",
+        "title": "Map every user story to a recorded journey and scene",
+        "state": "closed",
+        "mapped_to": "S6.4",
+        "note": "#452 / PR #453 delivered the story-to-journey recording map. #436 still tracks actual scripted recordings and any separately authorized live recording."
+      },
+      {
+        "ref": "PR#453",
+        "kind": "pull_request",
+        "title": "docs(recordings): map stories to recording journeys",
+        "state": "merged",
+        "mapped_to": "S6.4",
+        "note": "Merged at 051765839775296614d00ae53038bc6b68a9acde. #452 / PR #453 delivered the story-to-journey recording map. #436 still tracks actual scripted recordings and any separately authorized live recording."
       }
     ],
     "findings": [
@@ -4302,6 +5154,38 @@
     ]
   },
   "epics": [
+    {
+      "id": "E7",
+      "title": "Catch the missed case",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "First per #457. A default install needs to raise a credible alert in time to investigate.",
+      "summary": "Use the Cuba case and a point-in-time comparison to identify the inputs and signals that make default alerting work.",
+      "outcome": "Demonstrate the approved default alert path on admissible historical evidence and report when it alerts and how often the same path alerts on matched comparison markets.",
+      "evidence": [
+        "C39",
+        "C40",
+        "C41",
+        "C42",
+        "C45",
+        "C46"
+      ]
+    },
+    {
+      "id": "E8",
+      "title": "A page that explains the project",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Drafting can start in parallel. Publish after the replay so the opening can lead with evidence (#456).",
+      "summary": "Show what the tracker finds and what an alert looks like before the reference material.",
+      "outcome": "A visitor sees the purpose, a truthful case and an actual alert, can reproduce an offline example, and can find the detailed references.",
+      "evidence": [
+        "C39",
+        "C43",
+        "C44",
+        "C47"
+      ]
+    },
     {
       "id": "E1",
       "title": "Reconciled Requirement Register, Product PRD, Spec Kit Governance, Records Milestone, Tracker Publication, and Hygiene",
@@ -5369,7 +6253,7 @@
       "parent": "E4",
       "existing_id": "#248",
       "title": "Record T027 Part B amendment and gate decision (PR #237 / #248)",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Owner decision gate (D2) governing whether post-T027 wallet scoring (S4.3-S4.5) can open, sequenced after records gate S1.5.",
       "size": "S",
@@ -5389,17 +6273,18 @@
       ],
       "evidence": [
         "C15",
-        "C16"
+        "C16",
+        "C48"
       ],
-      "status_reason": "Earlier record: PIT-DEC-026: PR #237 is to be merged as a record; the gate is not passed. Fresh pre-registered run #325 requires prior written budget authorization. Update (2026-12-16): Issue #248 remains open. PR #237 merged as b5c12e662bdb73a2489f790cc615224e35380dcd as a record under PIT-DEC-026; the gate has not passed. A fresh pre-registered run #325 requires prior written budget authorization."
+      "status_reason": "PR #237 merged the run-one amendment at b5c12e662bdb73a2489f790cc615224e35380dcd. PIT-DEC-026 recorded the disposition and transferred the fresh qualification to #325. #248 remains open and is proposed for closure."
     },
     {
       "id": "S4.3",
       "parent": "E4",
       "title": "Author reviewed Follow-up O6 per-user trade-history spec and 004.2 evidence contract",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "First startable post-T027 slice (gated by S4.2 T027 PASS): specifies O6 and 004.2 contract before any runtime code changes.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "benefit": "Define exact per-user trade-history semantics, boundary-B missing-data rules, and 004.2 schema while keeping runtime pre-T027 untouched.",
       "depends_on": [
@@ -5428,8 +6313,8 @@
       "parent": "E4",
       "title": "Implement O6 per-user trade-history acquisition with fail-closed incomplete-walk boundaries (non-scoring)",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "O6 implementation story depending directly on reviewed O6 design spec S4.3 and transitively on Milestone A (S1.5).",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "benefit": "Prove cursor-walk acquisition and fail-closed boundary-B missing-data guarantees before opening the scoring gate.",
       "depends_on": [
@@ -5815,8 +6700,8 @@
       "parent": "E4",
       "title": "Add backward-compatible 004.2 assessment schema reader/writer and O6 reachability helpers (pre-flip, runtime stays 004.1)",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "First right-sized half of 004.2 rollout: stages schema dispatch and ceiling helpers with unit tests before the atomic gate-opening flip (S4.5b).",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "benefit": "Keep the atomic 004.2 gate-opening PR focused and reviewable in one implementer run while preserving 004.1 runtime behavior until flip time.",
       "depends_on": [
@@ -5838,11 +6723,11 @@
     },
     {
       "id": "S4.5b",
-      "parent": "E4",
-      "title": "Open post-T027 two-group scoring gate (004.2) atomically with post-T027 journey and contract evidence",
+      "parent": "E7",
+      "title": "Make default alerts reachable after wallet qualification",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Second right-sized half of 004.2 rollout: flips RiskScorer and lands all mandatory post-T027 evidence atomically in one coherent PR per specs/004 tasks.md.",
+      "priority": "P0",
+      "priority_rationale": "Prove a true alert from the approved default path after qualifying wallet evidence.",
       "size": "M",
       "benefit": "Enable qualified two-group wallet + size 1.2x scoring (deferred PIT-FR-025, PIT-FR-101) atomically with full post-T027 verification evidence.",
       "depends_on": [
@@ -5856,14 +6741,21 @@
         {
           "id": "AC2",
           "text": "In that same gate-opening change (never deferred per specs/004-truthful-detection-contract/tasks.md:47-48,236-260,400-401), the post-T027 halves of T009c (exact 0.50 unknown-age confidence cap), T009d, T015b, T019b (quickstart journeys 1-10 on 004.2), T021-T026 post-T027 literals, and T029 cases (c)/(d) pass CI green."
+        },
+        {
+          "id": "AC3",
+          "text": "Demonstrate a supported default configuration can emit a reproducible evidence-backed alert before the case cutoff. Publish the comparison outcome and actual score and threshold. If the qualified path remains insufficient, record the shortfall for owner decision instead of treating gate-open as detection proof."
         }
       ],
       "evidence": [
         "C15",
         "C16",
-        "C32"
+        "C32",
+        "C40",
+        "C45"
       ],
-      "existing_id": "#305"
+      "existing_id": "#305",
+      "status_reason": "The fresh run #325 still awaits independent review and owner adjudication. #302, #303, #304 and the atomic #305 gate carry the approved route. Use #455 and comparison evidence to establish whether that route is sufficient."
     },
     {
       "id": "S5.4",
@@ -6009,8 +6901,8 @@
       "existing_id": "#325",
       "title": "Fresh pre-registered T027 Part B wallet qualification run",
       "status": "in_progress",
-      "priority": "P2",
-      "priority_rationale": "Owner decision of 2026-12-15.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "benefit": "Fresh pre-registered T027 Part B wallet qualification run",
       "acceptance_criteria": [
@@ -6688,7 +7580,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Issue #425 remains open. Live run completed 2026-12-20 under written owner authorization https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7873077622; receipt https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409. GitHub records no parent; E3 is associated by scope."
+      "status_reason": "Issue #425 remains open. Live run completed 2026-12-20 under written owner authorization https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7873077622; receipt https://github.com/pselamy/polymarket-insider-tracker/issues/425#issuecomment-7878233409. GitHub records no parent; E3 is associated by scope. Keep open for the requested durable receipt and disposition of remaining scope. The completed run used a 0.400 override and loopback delivery, which does not demonstrate an alert at defaults."
     },
     {
       "id": "S3.24",
@@ -6818,13 +7710,13 @@
     },
     {
       "id": "S3.26",
-      "parent": "E3",
-      "title": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+      "parent": "E7",
+      "title": "Make wallet-age evidence available on a default install",
       "status": "in_progress",
-      "priority": "P2",
-      "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
+      "priority": "P0",
+      "priority_rationale": "Default wallet evidence is on the path to a true alert (#455, #457).",
       "size": "M",
-      "benefit": "Default POLYGON_RPC_URL (polygon-rpc.com) returns 401 Unauthorized; wallet profiling fails on a default install",
+      "benefit": "Make the shipped age source and its degraded behavior explicit and usable.",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -6833,13 +7725,19 @@
         {
           "id": "AC2",
           "text": "Decide and document the default endpoint or require explicit configuration."
+        },
+        {
+          "id": "AC3",
+          "text": "Demonstrate the approved default age source end to end and name the age it measures. If #437 chooses explicit RPC configuration, record how default age evidence is provided or expose the remaining blocker clearly. Resolve the auth-fallback decision in #468 and verify #458 if fallback is relied on."
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C41",
+        "C45"
       ],
       "existing_id": "#437",
-      "status_reason": "Issue #437 is open; GitHub records no parent, so epic is associated by scope."
+      "status_reason": "PR #441 stopped auth retries. #437 still needs the default or explicit-configuration decision. #458 tracks 503 failover and #468 tracks authentication fallback. Use replay evidence to decide which age source the default path needs."
     },
     {
       "id": "S3.27",
@@ -6857,10 +7755,11 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C46"
       ],
       "existing_id": "#438",
-      "status_reason": "Issue #438 is open; GitHub records no parent, so epic is associated by scope."
+      "status_reason": "Issue #438 is open; GitHub records no parent, so epic is associated by scope. Use replay evidence to decide when this limits case detection or the meaning of an alert (#455)."
     },
     {
       "id": "S3.30",
@@ -6878,10 +7777,11 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C46"
       ],
       "existing_id": "#443",
-      "status_reason": "Issue #443 is open; GitHub records no parent, so epic is associated by scope."
+      "status_reason": "Issue #443 is open; GitHub records no parent, so epic is associated by scope. Use replay evidence to decide when this limits case detection or the meaning of an alert (#455)."
     },
     {
       "id": "S5.23",
@@ -6899,16 +7799,17 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C49"
       ],
       "existing_id": "#444",
-      "status_reason": "Issue #444 is open; GitHub records no parent, so epic is associated by scope."
+      "status_reason": "PR #454 addresses #444 and remains open. Keep the existing production time bound and treat the reproduced timeout as the defect."
     },
     {
       "id": "S6.1",
       "parent": "E6",
       "title": "Community files and contribution guidance",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
       "size": "M",
@@ -6920,15 +7821,17 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "#449 / PR #450 delivered CONTRIBUTING, SECURITY and issue forms. Conduct guidance still awaits an owner contact under #436. PR template work belongs to #447 / PR #448.",
+      "existing_id": "#449"
     },
     {
       "id": "S6.2",
       "parent": "E6",
       "title": "Automate GitHub releases with release-please",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
       "size": "M",
@@ -6940,15 +7843,17 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436. Owner approved release-please on 2026-12-19: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+      "status_reason": "PR #448 implements #447. It remains held pending owner decisions on Actions-created pull requests and how required checks run for them.",
+      "existing_id": "#447"
     },
     {
       "id": "S6.3",
       "parent": "E6",
       "title": "Lead README with product description and recording",
-      "status": "open",
+      "status": "retired",
       "priority": "P2",
       "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
       "size": "M",
@@ -6960,15 +7865,21 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C43"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "The #456 opening, offline visual and linked reference stories carry this scope.",
+      "split_into": [
+        "S8.1",
+        "S8.2",
+        "S8.3"
+      ]
     },
     {
       "id": "S6.4",
       "parent": "E6",
       "title": "Map stories to reproducible recordings and journeys",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Track the outcome and acceptance criteria in the referenced GitHub issue.",
       "size": "M",
@@ -6980,9 +7891,11 @@
         }
       ],
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "#452 / PR #453 delivered the story-to-journey recording map. #436 still tracks actual scripted recordings and any separately authorized live recording.",
+      "existing_id": "#452"
     },
     {
       "id": "S6.5",
@@ -7002,7 +7915,8 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #463.",
+      "existing_id": "#463"
     },
     {
       "id": "S6.6",
@@ -7062,7 +7976,8 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #464.",
+      "existing_id": "#464"
     },
     {
       "id": "S6.9",
@@ -7082,7 +7997,212 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #465.",
+      "existing_id": "#465"
+    },
+    {
+      "id": "S7.1",
+      "parent": "E7",
+      "existing_id": "#455",
+      "title": "Replay the Cuba market from public trades",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "Start with evidence of what the detector could have seen before the event.",
+      "size": "M",
+      "benefit": "Identify whether and when the case would have produced an evidence-backed alert.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Agree the attempted-request budget with the owner before any request. Use the documented cursor walk for the condition with both participant sides and record coverage and gaps."
+        },
+        {
+          "id": "AC2",
+          "text": "Replay the December 21–28 window through the event cutoff, with shipped defaults and separately with the wallet signal counted in an offline candidate configuration. Report which accounts would flag, at which time, price and score, including zero flags."
+        },
+        {
+          "id": "AC3",
+          "text": "Use only information available at evaluation time. Compute prior 24-hour volume from trades where coverage supports it, report depth as unavailable, and label first-trade age as a proxy for account age."
+        },
+        {
+          "id": "AC4",
+          "text": "Keep a reproducible offline regression using recorded data that may be stored. Use the case and comparison results to order the decisions on #437, #438, #443, #325 and #305."
+        }
+      ],
+      "evidence": [
+        "C39",
+        "C40",
+        "C42",
+        "C45",
+        "C46"
+      ],
+      "status_reason": "Case and proposed replay in #455. Budget and replay results remain pending."
+    },
+    {
+      "id": "S7.2",
+      "parent": "E7",
+      "existing_id": "#459",
+      "title": "Measure false alarms on comparison markets",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "The case needs a baseline before changing what can fire.",
+      "size": "M",
+      "benefit": "Distinguish a useful early alert from alerts the same rule would produce on comparable markets.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Before looking at replay outcomes, record the matching criteria, comparable markets without the corresponding reported event, windows, and false-alarm counting rules."
+        },
+        {
+          "id": "AC2",
+          "text": "Run the same point-in-time replay and configurations on both cohorts. Report alert counts, denominators, rates, limitations and an offline reproduction under the approved data-use and request-budget constraints."
+        }
+      ],
+      "evidence": [
+        "C42",
+        "C45"
+      ],
+      "status_reason": "Comparison work from #455, tracked separately from the case capture."
+    },
+    {
+      "id": "S7.3",
+      "parent": "E7",
+      "existing_id": "#460",
+      "title": "Specify a same-side new-account group signal",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "The reported pattern is shared across multiple accounts and may be invisible to a single-trade screen.",
+      "size": "M",
+      "benefit": "Describe a bounded group signal with measurable behavior on the case and the controls.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Specify distinct new accounts, the age proxy and unknown-age treatment, the same market and side, a short window, deduplication, and a group notional floor with no per-account floor."
+        },
+        {
+          "id": "AC2",
+          "text": "Compare the proposed signal to the existing detector on the case and prespecified controls. Record false alarms and obtain specification approval before any scoring or product contract change."
+        }
+      ],
+      "evidence": [
+        "C42",
+        "C45"
+      ],
+      "status_reason": "New design proposal under #455. Prior sniper clustering was removed and this proposal has no implementation approval.",
+      "depends_on": [
+        "S7.1",
+        "S7.2"
+      ]
+    },
+    {
+      "id": "S8.1",
+      "parent": "E8",
+      "existing_id": "#456",
+      "title": "Open the README with a real case and the product promise",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "The product page should lead with the replay and its current operational status.",
+      "size": "M",
+      "benefit": "A visitor learns what the project can find and how to see a result.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Lead with a truthful one-line promise, a real case, a current status line, the signal table, the example alert and the linked offline demo."
+        },
+        {
+          "id": "AC2",
+          "text": "Lead with the project replay once available or clearly attribute any reported case. Reuse the old quote only if the exact post and wording can be verified."
+        },
+        {
+          "id": "AC3",
+          "text": "Show the owner the finished first screen before publication. Record how the description, topics and social preview would match it for separate owner-approved settings work."
+        }
+      ],
+      "evidence": [
+        "C39",
+        "C43",
+        "C44",
+        "C47"
+      ],
+      "status_reason": "Issue #456 is the opening and publication umbrella. The two separate stories provide its alert visual and linked references.",
+      "depends_on": [
+        "S7.1",
+        "S8.2",
+        "S8.3"
+      ]
+    },
+    {
+      "id": "S8.2",
+      "parent": "E8",
+      "existing_id": "#461",
+      "title": "Show an alert from a reproducible offline run",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "The first screen needs a concrete output and a way to see it.",
+      "size": "S",
+      "benefit": "Show one actual formatter result that a visitor can reproduce.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Provide a picture or short recording of an alert from the hermetic alert journey or approved replay, with one offline command requiring no keys or accounts."
+        },
+        {
+          "id": "AC2",
+          "text": "Match the actual alert, score and threshold. Label fixtures or overrides, retain the research disclaimer, and show default-alert status accurately."
+        }
+      ],
+      "evidence": [
+        "C40",
+        "C43",
+        "C47"
+      ],
+      "status_reason": "A single demo for #456, distinct from recording every S6.4 journey."
+    },
+    {
+      "id": "S8.3",
+      "parent": "E8",
+      "existing_id": "#462",
+      "title": "Move the runtime and scoring reference into docs",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Keep the first screen focused on what a visitor can see and do.",
+      "size": "S",
+      "benefit": "Retain the detailed reference behind direct links from the README.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Move the supported-runtime matrix, verification profiles and scoring contracts under docs or link their existing canonical locations. Preserve current commands and caveats."
+        },
+        {
+          "id": "AC2",
+          "text": "Verify moved links and commands and coordinate publication with #456. Incorporate the sourced README corrections in #466, #467 and #469, which retain their separate runtime or verification scope."
+        }
+      ],
+      "evidence": [
+        "C40",
+        "C43"
+      ],
+      "status_reason": "Reference move from #456. Standalone checker policy stays in S6.10 (#451)."
+    },
+    {
+      "id": "S6.10",
+      "parent": "E6",
+      "existing_id": "#451",
+      "title": "Decide the treatment of the standalone document checks",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Resolve the public contributor verification gap after priority alert work.",
+      "size": "S",
+      "benefit": "Make the status and decision for each link, spelling and style check explicit.",
+      "acceptance_criteria": [
+        {
+          "id": "AC1",
+          "text": "Reproduce the existing findings from #451. Record each approved disposition and the evidence for it before changing check policy."
+        }
+      ],
+      "evidence": [
+        "C47"
+      ],
+      "status_reason": "Open #451 records existing standalone findings outside the enrolled gate. This backlog pass changes no check."
     }
   ],
   "tasks": [
@@ -8182,7 +9302,7 @@
       "id": "T4.2.1",
       "parent": "S4.2",
       "title": "Record the owner decision and disposition of PR #237",
-      "status": "open",
+      "status": "done",
       "priority": "P1",
       "priority_rationale": "Explicit owner decision required before opening or closing post-T027 wallet scoring.",
       "size": "S",
@@ -8193,17 +9313,18 @@
       "verification": "PIT-DEC-026 records the gate is not passed and the fresh run is tracked in #325.",
       "evidence": [
         "C15",
-        "C16"
+        "C16",
+        "C48"
       ],
-      "status_reason": "Issue #248 remains open. PR #237 merged as b5c12e662bdb73a2489f790cc615224e35380dcd as a record under PIT-DEC-026; the gate has not passed. A fresh pre-registered run #325 requires prior written budget authorization."
+      "status_reason": "PR #237 merged the run-one amendment at b5c12e662bdb73a2489f790cc615224e35380dcd. PIT-DEC-026 recorded the disposition and transferred the fresh qualification to #325. #248 remains open and is proposed for closure."
     },
     {
       "id": "T4.3.1",
       "parent": "S4.3",
       "title": "Author and review Follow-up O6 per-user trade-history specification and boundary-B contract",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Startable post-T027 specification prerequisite defining activity, Polymarket trading age, boundary-B missing-data rule, and O6 ceilings.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "covers": [
         "AC1"
@@ -8219,8 +9340,8 @@
       "parent": "S4.3",
       "title": "Specify 004.2 scoring_config/evaluation_evidence schema and version-dispatched reader contract",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Defines versioned persistence contract before O6 acquisition and atomic gate-opening change.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "S",
       "covers": [
         "AC2"
@@ -8239,8 +9360,8 @@
       "parent": "S4.4",
       "title": "Implement bounded O6 per-user cursor-walk acquisition client under R09a v2 rules (non-scoring)",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Independently landable acquisition implementation keeping production pre-T027 scoring untouched.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "covers": [
         "AC1"
@@ -8256,8 +9377,8 @@
       "parent": "S4.4",
       "title": "Add O6 boundary-B missing-data and incomplete-walk regression tests",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Proves owner-adopted 2026-10-21 boundary-B safety requirement before opening the scoring gate.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "S",
       "covers": [
         "AC2"
@@ -8687,8 +9808,8 @@
       "parent": "S4.5a",
       "title": "Implement 004.2 envelope reader/writer dispatch and pure O6 reachability helpers with unit tests (runtime stays 004.1)",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Stages 004.2 schema and ceiling helpers safely before the atomic scoring flip.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "M",
       "covers": [
         "AC1"
@@ -8704,7 +9825,7 @@
       "parent": "S4.5b",
       "title": "Enable qualified two-group 1.2x scoring (PIT-FR-025, PIT-FR-101), emit 004.2 envelopes, and update reachability.md",
       "status": "open",
-      "priority": "P2",
+      "priority": "P0",
       "priority_rationale": "First half of the atomic gate-opening PR.",
       "size": "S",
       "covers": [
@@ -8721,7 +9842,7 @@
       "parent": "S4.5b",
       "title": "Land post-T027 evidence (T009c/d, T015b, T019b journeys 1-10, T021-T026 literals, T029 c/d) atomically in the gate-opening PR",
       "status": "open",
-      "priority": "P2",
+      "priority": "P0",
       "priority_rationale": "Honors slice 004's atomic gate-opening requirement in the same PR as T4.5b.1.",
       "size": "M",
       "covers": [
@@ -9629,8 +10750,8 @@
       "parent": "S3.26",
       "title": "Decide and document the default Polygon RPC endpoint",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Complete the associated story.",
+      "priority": "P0",
+      "priority_rationale": "Default wallet evidence is on the path to a true alert (#455, #457).",
       "size": "S",
       "covers": [
         "AC2"
@@ -9696,7 +10817,7 @@
       "id": "T6.1.1",
       "parent": "S6.1",
       "title": "Community files and contribution guidance",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Complete the associated story.",
       "size": "S",
@@ -9705,15 +10826,16 @@
       ],
       "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "#449 / PR #450 delivered CONTRIBUTING, SECURITY and issue forms. Conduct guidance still awaits an owner contact under #436. PR template work belongs to #447 / PR #448."
     },
     {
       "id": "T6.2.1",
       "parent": "S6.2",
       "title": "Automate GitHub releases with release-please",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Complete the associated story.",
       "size": "S",
@@ -9722,15 +10844,16 @@
       ],
       "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436. Owner approved release-please on 2026-12-19: https://github.com/pselamy/polymarket-insider-tracker/issues/436#issuecomment-7873179157"
+      "status_reason": "PR #448 implements #447. It remains held pending owner decisions on Actions-created pull requests and how required checks run for them."
     },
     {
       "id": "T6.3.1",
       "parent": "S6.3",
       "title": "Lead README with product description and recording",
-      "status": "open",
+      "status": "retired",
       "priority": "P2",
       "priority_rationale": "Complete the associated story.",
       "size": "S",
@@ -9741,13 +10864,13 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "The #456 opening, offline visual and linked reference stories carry this scope."
     },
     {
       "id": "T6.4.1",
       "parent": "S6.4",
       "title": "Map stories to reproducible recordings and journeys",
-      "status": "open",
+      "status": "in_progress",
       "priority": "P2",
       "priority_rationale": "Complete the associated story.",
       "size": "S",
@@ -9756,9 +10879,10 @@
       ],
       "verification": "Verify the corresponding issue acceptance criteria and supporting evidence.",
       "evidence": [
-        "C32"
+        "C32",
+        "C47"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "#452 / PR #453 delivered the story-to-journey recording map. #436 still tracks actual scripted recordings and any separately authorized live recording."
     },
     {
       "id": "T6.5.1",
@@ -9775,7 +10899,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #463."
     },
     {
       "id": "T6.6.1",
@@ -9826,7 +10950,7 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #464."
     },
     {
       "id": "T6.9.1",
@@ -9843,15 +10967,15 @@
       "evidence": [
         "C32"
       ],
-      "status_reason": "Checklist item of open epic #436."
+      "status_reason": "Existing #436 checklist outcome now tracked in #465."
     },
     {
       "id": "T4.6.4",
       "parent": "S4.6",
       "title": "Complete independent review and owner adjudication",
       "status": "open",
-      "priority": "P2",
-      "priority_rationale": "Complete the associated story.",
+      "priority": "P0",
+      "priority_rationale": "Qualification or O6 prerequisite for the default scoring path in #305.",
       "size": "S",
       "covers": [
         "AC3",
@@ -9862,6 +10986,213 @@
         "C32"
       ],
       "status_reason": "Review raw evidence independently and record owner adjudication; wallet scoring remains disabled until an adjudicated PASS."
+    },
+    {
+      "id": "T7.1.1",
+      "parent": "S7.1",
+      "title": "Plan and capture a bounded point-in-time dataset",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "Start with evidence of what the detector could have seen before the event.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC3"
+      ],
+      "verification": "Record the approved cap, cursor and coverage receipts, time cutoff and each evidence limitation.",
+      "evidence": [
+        "C45"
+      ]
+    },
+    {
+      "id": "T7.1.2",
+      "parent": "S7.1",
+      "title": "Replay the case and keep the offline regression",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "Start with evidence of what the detector could have seen before the event.",
+      "size": "M",
+      "covers": [
+        "AC2",
+        "AC4"
+      ],
+      "verification": "Publish the two configurations, flag results and blocker order, and demonstrate repeatability with allowed recorded data.",
+      "evidence": [
+        "C40",
+        "C42",
+        "C45",
+        "C46"
+      ],
+      "depends_on": [
+        "T7.1.1"
+      ]
+    },
+    {
+      "id": "T7.2.1",
+      "parent": "S7.2",
+      "title": "Freeze the comparison design before examining outcomes",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "The case needs a baseline before changing what can fire.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Publish cohort criteria, chosen markets, cutoff and the false-alarm definition.",
+      "evidence": [
+        "C45"
+      ]
+    },
+    {
+      "id": "T7.2.2",
+      "parent": "S7.2",
+      "title": "Compare replay alert rates",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "The case needs a baseline before changing what can fire.",
+      "size": "M",
+      "covers": [
+        "AC2"
+      ],
+      "verification": "Publish the cohort results with denominators and missing-data limits using the same as-of evaluation.",
+      "evidence": [
+        "C42",
+        "C45"
+      ],
+      "depends_on": [
+        "T7.2.1",
+        "T7.1.2"
+      ]
+    },
+    {
+      "id": "T7.3.1",
+      "parent": "S7.3",
+      "title": "Specify and evaluate the proposed group signal",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "The reported pattern is shared across multiple accounts and may be invisible to a single-trade screen.",
+      "size": "M",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Record the proposal, review decision, and case/control outcome comparison.",
+      "evidence": [
+        "C42",
+        "C45"
+      ]
+    },
+    {
+      "id": "T3.26.3",
+      "parent": "S3.26",
+      "title": "Verify default-install wallet-age behavior",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "Default wallet evidence is on the path to a true alert (#455, #457).",
+      "size": "S",
+      "covers": [
+        "AC3"
+      ],
+      "verification": "Show the age source and its unknown and unavailable states in an authorized or offline journey. Confirm any fallback under its existing bounds.",
+      "evidence": [
+        "C41",
+        "C45"
+      ]
+    },
+    {
+      "id": "T4.5b.3",
+      "parent": "S4.5b",
+      "title": "Verify a case alert at defaults against the recorded comparison",
+      "status": "open",
+      "priority": "P0",
+      "priority_rationale": "Prove a true alert from the approved default path after qualifying wallet evidence.",
+      "size": "S",
+      "covers": [
+        "AC3"
+      ],
+      "verification": "Record the attained score, default threshold, time, provenance and corresponding control outcomes with no external delivery.",
+      "evidence": [
+        "C40",
+        "C45"
+      ],
+      "depends_on": [
+        "T4.5b.2",
+        "T7.2.2"
+      ]
+    },
+    {
+      "id": "T8.1.1",
+      "parent": "S8.1",
+      "title": "Draft and review the case-led opening",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "The product page should lead with the replay and its current operational status.",
+      "size": "M",
+      "covers": [
+        "AC1",
+        "AC2",
+        "AC3"
+      ],
+      "verification": "Verify the sources and capability wording against the replay and shipped defaults. Supply a screenshot for owner review before publication.",
+      "evidence": [
+        "C39",
+        "C40",
+        "C43",
+        "C44"
+      ]
+    },
+    {
+      "id": "T8.2.1",
+      "parent": "S8.2",
+      "title": "Capture and reproduce the offline alert example",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "The first screen needs a concrete output and a way to see it.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Run the documented command offline and compare the resulting alert to the first-screen example.",
+      "evidence": [
+        "C40",
+        "C43",
+        "C47"
+      ]
+    },
+    {
+      "id": "T8.3.1",
+      "parent": "S8.3",
+      "title": "Move or link the canonical reference material",
+      "status": "open",
+      "priority": "P1",
+      "priority_rationale": "Keep the first screen focused on what a visitor can see and do.",
+      "size": "S",
+      "covers": [
+        "AC1",
+        "AC2"
+      ],
+      "verification": "Check links and verify the referenced commands and current support and scoring statements.",
+      "evidence": [
+        "C40",
+        "C43"
+      ]
+    },
+    {
+      "id": "T6.10.1",
+      "parent": "S6.10",
+      "title": "Record the decision for each standalone document check",
+      "status": "open",
+      "priority": "P2",
+      "priority_rationale": "Resolve the public contributor verification gap after priority alert work.",
+      "size": "S",
+      "covers": [
+        "AC1"
+      ],
+      "verification": "Cite the findings and approved disposition for each check in #451.",
+      "evidence": [
+        "C47"
+      ]
     }
   ],
   "decisions": [
@@ -10422,14 +11753,17 @@
   ],
   "story_review": {
     "status": "pending_review",
-    "proposal_revision": 16,
-    "intent_version": 10,
+    "proposal_revision": 36,
+    "intent_version": 11,
     "reviewed_nodes": [
+      "E7",
+      "E8",
       "E1",
       "E2",
       "E3",
       "E4",
       "E5",
+      "E6",
       "S1.1",
       "S1.2",
       "S1.3",
@@ -10472,9 +11806,67 @@
       "S4.5a",
       "S4.5b",
       "S5.4",
-      "S1.11"
+      "S1.11",
+      "S3.12",
+      "S1.12",
+      "S4.6",
+      "S3.13",
+      "S3.14",
+      "S3.15",
+      "S3.16",
+      "S5.5",
+      "S1.13",
+      "S5.6",
+      "S3.17",
+      "S3.18",
+      "S5.7",
+      "S3.19",
+      "S3.20",
+      "S4.7",
+      "S4.8",
+      "S5.8",
+      "S5.9",
+      "S5.10",
+      "S5.11",
+      "S5.12",
+      "S5.13",
+      "S5.14",
+      "S5.15",
+      "S5.16",
+      "S5.17",
+      "S5.18",
+      "S5.19",
+      "S3.21",
+      "S3.22",
+      "S5.20",
+      "S3.23",
+      "S3.24",
+      "S3.25",
+      "S5.21",
+      "S5.22",
+      "S3.28",
+      "S3.29",
+      "S3.26",
+      "S3.27",
+      "S3.30",
+      "S5.23",
+      "S6.1",
+      "S6.2",
+      "S6.4",
+      "S6.5",
+      "S6.6",
+      "S6.7",
+      "S6.8",
+      "S6.9",
+      "S7.1",
+      "S7.2",
+      "S7.3",
+      "S8.1",
+      "S8.2",
+      "S8.3",
+      "S6.10"
     ],
-    "note": "Revision 4 incorporates Patrick's 2026-12-14 answers (PIT-DEC-008..PIT-DEC-021: D1, D3-D14 resolved; D2 open; wallet_relationships split to open D15/IQ15; backlog.json and validator stay out of the public repo for now), adds S1.5b as a dependency of S2.1, and reflects S1.1 draft PR #263 (docs/requirements/REGISTER.md) including newly surfaced Slice 002/003/NFR-11 doc/env gaps (S3.10) and D8 scheduled dead-code removals (S3.11). Revision 5 updates Draft PR #263 to round-2 atomic head f12aba1 (194 atomic rows across 9 topics; all 35 open atomic requirements verified covered by existing stories/tasks) and updates C26/S3.10 canonical IDs (PIT-FR-120, PIT-FR-137, PIT-FR-144, PIT-FR-146, PIT-FR-151). Revision 6 updates Draft PR #263 to head 90edfdc (204 atomic rows: 158 delivered, 38 open, 5 deferred, 1 dropped, 2 superseded; 200 verified, 4 located; 17 conflicts) after restoring developer/contributor doc scopes (PIT-FR-152, PIT-FR-154), qualifying PIT-FR-149 downgrade evidence as located, and splitting compound rows (PIT-FR-003, PIT-FR-069, PIT-FR-028, PIT-FR-032, PIT-NFR-009); adds S3.2 AC4/T3.2.3 for PIT-FR-154 and S3.10 AC3/T3.10.3 for PIT-FR-152. Revision 7 records S1.1 merged on origin/main via PR #263 (6c57d3545d365ef500e4ef24fb837567b4fe895a; S1.1/T1.1.1/T1.1.2 marked done), adds Draft PR #264 (6d69d51) for S1.2 (docs/product/PRD.md and docs/product/README.md, C27), and opens IQ16/D16 for owner confirmation of PRD Section 2 target users and Section 9 proposed roadmap sequencing. Revision 8 records PR #252 merged on origin/main as 7bb23bbe020880f27489a4604c2089a8df4f6eba (7bb23bb, PIT-DEC-001, D10/PIT-DEC-016), adds Draft PR #265 (23fff80) carrying S1.3 (docs/decisions/README.md extended with PIT-DEC-002..PIT-DEC-021 and Open decisions for D2, D15, D16; C28), and maps every backlog decision D1-D16 to its PIT-DEC id or Open decisions entry. Revision 11 (S1.5) records all five records-milestone PRs merged on main (#263 6c57d35, #252/#265 7bb23bb/bdae9ef, #264 e317f18, #266 f50789c, #267 b3a2303) with different-model reviews and dispositions; marks S1.1-S1.5 and their tasks done (recording for S1.5 AC2 strictly that on 2026-12-14 the owner answered every decision except D2, D15 and D16 with the single word \"recommendations\" and gave the go-ahead to run tracker operations in backlog order, without fabricating unstated confirmation); keeps D6 as decided, not executable as written; adds open decisions D17-D20 (IQ17-IQ20) and stories S1.9 and S1.10; right-sizes S2.3->S2.3a/S2.3b, S3.11->S3.11a/S3.11b, S4.1->S4.1a/S4.1b, S4.5->S4.5a/S4.5b; verifies exact 1-to-1 ownership of all 38 open REGISTER.md rows; and reconciles and orders all 120 tracker operations against live GitHub state (all executed: false). Revision 12 (S1.5 fix) resolves both review findings: (1) removes duplicate S1.8b issue creation and binds S1.8b directly to existing open issue #249 (reparented from #246 to E1 per S1.8b.parent=E1, relabeled priority:p3->priority:p2, linked to S1.5 and S1.8a, with one comment stating S1.8b acceptance criteria and that PR #129 and PR #137 close after #249; verified zero scope duplication against #93, #240, #246, #247, #248, #250, #251); and (2) removes the two closed-at-creation -> open dependency edges (S1.4a -> #251 and S1.5 -> #251) while keeping the five completed records stories closed at creation (119 total tracker operations, 42 creates, all executed: false). Revision 13 (backlog publication, PIT-DEC-022) synchronizes the backlog with post-publication repository and GitHub tracker state at 4b71a19 (2026-12-15): records 117 of 119 tracker operations executed (OP01-OP117; deferred PR closes OP118/OP119 not run; all tracker_operations retain executed=false per schema 1.1 with published refs recorded on epics, stories, evidence, claims, and tracker_ref), sets real GitHub issue numbers on every epic (#268-#271, #240) and story (#272-#308, #251, #249, #247, #248, #311), marks S1.5b (#277), S2.1 (#284, PR #262 b2c555f), S2.2 (#285, PR #309 78fcd67), and S2.3a (#286, PR #310 4b71a19) done, marks S2.3b (#287) in_progress, adds bug story S5.4 (#311) under E5 (#240), records owner decision D21/PIT-DEC-022 superseding PIT-DEC-021, keeps all seven open owner questions (D2, D15, D16, D17-D20) open, and scrubs every private path, non-public decision citation, and non-repository detail for public MIT publication. Revision 14 (2026-12-15, #288): records PR #312 (ebc83d1) and PR #313 (1b16e2072896b74c0758591489c59c56896536ea / 1b16e20, closing #287) merged on main; marks S2.3b (#287), T2.3b.1, and T2.3b.2 done and #287 closed in evidence and inventory; marks S2.4 (#288), T2.4.1, and T2.4.2 in_progress on branch bot/288-cli-reference-drift (draft PR awaiting supervisor review and merge); and keeps all 119 tracker_operations at executed=false. Revision 15 (2026-12-15, #288 review fix on PR #314): keeps S2.4 (#288), T2.4.1, and T2.4.2 in_progress after correcting README.md:108 repeated-flag semantics for eager -h/--help and --version, aligning README.md:116 exit code 2 meaning with --help and contracts/cli.md, strengthening tests/test_cli_contract_drift.py to assert full option spellings (including value placeholders) and normalized exit-code meanings, and refreshing REGISTER.md line citations; all 119 tracker_operations remain at executed=false. Revision 16 (2026-12-15, decisions PIT-DEC-023..PIT-DEC-025 and PR #314 merge): records three owner decisions of 2026-12-14 (evening) in intent v10, claims C35-C37, and decisions (D22/PIT-DEC-023 for prek story #315 / S1.11 under E1 sequenced after E3; D20/IQ20/PIT-DEC-024 unblocking #283 / S1.10 to upgrade Spec Kit 1.0.4 -> 1.5.0 for the existing Codex integration in its own PR; D17-D19/IQ17-IQ19/PIT-DEC-025 amending PIT-DEC-012/D6 so .claude/skills remains banned, no further Spec Kit agent integration is installed, Codex remains single owner of shared skill files, Gemini CLI stays uninstalled, and T1.10.2 is retired); marks S2.4 (#288), T2.4.1, and T2.4.2 done with merged PR #314 commit 7b47760e5aadfa4b0c01ff7e425d20cfd7f9ba9c (7b47760, C38) and records Epic #269 closed on GitHub (E2 status done, #269 state closed in evidence/inventory); narrows remaining open owner questions to D2/IQ2, D15/IQ15, and D16/IQ16; and keeps all 119 tracker_operations at executed=false. Revision 17 records S3.1 / T3.1.1 / T3.1.2 implemented on branch bot/289-custom-url-v2 (PR #316 in_progress awaiting supervisor review and merge for #289): universal v2 envelope routing for every accepted custom POLYMARKET_TRADES_URL, fail-closed incompatible-schema proof without boundary advancement or trade delivery, Principle V migration notes in README.md and CHANGELOG.md, REGISTER.md closure of PIT-FR-006 and PIT-FR-067, and restored strict assertion parity and single-assertion splits on migrated tests. Revision 18 records S3.2 / T3.2.1 / T3.2.2 / T3.2.3 implemented on branch bot/290-docs-v2-at-most-once (draft PR awaiting supervisor review and merge for #290): aligned README.md, config.py, .env.example, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-034) with live Data API v2 cursor-walk mechanics, 300/10 s rate-budget figures (0.67%/3.33%, 30 attempts/10 s cap), and at-most-once delivery on failed trade callbacks (PIT-DEC-008), added 11 single-assertion pytest drift tests in tests/test_cli_contract_drift.py, closed PIT-FR-008, PIT-FR-069, PIT-FR-153, PIT-FR-070, PIT-FR-154, and PIT-FR-075 in docs/requirements/REGISTER.md, and kept all 119 tracker_operations at executed=false. Revision 19 (2026-12-15, #290 review fix on PR #319): keeps S3.2 (#290), T3.2.1, T3.2.2, and T3.2.3 in_progress after expanding the boundary rule in README.md, AGENTS.md, CHANGELOG.md, and specs/005-readme-promised-cli/spec.md (FR-035) to state all five implemented trade_poller.py cases (first start, over-horizon restart, empty response, proven continuity walk, exhausted/capped unproven walk), updating docs/requirements/README-PROMISES.md (RP-67) to the current README at-most-once text, adding dated PIT-DEC-008 amendment notes across docs/requirements/REQUIREMENTS.md (FR-03) and specs/001-supported-trade-ingestion/ (spec.md, contracts/observation-boundary.md, plan.md, quickstart.md, tasks.md) while leaving historical evidence files untouched, and refreshing moved line citations in docs/requirements/REGISTER.md and backlog.json; all 119 tracker_operations remain at executed=false. Revision 20 (2026-12-15, #291): marks S3.3 (#291), T3.3.1, and T3.3.2 in_progress on branch bot/291-alert-disclaimer (draft PR awaiting supervisor review and merge for #291): added canonical RESEARCH_DISCLAIMER across plain_text, discord_embed footer, telegram_markdown (MarkdownV2-escaped italic), and body in both compact and detailed verbosity modes in src/polymarket_insider_tracker/alerter/formatter.py; co-updated README.md:262-278 sample alert verbatim with parity and negative-control drift tests in tests/test_readme_sample.py; strengthened tests/detector/test_capability_consistency.py without weakening PROHIBITED_TERMS; added single-assertion, Hypothesis property, hostile-input escaping, and platform-limit tests in tests/alerter/test_formatter.py and tests/alerter/test_formatter_disclaimer.py; closed PIT-FR-038 and refreshed PIT-FR-124 citations in docs/requirements/REGISTER.md; and kept all 119 tracker_operations at executed=false. Revision 21 (2026-12-15, #292): marks S3.4 (#292), T3.4.1, and T3.4.2 in_progress on branch bot/292-privacy-usdc (draft PR awaiting supervisor review and merge for #292): published Outbound Alert Data privacy disclosure and field-by-field Discord/Telegram payload table in README.md:143-166 verified against formatter.py, _volume_comparison.py, channels/discord.py, and channels/telegram.py (without claiming #321 escaping/length defects fixed); corrected funding-chain wording from USDC/MATIC to Polygon ERC20 USDC only (bridged USDC.e and native USDC; native MATIC not traced) across README.md:278 and src/polymarket_insider_tracker/profiler/funding.py:1-7; added 6 single-assertion pytest drift tests in tests/test_cli_contract_drift.py:1129-1231 (all 6 proven failing on HEAD and passing on fix); closed PIT-FR-103 and PIT-NFR-012 in docs/requirements/REGISTER.md (totals: 179 delivered, 17 open); and kept all 119 tracker_operations at executed=false. Revision 22 records PIT-DEC-026 through PIT-DEC-030, resolves IQ2/IQ15/IQ16, adds #323–#325, updates #283 and #248, and records #290–#292 merged.",
+    "note": "Revision 36 proposes the case-first order and the README outcome in #457. Earlier proposals remain in Git history. Formal story-review acceptance remains pending.",
     "follow_up_questions": []
   },
   "tracker_operations": [
