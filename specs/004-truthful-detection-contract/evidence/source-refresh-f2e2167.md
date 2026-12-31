@@ -324,3 +324,12 @@ The current-base `pipeline.py` hash is refreshed; the historical replay receipt 
 Issue #437 review correction: `pipeline.py` delegates generic detector failures to the existing
 helper while retaining the authentication latch. The current-source hash is refreshed; the
 historical replay receipt remains unchanged.
+
+## Issue #438 refresh for resumable CLOB metadata
+
+`pipeline.py` exposes the current metadata error through health and counts a failed initial
+attempt while the metadata service schedules another attempt. The current pipeline hash covers
+this change. The historical replay remains the receipt for its original checkout.
+
+Issue #481 restores the initial crawl error in pipeline statistics while the health response
+clears the active metadata error after a successful retry.

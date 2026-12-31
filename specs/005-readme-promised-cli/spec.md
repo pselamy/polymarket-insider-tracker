@@ -229,6 +229,9 @@ break and supplies a migration path.
 
 ##### 1. Headline and Product Summary (`README:L3, L9`)
 
+- **FR-001 amendment** *(proposed in `PIT-DEC-033`)*: `README:L3` states the goal
+  `**Goal: detect informed money before the market moves.**`, followed by a line on what works today.
+  This replaces the `README:L3` wording in FR-001 below; the rest of FR-001 is unchanged.
 - **FR-001** *(Truthful headline and short descriptions)*: `README:L3` MUST state the exact
   headline **"Monitor public Polymarket trades for size anomalies, niche-market context, and wallet
   observations."**, and the matching short descriptions in package metadata (`pyproject.toml`

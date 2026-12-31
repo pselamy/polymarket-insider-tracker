@@ -223,8 +223,31 @@ class ClobClient:
             return None
 
     @staticmethod
-    def _is_cursor_terminal(next_cursor: str | None) -> bool:
+    def is_terminal_cursor(next_cursor: str | None) -> bool:
+        """Return whether the listing has no further page."""
         return not next_cursor or next_cursor == "LTE="
+
+    def _read_market_page(
+        self, cursor: str | None, active_only: bool
+    ) -> tuple[list[Market], str | None]:
+        self._rate_limiter.acquire_sync()
+        response = self._fetch_simplified_markets(cursor)
+        return (
+            self._extract_page_markets(response.get("data", []), active_only),
+            response.get("next_cursor"),
+        )
+
+    def get_markets_page(
+        self, cursor: str | None, active_only: bool = True
+    ) -> tuple[list[Market], str | None]:
+        """Read one listing page, retrying that cursor if the request fails."""
+        return _execute_with_retry(
+            partial(self._read_market_page, cursor, active_only),
+            "get_markets_page",
+            self._max_retries,
+            DEFAULT_RETRY_BASE_DELAY,
+            (Exception,),
+        )
 
     @with_retry()
     def get_markets(self, active_only: bool = True) -> list[Market]:
@@ -236,23 +259,14 @@ class ClobClient:
         Returns:
             List of Market objects.
         """
-        self._rate_limiter.acquire_sync()
-
         all_markets: list[Market] = []
         cursor: str | None = None
 
         while True:
-            response = self._fetch_simplified_markets(cursor)
-            raw_data = response.get("data", [])
-            all_markets.extend(self._extract_page_markets(raw_data, active_only))
-
-            next_cursor = response.get("next_cursor")
-            if self._is_cursor_terminal(next_cursor):
+            page, cursor = self._read_market_page(cursor, active_only)
+            all_markets.extend(page)
+            if self.is_terminal_cursor(cursor):
                 break
-            cursor = next_cursor
-
-            # Rate limit between pagination requests
-            self._rate_limiter.acquire_sync()
 
         logger.debug("Fetched %d markets", len(all_markets))
         return all_markets

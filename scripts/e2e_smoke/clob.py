@@ -55,13 +55,16 @@ class GuardedClob(ClobClient):
         markets: list[Market] = []
         cursor: str | None = "MA=="
         while True:
-            page, cursor = self._page(cursor, active_only)
+            page, cursor = self.get_markets_page(cursor, active_only)
             markets.extend(page)
-            if self._is_cursor_terminal(cursor):
+            if self.is_terminal_cursor(cursor):
                 return markets
 
-    def _page(self, cursor: str | None, active_only: bool) -> tuple[list[Market], str | None]:
-        response = self._get("/simplified-markets", params={"next_cursor": cursor})
+    def get_markets_page(
+        self, cursor: str | None, active_only: bool = True
+    ) -> tuple[list[Market], str | None]:
+        """Keep listing requests on the guarded transport when a sync resumes."""
+        response = self._get("/simplified-markets", params={"next_cursor": cursor or "MA=="})
         if not isinstance(response, dict):
             raise ValueError("invalid CLOB page")
         page = cast(dict[str, object], response)
