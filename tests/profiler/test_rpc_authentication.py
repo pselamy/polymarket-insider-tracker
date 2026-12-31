@@ -14,11 +14,13 @@ from fakeredis import FakeAsyncRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from multidict import CIMultiDict, CIMultiDictProxy
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine
 from web3.providers import AsyncHTTPProvider
 from yarl import URL
 
+from polymarket_insider_tracker import pipeline_components
 from polymarket_insider_tracker.pipeline import Pipeline
-from polymarket_insider_tracker.pipeline_components import _assemble
 from polymarket_insider_tracker.profiler import chain
 from polymarket_insider_tracker.profiler.analyzer import WalletAnalyzer
 from polymarket_insider_tracker.profiler.chain import (
@@ -26,7 +28,6 @@ from polymarket_insider_tracker.profiler.chain import (
     RPCAuthenticationError,
     RPCError,
 )
-from polymarket_insider_tracker.storage.database import DatabaseManager
 from tests.fakes import make_test_settings
 from tests.fakes.health_http import served
 from tests.fakes.web3 import FakeAsyncWeb3, FakeEth
@@ -164,8 +165,9 @@ async def test_rejected_primary_is_logged_once_while_fallback_serves(
 )
 async def test_health_reports_rejected_primary_while_fallback_serves(
     rpc_servers: tuple[TestServer, list[str]],
+    async_engine: AsyncEngine,
     fake_redis: FakeAsyncRedis,
-    db_manager: DatabaseManager,
+    monkeypatch: pytest.MonkeyPatch,
     rejection: int,
 ) -> None:
     # Arrange
@@ -173,13 +175,22 @@ async def test_health_reports_rejected_primary_while_fallback_serves(
     config = make_test_settings()
     config.polygon.rpc_url = str(server.make_url("/primary").with_query(key="fixture-key"))
     config.polygon.fallback_rpc_url = str(server.make_url("/fallback"))
+
+    def redis_from_url(_url: str) -> FakeAsyncRedis:
+        return fake_redis
+
+    monkeypatch.setattr(Redis, "from_url", redis_from_url)
     pipeline = Pipeline(config, dry_run=True)
-    built = _assemble(
-        config, fake_redis, db_manager, True, pipeline.process_trade, pipeline.on_ingestion_state
+    built = await pipeline_components.build_components(
+        config,
+        dry_run=True,
+        on_trade=pipeline.process_trade,
+        on_ingestion_state=pipeline.on_ingestion_state,
     )
+    if built.db_manager is None or built.funding_tracer is None:
+        pytest.fail("The production builder did not install the database and Polygon tracer")
+    built.db_manager.attach_async_engine(async_engine)
     pipeline.install_components(built)
-    if built.funding_tracer is None:
-        pytest.fail("The production assembly did not install a Polygon funding tracer")
     polygon = built.funding_tracer.polygon_client
 
     # Act
