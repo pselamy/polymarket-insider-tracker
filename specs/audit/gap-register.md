@@ -94,6 +94,8 @@ G-022 follow-up [#443](https://github.com/pselamy/polymarket-insider-tracker/iss
 records the Gamma offset cutoff and the [keyset listing contract](../004-truthful-detection-contract/data-model.md#gamma-keyset-listing-443),
 including offline evidence and the unmeasured live coverage. [#495](https://github.com/pselamy/polymarket-insider-tracker/issues/495)
 records the ranked-window freshness regression addressed alongside the keyset rotation.
+[#499](https://github.com/pselamy/polymarket-insider-tracker/issues/499) records the ranked-read
+failure reproduced offline at startup and in the periodic loop, with recovery and `/health` coverage.
 
 ## Proposed Slice Map
 

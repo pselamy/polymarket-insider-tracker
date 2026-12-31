@@ -333,3 +333,8 @@ this change. The historical replay remains the receipt for its original checkout
 
 Issue #481 restores the initial crawl error in pipeline statistics while the health response
 clears the active metadata error after a successful retry.
+
+## Issue #499 refresh for Gamma health reporting
+
+`pipeline.py` reads the combined CLOB and Gamma error for `/health`. The current-source hash
+records this change. The historical replay stays the receipt for its original checkout.

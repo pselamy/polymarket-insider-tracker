@@ -178,6 +178,10 @@ pause after the ranked refresh. At the end of the pause, an unfinished keyset re
 so the next ranked refresh can start. Rows in both listings use the same per-market key. The keyset
 crawl preserves observations that the ranked query successfully saved in that round.
 
+An unexpected ranked refresh error is logged once with credentials redacted and exposed in the
+`/health` diagnostic. Keyset still runs in that round, and the next ranked read runs on schedule.
+The diagnostic clears when the ranked phase recovers ([#499](https://github.com/pselamy/polymarket-insider-tracker/issues/499)).
+
 Each successful keyset page is written to Redis before its next cursor, with the same 1,200-second
 TTL as volume records. A stop, timeout, transient request failure or page-budget limit leaves the last
 committed cursor available for the next round. A terminal page clears it. A repeated cursor or

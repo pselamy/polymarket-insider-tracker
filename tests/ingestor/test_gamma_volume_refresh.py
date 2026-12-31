@@ -14,7 +14,11 @@ from fakeredis import FakeAsyncRedis
 from redis.typing import EncodableT, ExpiryT, KeyT
 
 from polymarket_insider_tracker.detector.size_anomaly import SizeAnomalyDetector
-from polymarket_insider_tracker.ingestor.gamma_client import GammaCrawl, PageWriter
+from polymarket_insider_tracker.ingestor.gamma_client import (
+    GammaCrawl,
+    GammaMarketStats,
+    PageWriter,
+)
 from polymarket_insider_tracker.ingestor.gamma_volume_refresh import GammaVolumeRefresh
 from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync, MetadataSyncError
 from polymarket_insider_tracker.ingestor.models import Market, TradeEvent
@@ -23,7 +27,7 @@ from polymarket_insider_tracker.ingestor.volume_store import (
     DEFAULT_VOLUME_KEY_PREFIX,
     VolumeStore,
 )
-from tests.fakes import FakeGammaClient
+from tests.fakes import FakeGammaClient, run_until
 from tests.ingestor.test_metadata_sync import FakeClobClient
 from tests.ingestor.test_volume_store import CID, MARKET, MARKET_METADATA, volume_stats
 
@@ -96,6 +100,76 @@ async def test_stop_ends_the_refresh_loop(fake_redis: FakeAsyncRedis) -> None:
     assert gamma.crawls == seen
 
 
+@pytest.mark.parametrize("failure", [OSError, RecursionError])
+async def test_ranked_failure_leaves_the_next_round_scheduled(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: type[Exception],
+) -> None:
+    # Arrange
+    gamma = CountingGamma()
+    store = VolumeStore(fake_redis)
+    refresh = GammaVolumeRefresh(gamma, store, interval_seconds=0)
+    next_read = asyncio.Event()
+    resume_ranked = asyncio.Event()
+    first_read = iter([True])
+
+    async def read_ranked() -> dict[str, GammaMarketStats]:
+        if next(first_read, False):
+            raise failure("ranked read failed at https://fixture.invalid?case=example")
+        next_read.set()
+        await resume_ranked.wait()
+        return {CID: volume_stats()}
+
+    monkeypatch.setattr(gamma, "get_ranked_market_stats", read_ranked)
+
+    # Act
+    refresh.start()
+    try:
+        await asyncio.wait_for(next_read.wait(), timeout=1)
+        failed_round = (refresh.last_error, await store.read(CID) is not None)
+        resume_ranked.set()
+        await run_until(lambda: gamma.crawls >= 2)
+        recovered_error = refresh.last_error
+    finally:
+        await refresh.stop()
+    warnings = [
+        record.getMessage() for record in caplog.records if record.levelno == logging.WARNING
+    ]
+
+    # Assert
+    diagnostic = (
+        "gamma ranked refresh failed: ranked read failed at https://fixture.invalid?case=***"
+    )
+    assert (failed_round, recovered_error, warnings) == ((diagnostic, True), None, [diagnostic])
+
+
+async def test_cancellation_interrupts_a_ranked_read(
+    fake_redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Arrange
+    gamma = CountingGamma()
+    waiting = asyncio.Event()
+
+    async def wait_on_ranked() -> dict[str, GammaMarketStats]:
+        waiting.set()
+        await asyncio.Event().wait()
+        return {}
+
+    monkeypatch.setattr(gamma, "get_ranked_market_stats", wait_on_ranked)
+    refresh = GammaVolumeRefresh(gamma, VolumeStore(fake_redis))
+
+    # Act
+    task = asyncio.create_task(refresh.refresh_once())
+    await asyncio.wait_for(waiting.wait(), timeout=1)
+    task.cancel()
+
+    # Assert
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
 @pytest.mark.asyncio
 async def test_a_gamma_failure_records_the_outcome_and_does_not_raise(
     fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture
@@ -161,21 +235,55 @@ async def test_a_failed_initial_clob_sync_cancels_the_first_gamma_refresh(
     assert not [task for task in asyncio.all_tasks() if "refresh_once" in repr(task)]
 
 
-def _failing_clock() -> datetime:
-    raise RuntimeError("clock boom")
-
-
 @pytest.mark.asyncio
-async def test_stop_surfaces_the_failure_of_a_loop_that_died_before_it() -> None:
-    """The refresh loop dies when even the failure path cannot read the clock; stop() reports it."""
+@pytest.mark.parametrize("failure", [RuntimeError, TimeoutError])
+async def test_failed_keyset_bookkeeping_leaves_the_next_round_scheduled(
+    fake_redis: FakeAsyncRedis, caplog: pytest.LogCaptureFixture, failure: type[Exception]
+) -> None:
+    # Arrange
     gamma = FakeGammaClient(raise_error=RuntimeError("gamma down"))
-    refresh = GammaVolumeRefresh(
-        gamma, VolumeStore(FakeAsyncRedis()), interval_seconds=0, clock=_failing_clock
-    )
-    refresh.start()
-    await asyncio.sleep(0.05)
+    tried_again = asyncio.Event()
+    first_call = iter([True])
 
-    with pytest.raises(RuntimeError, match="clock boom"):
+    def clock() -> datetime:
+        if next(first_call, False):
+            raise failure("clock boom")
+        tried_again.set()
+        return datetime.now(UTC)
+
+    refresh = GammaVolumeRefresh(gamma, VolumeStore(fake_redis), interval_seconds=0, clock=clock)
+
+    # Act
+    refresh.start()
+    try:
+        await asyncio.wait_for(tried_again.wait(), timeout=1)
+    finally:
+        await refresh.stop()
+    clock_warnings = [
+        record.getMessage() for record in caplog.records if "clock boom" in record.message
+    ]
+
+    # Assert
+    assert clock_warnings == ["gamma keyset refresh failed: clock boom"]
+
+
+async def test_stop_surfaces_a_fatal_refresh_task_error(fake_redis: FakeAsyncRedis) -> None:
+    # Arrange
+    failed = asyncio.Event()
+
+    def clock() -> datetime:
+        failed.set()
+        raise BaseException("fatal clock failure")
+
+    gamma = FakeGammaClient(raise_error=RuntimeError("gamma down"))
+    refresh = GammaVolumeRefresh(gamma, VolumeStore(fake_redis), interval_seconds=0, clock=clock)
+
+    # Act
+    refresh.start()
+    await asyncio.wait_for(failed.wait(), timeout=1)
+
+    # Assert
+    with pytest.raises(BaseException, match="fatal clock failure"):
         await refresh.stop()
 
 

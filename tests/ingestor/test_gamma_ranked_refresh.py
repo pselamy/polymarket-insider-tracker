@@ -10,7 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from polymarket_insider_tracker.detector.volume_state import VolumeState, classify_volume
-from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
+from polymarket_insider_tracker.ingestor.gamma_client import RANKED_PAGE_COUNT, GammaClient
 from polymarket_insider_tracker.ingestor.gamma_volume_refresh import (
     DEFAULT_GAMMA_REFRESH_INTERVAL_SECONDS,
     GammaVolumeRefresh,
@@ -21,6 +21,37 @@ from tests.ingestor.test_gamma_volume_refresh import ManualClock
 START = datetime(2026, 12, 31, tzinfo=UTC)
 PAGE_SIZE = 100
 BUSY_MARKET = "0"
+
+
+@given(st.integers(min_value=0, max_value=RANKED_PAGE_COUNT - 1))
+async def test_ranked_page_error_is_reported_after_the_other_pages_finish(failed_page: int) -> None:
+    # Arrange
+    order: list[str] = []
+    sibling_finished = asyncio.Event()
+    sibling_page = (failed_page + 1) % RANKED_PAGE_COUNT
+
+    async def respond(request: httpx.Request) -> httpx.Response:
+        page_index = int(request.url.params["offset"]) // PAGE_SIZE
+        if page_index == failed_page:
+            raise RecursionError("ranked response nesting exceeded the decoder limit")
+        if page_index == sibling_page:
+            await asyncio.sleep(0.01)
+            order.append("sibling finished")
+            sibling_finished.set()
+        return httpx.Response(200, json=[])
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=httpx.MockTransport(respond)
+    ) as http:
+        try:
+            await GammaClient(http_client=http).get_ranked_market_stats()
+        except RecursionError:
+            order.append("failure reported")
+        await asyncio.wait_for(sibling_finished.wait(), timeout=1)
+
+    # Assert
+    assert order == ["sibling finished", "failure reported"]
 
 
 class Catalog:
@@ -157,15 +188,17 @@ async def test_slow_keyset_does_not_delay_next_ranked_refresh(fake_redis: FakeAs
     # Arrange
     ranked_again = asyncio.Event()
     parked_keyset = asyncio.Event()
+    errors_at_next_ranked: list[str | None] = []
 
     async def respond(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/markets":
-            if parked_keyset.is_set():
-                ranked_again.set()
-            return httpx.Response(200, json=[])
-        parked_keyset.set()
-        await asyncio.Event().wait()
-        raise AssertionError("the parked request must be cancelled")
+        if request.url.path != "/markets":
+            parked_keyset.set()
+            await asyncio.Event().wait()
+            raise AssertionError("the parked request must be cancelled")
+        if parked_keyset.is_set():
+            errors_at_next_ranked.append(refresh.last_error)
+            ranked_again.set()
+        return httpx.Response(200, json=[])
 
     async with httpx.AsyncClient(
         base_url="https://test.invalid", transport=httpx.MockTransport(respond)
@@ -182,7 +215,7 @@ async def test_slow_keyset_does_not_delay_next_ranked_refresh(fake_redis: FakeAs
             await refresh.stop()
 
     # Assert
-    assert ranked_again.is_set()
+    assert (ranked_again.is_set(), set(errors_at_next_ranked)) == (True, {None})
 
 
 @pytest.mark.parametrize(

@@ -32,6 +32,8 @@ class FakeGammaClient(GammaClient):
         return dict(self._stats)
 
     async def get_ranked_market_stats(self) -> dict[str, GammaMarketStats]:
+        if self._raise_error is not None:
+            raise self._raise_error
         return {}
 
     async def crawl_active_markets(

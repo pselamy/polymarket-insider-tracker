@@ -355,10 +355,14 @@ class GammaClient:
                 *(
                     self._fetch_ranked_page(client, index * DEFAULT_PAGE_LIMIT, slots, stop)
                     for index in range(RANKED_PAGE_COUNT)
-                )
+                ),
+                return_exceptions=True,
             )
         results: dict[str, GammaMarketStats] = {}
+        # All ranked requests must settle before the refresher opens the keyset read.
         for page in pages:
+            if isinstance(page, BaseException):
+                raise page
             if page is not None:
                 _accept_page(page, results)
         return results

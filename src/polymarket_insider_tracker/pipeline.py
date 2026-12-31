@@ -258,9 +258,9 @@ class Pipeline:
         if self._polygon_auth_error is not None:
             return self._polygon_auth_error
         if self._installed is not None:
-            metadata_error = self._installed.current.metadata_sync.stats.last_error
+            metadata_error = self._installed.current.metadata_sync.health_error
             if metadata_error is not None:
-                return f"Market metadata sync: {metadata_error}"
+                return metadata_error
         if self._stats.last_error == self._metadata_start_error:
             return None
         return self._stats.last_error
