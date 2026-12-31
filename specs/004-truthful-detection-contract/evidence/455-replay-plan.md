@@ -36,9 +36,9 @@ and complete coverage. “False alarm” means a flag in one of those controls, 
 alerts. Count unique wallet-address flags per market at the configured threshold and report raw
 trade-level counts as well. **Any flags in two or more of five controls in either run make that
 posture unusable for this study.** Use the same two-of-five limit for a future group replay, counting
-flagged markets and reporting deduplicated group episodes. Zero flags in both runs does not
-validate the signal. Publish the score distributions and market-by-market denominators, and show
-any missing histories separately.
+flagged markets and reporting deduplicated group episodes. With today’s scoring, neither run can
+reach the alert threshold. Zero flags are therefore expected in all six markets. Publish score
+distributions and market-by-market denominators, and show any missing histories separately.
 
 Process timestamps in ascending order. The trade itself is observable when scored. Any
 cross-trade context uses only strictly earlier seconds. For volume use taker notional in
@@ -64,8 +64,9 @@ within the wallet detector’s default 48 hours and the trade passes its default
 existing evidence tool’s proposed confidence of 0.500 for unknown on-chain age, without
 manufacturing a nonce or feeding trade age to the chain detector. This is a sensitivity test, not
 evidence for the T027 gate. The default ceiling is 0.450 and the proxy ceiling is 0.780 with this
-confidence and no book-depth score. Both use the inclusive 0.800 threshold, so report near misses
-and score deltas even if neither can flag. See [reachability], [#325] and [#305].
+confidence and no book-depth score. Both use the inclusive 0.800 threshold. The first replay
+measures how far each score falls below it. Report `0.800 − score` for each trade and the smallest
+gap per market and posture, alongside the score deltas. See [reachability], [#325] and [#305].
 
 ## Page 2 — Offline execution and owner decision
 
@@ -101,7 +102,8 @@ as unknown. Market walks have no separate page limit inside the total budget. A 
 therefore be incomplete.
 
 At most one attempt starts every two seconds, serially, with a 15-second request deadline, no
-redirects and no automatic retries. Budget 0.4, 4 and 10 minutes of pacing at 12, 120 and 300 attempts
+redirects and no automatic retries. The HTTP client uses the same deadline as the overall attempt
+([#484]). Budget 0.4, 4 and 10 minutes of pacing at 12, 120 and 300 attempts
 respectively, plus response time. At those counts the request-deadline envelopes including pacing
 are 3.4, 34 and 85 minutes, excluding local processing and operator pauses. On 429/503 stop and
 honor any provider wait before resuming. Use the same directory and keep the ledger.
@@ -127,7 +129,9 @@ only trade fields needed by the parser, dropping profile fields. Never commit un
 rights.
 
 The historical [SniperDetector removal] predates this protocol. The separate [group spec] gives
-research requirements without wiring in a detector. The decisions on [#437], [#438], [#443],
+research requirements without wiring in a detector. Reuse the approved recorded pages as input
+to the later offline group-signal evaluation without making another request for those pages.
+Report any gaps in coverage for that signal separately. The decisions on [#437], [#438], [#443],
 [#325] and [#305] remain pending real evidence. Local synthetic tests are the first verification
 step. A provider-permitted recording and independently reviewed run are required before closing
 [#455].
@@ -148,6 +152,7 @@ Compare the effort of implementing and maintaining a [Harbor] evaluation with th
 regression test for the deterministic detector before choosing a runner. This follow-up comes
 after the first replay under the [owner’s evaluation proposal].
 
+[#484]: https://github.com/pselamy/polymarket-insider-tracker/issues/484
 [#455]: https://github.com/pselamy/polymarket-insider-tracker/issues/455
 [#325]: https://github.com/pselamy/polymarket-insider-tracker/issues/325
 [#305]: https://github.com/pselamy/polymarket-insider-tracker/issues/305

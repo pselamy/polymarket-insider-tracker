@@ -112,7 +112,7 @@ async def collect(
         raise ValueError("supply an approved --cap from 1 to 300")
     with _ledger(job.folder) as db:
         async with httpx.AsyncClient(
-            follow_redirects=False, trust_env=False, transport=transport
+            timeout=DEADLINE_SECONDS, follow_redirects=False, trust_env=False, transport=transport
         ) as client:
             recorder = Recorder(db, cap, client, pause)
             for query, limit in _queries(job, scope):

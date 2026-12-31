@@ -141,6 +141,22 @@ async def no_wait(_seconds: float) -> None:
     pass
 
 
+async def test_capture_uses_the_configured_http_deadline(tmp_path: Path) -> None:
+    # Arrange
+    job = Study(tmp_path, CONDITION, START, END)
+    timeouts: list[object] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions.get("timeout"))
+        return httpx.Response(200, json=page())
+
+    # Act
+    await collect(job, Scope.PARTICIPANTS, 1, transport=httpx.MockTransport(serve), pause=no_wait)
+
+    # Assert
+    assert timeouts == [httpx.Timeout(15).as_dict()]
+
+
 async def test_resume_uses_the_cumulative_cap_and_the_saved_cursor(tmp_path: Path) -> None:
     job = Study(tmp_path, CONDITION, START, END)
     requests: list[tuple[str, dict[str, str]]] = []
