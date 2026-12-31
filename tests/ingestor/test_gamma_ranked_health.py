@@ -226,6 +226,34 @@ class _FastGammaVolumeRefresh(GammaVolumeRefresh):
         super().__init__(gamma, store, interval_seconds=min(interval_seconds, 0.01))
 
 
+class _HealthGammaScenario:
+    """Tracks full ranked-then-keyset rounds so recovery fires only after a clean 200 round."""
+
+    def __init__(self) -> None:
+        self.ranked_status = 503
+        self.round_saw_error = False
+        self.first_round_done = asyncio.Event()
+        self.recovered_round_done = asyncio.Event()
+        self.release_clob = threading.Event()
+
+    def _ranked_response(self) -> httpx.Response:
+        status = self.ranked_status
+        if status != 200:
+            self.round_saw_error = True
+            return httpx.Response(status)
+        return httpx.Response(200, json=[])
+
+    def respond(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/markets":
+            return self._ranked_response()
+        self.release_clob.set()
+        self.first_round_done.set()
+        if not self.round_saw_error and self.ranked_status == 200:
+            self.recovered_round_done.set()
+        self.round_saw_error = False
+        return httpx.Response(200, json={"markets": []})
+
+
 @pytest.mark.parametrize(
     ("clob_error", "processing_error", "expected_during_outage", "expected_after_recovery"),
     [
@@ -260,24 +288,12 @@ async def test_health_surfaces_ordinary_ranked_outage_and_clears_on_recovery(
     expected_after_recovery: str | None,
 ) -> None:
     # Arrange
-    ranked_status = 503
-    first_round_done = asyncio.Event()
-    recovered_round_done = asyncio.Event()
-    release_clob = threading.Event()
+    scenario = _HealthGammaScenario()
     clob = FakeBaseClobClient()
     clob.markets_error = clob_error
 
-    def respond(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/markets":
-            return httpx.Response(ranked_status, json=[] if ranked_status == 200 else None)
-        release_clob.set()
-        first_round_done.set()
-        if ranked_status == 200:
-            recovered_round_done.set()
-        return httpx.Response(200, json={"markets": []})
-
     async with httpx.AsyncClient(
-        base_url="https://test.invalid", transport=httpx.MockTransport(respond)
+        base_url="https://test.invalid", transport=httpx.MockTransport(scenario.respond)
     ) as http:
         gamma = GammaClient(http_client=http, max_retries=1, retry_base_delay_seconds=0)
         monkeypatch.setattr(pipeline_fakes, "FakeGammaClient", lambda: gamma)
@@ -288,23 +304,23 @@ async def test_health_surfaces_ordinary_ranked_outage_and_clears_on_recovery(
             eth=FakeEth(),
             clob=clob,
             clob_max_retries=0,
-            crawl_gate=release_clob,
+            crawl_gate=scenario.release_clob,
         )
 
         # Act
         await pipeline.start()
         try:
-            await asyncio.wait_for(first_round_done.wait(), timeout=5)
+            await asyncio.wait_for(scenario.first_round_done.wait(), timeout=5)
             _record_optional_error(pipeline, processing_error)
             await run_until(lambda: clob_error is None or pipeline.stats.errors > 0)
             port = pipeline.health_monitor.http_addresses[0][1]
             during_outage = await _get_health_error(port)
 
-            ranked_status = 200
-            await asyncio.wait_for(recovered_round_done.wait(), timeout=5)
+            scenario.ranked_status = 200
+            await asyncio.wait_for(scenario.recovered_round_done.wait(), timeout=5)
             after_recovery = await _get_health_error(port)
         finally:
-            release_clob.set()
+            scenario.release_clob.set()
             await pipeline.stop()
 
     # Assert
