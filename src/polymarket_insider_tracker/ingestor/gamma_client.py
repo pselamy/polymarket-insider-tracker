@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import warnings
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -24,6 +24,7 @@ from polymarket_insider_tracker.ingestor.volume_observation import (
     JsonValue,
     VolumeObservation,
 )
+from polymarket_insider_tracker.redaction import redact_exception_message
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,37 @@ class _GammaPage:
     items: list[JsonValue]
     acquired_at: datetime
     next_cursor: str | None
+
+
+@dataclass(frozen=True)
+class _RankedPageOutcome:
+    page: _GammaPage | None = None
+    error: GammaClientError | None = None
+
+
+def _settled_ranked_outcomes(
+    outcomes: Sequence[_RankedPageOutcome | BaseException],
+) -> list[_RankedPageOutcome]:
+    settled: list[_RankedPageOutcome] = []
+    for outcome in outcomes:
+        if isinstance(outcome, BaseException):
+            raise outcome
+        settled.append(outcome)
+    return settled
+
+
+def _first_ranked_error(outcomes: Sequence[_RankedPageOutcome]) -> GammaClientError | None:
+    return next((outcome.error for outcome in outcomes if outcome.error is not None), None)
+
+
+def _collect_ranked_outcomes(
+    outcomes: Sequence[_RankedPageOutcome],
+) -> tuple[dict[str, GammaMarketStats], GammaClientError | None]:
+    results: dict[str, GammaMarketStats] = {}
+    for outcome in outcomes:
+        if outcome.page is not None:
+            _accept_page(outcome.page, results)
+    return results, _first_ranked_error(outcomes)
 
 
 @dataclass(frozen=True)
@@ -202,6 +234,12 @@ class GammaClient:
         self._retry_base = retry_base_delay_seconds
         self._clock = clock
         self._http_client = http_client
+        self._last_ranked_error: GammaClientError | None = None
+
+    @property
+    def last_ranked_error(self) -> GammaClientError | None:
+        """The first ordinary error from the latest ranked-listing read, if any."""
+        return self._last_ranked_error
 
     async def _fetch_page_payload(
         self, client: httpx.AsyncClient, path: str, params: dict[str, str | int]
@@ -327,7 +365,7 @@ class GammaClient:
 
     async def _fetch_ranked_page(
         self, client: httpx.AsyncClient, offset: int, slots: asyncio.Semaphore, stop: asyncio.Event
-    ) -> _GammaPage | None:
+    ) -> _RankedPageOutcome:
         params: dict[str, str | int] = {
             "limit": DEFAULT_PAGE_LIMIT,
             "offset": offset,
@@ -338,33 +376,36 @@ class GammaClient:
         }
         async with slots:
             if stop.is_set():
-                return None
+                return _RankedPageOutcome()
             try:
-                return await self._get_with_retry(client, MARKETS_PATH, params)
+                return _RankedPageOutcome(
+                    page=await self._get_with_retry(client, MARKETS_PATH, params)
+                )
             except GammaClientError as exc:
-                logger.warning("gamma ranked listing stopped at offset %d: %s", offset, exc)
+                logger.warning(
+                    "gamma ranked listing stopped at offset %d: %s",
+                    offset,
+                    redact_exception_message(exc),
+                )
                 stop.set()
-                return None
+                return _RankedPageOutcome(error=exc)
 
     async def get_ranked_market_stats(self) -> dict[str, GammaMarketStats]:
         """Read the same volume-ranked active window as the legacy refresh."""
+        self._last_ranked_error = None
         slots = asyncio.Semaphore(self._page_concurrency)
         stop = asyncio.Event()
         async with self._client_context() as client:
-            pages = await asyncio.gather(
+            outcomes = await asyncio.gather(
                 *(
                     self._fetch_ranked_page(client, index * DEFAULT_PAGE_LIMIT, slots, stop)
                     for index in range(RANKED_PAGE_COUNT)
                 ),
                 return_exceptions=True,
             )
-        results: dict[str, GammaMarketStats] = {}
         # All ranked requests must settle before the refresher opens the keyset read.
-        for page in pages:
-            if isinstance(page, BaseException):
-                raise page
-            if page is not None:
-                _accept_page(page, results)
+        settled = _settled_ranked_outcomes(outcomes)
+        results, self._last_ranked_error = _collect_ranked_outcomes(settled)
         return results
 
     async def crawl_active_markets(
