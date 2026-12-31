@@ -331,29 +331,45 @@ class MarketMetadataSync:
                 self._record_sync_failure(e)
                 raise
 
-    async def _cache_listing(self) -> None:
+    async def _read_cursor(self) -> str | None:
         saved = await self._redis.get(self._cursor_key)
-        cursor = saved.decode() if isinstance(saved, bytes) else saved
+        return saved.decode() if isinstance(saved, bytes) else saved
+
+    async def _cache_listing(self) -> None:
+        cursor = await self._read_cursor()
         if cursor is None:
             self._stats.markets_cached = 0
         seen = {cursor}
         while True:
             markets, next_cursor = await asyncio.to_thread(self._clob.get_markets_page, cursor)
             cached = await self._cache_markets_batch(markets)
-            finished = await self._checkpoint_page(next_cursor, seen)
             self._stats.markets_cached += cached
-            if finished:
+            if await self._checkpoint_page(cursor, next_cursor, seen, cached == len(markets)):
                 return
             cursor = next_cursor
 
-    async def _checkpoint_page(self, cursor: str | None, seen: set[str | None]) -> bool:
-        if cursor is None or ClobClient.is_terminal_cursor(cursor):
+    async def _finish_listing(self, current_cursor: str | None, page_complete: bool) -> bool:
+        if not page_complete and current_cursor is not None:
+            raise MetadataSyncError("CLOB listing page write incomplete")
+        await self._redis.delete(self._cursor_key)
+        return True
+
+    async def _checkpoint_page(
+        self,
+        current_cursor: str | None,
+        next_cursor: str | None,
+        seen: set[str | None],
+        page_complete: bool,
+    ) -> bool:
+        if next_cursor is None or ClobClient.is_terminal_cursor(next_cursor):
+            return await self._finish_listing(current_cursor, page_complete)
+        if next_cursor in seen:
             await self._redis.delete(self._cursor_key)
-            return True
-        if cursor in seen:
             raise MetadataSyncError("CLOB listing returned a repeated cursor")
-        await self._redis.setex(self._cursor_key, self._cache_ttl, cursor)
-        seen.add(cursor)
+        if not page_complete:
+            raise MetadataSyncError("CLOB listing page write incomplete")
+        await self._redis.setex(self._cursor_key, self._cache_ttl, next_cursor)
+        seen.add(next_cursor)
         return False
 
     async def _cache_market(self, metadata: MarketMetadata) -> None:

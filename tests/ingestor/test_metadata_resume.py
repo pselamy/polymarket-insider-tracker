@@ -9,9 +9,11 @@ from aiohttp import ClientSession
 from fakeredis import FakeAsyncRedis
 from hypothesis import given
 from hypothesis import strategies as st
+from redis.typing import EncodableT, ExpiryT, KeyT
 
 from polymarket_insider_tracker.ingestor import clob_client
 from polymarket_insider_tracker.ingestor.metadata_sync import (
+    DEFAULT_REDIS_KEY_PREFIX,
     MarketMetadataSync,
     MetadataSyncError,
     SyncState,
@@ -186,3 +188,173 @@ async def test_health_reports_metadata_failure_until_recovery(
 
     # Assert
     assert body["last_error"] == expected
+
+
+def _market_row(condition_id: str) -> dict[str, object]:
+    return {
+        "condition_id": condition_id,
+        "tokens": [{"token_id": f"t-{condition_id}", "outcome": "Yes"}],
+    }
+
+
+def _fail_key_once(redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch, target_key: str) -> None:
+    original_setex = redis.setex
+    should_fail = iter([True])
+
+    async def failing_setex(name: KeyT, time: ExpiryT, value: EncodableT) -> bool:
+        if name == target_key and next(should_fail, False):
+            raise ConnectionError("simulated redis write failure")
+        return bool(await original_setex(name, time, value))
+
+    monkeypatch.setattr(redis, "setex", failing_setex)
+
+
+@pytest.mark.parametrize(
+    ("pages", "fail_cid", "expected_saved_cursor", "expected_replay_cursors"),
+    [
+        (
+            [
+                {"data": [_market_row("m1"), _market_row("m2")], "next_cursor": "p2"},
+                {"data": [_market_row("m3")], "next_cursor": TERMINAL_CURSOR},
+            ],
+            "m2",
+            None,
+            [None, "p2"],
+        ),
+        (
+            [
+                {"data": [_market_row("m1")], "next_cursor": "p2"},
+                {"data": [_market_row("m2"), _market_row("m3")], "next_cursor": "p3"},
+                {"data": [_market_row("m4")], "next_cursor": TERMINAL_CURSOR},
+            ],
+            "m3",
+            "p2",
+            ["p2", "p3"],
+        ),
+        (
+            [
+                {"data": [_market_row("m1")], "next_cursor": "p2"},
+                {"data": [_market_row("m2"), _market_row("m3")], "next_cursor": TERMINAL_CURSOR},
+            ],
+            "m3",
+            "p2",
+            ["p2"],
+        ),
+    ],
+    ids=["first-page", "middle-page", "resumed-terminal-page"],
+)
+async def test_partial_page_write_retains_checkpoint_and_replays_on_next_pass(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+    pages: list[dict[str, object]],
+    fail_cid: str,
+    expected_saved_cursor: str | None,
+    expected_replay_cursors: list[str | None],
+) -> None:
+    # Arrange
+    sdk = FakeBaseClobClient(pages)
+    sync = MarketMetadataSync(fake_redis, _client(sdk), gamma_client=FakeGammaClient())
+    cursor_key = f"metadata-sync:{DEFAULT_REDIS_KEY_PREFIX}:listing-cursor"
+    _fail_key_once(fake_redis, monkeypatch, f"{DEFAULT_REDIS_KEY_PREFIX}{fail_cid}")
+
+    # Act
+    with pytest.raises(MetadataSyncError, match="incomplete"):
+        await sync.force_sync()
+    saved_after_failure = await fake_redis.get(cursor_key)
+    decoded_saved = (
+        saved_after_failure.decode()
+        if isinstance(saved_after_failure, bytes)
+        else saved_after_failure
+    )
+    sdk.page_requests.clear()
+    await sync.force_sync()
+    replayed_market = await sync.get_cached_market(fail_cid)
+
+    # Assert
+    assert (decoded_saved, sdk.page_requests, replayed_market is not None) == (
+        expected_saved_cursor,
+        expected_replay_cursors,
+        True,
+    )
+
+
+@given(st.integers(min_value=0, max_value=3))
+async def test_any_failed_market_in_page_replays_entire_page(failed_index: int) -> None:
+    # Arrange
+    cids = [f"m{idx}" for idx in range(4)]
+    pages = [
+        {"data": [_market_row(cid) for cid in cids], "next_cursor": "p2"},
+        {"data": [_market_row("tail")], "next_cursor": TERMINAL_CURSOR},
+    ]
+    sdk = FakeBaseClobClient(pages)
+    async with FakeAsyncRedis() as redis:
+        sync = MarketMetadataSync(redis, _client(sdk), gamma_client=FakeGammaClient())
+        with pytest.MonkeyPatch.context() as patch:
+            _fail_key_once(redis, patch, f"{DEFAULT_REDIS_KEY_PREFIX}{cids[failed_index]}")
+            # Act
+            with contextlib.suppress(MetadataSyncError):
+                await sync.force_sync()
+            first_requests = list(sdk.page_requests)
+            sdk.page_requests.clear()
+            await sync.force_sync()
+        cached_ids = {cid for cid in (*cids, "tail") if await sync.get_cached_market(cid)}
+
+    # Assert
+    assert (first_requests, sdk.page_requests, cached_ids) == (
+        [None],
+        [None, "p2"],
+        {*cids, "tail"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("saved_cursor", "loop_pages"),
+    [
+        (
+            None,
+            [
+                {"data": [_market_row("m1")], "next_cursor": "c1"},
+                {"data": [_market_row("m2")], "next_cursor": "c1"},
+            ],
+        ),
+        (
+            "c1",
+            [
+                {"data": [_market_row("m0")], "next_cursor": "c1"},
+                {"data": [_market_row("m1")], "next_cursor": "c1"},
+            ],
+        ),
+        (
+            None,
+            [
+                {"data": [_market_row("m1")], "next_cursor": "c1"},
+                {"data": [_market_row("m2")], "next_cursor": "c2"},
+                {"data": [_market_row("m3")], "next_cursor": "c1"},
+            ],
+        ),
+    ],
+    ids=["same-pass-repeat", "resumed-repeat", "multi-hop-loop"],
+)
+async def test_repeated_cursor_clears_checkpoint_and_restarts_from_head(
+    fake_redis: FakeAsyncRedis,
+    saved_cursor: str | None,
+    loop_pages: list[dict[str, object]],
+) -> None:
+    # Arrange
+    cursor_key = f"metadata-sync:{DEFAULT_REDIS_KEY_PREFIX}:listing-cursor"
+    if saved_cursor is not None:
+        await fake_redis.setex(cursor_key, 600, saved_cursor)
+    sdk = FakeBaseClobClient(loop_pages)
+    sync = MarketMetadataSync(fake_redis, _client(sdk), gamma_client=FakeGammaClient())
+
+    # Act
+    with pytest.raises(MetadataSyncError, match="CLOB listing returned a repeated cursor"):
+        await sync.force_sync()
+    saved_after_loop = await fake_redis.get(cursor_key)
+    sdk.pages = [{"data": [_market_row("fresh")], "next_cursor": TERMINAL_CURSOR}]
+    sdk.page_requests.clear()
+    await sync.force_sync()
+    fresh = await sync.get_cached_market("fresh")
+
+    # Assert
+    assert (saved_after_loop, sdk.page_requests, fresh is not None) == (None, [None], True)
