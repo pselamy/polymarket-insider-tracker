@@ -51,7 +51,7 @@ class GammaVolumeRefresh:
 
     @property
     def last_error(self) -> str | None:
-        """The latest unexpected refresh failure, cleared when the ranked phase recovers."""
+        """The latest refresh failure, cleared when the ranked phase recovers."""
         return self._last_error
 
     def _record_failure(self, message: str, exc: Exception) -> None:
@@ -94,6 +94,10 @@ class GammaVolumeRefresh:
         except Exception as exc:
             self._record_failure("gamma ranked refresh failed", exc)
             return set()
+        ranked_error = self._gamma.last_ranked_error
+        if ranked_error is not None:
+            self._record_failure("gamma ranked refresh failed", ranked_error)
+            return ranked_ids
         self._last_error = None
         return ranked_ids
 

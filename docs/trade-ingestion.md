@@ -9,9 +9,11 @@ configurable 1-second minimum uses 10 requests per 10 seconds, or 3.33%) starts 
 cycle, with no `offset`-based recovery request). Every physical attempt—each cursor page and each retry—is
 bounded by a local rolling ceiling of 30 attempt starts per 10 seconds (10% of the published 300/10 s
 limit). The poller validates and sorts rows on the client, de-duplicates by a composite observation
-identity, and delivers each new observation to the detection pipeline **at most once**, oldest first
-(`PIT-DEC-008`): exact repeats are suppressed, while a trade whose downstream callback fails is logged,
-counted in `callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
+identity, and—for a single running tracker instance per Redis boundary namespace—delivers each new
+observation to the detection pipeline **at most once**, oldest first (`PIT-DEC-008`; running two
+processes against the same Redis namespace without coordination can deliver a trade twice): exact
+repeats are suppressed, while a trade whose downstream callback fails is logged, counted in
+`callback_errors` (or surfaced as a processing error in `/health` `last_error` when caught by
 `Pipeline.process_trade`), recorded as observed, and is not retried without stalling the boundary.
 Each observation's identity is saved to Redis before the callback is invoked, so a failed Redis write
 degrades the cycle and retries on the next cycle without delivering the trade twice; if the process
@@ -61,8 +63,8 @@ The CLOB crawl caches each page as it arrives and saves the cursor in Redis with
 After an interruption, the next sync resumes from that cursor if it is still available. Markets
 outside the cached pages can still be fetched individually for detection. Because `/health`
 exposes a single `last_error` string, active faults follow a fixed severity order: (1) all Polygon
-RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl or unexpected
-Gamma volume refresh failure (clears automatically after recovery), (3) single Polygon RPC endpoint
+RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl or Gamma
+volume refresh failure (clears automatically after recovery), (3) single Polygon RPC endpoint
 rejected while a fallback serves wallet reads, and (4) most recent pipeline worker, persistence,
 detector, or trade error.
 

@@ -129,8 +129,9 @@ class AlertDispatcher:
             failure_threshold: Number of consecutive failures before opening circuit.
             recovery_timeout_seconds: Time to wait before initial half-open attempts.
             half_open_max_attempts: Number of fast half-open attempts before extended backoff.
-            extended_recovery_timeout_seconds: Cooldown between periodic retries once initial
-                half-open attempts fail. Defaults to five times ``recovery_timeout_seconds``.
+            extended_recovery_timeout_seconds: Cooldown before the next qualifying alert may probe
+                recovery once initial half-open attempts fail. Defaults to five times
+                ``recovery_timeout_seconds``.
             claim_ttl_seconds: Lease on the per-identity in-flight claim and the
                 ambiguity suppression window.
             send_deadline_seconds: Logical bound on one channel send; it must stay
@@ -671,7 +672,11 @@ class AlertDispatcher:
         return results
 
     def get_circuit_status(self) -> dict[str, dict[str, JsonValue]]:
-        """Get current circuit breaker status for all channels."""
+        """Get current circuit breaker status for all channels.
+
+        ``next_retry_at`` is the earliest timestamp when a subsequent qualifying alert may probe
+        recovery; in a quiet market it can lie in the past until a qualifying alert arrives.
+        """
         return {
             name: {
                 "is_open": state.is_open,
