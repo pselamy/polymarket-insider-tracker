@@ -16,10 +16,10 @@ def test_open_01() -> None:
     )
 
     # Act
-    readme = (ROOT / "README.md").read_text()
+    ingestion = (ROOT / "docs/trade-ingestion.md").read_text()
 
     # Assert
-    assert expected in readme
+    assert expected in ingestion
 
 
 @pytest.mark.story("OPEN-02.AC-1")
@@ -38,11 +38,11 @@ def test_open_02() -> None:
 @pytest.mark.story("OPEN-03.AC-1")
 def test_open_03() -> None:
     # Arrange
-    path = ROOT / "README.md"
+    path = ROOT / "docs/service-checks.md"
 
     # Act
-    readme = path.read_text()
-    ready = next(line for line in readme.splitlines() if line.startswith("- **`/ready`**:"))
+    services = path.read_text()
+    ready = next(line for line in services.splitlines() if line.startswith("- **`/ready`**:"))
 
     # Assert
     assert 'HTTP 200 `{"ready": true, "components": {...}}`' in ready

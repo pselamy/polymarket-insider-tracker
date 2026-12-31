@@ -118,9 +118,9 @@ uv run pytest tests/test_main.py tests/test_main_edges.py tests/test_cli_contrac
 ```
 
 **Expected outcome**:
-- Exact UTF-8 `bytes` parity for `--help`, `--version`, and `print_banner()` across `contracts/cli.md`, `README.md`, `polymarket-insider-tracker`, and `python -m polymarket_insider_tracker`.
-- Every exit code defined in `contracts/cli.md` (`0`, `1`, `2`, `130`, `141`, `143`, and the `128 + N` unhandled-signal rule) agrees across `--help`, `README.md`, and `contracts/cli.md`.
-- 100% of `config.py` `BaseSettings` aliases documented in `README.md` and `.env.example`, and `pyproject.toml` `[project]` declares MIT `license` metadata (`FR-054` / `PIT-NFR-024`).
+- Exact UTF-8 `bytes` parity for `--help`, `--version`, and `print_banner()` across `contracts/cli.md`, `polymarket-insider-tracker`, and `python -m polymarket_insider_tracker`.
+- Every exit code defined in `contracts/cli.md` (`0`, `1`, `2`, `130`, `141`, `143`, and the `128 + N` unhandled-signal rule) agrees across `--help`, [the CLI reference](../../docs/configuration.md#exit-codes), and `contracts/cli.md`.
+- 100% of `config.py` `BaseSettings` aliases documented in [the environment table](../../docs/configuration.md#environment-variables) and `.env.example`, and `pyproject.toml` `[project]` declares MIT `license` metadata (`FR-054` / `PIT-NFR-024`).
 - All five default local ports pairwise distinct (`5432`, `6379`, `8080`, `8081`, `5540`).
 - Hypothesis properties hold across unconditional CLI-over-env precedence (including invalid env/`.env` values), value-free secret non-echo on all CLI error paths, zero file opens on `--flagfile` and zero unknown-flag suppression on `--undefok`, fail-closed rejection (exit `2`, empty `stdout`) of non-eager banned directives, abbreviated/unknown flags (`#1`), missing values (including `--` directly after `--log-level`/`--health-port`), bare `--` (Stage 3 Class 10 only after Stage 2 succeeds, with `--flagfile=x --` reporting Stage 2 Class 1 and `--unknown --` reporting Stage 2 Class 3), and unexpected positional arguments — generated strictly in standalone argument position at atomic-chunk boundaries (never as the consumed value of `--log-level` or `--health-port`) — whenever no eager help/version fires, and the complementary eager help/version property (exit `0`, exact `--help`/`--version` bytes on `stdout`, empty `stderr`, `0` files opened) whenever one does fire (`#2`, including paired with `--flagfile`/`--undefok`).
 

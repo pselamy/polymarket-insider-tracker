@@ -133,8 +133,9 @@ def _picture_lines(css_class: str) -> list[str]:
     ]
 
 
-def _readme_risk_score_cells() -> tuple[str, str]:
-    row = next(line for line in _readme_text().splitlines() if line.startswith("| Risk score,"))
+def _outbound_risk_score_cells() -> tuple[str, str]:
+    text = (REPO_ROOT / "docs/alert-data.md").read_text(encoding="utf-8")
+    row = next(line for line in text.splitlines() if line.startswith("| Risk score,"))
     _, _, discord, telegram, _ = re.split(r"(?<!\\)\|", row)
     return discord, telegram
 
@@ -209,21 +210,22 @@ def test_the_readme_shows_the_picture_with_alt_text(image: str) -> None:
     assert image in pictures
 
 
-def test_readme_discloses_the_alert_threshold_where_a_channel_sends_it() -> None:
+def test_outbound_docs_disclose_the_alert_threshold_where_a_channel_sends_it() -> None:
     # Arrange
     alert = AlertFormatter(verbosity="detailed").format(_fixture_assessment())
     payloads = (str(alert.discord_embed), alert.telegram_markdown)
 
     # Act
-    disclosed = [THRESHOLD_LABEL in cell for cell in _readme_risk_score_cells()]
+    disclosed = [THRESHOLD_LABEL in cell for cell in _outbound_risk_score_cells()]
 
     # Assert
     assert disclosed == [THRESHOLD_LABEL in payload for payload in payloads]
 
 
-def test_readme_never_sent_list_leaves_out_the_alert_threshold() -> None:
+def test_outbound_never_sent_list_leaves_out_the_alert_threshold() -> None:
     # Arrange
-    never_sent = _readme_text().split("**Never sent in outbound alert payloads**", 1)[1]
+    text = (REPO_ROOT / "docs/alert-data.md").read_text(encoding="utf-8")
+    never_sent = text.split("**Never sent in outbound alert payloads**", 1)[1]
 
     # Act
     fields = never_sent.split("\n---\n", 1)[0]

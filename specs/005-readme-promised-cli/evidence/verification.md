@@ -42,3 +42,24 @@ The following values are from its `quickstart-timing.json` artifact.
 Total elapsed: **18.202473758 s** (18.2 s), under the 300 s threshold. The total is the
 workflow's elapsed wall time, including timing overhead between steps. Container images were
 pre-pulled outside the timed interval.
+
+## First-time reader check ([#456](https://github.com/pselamy/polymarket-insider-tracker/issues/456))
+
+A fresh agent received the shortened README as its only project input. It used a clean directory,
+empty home and a PATH with Git, uv, Python and a shell. Its first command cloned the public repository.
+With uv 0.11.21 and CPython 3.12.3, the example installed locked dependencies, printed the alert and
+reported `1 passed` in 1.32 seconds. The printed alert matched the README's plain-text example exactly.
+The agent used no container, service credentials or live monitoring commands.
+
+| Step | Reader observation | Result |
+| --- | --- | --- |
+| Get the project | The clone command also entered the checkout. | No hesitation or guess. |
+| Run the example | The stated prerequisites and `uv run` command were sufficient. Pytest reported an existing `websockets.legacy` deprecation warning. | No hesitation or guess. |
+| Recognize the alert | The visible test output matched the full text in the README. | No hesitation or guess. |
+
+No instruction repairs were needed after this run. The [protection map](../contracts/configuration-and-operations.md#7-readme-and-reference-page-protections)
+records the 24 moved tests and four broadened claim guards.
+
+The targeted Python 3.11 run on the refreshed #477 base passed 232 tests, covering the changed documentation assertions,
+the existing story reconciliation and the recording inventory. Black, Ruff, Complexipy at 5 and
+Ruff C901 at 10 passed for the changed Python files.

@@ -28,27 +28,33 @@ def compose_ports() -> dict[str, int]:
 
 
 @pytest.mark.parametrize(("service", "variable", "label", "expected"), PORTS)
-def test_compose_env_and_readme_port_defaults_agree(
+def test_compose_env_and_service_docs_port_defaults_agree(
     service: str, variable: str, label: str, expected: int
 ) -> None:
+    # Arrange
     env = dict(
         line.split("=", 1)
         for line in (ROOT / ".env.example").read_text().splitlines()
         if "=" in line and not line.startswith("#")
     )
-    readme = (ROOT / "README.md").read_text()
-    documented = int(re.findall(rf"\| {re.escape(label)} \| (\d+) \|", readme)[0])
+    services = (ROOT / "docs/service-checks.md").read_text()
+    # Act
+    documented = int(re.findall(rf"\| {re.escape(label)} \| (\d+) \|", services)[0])
 
+    # Assert
     assert (compose_ports()[service], int(env[variable]), documented) == (expected,) * 3
 
 
-def test_health_port_default_matches_env_and_readme() -> None:
+def test_health_port_default_matches_env_and_configuration_docs() -> None:
+    # Arrange
     env = (ROOT / ".env.example").read_text()
-    readme = (ROOT / "README.md").read_text()
+    configuration = (ROOT / "docs/configuration.md").read_text()
+    # Act
     env_port = int(re.findall(r"^HEALTH_PORT=(\d+)$", env, re.MULTILINE)[0])
-    readme_port = int(re.findall(r"\| `HEALTH_PORT` \| No \| `(\d+)`", readme)[0])
+    documented_port = int(re.findall(r"\| `HEALTH_PORT` \| No \| `(\d+)`", configuration)[0])
 
-    assert (Settings.model_fields["health_port"].default, env_port, readme_port) == (8080,) * 3
+    # Assert
+    assert (Settings.model_fields["health_port"].default, env_port, documented_port) == (8080,) * 3
 
 
 @given(st.permutations(["postgres", "redis", "adminer", "redis-insight", "health"]))
