@@ -10,8 +10,8 @@ confirm reachability and schema compatibility.
 **`possible-data-loss` in the logs**
 The [bounded v2 cursor walk](trade-ingestion.md#trade-ingestion) found new observations but could
 not prove continuity. This can happen when more rows were published since the last checkpoint than
-one cycle can fetch, or when pagination stops before the tracker reaches that checkpoint. Check the
-recorded loss interval for holes in coverage.
+one cycle can fetch, or when pagination stops before the tracker reaches that checkpoint. Investigate the
+recorded interval rather than assuming coverage.
 
 **`POLYMARKET_WS_URL` deprecation warning**
 The WebSocket setting is no longer used. Remove it and configure the `POLYMARKET_TRADES_*` settings.

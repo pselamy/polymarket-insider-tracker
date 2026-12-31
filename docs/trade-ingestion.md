@@ -55,6 +55,11 @@ depends on live trade rate, and an outage or high-volume burst can open a `possi
 is 10 minutes old. The loss event itself is recorded only once the boundary is older than the horizon. Acquisition starts before the market-metadata crawl finishes; metadata only repairs
 missing outcomes and enriches detection.
 
+The CLOB crawl caches each page as it arrives and saves the cursor in Redis with the cache lifetime.
+After an interruption, the next sync resumes from that cursor if it is still available. Markets
+outside the cached pages can still be fetched individually for detection. An active crawl error
+appears in `/health` under `last_error` unless a Polygon authentication error takes priority.
+
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`); `last_error` exists in both, and the one in `/health` is the pipeline's. The snapshot exposes the lifecycle state (`stopped`, `starting`, `running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and
 invalid-row counts, and recent loss events; the ingestion metrics use the `polymarket_ingest_` prefix.

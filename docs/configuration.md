@@ -32,7 +32,8 @@ python -m polymarket_insider_tracker [OPTIONS]
 | `143` | Terminated by `SIGTERM` (second `SIGTERM` during shutdown, or `SIGTERM` before signal handlers are installed) |
 | `128+N` | Other unhandled OS signal `N` (standard POSIX termination status) |
 
-In detail: `1` covers a crash of the trade poller; a failed market-metadata sync is logged and the tracker keeps running.
+Exit `1` covers a crash of the trade poller. If the CLOB metadata crawl fails, the tracker logs the
+error, keeps polling for trades, and retries the crawl in the background.
 `141` applies to `--help`, `--version` and `--config-check`. A first `SIGINT` or `SIGTERM` during a normal run ends with `0`,
 or with `1` if the shutdown times out;
 the second signal decides between `130` and `143`.

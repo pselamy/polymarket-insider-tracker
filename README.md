@@ -20,8 +20,8 @@ first bet within an hour of opening the account
 Timing is not proof, and none of these reports knows who is behind the accounts.
 
 The bets are in public blockchain data, but one small bet says little until someone sets it beside the others. This project
-wants to do that while the market is still open. Today it would have missed this case because it cannot yet flag several new accounts
-taking the same side of one market ([#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455)).
+wants to do that while the market is still open. Today, with default settings, it would have missed this case;
+[here is what is missing](https://github.com/pselamy/polymarket-insider-tracker/issues/455).
 
 ## See an example alert
 
@@ -72,7 +72,8 @@ Note: Heuristic research signals are evidence for investigation, not proof of il
 | **Funding chains** | Recorded as context, never scored | A best-effort trace of where the wallet's money came from: ERC20 USDC transfers only (bridged `USDC.e` and native USDC, `profiler/funding.py`); native MATIC transfers are not traced |
 
 **With default settings, no alert can fire.** The best possible score today is 0.450 and the default threshold is 0.80; you can
-lower the threshold. The tracker never places a trade.
+lower the threshold. New-wallet activity is recorded when a working Polygon endpoint is set, but does not count towards the
+score yet. The tracker never places a trade.
 
 24-hour volume is refreshed only for roughly the top 2,100 markets ([#443](https://github.com/pselamy/polymarket-insider-tracker/issues/443)); wallet data needs a working
 Polygon endpoint, and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
@@ -88,8 +89,9 @@ uv sync --locked --all-extras
 cp .env.example .env
 ```
 
-Edit `.env` if the default loopback ports or development credentials conflict. Set
-`HEALTH_HOST=127.0.0.1` for a local-only health server. The application and Alembic share the
+Edit `.env` if the default loopback ports or development credentials conflict. The
+health server has no login and listens on all network interfaces (`0.0.0.0`) by default; set
+`HEALTH_HOST=127.0.0.1` to keep it on your machine. The application and Alembic share the
 Psycopg 3 `DATABASE_URL` in `.env`.
 
 ```bash
@@ -120,10 +122,10 @@ Size detection (market data from Gamma and CLOB) and wallet detection run side b
 waits for both.
 
 ```
-Public trades query ──> Ingestor ──> Profiler ──> Detector ──> Alerter
-(data-api, polled)     (poller)    (on-chain)   (scoring)   (Discord/TG)
-        |                                |
-   Redis boundary                   Polygon RPC
+Public trades query ──> Ingestor ──┬──> Size detection ────┬──> Scorer ──> Alerter
+(data-api, polled)      (poller)   │    (Gamma, CLOB)      │              (Discord/TG)
+                           │       └──> Wallet detection ──┘
+                     Redis boundary     (Polygon RPC)
 ```
 
 | Module | Purpose |
@@ -153,5 +155,6 @@ This software is provided for **educational and research purposes only**.
 - Insider trading is illegal in regulated markets; this tool is for transparency and research
 - Users are responsible for compliance with applicable laws
 
-The code is available under the [MIT License](LICENSE). See the [security policy](SECURITY.md)
-for supported versions and private vulnerability reporting.
+## License and security
+
+[MIT License](LICENSE). The [security policy](SECURITY.md) covers supported versions and private vulnerability reporting.
