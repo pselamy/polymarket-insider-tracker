@@ -106,11 +106,8 @@ class GammaVolumeRefresh:
                 f"{self._consecutive_cursor_resets} consecutive cursor resets ({reason})"
             )
 
-    def _record_keyset_progress(self, resumed: bool, crawl: GammaCrawl | None) -> None:
-        if crawl is None:
-            return
-        progressed = resumed and crawl.pages_ok > 0 and not crawl.restart_required
-        if not crawl.truncated or progressed:
+    def _record_keyset_progress(self, crawl: GammaCrawl | None) -> None:
+        if crawl is not None and not crawl.truncated:
             self._consecutive_cursor_resets = 0
             self._keyset_error = None
 
@@ -217,7 +214,7 @@ class GammaVolumeRefresh:
         except Exception as e:
             logger.warning("gamma volume store failed: %s", redact_exception_message(e))
             return
-        self._record_keyset_progress(cursor is not None, crawl)
+        self._record_keyset_progress(crawl)
         finished = crawl.finished if crawl is not None else self._clock()
         await self._record_outcome(crawl, finished, started_at, cursor is not None)
 

@@ -373,6 +373,59 @@ async def test_unexpected_cursor_response_restarts_and_surfaces_recurring_stall(
     )
 
 
+@pytest.mark.parametrize(
+    "bad_response",
+    [
+        lambda: httpx.Response(422),
+        lambda: httpx.Response(200, json={"markets": [], "next_cursor": None}),
+        lambda: _page("loop", "cursor-1"),
+    ],
+    ids=["http-422", "null-cursor", "cross-segment-loop"],
+)
+async def test_recurring_cursor_reset_in_third_segment_surfaces_until_pass_completes(
+    fake_redis: FakeAsyncRedis,
+    caplog: pytest.LogCaptureFixture,
+    bad_response: Callable[[], httpx.Response],
+) -> None:
+    # Arrange
+    fail_third = True
+    pages: dict[str | None, Callable[[], httpx.Response]] = {
+        None: lambda: _page("seg-1", "cursor-1"),
+        "cursor-1": lambda: _page("seg-2", SECRET_CURSOR),
+        SECRET_CURSOR: lambda: bad_response() if fail_third else _page("seg-3"),
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return pages[request.url.params.get("after_cursor")]()
+
+    store = VolumeStore(fake_redis)
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        refresh = GammaVolumeRefresh(gamma, store)
+
+        # Act
+        with caplog.at_level(logging.WARNING):
+            for _ in range(6):
+                await refresh.refresh_once()
+            stalled_error = refresh.last_error
+            fail_third = False
+            await refresh.refresh_once()
+            await refresh.refresh_once()
+            mid_pass_error = refresh.last_error
+            await refresh.refresh_once()
+            recovered_error = refresh.last_error
+
+    # Assert
+    assert (
+        stalled_error is not None,
+        mid_pass_error == stalled_error,
+        recovered_error,
+        _cursor_leaked(stalled_error, caplog),
+    ) == (True, True, None, False)
+
+
 @given(st.sampled_from([b"", b"\xff", b"\x80\x81", b"\xc3\x28", b"ok\xfe"]))
 async def test_malformed_utf8_cursor_bytes_are_cleared_and_restarted(bad_bytes: bytes) -> None:
     # Arrange
