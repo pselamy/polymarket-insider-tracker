@@ -27,6 +27,7 @@ from polymarket_insider_tracker.detector.volume_state import (
     VolumeVerdict,
 )
 from polymarket_insider_tracker.ingestor.models import MarketMetadata, TradeEvent
+from tests.hidden_markdown import HIDDEN_ON_GITHUB, hide
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_BLOCK = re.compile(
@@ -39,6 +40,16 @@ THRESHOLD_LABEL = "alert threshold"
 SVG_TEXT = "{http://www.w3.org/2000/svg}text"
 SAMPLE_END_MARKER = "<!-- sample-alert:end -->"
 ARCHITECTURE_HEADING = "Architecture"
+PICTURE_ONLY_WAYS: dict[str, str] = {
+    "dark theme only": "![Picture]({}#gh-dark-mode-only)",
+    "light theme only": "![Picture]({}#gh-light-mode-only)",
+    "other picture in the dark theme": (
+        '<picture><source media="(prefers-color-scheme: dark)" srcset="other.svg">'
+        '<img alt="Picture" src="{}"></picture>'
+    ),
+    "no size": '<img alt="Picture" src="{}" width="0" height="0">',
+    "no alternative text": "![]({})",
+}
 
 
 README_WALKTHROUGH_TRADE = TradeEvent(
@@ -111,6 +122,19 @@ def _rendered_fixture() -> str:
     return AlertFormatter(verbosity="detailed").format(_fixture_assessment()).plain_text
 
 
+FOLDED_SAMPLE = f"""<details>
+<summary>The same alert as text</summary>
+
+<!-- sample-alert:start -->
+```text
+{_rendered_fixture()}
+```
+{SAMPLE_END_MARKER}
+
+</details>
+"""
+
+
 def _extract_sample_alert(readme_text: str) -> str:
     match = SAMPLE_BLOCK.search(readme_text)
     return "" if match is None else match.group(1)
@@ -133,8 +157,9 @@ def _picture_lines(css_class: str) -> list[str]:
     ]
 
 
-def _readme_risk_score_cells() -> tuple[str, str]:
-    row = next(line for line in _readme_text().splitlines() if line.startswith("| Risk score,"))
+def _outbound_risk_score_cells() -> tuple[str, str]:
+    text = (REPO_ROOT / "docs/alert-data.md").read_text(encoding="utf-8")
+    row = next(line for line in text.splitlines() if line.startswith("| Risk score,"))
     _, _, discord, telegram, _ = re.split(r"(?<!\\)\|", row)
     return discord, telegram
 
@@ -152,16 +177,49 @@ def _heading_texts(text: str) -> list[str]:
     ]
 
 
-def _picture_tokens(text: str) -> list[Token]:
-    blocks = MarkdownIt("commonmark").parse(text)
+def _block_shape(block: Token) -> tuple[str, int, str, str]:
+    return block.type, block.level, block.info, block.content
+
+
+def _without_folded_sample(blocks: list[Token]) -> list[Token]:
+    """The page's blocks without the folded sample, when the page renders it as written."""
+    page = [_block_shape(block) for block in blocks]
+    sample = [_block_shape(block) for block in MarkdownIt("commonmark").parse(FOLDED_SAMPLE)]
+    size = len(sample)
+    start = next((i for i in range(len(page)) if page[i : i + size] == sample), len(page))
+    return blocks[:start] + blocks[start + size :]
+
+
+def _has_raw_html(blocks: list[Token]) -> bool:
     children = itertools.chain.from_iterable(block.children or [] for block in blocks)
-    return [child for child in children if child.type == "image"]
+    return any(token.type.startswith("html_") for token in itertools.chain(blocks, children))
+
+
+def _lone_picture(block: Token) -> list[Token]:
+    """The picture, when it stands alone in its paragraph."""
+    children = block.children or []
+    return children if [child.type for child in children] == ["image"] else []
+
+
+def _shows_a_file(picture: Token) -> bool:
+    return bool(picture.content) and (REPO_ROOT / str(picture.attrs["src"])).is_file()
 
 
 def _visible_pictures(text: str) -> list[str]:
-    """Sources of the pictures a reader sees: an existing file with alternative text."""
-    described = [str(token.attrs["src"]) for token in _picture_tokens(text) if token.content]
-    return [source for source in described if (REPO_ROOT / source).is_file()]
+    """Sources of the pictures a reader sees: an existing file with alternative text.
+
+    Raw HTML can hide what follows it, so the folded sample is the only HTML the page may have.
+    The whole page is parsed first: without the sample's text, the lines around it read differently.
+    """
+    blocks = _without_folded_sample(MarkdownIt("commonmark").parse(text))
+    if _has_raw_html(blocks):
+        return []
+    pictures = itertools.chain.from_iterable(map(_lone_picture, blocks))
+    return [str(picture.attrs["src"]) for picture in pictures if _shows_a_file(picture)]
+
+
+def _picture_markdown(text: str, image: str) -> str:
+    return next(line for line in text.splitlines() if line.endswith(f"]({image})"))
 
 
 def test_readme_sample_alert_is_the_formatter_output() -> None:
@@ -209,27 +267,87 @@ def test_the_readme_shows_the_picture_with_alt_text(image: str) -> None:
     assert image in pictures
 
 
-def test_readme_discloses_the_alert_threshold_where_a_channel_sends_it() -> None:
+@pytest.mark.parametrize("way", HIDDEN_ON_GITHUB)
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_picture_check_fails_when_github_hides_the_picture(image: str, way: str) -> None:
+    # Arrange
+    picture = _picture_markdown(_readme_text(), image)
+    text = _readme_text().replace(picture, hide(picture, way), 1)
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert image not in pictures
+
+
+@pytest.mark.parametrize("replacement", PICTURE_ONLY_WAYS.values(), ids=PICTURE_ONLY_WAYS)
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_picture_check_fails_when_not_every_reader_sees_it(
+    image: str, replacement: str
+) -> None:
+    # Arrange
+    picture = _picture_markdown(_readme_text(), image)
+    text = _readme_text().replace(picture, replacement.format(image), 1)
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert image not in pictures
+
+
+@pytest.mark.parametrize("line", range(1, len(FOLDED_SAMPLE.splitlines()) + 1))
+@pytest.mark.parametrize("image", [EXAMPLE_IMAGE, FLOW_IMAGE])
+def test_the_picture_check_fails_right_below_any_line_of_the_folded_sample(
+    image: str, line: int
+) -> None:
+    # Arrange
+    picture = _picture_markdown(_readme_text(), image)
+    sample = FOLDED_SAMPLE.splitlines()
+    sample.insert(line, picture)
+    page = _readme_text().replace(picture, "", 1)
+    text = page.replace(FOLDED_SAMPLE, "\n".join(sample) + "\n", 1)
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert image not in pictures
+
+
+def test_the_picture_check_fails_when_the_folded_sample_swallows_the_next_section() -> None:
+    # Arrange
+    text = _readme_text().replace("\n</details>\n", "", 1) + "\n</details>\n"
+
+    # Act
+    pictures = _visible_pictures(text)
+
+    # Assert
+    assert FLOW_IMAGE not in pictures
+
+
+def test_outbound_docs_disclose_the_alert_threshold_where_a_channel_sends_it() -> None:
     # Arrange
     alert = AlertFormatter(verbosity="detailed").format(_fixture_assessment())
     payloads = (str(alert.discord_embed), alert.telegram_markdown)
 
     # Act
-    disclosed = [THRESHOLD_LABEL in cell for cell in _readme_risk_score_cells()]
+    disclosed = [THRESHOLD_LABEL in cell for cell in _outbound_risk_score_cells()]
 
     # Assert
     assert disclosed == [THRESHOLD_LABEL in payload for payload in payloads]
 
 
-def test_readme_never_sent_list_leaves_out_the_alert_threshold() -> None:
+def test_outbound_never_sent_list_leaves_out_the_alert_threshold() -> None:
     # Arrange
-    never_sent = _readme_text().split("**Never sent in outbound alert payloads**", 1)[1]
+    text = (REPO_ROOT / "docs/alert-data.md").read_text(encoding="utf-8")
 
     # Act
-    fields = never_sent.split("\n---\n", 1)[0]
+    never_sent = text.split("**Never sent in outbound alert payloads**", 1)[1]
 
     # Assert
-    assert "`alert_threshold`" not in fields
+    assert "`alert_threshold`" not in never_sent
 
 
 def test_the_sample_closing_fence_is_on_its_own_line() -> None:

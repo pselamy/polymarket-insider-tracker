@@ -432,3 +432,14 @@ FR-021 → T010; FR-007c → T027; FR-022/FR-022a/SC-009 → T028/T029; FR-022b/
 (US1-1..4, US2-1..4, US3-1..4) → T009d/T010/T013/T014/T015a/T017/T019a with journey
 scenarios 1–10 in `quickstart.md`. No FR/SC/scenario is covered by nominal reference —
 each names its task, test file, and evidence receipt.
+
+## Issue #455 case-study evidence
+
+- [x] Add an offline cursor recording contract and detector replay with invented fixtures under
+  [the pre-registration proposal](evidence/455-replay-plan.md).
+- [x] Record the December 31 owner approval and its trade-only request envelope in the protocol.
+- [ ] Record separate owner approval for the shared catalog budget and the target topic tag.
+- [ ] Confirm provider collection and retention permission, then obtain and commit the comparison seal.
+- [ ] If the pilot estimate exceeds 300 attempts, record approval for the fixed partial wallet run.
+- [ ] Run and adjudicate the case and controls, then record results and address the linked issues
+  in their own scopes.

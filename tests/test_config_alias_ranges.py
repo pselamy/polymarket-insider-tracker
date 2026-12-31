@@ -182,9 +182,9 @@ def numeric_aliases() -> list[tuple[str, str]]:
 
 
 @pytest.mark.parametrize("alias", [alias for _, alias in numeric_aliases()])
-def test_readme_has_one_row_for_numeric_alias(alias: str) -> None:
+def test_configuration_has_one_row_for_numeric_alias(alias: str) -> None:
     # Arrange
-    lines = (Path(__file__).resolve().parents[1] / "README.md").read_text().splitlines()
+    lines = (Path(__file__).resolve().parents[1] / "docs/configuration.md").read_text().splitlines()
     # Act
     rows = [line for line in lines if line.startswith(f"| `{alias}` |")]
     # Assert
@@ -192,9 +192,9 @@ def test_readme_has_one_row_for_numeric_alias(alias: str) -> None:
 
 
 @pytest.mark.parametrize("name,alias", numeric_aliases())
-def test_readme_documents_numeric_alias_range(name: str, alias: str) -> None:
+def test_configuration_documents_numeric_alias_range(name: str, alias: str) -> None:
     # Arrange
-    lines = (Path(__file__).resolve().parents[1] / "README.md").read_text().splitlines()
+    lines = (Path(__file__).resolve().parents[1] / "docs/configuration.md").read_text().splitlines()
     # Act
     rows = [line for line in lines if line.startswith(f"| `{alias}` |")]
     # Assert
