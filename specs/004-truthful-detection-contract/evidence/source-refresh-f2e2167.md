@@ -344,3 +344,9 @@ The `profiler/models.py` pin covers the distinction between an observed zero and
 balance after exhausted retries. Verify the current pins with
 `python -m scripts.spec004_evidence.check_source_hashes`. The historical replay receipt continues
 to describe its original checkout.
+
+## Issue #499 refresh for Gamma health reporting
+
+`pipeline.py` reads the combined CLOB and Gamma error for `/health` within the fixed fault
+priority order from #478/#496. The current-source hash records this combined change. The
+historical replay stays the receipt for its original checkout.

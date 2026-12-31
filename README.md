@@ -75,7 +75,8 @@ Note: Heuristic research signals are evidence for investigation, not proof of il
 lower the threshold. New-wallet activity is recorded when a working Polygon endpoint is set, but does not count towards the
 score yet. The tracker never places a trade.
 
-24-hour volume is refreshed only for roughly the top 2,100 markets ([#443](https://github.com/pselamy/polymarket-insider-tracker/issues/443)); wallet data needs a working
+24-hour volume refreshes every cycle for the top 2,100 active markets and rotates through other open
+markets in bounded pages, which can go stale between visits; wallet data needs a working
 Polygon endpoint (`POLYGON_RPC_URL` in `.env`), and the default one may require a key ([#437](https://github.com/pselamy/polymarket-insider-tracker/issues/437)).
 No signal looks at many new accounts taking the same side of one market ([#455](https://github.com/pselamy/polymarket-insider-tracker/issues/455)).
 There is no backtest yet. The [scoring contract](docs/scoring.md) has the exact rules and limits.

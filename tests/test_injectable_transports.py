@@ -37,7 +37,7 @@ async def test_gamma_retries_use_the_injected_client(failures: int) -> None:
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        return httpx.Response(503 if len(requests) <= failures else 200, json=[])
+        return httpx.Response(503 if len(requests) <= failures else 200, json={"markets": []})
 
     async with httpx.AsyncClient(
         base_url="https://gamma.invalid", transport=httpx.MockTransport(respond)
@@ -57,7 +57,7 @@ async def test_gamma_does_not_close_the_injected_client() -> None:
     # Arrange
     http_client = httpx.AsyncClient(
         base_url="https://gamma.invalid",
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=[])),
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"markets": []})),
     )
     gamma = GammaClient(http_client=http_client)
 

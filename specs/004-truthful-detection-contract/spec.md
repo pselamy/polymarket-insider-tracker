@@ -117,7 +117,8 @@ persisted assessment fields, sample output, README, example environment, and the
   real synchronization cadence, not only in tests. The volume observation is stamped at Gamma response-body
   receipt, stored independently of the slow CLOB crawl, and never overwritten by a CLOB-only path
   (data-model §1.4, research R02a). The spec's arithmetic bound is `S_g + 2·g + w_g <= 600` for the Gamma
-  loop; a loop that cannot meet it fails closed (values become `stale`, never wrongly `available`).
+  ranked refresh. The keyset rotation has its own per-market revisit time (data-model §1.4).
+  An observation that exceeds the recency bound becomes `stale`.
 - **FR-004b** *(partial acquisition and cache miss)*: A partial Gamma crawl, a failed fetch, a market outside
   the crawl window, a CLOB cache-miss record and a legacy cache record MUST each map to a defined volume state
   and reason (data-model §1.2), keep the stamps of pages that did succeed, and never refresh an older

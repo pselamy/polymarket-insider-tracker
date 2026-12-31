@@ -59,9 +59,22 @@ The CLOB crawl caches each page as it arrives and saves the cursor in Redis with
 After an interruption, the next sync resumes from that cursor if it is still available. Markets
 outside the cached pages can still be fetched individually for detection. Because `/health`
 exposes a single `last_error` string, active faults follow a fixed severity order: (1) all Polygon
-RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl failure (clears
-automatically after a completed listing), (3) single Polygon RPC endpoint rejected while a fallback
-serves wallet reads, and (4) most recent pipeline worker, persistence, detector, or trade error.
+RPC endpoints rejected (wallet profiling disabled), (2) active CLOB metadata crawl or unexpected
+Gamma volume refresh failure (clears automatically after recovery), (3) single Polygon RPC endpoint
+rejected while a fallback serves wallet reads, and (4) most recent pipeline worker, persistence,
+detector, or trade error.
+
+The Gamma 24-hour volume refresh runs on a 180-second cycle with a 50-page round budget. Each round
+starts with the volume-ranked active-market listing (`GET /markets`, 21 pages of 100 rows, offsets 0
+through 2,000, up to 5 concurrent requests) covering up to the top 2,100 active markets. The
+remaining 29 pages (up to 2,900 rows) rotate sequentially through other open markets with keyset
+pagination (`GET /markets/keyset`, `limit=100`, `closed=false`) during the 180-second pause between
+ranked refreshes, saving each completed page to Redis before advancing the cursor (1,200-second TTL)
+and preserving the last committed cursor if time runs out or the round stops. Ranked observations
+stored in a round take precedence over duplicates from keyset in the same round. Markets outside
+the top 2,100 can exceed the 600-second freshness window or expire after 1,200 seconds between
+visits; see the
+[Gamma coverage limits](../specs/004-truthful-detection-contract/data-model.md#gamma-keyset-listing-443).
 
 The Python `TradePoller.status` property returns an `IngestionStatus` snapshot; its attributes are not top-level `/health` JSON keys (see `src/polymarket_insider_tracker/ingestor/trade_poller.py:138` and `:329`, and `ingestor/health.py:674`); `last_error` exists in both, and the one in `/health` is the pipeline's. The snapshot exposes the lifecycle state (`stopped`, `starting`, `running`, `degraded`, `possible-data-loss`, `failed`), last success
 and last trade times, provider timestamp lag (freshness, not first-publication latency), duplicate and

@@ -166,6 +166,15 @@ class MarketMetadataSync:
         """Current sync statistics."""
         return self._stats
 
+    @property
+    def health_error(self) -> str | None:
+        """Report current CLOB and Gamma refresh failures to the health monitor."""
+        gamma_error = self._gamma_refresh.last_error
+        if self._stats.last_error is None:
+            return gamma_error
+        metadata_error = f"Market metadata sync: {self._stats.last_error}"
+        return f"{metadata_error}. {gamma_error}" if gamma_error is not None else metadata_error
+
     def _set_state(self, new_state: SyncState) -> None:
         """Update state and notify callback."""
         old_state = self._state

@@ -257,8 +257,7 @@ class Pipeline:
     def _current_metadata_error(self) -> str | None:
         if self._installed is None:
             return None
-        metadata_error = self._installed.current.metadata_sync.stats.last_error
-        return f"Market metadata sync: {metadata_error}" if metadata_error is not None else None
+        return self._installed.current.metadata_sync.health_error
 
     def _current_provider_auth_error(self) -> str | None:
         if self._installed is None:
