@@ -14,6 +14,7 @@ Tests verify:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -21,6 +22,7 @@ import aiohttp
 import pytest
 
 from polymarket_insider_tracker.ingestor.health import (
+    COMPONENT_CHECK_TIMEOUT_SECONDS,
     ComponentStatus,
     HealthMonitor,
 )
@@ -514,3 +516,61 @@ async def test_health_endpoint_last_error_is_null_without_recorded_errors() -> N
             assert data["last_error"] is None
     finally:
         await monitor.stop()
+
+
+async def _immediate_timeout_waiter(
+    check: Awaitable[ComponentStatus], _timeout: float
+) -> ComponentStatus:
+    task = asyncio.ensure_future(check)
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+    raise TimeoutError
+
+
+@pytest.mark.asyncio
+async def test_component_check_waiter_decouples_slow_probe_from_wall_clock_timeout() -> None:
+    # Arrange
+    observed_timeouts: list[float] = []
+
+    async def unbounded_waiter(
+        check: Awaitable[ComponentStatus], timeout: float
+    ) -> ComponentStatus:
+        observed_timeouts.append(timeout)
+        return await check
+
+    async def slow_checker() -> ComponentStatus:
+        await asyncio.sleep(COMPONENT_CHECK_TIMEOUT_SECONDS + 0.03)
+        return ComponentStatus(status="up")
+
+    monitor = HealthMonitor(component_check_waiter=unbounded_waiter)
+    monitor.set_component_checker("database", slow_checker)
+
+    # Act
+    components = await monitor.evaluate_components()
+
+    # Assert
+    assert (components["database"], observed_timeouts) == (
+        ComponentStatus(status="up"),
+        [COMPONENT_CHECK_TIMEOUT_SECONDS],
+    )
+
+
+@pytest.mark.asyncio
+async def test_component_check_waiter_timeout_marks_component_down_without_real_sleep() -> None:
+    # Arrange
+    async def blocking_checker() -> ComponentStatus:
+        await asyncio.Event().wait()
+        return ComponentStatus(status="up")
+
+    monitor = HealthMonitor(component_check_waiter=_immediate_timeout_waiter)
+    monitor.set_component_checker("database", blocking_checker)
+
+    # Act
+    components = await monitor.evaluate_components()
+
+    # Assert
+    assert components["database"] == ComponentStatus(
+        status="down",
+        last_error=f"health check timed out after {COMPONENT_CHECK_TIMEOUT_SECONDS}s",
+    )
