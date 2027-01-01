@@ -51,7 +51,7 @@ def test_the_environment_variable_name_is_unchanged(
 
 
 @pytest.mark.parametrize(
-    "expected", [OFFICIAL_V2_TRADES_URL, "2026-10-24", "checkpoint", "migration"]
+    "expected", [OFFICIAL_V2_TRADES_URL, "2026-11-02", "checkpoint", "migration"]
 )
 def test_explicit_official_v1_url_is_rejected_with_the_migration_message(
     monkeypatch: pytest.MonkeyPatch,
