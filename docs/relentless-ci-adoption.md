@@ -1805,3 +1805,13 @@ in `source-refresh-f2e2167.md`) and the four evidence tools exit 0.
 The planted check: an extra uncovered `if` in `process_trade` made `coverage report
 --fail-under=100 --include=<enrolled>` print `Coverage failure: total of 99 is less than
 fail-under=100` and exit 2; the reverted tree exits 0.
+
+## Standalone document checks disposition (#451)
+
+Per-check resolution for `REF-CMD-08`, `REF-CMD-09`, and `REF-CMD-10`:
+
+| ID | Control | Decision | Basis |
+| --- | --- | --- | --- |
+| REF-CMD-08 | `python -m quality.document_links_main` | **fixed and enrolled** in `quality/checks.json` | Validated all 175 authored Markdown files after teaching `quality/document_links.py` to verify GitHub line anchors (`#L<n>` / `#L<n>-L<m>`) against actual file line bounds and to accept existing authored directories containing tracked files; broken links, missing headings, out-of-range lines, empty directories, and path escapes still fail closed. |
+| REF-CMD-09 | `python -m quality.document_spelling_main` | **removed** (`quality/document_spelling.py`, `quality/document_spelling_main.py`) | `typos --isolated --hidden --no-ignore` rejects dictionary config and reports 57 false positives on real identifiers and test fixtures (`certifi`, `absl-py`'s `--helpfull`, CLI prefix-rejection tests `--hel`/`--argumen`, Pyright's literal `"informations"` output, `unparseable`, `look-alikes`, and commit SHA `709ba6b`). Adding allowlists conflicts with the zero-suppression policy, and unenrolled failing checks should not remain. |
+| REF-CMD-10 | `python -m quality.document_style_main` | **removed** (`quality/document_style.py`, `quality/document_style_main.py`) | 143 of 175 authored Markdown files—including upstream-managed `.agents/skills/`, `.specify/` templates, and `README.md` with exact contract-tested `<details>` formatting—differ from `mdformat-gfm` reformatting. Path exclusions conflict with the zero-suppression policy, and unenrolled failing checks should not remain. |
