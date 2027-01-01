@@ -1,9 +1,13 @@
 """The strictly increasing, clock-safe cycle cutoff shared by both acquisition paths.
 
-Every acquisition cycle requests its page(s) with an ``end`` that is strictly greater than the
-previous cycle's (a distinct provider cache key) yet never ahead of the local clock. The v1 page
-client and the v2 cursor walk both need this exact rule, so it lives in one place rather than being
-re-declared per path.
+Every acquisition cycle computes a client-enforced ``end`` that is strictly greater than the
+previous cycle's yet never ahead of the local clock; rows newer than ``end`` are deferred until a
+later cycle's cutoff reaches them. On the retired v1 ``/trades`` feed, the 2026-09-09 probe
+recorded in ``specs/001-supported-trade-ingestion/research.md`` observed distinct ``end`` values
+avoiding shared edge-cache hits while still returning rows newer than ``end``. On Data API v2
+``/v2/trades``, provider documentation recorded in this repository states that ``start`` and
+``end`` are honored on per-user queries only (ignored on non-user feeds), and any effect of
+changing ``end`` on shared caching is undocumented and unmeasured.
 """
 
 from __future__ import annotations
