@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_VOLUME_KEY_PREFIX = "polymarket:volume:"
 VOLUME_RECORD_TTL_SECONDS = 1200
+# Outlives a full keyset pass (2,000 tracked cursor hashes at 29 pages / 180 s is ~3.5 h)
+# while still expiring if the refresher stops permanently.
+CURSOR_RESET_TTL_SECONDS = 86_400
 CRAWL_STATUS_KEY = "_crawl"
 CURSOR_KEY = "_cursor:keyset-open-v1"
 PASS_STATE_KEY = "_pass:keyset-open-v1"
@@ -259,7 +262,7 @@ class VolumeStore:
     async def write_cursor_resets(self, count: int, reason: str) -> None:
         """Persist the consecutive cursor reset count and latest opaque-safe reason."""
         payload = json.dumps({"count": count, "reason": reason})
-        await self._redis.setex(self._prefix + CURSOR_RESET_KEY, self._ttl, payload)
+        await self._redis.setex(self._prefix + CURSOR_RESET_KEY, CURSOR_RESET_TTL_SECONDS, payload)
 
     async def clear_cursor_resets(self) -> None:
         """Clear persisted cursor reset state after a complete keyset pass."""

@@ -80,6 +80,7 @@ class GammaVolumeRefresh:
         self._ranked_error: str | None = None
         self._keyset_error: str | None = None
         self._consecutive_cursor_resets = 0
+        self._cursor_reset_reason: str | None = None
 
     @property
     def last_error(self) -> str | None:
@@ -100,12 +101,19 @@ class GammaVolumeRefresh:
 
     def _apply_cursor_reset_state(self, count: int, reason: str | None) -> None:
         self._consecutive_cursor_resets = count
+        self._cursor_reset_reason = reason
         if count >= RECURRING_CURSOR_RESET_THRESHOLD:
             self._keyset_error = _cursor_stall_error(count, reason)
 
     async def _sync_cursor_resets(self) -> None:
         state = await self._store.read_cursor_resets()
-        self._apply_cursor_reset_state(state.count, state.reason)
+        if state.count > self._consecutive_cursor_resets:
+            self._apply_cursor_reset_state(state.count, state.reason)
+        if self._consecutive_cursor_resets > 0:
+            await self._store.write_cursor_resets(
+                self._consecutive_cursor_resets,
+                self._cursor_reset_reason or "unusable cursor",
+            )
 
     async def _record_cursor_reset(self, reason: str) -> None:
         count = self._consecutive_cursor_resets + 1
@@ -120,6 +128,7 @@ class GammaVolumeRefresh:
     async def _record_keyset_progress(self, crawl: GammaCrawl | None) -> None:
         if crawl is not None and not crawl.truncated:
             self._consecutive_cursor_resets = 0
+            self._cursor_reset_reason = None
             self._keyset_error = None
             await self._store.clear_cursor_resets()
 
