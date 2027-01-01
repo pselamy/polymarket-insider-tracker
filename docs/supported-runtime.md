@@ -14,3 +14,6 @@
 
 Run `uv run --env-file .env python scripts/verify.py --profile all` for the complete local gate, or select `static`,
 `compatibility`, or `services` for the independently runnable profiles described in [Verification profiles](verification-profiles.md).
+See the [runtime verification contract](../specs/002-reproducible-runtime/contracts/runtime-verification.md) for gate
+membership and exit codes, and the [reproducible runtime quickstart](../specs/002-reproducible-runtime/quickstart.md)
+for local service setup.

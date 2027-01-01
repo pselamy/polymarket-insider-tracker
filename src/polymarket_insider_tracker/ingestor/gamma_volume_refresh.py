@@ -7,7 +7,7 @@ pause between ranked refreshes, and stores its checkpoint after each successful 
 
 import asyncio
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 from polymarket_insider_tracker.ingestor.gamma_client import (
     KEYSET_REFRESH_PAGE_BUDGET,
@@ -15,9 +15,11 @@ from polymarket_insider_tracker.ingestor.gamma_client import (
     GammaClient,
     GammaCrawl,
     GammaMarketStats,
+    PageWriter,
     utc_now,
 )
 from polymarket_insider_tracker.ingestor.volume_store import (
+    RepeatedCursorError,
     VolumePageWriteError,
     VolumeStore,
     crawl_outcome,
@@ -27,6 +29,29 @@ from polymarket_insider_tracker.redaction import redact_exception_message
 logger = logging.getLogger(__name__)
 
 DEFAULT_GAMMA_REFRESH_INTERVAL_SECONDS = 180
+RECURRING_CURSOR_RESET_THRESHOLD = 2
+
+
+def _earliest_stamp(stats: dict[str, GammaMarketStats]) -> datetime | None:
+    stamps = [row.acquired_at for row in stats.values() if row.acquired_at is not None]
+    return min(stamps) if stamps else None
+
+
+def _unranked_rows(
+    stats: dict[str, GammaMarketStats], ranked_ids: set[str]
+) -> dict[str, GammaMarketStats]:
+    return {key: row for key, row in stats.items() if key not in ranked_ids}
+
+
+def _initial_pass_start(
+    cursor: str | None,
+    current: datetime | None,
+    stats: dict[str, GammaMarketStats],
+    clock: Clock,
+) -> datetime | None:
+    if cursor is not None or current is not None:
+        return current
+    return _earliest_stamp(stats) or clock()
 
 
 class GammaVolumeRefresh:
@@ -47,38 +72,96 @@ class GammaVolumeRefresh:
         self._task: asyncio.Task[None] | None = None
         self._refresh_lock = asyncio.Lock()
         self._next_ranked_at: float | None = None
-        self._last_error: str | None = None
+        self._ranked_error: str | None = None
+        self._keyset_error: str | None = None
+        self._consecutive_cursor_resets = 0
 
     @property
     def last_error(self) -> str | None:
-        """The latest refresh failure, cleared when the ranked phase recovers."""
-        return self._last_error
+        """The latest refresh failure or recurring keyset cursor stall."""
+        if self._ranked_error is None:
+            return self._keyset_error
+        if self._keyset_error is None:
+            return self._ranked_error
+        return f"{self._ranked_error}. {self._keyset_error}"
 
-    def _record_failure(self, message: str, exc: Exception) -> None:
-        self._last_error = f"{message}: {redact_exception_message(exc)}"
-        logger.warning("%s", self._last_error)
+    def _record_ranked_failure(self, exc: Exception) -> None:
+        self._ranked_error = f"gamma ranked refresh failed: {redact_exception_message(exc)}"
+        logger.warning("%s", self._ranked_error)
 
-    async def _crawl(self, cursor: str | None, ranked_ids: set[str]) -> GammaCrawl | None:
-        async def write_keyset_page(
-            stats: dict[str, GammaMarketStats], next_cursor: str | None
-        ) -> None:
-            unranked = {key: row for key, row in stats.items() if key not in ranked_ids}
-            await self._store.write_page(unranked, next_cursor)
+    def _record_keyset_failure(self, exc: Exception) -> None:
+        self._keyset_error = f"gamma keyset refresh failed: {redact_exception_message(exc)}"
+        logger.warning("%s", self._keyset_error)
 
+    def _record_cursor_reset(self, reason: str) -> None:
+        self._consecutive_cursor_resets += 1
+        logger.warning(
+            "gamma keyset cursor reset (%d consecutive): %s",
+            self._consecutive_cursor_resets,
+            reason,
+        )
+        if self._consecutive_cursor_resets >= RECURRING_CURSOR_RESET_THRESHOLD:
+            self._keyset_error = (
+                f"gamma keyset pagination stalled after "
+                f"{self._consecutive_cursor_resets} consecutive cursor resets ({reason})"
+            )
+
+    def _record_keyset_progress(self, crawl: GammaCrawl | None) -> None:
+        if crawl is not None and not crawl.truncated:
+            self._consecutive_cursor_resets = 0
+            self._keyset_error = None
+
+    async def _run_crawl(self, cursor: str | None, write_page: PageWriter) -> GammaCrawl | None:
         try:
             return await self._gamma.crawl_active_markets(
                 after_cursor=cursor,
-                write_page=write_keyset_page,
+                write_page=write_page,
                 page_budget=KEYSET_REFRESH_PAGE_BUDGET,
             )
         except VolumePageWriteError:
             raise
+        except RepeatedCursorError as exc:
+            now = self._clock().astimezone(UTC)
+            return GammaCrawl(
+                {},
+                0,
+                1,
+                True,
+                now,
+                now,
+                restart_required=True,
+                restart_reason=str(exc),
+            )
         except Exception as e:
             logger.warning(
                 "gamma stats fetch failed (continuing without volume): %s",
                 redact_exception_message(e),
             )
             return None
+
+    async def _crawl(
+        self,
+        cursor: str | None,
+        ranked_ids: set[str],
+        pass_started_at: datetime | None,
+        seen_hashes: set[str],
+    ) -> tuple[GammaCrawl | None, datetime | None]:
+        started_at = pass_started_at
+
+        async def write_keyset_page(
+            stats: dict[str, GammaMarketStats], next_cursor: str | None
+        ) -> None:
+            nonlocal started_at
+            started_at = _initial_pass_start(cursor, started_at, stats, self._clock)
+            await self._store.write_page(
+                _unranked_rows(stats, ranked_ids),
+                next_cursor,
+                pass_started_at=started_at,
+                seen_hashes=seen_hashes,
+            )
+
+        crawl = await self._run_crawl(cursor, write_keyset_page)
+        return crawl, started_at
 
     async def refresh_once(self) -> None:
         """Refresh the ranked window first, then resume keyset in the interval before the next."""
@@ -92,13 +175,13 @@ class GammaVolumeRefresh:
             ranked = await self._gamma.get_ranked_market_stats()
             ranked_ids = await self._store.write_observations(ranked)
         except Exception as exc:
-            self._record_failure("gamma ranked refresh failed", exc)
+            self._record_ranked_failure(exc)
             return set()
         ranked_error = self._gamma.last_ranked_error
         if ranked_error is not None:
-            self._record_failure("gamma ranked refresh failed", ranked_error)
+            self._record_ranked_failure(ranked_error)
             return ranked_ids
-        self._last_error = None
+        self._ranked_error = None
         return ranked_ids
 
     async def _refresh_keyset_before_next_ranked(self, ranked_ids: set[str]) -> None:
@@ -111,23 +194,41 @@ class GammaVolumeRefresh:
             if isinstance(exc, TimeoutError) and keyset_timeout.expired():
                 logger.info("gamma keyset refresh paused for ranked refresh")
                 return
-            self._record_failure("gamma keyset refresh failed", exc)
+            self._record_keyset_failure(exc)
+
+    async def _handle_cursor_restart(self, crawl: GammaCrawl | None) -> None:
+        if crawl is None or not crawl.restart_required:
+            return
+        await self._store.clear_cursor()
+        self._record_cursor_reset(crawl.restart_reason or "unusable cursor")
 
     async def _refresh_keyset(self, ranked_ids: set[str]) -> None:
         try:
-            cursor = await self._store.read_cursor()
-            crawl = await self._crawl(cursor, ranked_ids)
-            if crawl is not None and crawl.restart_required:
-                await self._store.clear_cursor()
+            cursor, pass_state, cleared = await self._store.read_checkpoint()
+            if cleared:
+                self._record_cursor_reset("malformed cursor checkpoint")
+            crawl, started_at = await self._crawl(
+                cursor, ranked_ids, pass_state.started_at, set(pass_state.seen_hashes)
+            )
+            await self._handle_cursor_restart(crawl)
         except Exception as e:
             logger.warning("gamma volume store failed: %s", redact_exception_message(e))
             return
+        self._record_keyset_progress(crawl)
         finished = crawl.finished if crawl is not None else self._clock()
-        await self._record_outcome(crawl, finished)
+        await self._record_outcome(crawl, finished, started_at, cursor is not None)
 
-    async def _record_outcome(self, crawl: GammaCrawl | None, finished: datetime) -> None:
+    async def _record_outcome(
+        self,
+        crawl: GammaCrawl | None,
+        finished: datetime,
+        pass_started_at: datetime | None,
+        resumed: bool,
+    ) -> None:
         try:
-            await self._store.write_crawl_status(crawl, finished)
+            await self._store.write_crawl_status(
+                crawl, finished, pass_started_at=pass_started_at, resumed=resumed
+            )
         except Exception as e:
             logger.warning("gamma volume store failed: %s", redact_exception_message(e))
             return

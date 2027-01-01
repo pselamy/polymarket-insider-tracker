@@ -60,3 +60,11 @@ The static profile also runs Ruff C901 with a maximum per-function cyclomatic co
 The `compatibility` profile checks the lock, locked imports, the deterministic test suite and the hermetic story gate. The `services`
 profile performs real local probes and the disposable migration cycle, and runs the Redis contract tests and the services story gate.
 `--help` lists the individual commands. Before running the `services` profile against a Redis you want to keep, read [which Redis databases it uses](service-checks.md#verify-services-and-migrations-safely).
+
+See the [runtime verification contract](../specs/002-reproducible-runtime/contracts/runtime-verification.md) for the exact
+profile membership, exit statuses, and migration safety rules. For the enrolled Relentless CI checks listed in
+[Relentless CI adoption](relentless-ci-adoption.md), run:
+
+```bash
+uv run --locked --group dev python -m quality.verify
+```
