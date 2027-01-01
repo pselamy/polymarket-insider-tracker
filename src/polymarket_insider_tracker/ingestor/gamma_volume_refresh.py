@@ -54,6 +54,11 @@ def _initial_pass_start(
     return _earliest_stamp(stats) or clock()
 
 
+def _cursor_stall_error(count: int, reason: str | None) -> str:
+    detail = reason or "unusable cursor"
+    return f"gamma keyset pagination stalled after {count} consecutive cursor resets ({detail})"
+
+
 class GammaVolumeRefresh:
     """Periodically crawls Gamma and stores one volume record per returned market."""
 
@@ -93,23 +98,30 @@ class GammaVolumeRefresh:
         self._keyset_error = f"gamma keyset refresh failed: {redact_exception_message(exc)}"
         logger.warning("%s", self._keyset_error)
 
-    def _record_cursor_reset(self, reason: str) -> None:
-        self._consecutive_cursor_resets += 1
+    def _apply_cursor_reset_state(self, count: int, reason: str | None) -> None:
+        self._consecutive_cursor_resets = count
+        if count >= RECURRING_CURSOR_RESET_THRESHOLD:
+            self._keyset_error = _cursor_stall_error(count, reason)
+
+    async def _sync_cursor_resets(self) -> None:
+        state = await self._store.read_cursor_resets()
+        self._apply_cursor_reset_state(state.count, state.reason)
+
+    async def _record_cursor_reset(self, reason: str) -> None:
+        count = self._consecutive_cursor_resets + 1
+        self._apply_cursor_reset_state(count, reason)
         logger.warning(
             "gamma keyset cursor reset (%d consecutive): %s",
-            self._consecutive_cursor_resets,
+            count,
             reason,
         )
-        if self._consecutive_cursor_resets >= RECURRING_CURSOR_RESET_THRESHOLD:
-            self._keyset_error = (
-                f"gamma keyset pagination stalled after "
-                f"{self._consecutive_cursor_resets} consecutive cursor resets ({reason})"
-            )
+        await self._store.write_cursor_resets(count, reason)
 
-    def _record_keyset_progress(self, crawl: GammaCrawl | None) -> None:
+    async def _record_keyset_progress(self, crawl: GammaCrawl | None) -> None:
         if crawl is not None and not crawl.truncated:
             self._consecutive_cursor_resets = 0
             self._keyset_error = None
+            await self._store.clear_cursor_resets()
 
     async def _run_crawl(self, cursor: str | None, write_page: PageWriter) -> GammaCrawl | None:
         try:
@@ -200,21 +212,22 @@ class GammaVolumeRefresh:
         if crawl is None or not crawl.restart_required:
             return
         await self._store.clear_cursor()
-        self._record_cursor_reset(crawl.restart_reason or "unusable cursor")
+        await self._record_cursor_reset(crawl.restart_reason or "unusable cursor")
 
     async def _refresh_keyset(self, ranked_ids: set[str]) -> None:
         try:
+            await self._sync_cursor_resets()
             cursor, pass_state, cleared = await self._store.read_checkpoint()
             if cleared:
-                self._record_cursor_reset("malformed cursor checkpoint")
+                await self._record_cursor_reset("malformed cursor checkpoint")
             crawl, started_at = await self._crawl(
                 cursor, ranked_ids, pass_state.started_at, set(pass_state.seen_hashes)
             )
             await self._handle_cursor_restart(crawl)
+            await self._record_keyset_progress(crawl)
         except Exception as e:
             logger.warning("gamma volume store failed: %s", redact_exception_message(e))
             return
-        self._record_keyset_progress(crawl)
         finished = crawl.finished if crawl is not None else self._clock()
         await self._record_outcome(crawl, finished, started_at, cursor is not None)
 
