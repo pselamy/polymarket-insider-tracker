@@ -591,7 +591,7 @@ def _markdown_surface_segments(text: str) -> list[str]:
 
 def _svg_node_visible_text(element: ET.Element) -> str:
     if element.tag.rsplit("}", 1)[-1] == "style":
-        return ""
+        return element.tail or ""
     pieces = [element.text or "", *map(_svg_node_visible_text, element), element.tail or ""]
     return " ".join(pieces)
 
@@ -1103,6 +1103,97 @@ def test_benign_hidden_attribute_does_not_mask_visible_prohibited_claim(
 
     # Assert
     assert (surface, "before the market moves") in hits
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_claim"),
+    [
+        (
+            "<svg><text><style>.x{fill:red}</style>before the market moves</text></svg>",
+            "before the market moves",
+        ),
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg"><text>'
+            "<style>.x{fill:red}</style>informed money</text></svg>",
+            "informed money",
+        ),
+        (
+            "<svg><text>before the <style>.x{fill:red}</style>market moves</text></svg>",
+            "before the market moves",
+        ),
+        (
+            "<svg><style>.x{fill:red}</style>detect\ninsider activity</svg>",
+            "detect insider",
+        ),
+    ],
+    ids=["plain-style-tail", "namespaced-style-tail", "split-around-style", "wrapped-style-tail"],
+)
+def test_prohibited_claim_check_catches_svg_text_directly_after_style(
+    text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surface = "docs/images/example-alert.svg"
+    surfaces = {surface: text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<svg><text><style>/* before the market moves */ .x{fill:red}</style>safe text</text></svg>",
+        '<svg xmlns="http://www.w3.org/2000/svg"><style>/* informed money */</style>'
+        "<text>safe</text></svg>",
+    ],
+    ids=["plain-style-css", "namespaced-style-css"],
+)
+def test_prohibited_claim_check_ignores_css_inside_svg_style(text: str) -> None:
+    # Arrange
+    surfaces = {"docs/images/example-alert.svg": text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert hits == []
+
+
+_SVG_STYLE_TAIL_TEMPLATES: tuple[str, ...] = (
+    "<svg><text><style>.x{{fill:red}}</style>{payload}</text></svg>",
+    '<svg xmlns="http://www.w3.org/2000/svg"><text><style>.x{{fill:red}}</style>{payload}</text></svg>',
+)
+
+
+@given(
+    template=st.sampled_from(_SVG_STYLE_TAIL_TEMPLATES),
+    claim=st.sampled_from(PROHIBITED_CLAIMS),
+    separator=st.sampled_from([" ", "\n", "  \t "]),
+    transform=st.sampled_from(_CASE_TRANSFORMS),
+    prefix=_SAFE_ATTR_WORDS,
+    suffix=_SAFE_ATTR_WORDS,
+)
+def test_prohibited_claim_check_property_catches_any_svg_style_tail_variant(
+    template: str,
+    claim: str,
+    separator: str,
+    transform: Callable[[str], str],
+    prefix: str,
+    suffix: str,
+) -> None:
+    # Arrange
+    surface = "docs/images/example-alert.svg"
+    payload = f"{prefix} {transform(separator.join(claim.split()))} {suffix}"
+    surfaces = {surface: template.format(payload=payload)}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, claim) in hits
 
 
 @pytest.mark.parametrize(
