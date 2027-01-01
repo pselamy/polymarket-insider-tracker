@@ -310,6 +310,22 @@ async def test_port_already_in_use_raises_actionable_error() -> None:
 
 
 @pytest.mark.asyncio
+async def test_component_check_timeout_can_be_injected() -> None:
+    """A caller-supplied probe bound replaces the default budget for slow checks."""
+    monitor = HealthMonitor(component_check_timeout_seconds=5.0)
+
+    async def slow_checker() -> ComponentStatus:
+        await asyncio.sleep(0.12)
+        return ComponentStatus(status="up")
+
+    monitor.set_component_checker("database", slow_checker)
+
+    components = await monitor.evaluate_components()
+
+    assert components["database"].status == "up"
+
+
+@pytest.mark.asyncio
 async def test_hanging_component_check_is_bounded_and_marked_down() -> None:
     """A hung dependency check must be bounded and reported down, not hang readiness."""
     monitor = HealthMonitor()

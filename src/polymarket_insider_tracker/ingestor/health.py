@@ -182,6 +182,7 @@ class HealthMonitor:
         health_check_interval: float = DEFAULT_HEALTH_CHECK_INTERVAL,
         on_health_change: HealthCallback | None = None,
         clock: Callable[[], float] = time.time,
+        component_check_timeout_seconds: float = COMPONENT_CHECK_TIMEOUT_SECONDS,
         component_check_waiter: ComponentCheckWaiter = asyncio.wait_for,
     ) -> None:
         """Initialize the health monitor.
@@ -191,12 +192,14 @@ class HealthMonitor:
             health_check_interval: Seconds between health check updates.
             on_health_change: Optional callback when health status changes.
             clock: Source of the current time in epoch seconds.
+            component_check_timeout_seconds: Per-component probe bound in seconds.
             component_check_waiter: Bounded awaiter used to enforce the per-component probe budget.
         """
         self._stale_threshold = stale_threshold_seconds
         self._health_check_interval = health_check_interval
         self._on_health_change = on_health_change
         self._clock = clock
+        self._component_check_timeout = component_check_timeout_seconds
         self._component_check_waiter = component_check_waiter
 
         self._streams: dict[str, StreamHealth] = {}
@@ -243,6 +246,17 @@ class HealthMonitor:
     def last_trade_time(self) -> float | None:
         """Return timestamp of last trade arrival."""
         return self._last_trade_time
+
+    @property
+    def component_check_timeout_seconds(self) -> float:
+        """Per-component probe bound in seconds."""
+        return self._component_check_timeout
+
+    def set_component_check_timeout(self, seconds: float) -> None:
+        """Set the per-component probe bound (tests inject a bound that cannot race a fixture)."""
+        if seconds <= 0:
+            raise ValueError("component check timeout must be positive")
+        self._component_check_timeout = seconds
 
     def set_component_checker(self, name: str, checker: ComponentChecker) -> None:
         """Register an async health checker for a component."""
@@ -543,11 +557,11 @@ class HealthMonitor:
 
     async def _evaluate_single_component(self, checker: ComponentChecker) -> ComponentStatus:
         try:
-            return await self._component_check_waiter(checker(), COMPONENT_CHECK_TIMEOUT_SECONDS)
+            return await self._component_check_waiter(checker(), self._component_check_timeout)
         except TimeoutError:
             return ComponentStatus(
                 status="down",
-                last_error=f"health check timed out after {COMPONENT_CHECK_TIMEOUT_SECONDS}s",
+                last_error=f"health check timed out after {self._component_check_timeout}s",
             )
         except Exception as exc:
             return ComponentStatus(status="down", last_error=redact_exception_message(exc))
