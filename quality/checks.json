@@ -132,5 +132,15 @@
     "python",
     "-m",
     "scripts.spec004_evidence.check_source_hashes"
+  ],
+  [
+    "uv",
+    "run",
+    "--locked",
+    "--group",
+    "dev",
+    "python",
+    "-m",
+    "quality.document_links_main"
   ]
 ]
