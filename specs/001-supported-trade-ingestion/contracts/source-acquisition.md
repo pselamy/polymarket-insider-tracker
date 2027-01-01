@@ -18,7 +18,7 @@ GET {POLYMARKET_TRADES_URL}?limit=10000&offset={0|10000}&takerOnly={false|true}&
 | `offset` | `0`, or `10000` for the single recovery request | Documented maximum; larger offsets are rejected with HTTP 400 and are never sent |
 | `takerOnly` | `false` for coverage `all`, `true` for `taker-only` | Always sent explicitly; the provider default is never inherited |
 | `start` | `boundary_time - recovery_horizon_seconds`, or `0` on first start | Documented intent only; never trusted as a filter |
-| `end` | `max(previous_end + 1, floor(local_now))` | Strictly increasing cache key and cycle cutoff; the cycle waits if needed so it is not ahead of the local clock |
+| `end` | `max(previous_end + 1, floor(local_now))` | Strictly increasing, clock-safe client cycle cutoff (the cycle waits if needed so it is not ahead of the local clock). On v1 `/trades`, the 2026-09-09 probe observed moving `end` avoiding shared cache hits while not filtering rows server-side; on v2 `/v2/trades`, provider documentation honors `start`/`end` on per-user queries only (ignored on non-user feeds), and any caching effect on v2 is undocumented and unmeasured |
 
 Headers: `Accept: application/json` and `User-Agent: polymarket-insider-tracker/<version>`. No
 authentication header is ever sent to this endpoint. Request timeout is 15 seconds.

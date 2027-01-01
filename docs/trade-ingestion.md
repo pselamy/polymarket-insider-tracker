@@ -4,8 +4,10 @@ The tracker acquires trades by **near-real-time polling** of the documented Data
 query, not by push delivery. Every cycle (default every 5 seconds; steady-state single-page polling uses
 2 requests per 10 seconds, or 0.67% of the published 300 requests per 10 seconds limit, and the
 configurable 1-second minimum uses 10 requests per 10 seconds, or 3.33%) starts with one 1,000-row page
-(`limit=1000`) using a strictly increasing, clock-safe `end` value (the provider documents
-`end` for per-user queries only, see [#467](https://github.com/pselamy/polymarket-insider-tracker/issues/467)), and walks returned continuation cursors up to 20 pages (20,000 raw observations per
+(`limit=1000`) using a strictly increasing, clock-safe client-enforced `end` cutoff (the provider
+documents `start`/`end` for per-user queries only and does not document whether a changing `end`
+affects shared caching on non-user `/v2/trades` queries; rows newer than the cycle's `end` are
+deferred until a later cycle), and walks returned continuation cursors up to 20 pages (20,000 raw observations per
 cycle, with no `offset`-based recovery request). Every physical attempt—each cursor page and each retry—is
 bounded by a local rolling ceiling of 30 attempt starts per 10 seconds (10% of the published 300/10 s
 limit). The poller validates and sorts rows on the client, de-duplicates by a composite observation
