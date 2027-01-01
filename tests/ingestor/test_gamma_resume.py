@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
@@ -12,13 +13,24 @@ from hypothesis import given
 from hypothesis import strategies as st
 from redis.typing import EncodableT, ExpiryT, KeyT
 
-from polymarket_insider_tracker.ingestor.gamma_client import GammaClient
-from polymarket_insider_tracker.ingestor.gamma_volume_refresh import GammaVolumeRefresh
+from polymarket_insider_tracker.ingestor.gamma_client import (
+    KEYSET_REFRESH_PAGE_BUDGET,
+    GammaClient,
+)
+from polymarket_insider_tracker.ingestor.gamma_volume_refresh import (
+    DEFAULT_GAMMA_REFRESH_INTERVAL_SECONDS,
+    GammaVolumeRefresh,
+)
+from polymarket_insider_tracker.ingestor.health import HealthMonitor
 from polymarket_insider_tracker.ingestor.volume_store import (
+    CRAWL_STATUS_KEY,
     CURSOR_KEY,
+    CURSOR_RESET_KEY,
     DEFAULT_VOLUME_KEY_PREFIX,
+    MAX_TRACKED_CURSOR_HASHES,
     PASS_STATE_KEY,
     VOLUME_RECORD_TTL_SECONDS,
+    CursorResetState,
     VolumeStore,
 )
 from tests.ingestor.test_gamma_volume_refresh import ManualClock
@@ -585,3 +597,407 @@ async def test_documented_omitted_cursor_differs_from_unexpected_null_cursor(
         (null_crawl.truncated, null_crawl.restart_required),
         (omitted_crawl.truncated, omitted_crawl.restart_required),
     ) == ((True, True), (False, False))
+
+
+def _raw_as_text(raw: object) -> str:
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", errors="ignore")
+    return str(raw) if raw is not None else ""
+
+
+async def _redis_contains_secret(redis: FakeAsyncRedis) -> bool:
+    for key in (CURSOR_KEY, PASS_STATE_KEY, CURSOR_RESET_KEY, CRAWL_STATUS_KEY):
+        if SECRET_CURSOR in _raw_as_text(await redis.get(DEFAULT_VOLUME_KEY_PREFIX + key)):
+            return True
+    return False
+
+
+async def _health_last_error(refresh: GammaVolumeRefresh) -> str | None:
+    monitor = HealthMonitor()
+    monitor.set_last_error_provider(lambda: refresh.last_error)
+    await monitor.start()
+    await monitor.start_http_server(host="127.0.0.1", port=0)
+    try:
+        port = monitor.http_addresses[0][1]
+        async with httpx.AsyncClient(trust_env=False) as client:
+            response = await client.get(f"http://127.0.0.1:{port}/health")
+        value = response.json()["last_error"]
+        return str(value) if value is not None else None
+    finally:
+        await monitor.stop()
+
+
+@pytest.mark.parametrize(
+    "bad_response",
+    [
+        lambda: httpx.Response(422),
+        lambda: httpx.Response(200, json={"markets": [], "next_cursor": None}),
+        lambda: _page("loop", SECRET_CURSOR),
+    ],
+    ids=["http-422", "null-cursor", "cross-segment-loop"],
+)
+async def test_cursor_reset_counter_survives_restart_and_surfaces_in_health(
+    fake_redis: FakeAsyncRedis,
+    caplog: pytest.LogCaptureFixture,
+    bad_response: Callable[[], httpx.Response],
+) -> None:
+    # Arrange
+    requests: list[str | None] = []
+    handler = _stall_handler(requests, bad_response, lambda: True)
+    store = VolumeStore(fake_redis)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        async with httpx.AsyncClient(
+            base_url="https://test.invalid", transport=_keyset_transport(handler)
+        ) as http:
+            gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+            first_process = GammaVolumeRefresh(gamma, store)
+            await first_process.refresh_once()
+            await first_process.refresh_once()
+            first_error = await _health_last_error(first_process)
+
+            restarted_process = GammaVolumeRefresh(gamma, store)
+            await restarted_process.refresh_once()
+            await restarted_process.refresh_once()
+            restarted_error = await _health_last_error(restarted_process)
+
+    leaked = _cursor_leaked(restarted_error, caplog) or await _redis_contains_secret(fake_redis)
+
+    # Assert
+    assert (
+        first_error,
+        restarted_error is not None and "2 consecutive cursor resets" in restarted_error,
+        leaked,
+    ) == (None, True, False)
+
+
+async def test_malformed_cursor_resets_across_restarts_surface_in_health(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        return _page("head", CURSOR)
+
+    store = VolumeStore(fake_redis)
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        await fake_redis.set(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_KEY, b"\xff")
+        first_process = GammaVolumeRefresh(gamma, store)
+        await first_process.refresh_once()
+        first_error = await _health_last_error(first_process)
+
+        await fake_redis.set(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_KEY, b"\xff")
+        restarted_process = GammaVolumeRefresh(gamma, store)
+        await restarted_process.refresh_once()
+        restarted_error = await _health_last_error(restarted_process)
+
+    # Assert
+    assert (
+        first_error,
+        restarted_error is not None and "2 consecutive cursor resets" in restarted_error,
+    ) == (None, True)
+
+
+async def test_persisted_cursor_stall_stays_visible_after_restart_until_pass_completes(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    fail_resumed = True
+    requests: list[str | None] = []
+    handler = _stall_handler(requests, lambda: httpx.Response(422), lambda: fail_resumed)
+    store = VolumeStore(fake_redis)
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        first_process = GammaVolumeRefresh(gamma, store)
+        for _ in range(4):
+            await first_process.refresh_once()
+
+        fail_resumed = False
+        restarted_process = GammaVolumeRefresh(gamma, store)
+        await restarted_process.refresh_once()
+        mid_pass_error = await _health_last_error(restarted_process)
+        await restarted_process.refresh_once()
+        recovered_error = await _health_last_error(restarted_process)
+
+        third_process = GammaVolumeRefresh(gamma, store)
+        await third_process.refresh_once()
+        after_clear_restart_error = await _health_last_error(third_process)
+
+    # Assert
+    assert (
+        mid_pass_error is not None and "gamma keyset pagination stalled" in mid_pass_error,
+        recovered_error,
+        after_clear_restart_error,
+    ) == (True, None, None)
+
+
+@given(
+    count=st.integers(min_value=1, max_value=100),
+    reason=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ()-_", min_size=1, max_size=60),
+    decoded=st.booleans(),
+)
+async def test_cursor_reset_state_round_trips_for_valid_values(
+    count: int, reason: str, decoded: bool
+) -> None:
+    # Arrange
+    async with FakeAsyncRedis(decode_responses=decoded) as redis:
+        store = VolumeStore(redis)
+        await store.write_cursor_resets(count, reason)
+
+        # Act
+        loaded = await store.read_cursor_resets()
+        await store.clear_cursor_resets()
+        cleared = await store.read_cursor_resets()
+
+    # Assert
+    assert (loaded, cleared) == (CursorResetState(count, reason), CursorResetState())
+
+
+@given(
+    raw=st.sampled_from(
+        [
+            b"",
+            b"\xff\xfe",
+            b"not json",
+            b"[]",
+            b'{"count": true, "reason": "x"}',
+            b'{"count": 0, "reason": "x"}',
+            b'{"count": -2, "reason": "x"}',
+            b'{"count": "2", "reason": "x"}',
+        ]
+    )
+)
+async def test_corrupt_cursor_reset_state_falls_back_to_zero(raw: bytes) -> None:
+    # Arrange
+    async with FakeAsyncRedis() as redis:
+        await redis.set(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY, raw)
+        store = VolumeStore(redis)
+
+        # Act
+        loaded = await store.read_cursor_resets()
+
+    # Assert
+    assert loaded == CursorResetState()
+
+
+class _ManualEpoch:
+    def __init__(self, start: float = 1_800_000_000.0) -> None:
+        self._now = start
+
+    def now(self) -> float:
+        return self._now
+
+    def advance(self, seconds: float) -> None:
+        self._now += seconds
+
+
+def _deep_pass_handler(
+    segment_count: int,
+    bad_segment: int,
+    should_fail: Callable[[], bool],
+) -> Callable[[httpx.Request], Awaitable[httpx.Response]]:
+    cursors: list[str | None] = [None, *[f"seg-{idx}" for idx in range(1, segment_count)]]
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        cursor = request.url.params.get("after_cursor")
+        idx = cursors.index(cursor)
+        if idx == bad_segment and should_fail():
+            return httpx.Response(422)
+        next_cursor = cursors[idx + 1] if idx + 1 < segment_count else None
+        return _page(f"market-{idx}", next_cursor)
+
+    return handler
+
+
+async def _run_deep_rounds(
+    gamma: GammaClient,
+    store: VolumeStore,
+    epoch: _ManualEpoch,
+    rounds: int,
+    *,
+    restart_each_round: bool,
+) -> GammaVolumeRefresh:
+    refresh = GammaVolumeRefresh(gamma, store)
+    for _ in range(rounds):
+        if restart_each_round:
+            refresh = GammaVolumeRefresh(gamma, store)
+        await refresh.refresh_once()
+        epoch.advance(DEFAULT_GAMMA_REFRESH_INTERVAL_SECONDS)
+    return refresh
+
+
+async def _set_saved_reset_count(redis: FakeAsyncRedis, store: VolumeStore, count: int) -> None:
+    if count == 0:
+        await redis.delete(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY)
+        return
+    await store.write_cursor_resets(count, "saved")
+
+
+@pytest.mark.parametrize("restart_each_round", [False, True], ids=["no-restart", "with-restarts"])
+async def test_deep_page_stall_reaches_health_when_pass_exceeds_volume_ttl(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+    restart_each_round: bool,
+) -> None:
+    # Arrange
+    epoch = _ManualEpoch()
+    monkeypatch.setattr(time, "time", epoch.now)
+    handler = _deep_pass_handler(8, bad_segment=7, should_fail=lambda: True)
+    store = VolumeStore(fake_redis)
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        refresh = await _run_deep_rounds(
+            gamma, store, epoch, rounds=16, restart_each_round=restart_each_round
+        )
+        health_error = await _health_last_error(refresh)
+
+    # Assert
+    assert health_error is not None and "2 consecutive cursor resets" in health_error
+
+
+async def test_persisted_stall_survives_long_healing_pass_across_restart_until_complete(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    epoch = _ManualEpoch()
+    monkeypatch.setattr(time, "time", epoch.now)
+    fail_bad = True
+    handler = _deep_pass_handler(10, bad_segment=1, should_fail=lambda: fail_bad)
+    store = VolumeStore(fake_redis)
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        await _run_deep_rounds(gamma, store, epoch, rounds=4, restart_each_round=False)
+        fail_bad = False
+        await _run_deep_rounds(gamma, store, epoch, rounds=8, restart_each_round=False)
+
+        restarted = GammaVolumeRefresh(gamma, store)
+        await restarted.refresh_once()
+        mid_pass_error = await _health_last_error(restarted)
+        await restarted.refresh_once()
+        recovered_error = await _health_last_error(restarted)
+
+    # Assert
+    assert (
+        mid_pass_error is not None and "gamma keyset pagination stalled" in mid_pass_error,
+        recovered_error,
+    ) == (True, None)
+
+
+async def test_saved_cursor_reset_ttl_outlives_a_full_keyset_pass(
+    fake_redis: FakeAsyncRedis,
+) -> None:
+    # Arrange
+    store = VolumeStore(fake_redis)
+    full_pass_seconds = (
+        MAX_TRACKED_CURSOR_HASHES // KEYSET_REFRESH_PAGE_BUDGET + 1
+    ) * DEFAULT_GAMMA_REFRESH_INTERVAL_SECONDS
+
+    # Act
+    await store.write_cursor_resets(1, "gamma listing rejected cursor (HTTP 422)")
+    remaining = await fake_redis.ttl(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY)
+
+    # Assert
+    assert remaining > full_pass_seconds
+
+
+async def test_active_cursor_reset_ttl_renews_on_subsequent_rounds(
+    fake_redis: FakeAsyncRedis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange
+    epoch = _ManualEpoch()
+    monkeypatch.setattr(time, "time", epoch.now)
+    handler = _deep_pass_handler(3, bad_segment=2, should_fail=lambda: False)
+    store = VolumeStore(fake_redis)
+    await store.write_cursor_resets(1, "gamma listing rejected cursor (HTTP 422)")
+    initial_ttl = await fake_redis.ttl(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY)
+
+    # Act
+    epoch.advance(initial_ttl - 60)
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        await GammaVolumeRefresh(gamma, store).refresh_once()
+    renewed_ttl = await fake_redis.ttl(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY)
+
+    # Assert
+    assert renewed_ttl >= initial_ttl - 5
+
+
+@pytest.mark.parametrize(
+    "tampered_raw",
+    [None, b'{"count": 0, "reason": "stale"}'],
+    ids=["expired", "zero"],
+)
+async def test_expired_saved_counter_does_not_wipe_in_memory_count_before_health_stall(
+    fake_redis: FakeAsyncRedis,
+    tampered_raw: bytes | None,
+) -> None:
+    # Arrange
+    requests: list[str | None] = []
+    handler = _stall_handler(requests, lambda: httpx.Response(422), lambda: True)
+    store = VolumeStore(fake_redis)
+
+    # Act
+    async with httpx.AsyncClient(
+        base_url="https://test.invalid", transport=_keyset_transport(handler)
+    ) as http:
+        gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+        refresh = GammaVolumeRefresh(gamma, store)
+        await refresh.refresh_once()
+        await refresh.refresh_once()
+        if tampered_raw is None:
+            await fake_redis.delete(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY)
+        else:
+            await fake_redis.set(DEFAULT_VOLUME_KEY_PREFIX + CURSOR_RESET_KEY, tampered_raw)
+        await refresh.refresh_once()
+        await refresh.refresh_once()
+        stalled_error = await _health_last_error(refresh)
+
+    # Assert
+    assert stalled_error is not None and "2 consecutive cursor resets" in stalled_error
+
+
+@given(
+    in_memory=st.integers(min_value=1, max_value=20),
+    saved=st.integers(min_value=0, max_value=20),
+)
+async def test_saved_counter_sync_never_lowers_in_memory_count(in_memory: int, saved: int) -> None:
+    # Arrange
+    handler = _deep_pass_handler(4, bad_segment=3, should_fail=lambda: False)
+    async with FakeAsyncRedis() as redis:
+        store = VolumeStore(redis)
+        async with httpx.AsyncClient(
+            base_url="https://test.invalid", transport=_keyset_transport(handler)
+        ) as http:
+            gamma = GammaClient(http_client=http, page_limit=1, max_pages=1, max_retries=1)
+            refresh = GammaVolumeRefresh(gamma, store)
+            await store.write_cursor_resets(in_memory, "initial")
+            await refresh.refresh_once()
+            await _set_saved_reset_count(redis, store, saved)
+
+            # Act
+            await refresh.refresh_once()
+            after = await store.read_cursor_resets()
+
+    # Assert
+    assert after.count == max(in_memory, saved)
