@@ -13,7 +13,7 @@ from polymarket_insider_tracker.endpoints import (
 
 EXPECTED_RETIREMENT_MESSAGE = (
     "POLYMARKET_TRADES_URL targets the official v1 trades endpoint, which Polymarket retires "
-    "on 2026-10-24. Set it to https://data-api.polymarket.com/v2/trades instead. For the official "
+    "on 2026-11-02. Set it to https://data-api.polymarket.com/v2/trades instead. For the official "
     "v1/v2 pair with the same coverage mode the saved checkpoint and identity window carry "
     "over automatically, so this URL change is the whole migration; a custom proxy URL keeps "
     "its own source identity and needs an explicit operator migration."

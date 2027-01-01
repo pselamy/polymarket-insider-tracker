@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 OFFICIAL_V1_TRADES_URL = "https://data-api.polymarket.com/trades"
 OFFICIAL_V2_TRADES_URL = "https://data-api.polymarket.com/v2/trades"
 
-V1_RETIREMENT_DATE = "2026-10-24"
+V1_RETIREMENT_DATE = "2026-11-02"
 
 _V1_PARTS = urlsplit(OFFICIAL_V1_TRADES_URL)
 
