@@ -26,9 +26,13 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_VOLUME_KEY_PREFIX = "polymarket:volume:"
 VOLUME_RECORD_TTL_SECONDS = 1200
+# Outlives a full keyset pass (2,000 tracked cursor hashes at 29 pages / 180 s is ~3.5 h)
+# while still expiring if the refresher stops permanently.
+CURSOR_RESET_TTL_SECONDS = 86_400
 CRAWL_STATUS_KEY = "_crawl"
 CURSOR_KEY = "_cursor:keyset-open-v1"
 PASS_STATE_KEY = "_pass:keyset-open-v1"
+CURSOR_RESET_KEY = "_cursor_resets:keyset-open-v1"
 MAX_TRACKED_CURSOR_HASHES = 2000
 
 CrawlOutcome = Literal["ok", "truncated", "failed"]
@@ -52,6 +56,34 @@ class KeysetPassState:
 
     started_at: datetime | None
     seen_hashes: frozenset[str]
+
+
+@dataclass(frozen=True)
+class CursorResetState:
+    """Consecutive keyset cursor resets persisted across process restarts."""
+
+    count: int = 0
+    reason: str | None = None
+
+
+def _parse_reset_count(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return 0
+    return value
+
+
+def _parse_reset_reason(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _parse_reset_state(raw: str | bytes | None) -> CursorResetState:
+    data = _decode_json_dict(raw)
+    if data is None:
+        return CursorResetState()
+    count = _parse_reset_count(data.get("count"))
+    if count == 0:
+        return CursorResetState()
+    return CursorResetState(count, _parse_reset_reason(data.get("reason")))
 
 
 def _decode_json_dict(raw: str | bytes | None) -> dict[str, JsonValue] | None:
@@ -222,6 +254,19 @@ class VolumeStore:
 
     async def clear_cursor(self) -> None:
         await self._redis.delete(self._prefix + CURSOR_KEY, self._prefix + PASS_STATE_KEY)
+
+    async def read_cursor_resets(self) -> CursorResetState:
+        """Read the consecutive cursor reset streak saved in Redis."""
+        return _parse_reset_state(await self._redis.get(self._prefix + CURSOR_RESET_KEY))
+
+    async def write_cursor_resets(self, count: int, reason: str) -> None:
+        """Persist the consecutive cursor reset count and latest opaque-safe reason."""
+        payload = json.dumps({"count": count, "reason": reason})
+        await self._redis.setex(self._prefix + CURSOR_RESET_KEY, CURSOR_RESET_TTL_SECONDS, payload)
+
+    async def clear_cursor_resets(self) -> None:
+        """Clear persisted cursor reset state after a complete keyset pass."""
+        await self._redis.delete(self._prefix + CURSOR_RESET_KEY)
 
     async def write_observations(self, stats: dict[str, GammaMarketStats]) -> set[str]:
         """Store observations and return the condition IDs successfully saved."""

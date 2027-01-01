@@ -108,6 +108,7 @@ class HealthReport:
 # Type aliases
 HealthCallback = Callable[[HealthReport], Awaitable[None]]
 ComponentChecker = Callable[[], Awaitable[ComponentStatus]]
+ComponentCheckWaiter = Callable[[Awaitable[ComponentStatus], float], Awaitable[ComponentStatus]]
 LastErrorProvider = Callable[[], str | None]
 
 
@@ -182,6 +183,7 @@ class HealthMonitor:
         on_health_change: HealthCallback | None = None,
         clock: Callable[[], float] = time.time,
         component_check_timeout_seconds: float = COMPONENT_CHECK_TIMEOUT_SECONDS,
+        component_check_waiter: ComponentCheckWaiter = asyncio.wait_for,
     ) -> None:
         """Initialize the health monitor.
 
@@ -191,12 +193,14 @@ class HealthMonitor:
             on_health_change: Optional callback when health status changes.
             clock: Source of the current time in epoch seconds.
             component_check_timeout_seconds: Per-component probe bound in seconds.
+            component_check_waiter: Bounded awaiter used to enforce the per-component probe budget.
         """
         self._stale_threshold = stale_threshold_seconds
         self._health_check_interval = health_check_interval
         self._on_health_change = on_health_change
         self._clock = clock
         self._component_check_timeout = component_check_timeout_seconds
+        self._component_check_waiter = component_check_waiter
 
         self._streams: dict[str, StreamHealth] = {}
         self._start_time: float | None = None
@@ -553,7 +557,7 @@ class HealthMonitor:
 
     async def _evaluate_single_component(self, checker: ComponentChecker) -> ComponentStatus:
         try:
-            return await asyncio.wait_for(checker(), timeout=self._component_check_timeout)
+            return await self._component_check_waiter(checker(), self._component_check_timeout)
         except TimeoutError:
             return ComponentStatus(
                 status="down",

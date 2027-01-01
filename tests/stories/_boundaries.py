@@ -45,7 +45,11 @@ from tests.stories._backends import StoryBackends
 import polymarket_insider_tracker.ingestor.clob_client as clob_module
 import polymarket_insider_tracker.pipeline as pipeline_module
 import polymarket_insider_tracker.pipeline_components as components_module
-from polymarket_insider_tracker.ingestor.health import HealthMonitor
+from polymarket_insider_tracker.ingestor.health import (
+    ComponentCheckWaiter,
+    ComponentStatus,
+    HealthMonitor,
+)
 from polymarket_insider_tracker.ingestor.metadata_sync import MarketMetadataSync
 from polymarket_insider_tracker.ingestor.trade_poller import TradePoller
 from polymarket_insider_tracker.pipeline_components import Pingable, ping_redis
@@ -161,11 +165,16 @@ class Boundaries:
     unrouted: list[httpx.Request] = field(default_factory=list[httpx.Request])
     redis_outage: Outage = field(default_factory=Outage)
     database_outage: Outage = field(default_factory=Outage)
+    probe_waiter: ComponentCheckWaiter | None = None
     pacer: Pacer = field(init=False)
 
     def __post_init__(self) -> None:
         self.pacer = Pacer()
         self.eth = FakeEth(transaction_count=0, logs=self.transfer_logs)
+
+    def await_probes_without_real_time_timeout(self) -> None:
+        """Run real component probes without racing the wall-clock timeout."""
+        self.probe_waiter = _await_without_deadline
 
     def route(self, request: httpx.Request) -> httpx.Response:
         """Send a delivery request to its webhook fake; anything else is refused and recorded.
@@ -311,12 +320,27 @@ def _database_manager(
     return build
 
 
+async def _await_without_deadline(
+    check: Awaitable[ComponentStatus], _timeout: float
+) -> ComponentStatus:
+    return await check
+
+
+def _probe_waiter(boundaries: Boundaries) -> ComponentCheckWaiter:
+    async def wait(check: Awaitable[ComponentStatus], timeout: float) -> ComponentStatus:
+        waiter = boundaries.probe_waiter or asyncio.wait_for
+        return await waiter(check, timeout)
+
+    return wait
+
+
 def _share_clock(monkeypatch: pytest.MonkeyPatch, boundaries: Boundaries) -> None:
     if boundaries.real_time:
         return
     kwdefaults = HealthMonitor.__init__.__kwdefaults__
     assert kwdefaults is not None
     monkeypatch.setitem(kwdefaults, "clock", boundaries.clock)
+    monkeypatch.setitem(kwdefaults, "component_check_waiter", _probe_waiter(boundaries))
 
 
 def install_boundaries(

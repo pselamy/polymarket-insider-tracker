@@ -511,7 +511,10 @@ def _imported_module_names(source_path: Path) -> set[str]:
 
 _INLINE_BREAK_TYPES: frozenset[str] = frozenset({"softbreak", "hardbreak"})
 _HTML_BREAK_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
-_HTML_TAG_RE = re.compile(r"<(?:[^<>\"']|\"[^\"]*\"|'[^']*')+>")
+_HTML_TAG_RE = re.compile(
+    r"<!--(?:>|->|.*?-->)|<(?:[^<>\"']|\"[^\"]*\"|'[^']*')+>",
+    re.DOTALL,
+)
 _HTML_TEXT_ATTR_RE = re.compile(
     r"""(?<=\s)(?:alt|title|aria-label)\s*=\s*(?:"([^"]*)"|'([^']*)')""",
     re.IGNORECASE,
@@ -591,7 +594,7 @@ def _markdown_surface_segments(text: str) -> list[str]:
 
 def _svg_node_visible_text(element: ET.Element) -> str:
     if element.tag.rsplit("}", 1)[-1] == "style":
-        return ""
+        return element.tail or ""
     pieces = [element.text or "", *map(_svg_node_visible_text, element), element.tail or ""]
     return " ".join(pieces)
 
@@ -1103,6 +1106,248 @@ def test_benign_hidden_attribute_does_not_mask_visible_prohibited_claim(
 
     # Assert
     assert (surface, "before the market moves") in hits
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_claim"),
+    [
+        (
+            "<svg><text><style>.x{fill:red}</style>before the market moves</text></svg>",
+            "before the market moves",
+        ),
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg"><text>'
+            "<style>.x{fill:red}</style>informed money</text></svg>",
+            "informed money",
+        ),
+        (
+            "<svg><text>before the <style>.x{fill:red}</style>market moves</text></svg>",
+            "before the market moves",
+        ),
+        (
+            "<svg><style>.x{fill:red}</style>detect\ninsider activity</svg>",
+            "detect insider",
+        ),
+    ],
+    ids=["plain-style-tail", "namespaced-style-tail", "split-around-style", "wrapped-style-tail"],
+)
+def test_prohibited_claim_check_catches_svg_text_directly_after_style(
+    text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surface = "docs/images/example-alert.svg"
+    surfaces = {surface: text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<svg><text><style>/* before the market moves */ .x{fill:red}</style>safe text</text></svg>",
+        '<svg xmlns="http://www.w3.org/2000/svg"><style>/* informed money */</style>'
+        "<text>safe</text></svg>",
+    ],
+    ids=["plain-style-css", "namespaced-style-css"],
+)
+def test_prohibited_claim_check_ignores_css_inside_svg_style(text: str) -> None:
+    # Arrange
+    surfaces = {"docs/images/example-alert.svg": text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert hits == []
+
+
+_SVG_STYLE_TAIL_TEMPLATES: tuple[str, ...] = (
+    "<svg><text><style>.x{{fill:red}}</style>{payload}</text></svg>",
+    '<svg xmlns="http://www.w3.org/2000/svg"><text><style>.x{{fill:red}}</style>{payload}</text></svg>',
+)
+
+
+@given(
+    template=st.sampled_from(_SVG_STYLE_TAIL_TEMPLATES),
+    claim=st.sampled_from(PROHIBITED_CLAIMS),
+    separator=st.sampled_from([" ", "\n", "  \t "]),
+    transform=st.sampled_from(_CASE_TRANSFORMS),
+    prefix=_SAFE_ATTR_WORDS,
+    suffix=_SAFE_ATTR_WORDS,
+)
+def test_prohibited_claim_check_property_catches_any_svg_style_tail_variant(
+    template: str,
+    claim: str,
+    separator: str,
+    transform: Callable[[str], str],
+    prefix: str,
+    suffix: str,
+) -> None:
+    # Arrange
+    surface = "docs/images/example-alert.svg"
+    payload = f"{prefix} {transform(separator.join(claim.split()))} {suffix}"
+    surfaces = {surface: template.format(payload=payload)}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert (surface, claim) in hits
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_claim"),
+    [
+        (
+            "<div>\n<!-- don't remove -->\nbefore the market moves\n<!-- won't fail -->\n</div>",
+            "before the market moves",
+        ),
+        (
+            "<div><!-- it's a note --><p>informed money</p><!-- can't show --></div>",
+            "informed money",
+        ),
+        (
+            '<div>\n<!-- say "draft -->\ndetect insider activity\n<!-- say "final -->\n</div>',
+            "detect insider",
+        ),
+        (
+            "<div>\n<!-- don't\nmultiline -->\nbefore the\nmarket moves\n"
+            "<!-- won't\nend -->\n</div>",
+            "before the market moves",
+        ),
+        (
+            "<div><!-->before the market moves<!--></div>",
+            "before the market moves",
+        ),
+    ],
+    ids=[
+        "apostrophe-comments-multiline-div",
+        "apostrophe-comments-inline-paragraph",
+        "double-quote-comments",
+        "multiline-apostrophe-comments",
+        "abrupt-empty-comments",
+    ],
+)
+def test_prohibited_claim_check_catches_text_between_html_comments_with_quotes(
+    text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surfaces = {"README.md": text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert ("README.md", expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_claim"),
+    [
+        (
+            "<div>\n<!-- don't remove -->\n"
+            '<img src="x.png" alt="before the market moves">\n'
+            "<!-- won't fail -->\n</div>",
+            "before the market moves",
+        ),
+        (
+            "<div><!-- it's a note -->"
+            '<a href="docs/scoring.md" title="informed money">read</a>'
+            "<!-- can't show --></div>",
+            "informed money",
+        ),
+        (
+            '<div><!-- say "first -->'
+            '<span aria-label="detect insider">note</span>'
+            '<!-- say "second --></div>',
+            "detect insider",
+        ),
+        (
+            '<div><img src="x.png" alt="<!-- before the market moves -->"></div>',
+            "before the market moves",
+        ),
+    ],
+    ids=[
+        "img-alt-apostrophe",
+        "link-title-apostrophe",
+        "span-aria-label-double-quote",
+        "comment-syntax-inside-attr",
+    ],
+)
+def test_prohibited_claim_check_catches_attributes_between_html_comments_with_quotes(
+    text: str, expected_claim: str
+) -> None:
+    # Arrange
+    surfaces = {"README.md": text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert ("README.md", expected_claim) in hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<div><!-- don't say before the market moves -->safe</div>",
+        "<div><!-- it's informed money --><!-- won't detect insider -->safe</div>",
+        '<div><!-- don\'t <img src="x.png" alt="before the market moves"> --><!-- won\'t -->'
+        "safe</div>",
+    ],
+    ids=["single-comment-claim", "paired-apostrophe-comment-claims", "commented-img-alt"],
+)
+def test_prohibited_claim_check_ignores_claims_inside_html_comments(text: str) -> None:
+    # Arrange
+    surfaces = {"README.md": text}
+
+    # Act
+    hits = _prohibited_claim_hits(surfaces)
+
+    # Assert
+    assert hits == []
+
+
+_COMMENT_WRAPPED_TEMPLATES: tuple[str, ...] = (
+    "<div>\n<!-- don{quote}t -->\n{payload}\n<!-- won{quote}t -->\n</div>",
+    '<div><!-- it{quote}s --><img src="x.png" alt="{payload}"><!-- can{quote}t --></div>',
+    '<div><!-- it{quote}s --><a href="docs/scoring.md" title="{payload}">x</a>'
+    "<!-- can{quote}t --></div>",
+    '<div><!-- it{quote}s --><span aria-label="{payload}">x</span><!-- can{quote}t --></div>',
+)
+
+
+@given(
+    template=st.sampled_from(_COMMENT_WRAPPED_TEMPLATES),
+    quote=st.sampled_from(["'", '"']),
+    claim=st.sampled_from(PROHIBITED_CLAIMS),
+    separator=st.sampled_from([" ", "\n", "  \t "]),
+    transform=st.sampled_from(_CASE_TRANSFORMS),
+    prefix=_SAFE_ATTR_WORDS,
+    suffix=_SAFE_ATTR_WORDS,
+)
+def test_prohibited_claim_check_property_catches_content_between_quoted_html_comments(
+    template: str,
+    quote: str,
+    claim: str,
+    separator: str,
+    transform: Callable[[str], str],
+    prefix: str,
+    suffix: str,
+) -> None:
+    # Arrange
+    payload = f"{prefix} {transform(separator.join(claim.split()))} {suffix}"
+    document = template.format(quote=quote, payload=payload)
+
+    # Act
+    hits = _prohibited_claim_hits({"README.md": document})
+
+    # Assert
+    assert ("README.md", claim) in hits
 
 
 @pytest.mark.parametrize(
