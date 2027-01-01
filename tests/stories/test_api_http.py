@@ -219,6 +219,7 @@ async def test_health_separates_acquisition_and_trade_freshness_for_a_quiet_mark
 ) -> None:
     boundaries.seed_history()
     boundaries.pacer.pause()
+    boundaries.await_probes_without_real_time_timeout()
     async with story_app(settings()) as app:
         await wait_for(app.held_between_cycles)
         boundaries.trades.publish(
